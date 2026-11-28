@@ -1000,7 +1000,7 @@ and merged):
 - [~] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
       VM's user is `test`): remember each VM's user. `put` copies only its
       first file; take several.
-- [ ] **The Kernel line after an undo is wider than 80 columns.**
+- [~] **The Kernel line after an undo is wider than 80 columns.**
 
 From the Friday test session (November 28; #141–#148 passed and merged):
 - [~] **"Did you mean" misses the same name in another category**: `bunny add
