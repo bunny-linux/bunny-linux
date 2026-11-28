@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny check` catches package names that don't exist and suggests close
+  ones (`www-client/firefx` → firefox), instead of saying the config looks good.
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
