@@ -975,7 +975,7 @@ switch); Wi-Fi checked on its own now and then.
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
 and merged):
-- [ ] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
+- [~] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
       sys-boot/grub (a profile change rebuilt it) puts back Gentoo's
       `10_linux` and `31_efi_bootnext`, so the menu says "Gentoo" again (the
       laptop's "Gentoo" entry, most likely). Re-tidy in the same switch when

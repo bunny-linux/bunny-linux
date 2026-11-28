@@ -1332,7 +1332,12 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     let plan = plan::make(&config, r).unwrap();
     assert_eq!(
         plan.boot.tidy,
-        vec![Tidy::Theme, Tidy::Titles, Tidy::BootNext]
+        vec![
+            Tidy::Theme,
+            Tidy::Titles,
+            Tidy::BootNext,
+            Tidy::KeepOnReinstall
+        ]
     );
     let shown = plan.render();
     assert!(shown.contains("Boot menu, tidied:"), "{shown}");
@@ -1382,6 +1387,90 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     assert!(snap < rebuilt);
 
     assert!(plan::make(&config, r).unwrap().boot.tidy.is_empty());
+}
+
+#[test]
+fn a_switch_that_reinstalled_grub_tidies_the_menu_again() {
+    use crate::boot::tidy;
+    use std::os::unix::fs::PermissionsExt;
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    tidy::apply(r, &tidy::needed(r), &r.join("var/lib/bunny/backups/1")).unwrap();
+    // Tidy when the plan was made...
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.boot.tidy.is_empty());
+    assert!(!plan.render().contains("Boot menu, tidied"));
+    // ...then the switch's emerge reinstalled GRUB, without bunny's Portage
+    // settings (a GRUB from before them): its files are back as Gentoo had them.
+    std::fs::set_permissions(
+        r.join(tidy::LINUX_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        r.join(tidy::BOOTNEXT_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(!is_executable(&r.join(tidy::LINUX_SCRIPT)));
+    assert!(!is_executable(&r.join(tidy::BOOTNEXT_SCRIPT)));
+    assert!(tidy::needed(r).is_empty());
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.starts_with("GRUB was reinstalled in this switch")),
+        "{:?}",
+        outcome.notes
+    );
+    // grub.cfg is written again, once, so the menu shows it.
+    let mkconfig = runner
+        .commands
+        .iter()
+        .filter(|c| c.starts_with("grub-mkconfig -o "))
+        .count();
+    assert_eq!(mkconfig, 1, "{:?}", runner.commands);
+    // Backed up as GRUB put them back, so undo has them too.
+    assert!(is_executable(&outcome.backup_dir.join(tidy::LINUX_SCRIPT)));
+}
+
+#[test]
+fn a_tidy_menu_after_a_switch_rebuilds_nothing_extra() {
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    crate::boot::tidy::apply(
+        r,
+        &crate::boot::tidy::needed(r),
+        &r.join("var/lib/bunny/backups/1"),
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("boot menu files")),
+        "{:?}",
+        outcome.notes
+    );
 }
 
 #[test]

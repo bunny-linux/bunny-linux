@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The tidied boot menu stays tidy when GRUB is reinstalled (an update, or a
+  rebuild after a profile change): it no longer says "Gentoo" again.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.

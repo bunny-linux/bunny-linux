@@ -275,11 +275,22 @@ isolated = false       # compile inside a clean container
   sed. Chosen over writing the entries from scratch because `10_linux`'s
   kernel discovery, microcode, recovery entries and settings keep working
   and keep up with GRUB; and over editing `10_linux` or `grub.cfg` because
-  GRUB updates and every kernel update's `grub-mkconfig` would undo it. A
-  GRUB update can make `10_linux` executable again (Portage restores the
-  mode of an unedited file); `10_bunny` then prints nothing, so nothing is
-  listed twice, and the next switch tidies it again. Everything changed is
-  in `/etc`, so undo puts it back.
+  GRUB updates and every kernel update's `grub-mkconfig` would undo it.
+  Reinstalling GRUB puts Gentoo's files back as they were (Portage replaces
+  an unedited config file, mode included), so bunny tells Portage to keep
+  the tidy-up, for `sys-boot/grub` only: `INSTALL_MASK` for
+  `31_efi_bootnext` (in `/etc/portage/env/bunny-grub.conf`, given to GRUB
+  by `/etc/portage/package.env/bunny-grub`; portage(5), "package.env":
+  INSTALL_MASK doesn't work from a bashrc), and a package bashrc
+  (`/etc/portage/env/sys-boot/grub:2`; portage(5), "/etc/portage/env/")
+  that makes `10_linux` non-executable in the `preinst` phase, before the
+  files are merged (so binary packages are covered too). `10_linux` can't
+  be masked: `10_bunny` runs it. A bashrc already there that bunny didn't
+  write is left alone. As a backstop the end of every switch checks the
+  tidy-up again (not only the plan made before emerge) and redoes it, with
+  one `grub-mkconfig`, if the switch's emerge undid it. If `10_linux` is
+  executable anyway, `10_bunny` prints nothing, so nothing is listed twice.
+  Everything changed is in `/etc`, so undo puts it back.
 
 ### Explaining and fixing errors
 
