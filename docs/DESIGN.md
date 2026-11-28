@@ -300,6 +300,13 @@ isolated = false       # compile inside a clean container
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- bunny's own messages fit an 80-column console (the Linux console, where a
+  long line breaks mid-word): notes go through `progress::note`, and other
+  long messages, errors included, through `progress::say`, which wraps only
+  the lines that are too wide, at word breaks, lined up under their indent
+  and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
+  output, commands to copy) are never wrapped, so a command to copy goes on
+  a line of its own.
 - Auto-fix levels:
 
 ```toml

@@ -227,8 +227,12 @@ pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<(
             }
         });
     println!(
-        "\n==> Your config is ready to edit. When you save and close {editor}, bunny checks it\n    \
-         and applies it. The Guide has examples: https://bunnyos-dev.github.io/bunnyos/"
+        "{}",
+        crate::progress::say(&format!(
+            "\n==> Your config is ready to edit. When you save and close {editor}, bunny \
+         checks it and applies it. The Guide has examples: \
+         https://bunnyos-dev.github.io/bunnyos/"
+        ))
     );
     loop {
         if !runner.run(&[editor.clone(), config_path.to_string_lossy().into_owned()])? {
@@ -247,7 +251,7 @@ pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<(
                     println!("  • {p}\n");
                 }
             }
-            Err(err) => println!("  • {err:#}\n"),
+            Err(err) => println!("{}", crate::progress::say(&format!("  • {err:#}\n"))),
         }
         print!("Edit it again? (no keeps the starter settings that work) [Y/n] ");
         use std::io::Write;
@@ -339,9 +343,13 @@ pub fn start_history(
     }
     if matches!(source, Source::Repo { .. }) {
         println!(
-            "\n  /{DIR} keeps the git history of the repository it came from. To save\n  \
-             this computer's hosts/{}.toml there too: cd /{DIR} && sudo git add hosts && sudo git commit",
-            account.hostname
+            "{}",
+            crate::progress::say(&format!(
+                "\n  /{DIR} keeps the git history of the repository it came from. To save \
+             this computer's hosts/{}.toml there too, run:\n    \
+             cd /{DIR} && sudo git add hosts && sudo git commit",
+                account.hostname
+            ))
         );
         return Ok(());
     }
@@ -353,8 +361,11 @@ pub fn start_history(
     let who = crate::config_repo::Identity::placeholder(&account.username, &account.hostname);
     if !crate::config_repo::start(&dir, &who, "As installed", runner)? {
         println!(
-            "\n⚠ Couldn't start the git history of /{DIR} (the message is above). Everything\n  \
-             else is installed. After restarting, `bunny publish` starts it."
+            "{}",
+            crate::progress::say(&format!(
+                "\n⚠ Couldn't start the git history of /{DIR} (the message is above). \
+             Everything else is installed. After restarting, `bunny publish` starts it."
+            ))
         );
         return Ok(());
     }
@@ -365,9 +376,12 @@ pub fn start_history(
         );
     }
     println!(
-        "  ✓ First commit: \"As installed\". Commits there are made as {} <{}>\n    \
+        "{}",
+        crate::progress::say(&format!(
+            "  ✓ First commit: \"As installed\". Commits there are made as {} <{}> \
          (a placeholder email; `bunny publish` puts it on GitHub).",
-        who.name, who.email
+            who.name, who.email
+        ))
     );
     Ok(())
 }

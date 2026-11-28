@@ -66,15 +66,21 @@ fn switch_with(
     print!("{}", plan.render());
     if !plan.unknown_packages.is_empty() {
         eprintln!(
-            "Nothing was changed. Fix the package names in {}, then run `bunny switch` again.",
-            config.display()
+            "{}",
+            crate::progress::say(&format!(
+                "Nothing was changed. Fix the package names in {}, then run `bunny switch` again.",
+                config.display()
+            ))
         );
         return Ok(Switched::NotApplied(super::your_input()));
     }
     if !plan.security.problems.is_empty() {
         eprintln!(
-            "Nothing was changed. Fix [security] in {}, then run `bunny switch` again.",
-            config.display()
+            "{}",
+            crate::progress::say(&format!(
+                "Nothing was changed. Fix [security] in {}, then run `bunny switch` again.",
+                config.display()
+            ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
@@ -98,8 +104,11 @@ fn switch_with(
     }
     if lock_path.exists() {
         println!(
+            "{}",
+            crate::progress::say(&format!(
             "\nPackages stay at the versions in {}. To move to newer versions, use `bunny update`.",
             lock_path.display()
+        ))
         );
     }
     if !real_system {
@@ -188,20 +197,27 @@ fn add_resolution(
     print!("\n{}", render_resolution(resolution));
     if !resolution.resolved {
         eprintln!(
+            "{}",
+            crate::progress::say(&format!(
             "\n✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
              The end of its message:\n\n{}\n\n  \
-             You can add the settings above to {} yourself and run the switch again,\n  \
+             You can add the settings above to {} yourself and run the switch again, \
              or paste emerge's message into `bunny explain`.",
             indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
             config.display()
+        ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
     if tries >= RESOLVE_TRIES {
         eprintln!(
-            "\n✗ bunny already added settings once and emerge still wants more, so it stopped\n  \
-             here (nothing was changed). Add the settings above to {} and run the switch again.",
-            config.display()
+            "{}",
+            crate::progress::say(&format!(
+                "\n✗ bunny already added settings once and emerge still wants more, so it \
+             stopped here (nothing was changed). Add the settings above to {} and run the \
+             switch again.",
+                config.display()
+            ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
@@ -289,8 +305,11 @@ fn indent(text: &str) -> String {
 pub(crate) fn keep_applied(root: &Path, config: &Path) {
     if let Err(e) = applied::save(root, config) {
         eprintln!(
-            "  Note: couldn't keep a copy of the config ({e:#}). Undoing a later change\n  \
+            "{}",
+            crate::progress::say(&format!(
+                "  Note: couldn't keep a copy of the config ({e:#}). Undoing a later change\n  \
              will restore the system, but not bunny.toml."
+            ))
         );
     }
 }
