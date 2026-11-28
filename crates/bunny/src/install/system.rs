@@ -487,7 +487,12 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
         }
         let backup = mnt.join("var/lib/bunny/backups/as-installed");
         if let Err(e) = tidy::apply(mnt, &todo, &backup) {
-            println!("  ⚠ Couldn't tidy the boot menu ({e:#}). It still works as it is.");
+            println!(
+                "{}",
+                crate::progress::say(&format!(
+                    "  ⚠ Couldn't tidy the boot menu ({e:#}). It still works as it is."
+                ))
+            );
             return Ok(());
         }
     }
@@ -499,8 +504,11 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
         "/boot/grub/grub.cfg",
     ]))? {
         println!(
-            "  ⚠ Couldn't rebuild the boot menu (the message is above). After restarting, run:\n    \
-             sudo grub-mkconfig -o /boot/grub/grub.cfg"
+            "{}",
+            crate::progress::say(
+                "  ⚠ Couldn't rebuild the boot menu (the message is above). After restarting, \
+             run:\n    sudo grub-mkconfig -o /boot/grub/grub.cfg"
+            )
         );
     }
     Ok(())

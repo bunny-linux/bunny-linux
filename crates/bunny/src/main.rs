@@ -359,9 +359,9 @@ fn main() -> ExitCode {
     let code = match run(cli) {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("✗ {err}");
+            eprintln!("{}", progress::say(&format!("✗ {err}")));
             for cause in err.chain().skip(1) {
-                eprintln!("  {cause}");
+                eprintln!("{}", progress::say(&format!("  {cause}")));
             }
             ExitCode::FAILURE
         }
@@ -523,10 +523,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                         .with_context(|| format!("Couldn't write {}", path.display()))?;
                     eprintln!("✓ Saved to {}.", path.display());
                     eprintln!("{}", imported.summary());
-                    eprintln!(
+                    eprintln!("{}", crate::progress::say(&format!(
                         "Next: review it, then run `bunny plan {}`. It should say nothing needs to change.",
                         path.display()
-                    );
+                    )));
                 }
                 None => {
                     print!("{text}");

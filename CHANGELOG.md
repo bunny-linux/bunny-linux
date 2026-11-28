@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny's other long messages, errors included, now wrap between words on an
+  80-column console too (like developer mode's "Couldn't send a report… the
+  GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to
+  copy get a line of their own.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.

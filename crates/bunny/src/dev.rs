@@ -256,7 +256,12 @@ pub fn record_if_on(config: &Path, in_session: bool) -> Option<ExitCode> {
         Ok(code) => Some(code),
         Err(err) => {
             // Recording is a convenience: never let it stop the command.
-            eprintln!("(developer mode: couldn't record this command: {err:#})");
+            eprintln!(
+                "{}",
+                crate::progress::say(&format!(
+                    "(developer mode: couldn't record this command: {err:#})"
+                ))
+            );
             None
         }
     }
@@ -388,8 +393,11 @@ fn finish_recording(
             match send_sessions(dev, &[base.to_path_buf()], true) {
                 Ok(url) => println!("  (developer mode) Sent a report about this: {url}"),
                 Err(err) => println!(
-                    "  (developer mode) Couldn't send a report ({err:#}).\n  \
+                    "{}",
+                    crate::progress::say(&format!(
+                        "  (developer mode) Couldn't send a report ({err:#}).\n  \
                      `bunny report` sends it later."
+                    ))
                 ),
             }
         }
