@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
