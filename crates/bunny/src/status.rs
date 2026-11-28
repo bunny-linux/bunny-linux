@@ -253,6 +253,25 @@ impl Status {
         let more = |out: &mut String, text: &str| {
             let _ = writeln!(out, "  {:<14}{text}", "");
         };
+        // For text that can be wider than an 80-column console (kernel
+        // names): wrapped at word breaks, lined up under the text. Not for
+        // commands, which should stay on one line to copy.
+        const UNDER: &str = "                ";
+        let line_wrapped = |out: &mut String, mark: &str, label: &str, text: &str| {
+            let first = format!("{mark} {label:<14}");
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(text, &first, UNDER, crate::progress::MESSAGE_WIDTH)
+            );
+        };
+        let more_wrapped = |out: &mut String, text: &str| {
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(text, UNDER, UNDER, crate::progress::MESSAGE_WIDTH)
+            );
+        };
 
         // Your config
         let config = self.config.display();
@@ -448,23 +467,22 @@ impl Status {
             });
         let kernel_line = unfinished.is_some() || self.boot_undo.is_some();
         if let Some(problem) = unfinished {
-            line(
+            line_wrapped(
                 &mut out,
                 "⚠",
                 "Kernel",
                 &format!("the undo from the boot menu isn't finished: {problem}"),
             );
+            // The command on a line of its own, whole.
+            more(&mut out, "bunny tries again at the next start, or run:");
             more(
                 &mut out,
-                &format!(
-                    "bunny tries again at the next start, or run: {} bunny finish-undo",
-                    crate::security::admin()
-                ),
+                &format!("{} bunny finish-undo", crate::security::admin()),
             );
         } else if let Some(record) = &self.boot_undo {
             let after = record.kernels_after.join(", ");
             if record.kernels_before == record.kernels_after {
-                line(
+                line_wrapped(
                     &mut out,
                     "✓",
                     "Kernel",
@@ -473,11 +491,13 @@ impl Status {
                     ),
                 );
             } else {
-                line(
+                line_wrapped(
                     &mut out,
                     "✓",
                     "Kernel",
-                    &format!("/boot has kernel {after} again, put back after the undo from the boot menu"),
+                    &format!(
+                        "/boot has kernel {after} again, put back after the undo from the boot menu"
+                    ),
                 );
                 // Only the kernels that were taken out: one that stayed
                 // isn't something it "had".
@@ -488,7 +508,7 @@ impl Status {
                     .map(String::as_str)
                     .collect();
                 if !removed.is_empty() {
-                    more(
+                    more_wrapped(
                         &mut out,
                         &format!(
                             "(it had {} from the version you went back from)",
@@ -986,11 +1006,66 @@ mod tests {
         assert!(s.all_good(), "{text}");
         assert!(
             text.contains(
-                "✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the undo from the boot menu"
+                "✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the\n\
+                 \x20               undo from the boot menu\n"
             ),
             "{text}"
         );
         assert!(text.contains("(it had 6.12.60-gentoo-dist"), "{text}");
+    }
+
+    /// `text` with every run of spaces and line breaks made one space, to
+    /// look for a sentence wherever it was wrapped.
+    fn flat(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The Kernel lines, in every form, fit an 80-column console, and the
+    /// command to finish an undo stays whole on its own line.
+    #[test]
+    fn the_kernel_lines_fit_80_columns() {
+        let fits = |text: &str| {
+            for l in text.lines() {
+                assert!(
+                    l.chars().count() <= 80,
+                    "{} columns: {l}\n{text}",
+                    l.chars().count()
+                );
+            }
+        };
+        let record = |before: &[&str], after: &[&str]| crate::finish_undo::Record {
+            to: "bunny-20261117-091500".into(),
+            at: "20261118-080000".into(),
+            kernels_before: before.iter().map(|k| k.to_string()).collect(),
+            kernels_after: after.iter().map(|k| k.to_string()).collect(),
+            problem: None,
+        };
+        let long = ["6.18.62-gentoo-dist-bin", "6.18.63-gentoo-dist-bin"];
+        let mut s = good();
+        for (before, after) in [
+            (&["6.12.60-gentoo-dist"][..], &["6.12.58-gentoo-dist"][..]),
+            (&["6.12.58-gentoo-dist"][..], &["6.12.58-gentoo-dist"][..]),
+            (&["6.18.64-gentoo-dist-bin", "9.9.9-test"][..], &long[..]),
+            (&long[..], &long[..]),
+        ] {
+            s.boot_undo = Some(record(before, after));
+            let text = s.render();
+            fits(&text);
+            assert!(
+                flat(&text).contains("after the undo from the boot menu"),
+                "{text}"
+            );
+        }
+        let mut problem = record(&["6.12.60-gentoo-dist"], &["6.12.60-gentoo-dist"]);
+        problem.problem = Some("couldn't copy the kernel back to /boot (no space left)".into());
+        s.boot_undo = Some(problem);
+        let text = s.render();
+        fits(&text);
+        let command = format!("{} bunny finish-undo", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        s.boot_undo = None;
+        s.boot_undo_waiting = Some("bunny-20261117-091500".into());
+        fits(&s.render());
     }
 
     #[test]
@@ -1020,7 +1095,7 @@ mod tests {
         ];
         let text = s.render();
         assert!(
-            text.contains("(it had 6.18.64-gentoo-dist-bin, 9.9.9-test from the version"),
+            flat(&text).contains("(it had 6.18.64-gentoo-dist-bin, 9.9.9-test from the version"),
             "{text}"
         );
 
@@ -1033,7 +1108,7 @@ mod tests {
         ];
         let text = s.render();
         assert!(
-            text.contains(
+            flat(&text).contains(
                 "/boot has kernel 6.18.62-gentoo-dist-bin, 6.18.63-gentoo-dist-bin again"
             ),
             "{text}"
