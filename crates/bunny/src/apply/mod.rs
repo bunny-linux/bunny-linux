@@ -231,6 +231,10 @@ pub fn switch(
         &mut services,
     )?;
     outcome.notes.extend(font_notes);
+    // Packages' messages that say to enable a service this switch just
+    // enabled ("elogind is currently not started from any runlevel") are
+    // left out; emerge's log still has them.
+    outcome.messages = crate::emerge::without_done(&outcome.messages, services.enabled());
     if let (Some(log), true) = (services.save(root, &opts.stamp), services.failed()) {
         outcome.notes.push(format!(
             "What OpenRC printed is in {}.",

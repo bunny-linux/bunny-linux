@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Messages from installed packages no longer tell you to enable a service
+  bunny just enabled (elogind's "not started from any runlevel" after
+  `[desktop]`). They're still in the log.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.
