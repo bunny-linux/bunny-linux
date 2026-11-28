@@ -31,6 +31,9 @@ a minor version can change how things work).
   and `stop` asks you to power off from the VM window when it can't log in.
 - The tidied boot menu stays tidy when GRUB is reinstalled (an update, or a
   rebuild after a profile change): it no longer says "Gentoo" again.
+- Messages from installed packages no longer tell you to enable a service
+  bunny just enabled (elogind's "not started from any runlevel" after
+  `[desktop]`). They're still in the log.
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.

@@ -86,7 +86,10 @@ If you say **no** at either question, nothing is installed and `bunny.toml` is
 put back exactly as it was.
 
 Some packages leave a message after installing (a setup step, a tip). bunny
-shows those at the end under **Messages from installed packages**.
+shows those at the end under **Messages from installed packages**. A message
+that only says to turn on a service bunny turned on in the same change (like
+elogind's "not started from any runlevel … `rc-update add elogind boot`") is
+left out; it's still in the log in `/var/log/bunny/`.
 
 ## Several at once
 

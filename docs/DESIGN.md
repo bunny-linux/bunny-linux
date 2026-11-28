@@ -337,7 +337,11 @@ mode = "auto-safe"     # "ask" | "auto-safe" | "off"
   a full copy taken before the takeover, so the system is untouched. The real
   run has no `--ask`; one progress line is drawn from `>>> Emerging (n of m)`
   lines, and the full output is saved to `/var/log/bunny/<time>-emerge.log`.
-  Package messages (elog) are shown at the end, a few lines each. Removal
+  Package messages (elog) are shown at the end, a few lines each, without
+  what only says to enable a service the same switch just enabled (a
+  sentence with `rc-update add <service>`, one naming the service and
+  "runlevel", and a lead-in ending in `:` before one of those; never a
+  paragraph that also says `rc-update del`); the log keeps them. Removal
   asks the Portage helper what depclean would remove (or reads `emerge
   --depclean --pretend`'s "All selected packages" line, falling back to
   emerge's own `--ask` if the count doesn't match), and asks. Exception,
