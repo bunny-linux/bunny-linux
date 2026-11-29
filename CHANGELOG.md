@@ -32,6 +32,12 @@ a minor version can change how things work).
 - `bunny diff` lists Bunny Linux's repository under its old address (from
   before the move to bunny-linux on GitHub), as `bunny status` and the
   plan already did. Before, it printed only "Comparing … with this system."
+- When NetworkManager is added while iwd, dhcpcd or another network
+  service runs, the switch no longer starts it right away: it starts at
+  the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
+  session running the switch. The plan says so, with the `nmcli` command
+  to join Wi-Fi afterwards. New guide page: "Move the network to
+  NetworkManager".
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
