@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When emerge still can't work out a plan after bunny's settings, bunny shows
+  the part of its message that says what's wrong (not the list of ignored
+  prebuilt packages at the end), and keeps the whole message in
+  /var/log/bunny for `bunny explain`.
 - When emerge needs settings, bunny now also works out a single flag a
   package needs (like a program that only supports Python 3.13) and "exactly
   one of" choices (like which Lua a program uses).
