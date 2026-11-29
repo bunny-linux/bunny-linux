@@ -23,6 +23,8 @@ pub struct Plan {
     pub use_changes: Vec<UseChange>,
     /// Packages whose accepted keywords (testing versions) would change.
     pub keyword_changes: Vec<UseChange>,
+    /// Graphics cards and CPU features (`[hardware]`) that would change.
+    pub hardware_changes: Vec<crate::hardware::Change>,
     /// Repositories to add (in the config, not set up yet).
     pub add_repositories: Vec<String>,
     /// Repositories bunny set up that the config no longer lists.
@@ -93,6 +95,7 @@ impl Plan {
             && self.remove_packages.is_empty()
             && self.use_changes.is_empty()
             && self.keyword_changes.is_empty()
+            && self.hardware_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
             && !self.check_after_sync
@@ -103,8 +106,9 @@ impl Plan {
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
-    /// A one-line summary, e.g. "+ tmux, + cronie, start cronie".
-    pub fn summary(&self) -> String {
+    /// The changes, each as a short phrase: "+ tmux", "start cronie",
+    /// "USE flags for firefox, mpv" (one phrase for all USE changes).
+    pub fn summary_parts(&self) -> Vec<String> {
         let short = |atom: &String| {
             let name = atom.split(':').next().unwrap_or(atom);
             name.rsplit('/').next().unwrap_or(name).to_string()
@@ -128,6 +132,11 @@ impl Plan {
             let names: Vec<_> = self.use_changes.iter().map(|c| short(&c.atom)).collect();
             parts.push(format!("USE flags for {}", names.join(", ")));
         }
+        parts.extend(
+            self.hardware_changes
+                .iter()
+                .map(|c| c.group.plain().to_string()),
+        );
         if !self.keyword_changes.is_empty() {
             let names: Vec<_> = self
                 .keyword_changes
@@ -156,7 +165,21 @@ impl Plan {
         if !self.console_font.is_empty() {
             parts.push("console font".into());
         }
+        if self.boot.remove_entry {
+            parts.push("- boot menu undo".into());
+        }
+        parts
+    }
 
+    /// How many changes [`Plan::summary`] lists (before it shortens the
+    /// list), so a count next to it always matches.
+    pub fn change_count(&self) -> usize {
+        self.summary_parts().len()
+    }
+
+    /// A one-line summary, e.g. "+ tmux, + cronie, start cronie".
+    pub fn summary(&self) -> String {
+        let mut parts = self.summary_parts();
         const MAX: usize = 6;
         let extra = parts.len().saturating_sub(MAX);
         parts.truncate(MAX);
@@ -290,6 +313,25 @@ impl Plan {
                 );
             }
             out.push('\n');
+        }
+
+        if !self.hardware_changes.is_empty() {
+            out.push_str("Graphics cards and CPU features ([hardware]):\n");
+            for change in &self.hardware_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {} ({}): {} → {}",
+                    change.group.plain(),
+                    change.group.portage(),
+                    crate::hardware::show(&change.from),
+                    change.render_to()
+                );
+            }
+            out.push_str(
+                "    Packages that use them (Mesa, video codecs, crypto libraries…) are rebuilt\n    \
+                 to match. Settings that differ from Gentoo's prebuilt packages mean those\n    \
+                 packages compile on this computer instead of downloading.\n\n",
+            );
         }
 
         if !self.keyword_changes.is_empty() {
@@ -567,6 +609,10 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             unknown_packages(root, &to_add)
         },
         keyword_changes: keyword_changes(config, root),
+        hardware_changes: {
+            let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
+            crate::hardware::changes(&config.hardware, &all, &bunnys)
+        },
         add_repositories: wanted_repos
             .iter()
             .filter(|r| !configured.contains_key(*r))
@@ -624,6 +670,35 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_change_count_matches_the_summary() {
+        // From the Saturday test: "2 changes not applied yet: + tree,
+        // tidier boot menu, console font" (three things listed).
+        let p = Plan {
+            add_packages: vec!["app-text/tree".into()],
+            boot: crate::boot::Changes {
+                install_module: Some(vec!["6.12.58".into()]),
+                ..Default::default()
+            },
+            console_font: vec![
+                crate::console_font::Step::Font,
+                crate::console_font::Step::Setting,
+            ],
+            ..Plan::default()
+        };
+        assert_eq!(p.summary(), "+ tree, boot menu undo, console font");
+        assert_eq!(p.change_count(), 3);
+
+        // Shortened summaries still count everything.
+        let many = Plan {
+            add_packages: (1..=9).map(|n| format!("app-misc/p{n}")).collect(),
+            ..Plan::default()
+        };
+        assert!(many.summary().ends_with("and 3 more"), "{}", many.summary());
+        assert_eq!(many.change_count(), 9);
+    }
+
     use super::*;
 
     #[test]

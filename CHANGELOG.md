@@ -12,6 +12,44 @@ a minor version can change how things work).
 
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
+- `bunny check` catches package names that don't exist and suggests close
+  ones (`www-client/firefx` → firefox), instead of saying the config looks good.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny import` now lists the system's package repositories (bunny's own
+  and any you added), so `bunny plan` on an imported config no longer offers
+  to stop using them.
+- bunny's other long messages, errors included, now wrap between words on an
+  80-column console too (like developer mode's "Couldn't send a report… the
+  GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to
+  copy get a line of their own.
+- `bunny status`: the Kernel lines after an undo from the boot menu fit an
+  80-column console, and `bunny finish-undo` is on a line of its own.
+- The tidied boot menu stays tidy when GRUB is reinstalled (an update, or a
+  rebuild after a profile change): it no longer says "Gentoo" again.
+- `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
+  put and stop use it), `put` copies several files and says which it copied,
+  and `stop` asks you to power off from the VM window when it can't log in.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- After a switch, bunny says how many packages went into or out of bunny.lock
+  (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
+  them, and `bunny update` still shows each new version.
+- The unread-news tip shows once per switch, with the latest count, and says
+  "1 announcement" (not "1 announcements").
+- `bunny status`: "N changes not applied yet" counts the changes it lists
+  (it said "2 changes" next to three).
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
+- `[hardware]` in bunny.toml (or, better, this computer's host file):
+  `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
+  VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
+  them for this computer, and `bunny import` reads existing `*/* VIDEO_CARDS:`
+  lines into it. New Guide page: "Graphics cards and CPU features".
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.

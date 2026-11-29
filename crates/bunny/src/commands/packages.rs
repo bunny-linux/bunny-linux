@@ -10,6 +10,19 @@ use super::switch::{switch_inner, Switched};
 use super::{elevate, read_config_text};
 use crate::{apply, edit, lock, repo, security};
 
+/// What `bunny search` says when nothing matches.
+fn nothing_found(packages: &[repo::Package], query: &str) -> String {
+    let similar = repo::suggest(packages, query);
+    if similar.is_empty() {
+        format!("Nothing matches \"{query}\". Try a shorter or different word.\n")
+    } else {
+        format!(
+            "Nothing matches \"{query}\".\n  Did you mean: {}?\n",
+            similar.join(", ")
+        )
+    }
+}
+
 pub(crate) fn search_cmd(query: &str, root: &Path) -> anyhow::Result<ExitCode> {
     let packages = repo::all(root);
     if packages.is_empty() {
@@ -22,7 +35,7 @@ pub(crate) fn search_cmd(query: &str, root: &Path) -> anyhow::Result<ExitCode> {
     }
     let results = repo::search(&packages, query);
     if results.is_empty() {
-        println!("Nothing matches \"{query}\". Try a shorter or different word.");
+        print!("{}", nothing_found(&packages, query));
         return Ok(ExitCode::SUCCESS);
     }
     let installed: std::collections::BTreeSet<String> = lock::installed_packages(root)?
@@ -129,8 +142,11 @@ pub(crate) fn resolve_all(
                     continue;
                 }
                 eprintln!(
-                    "· {} isn't in Gentoo's own package tree. It's in the {} repository.",
-                    home.package, home.repository
+                    "{}",
+                    crate::progress::say(&format!(
+                        "· {} isn't in Gentoo's own package tree. It's in the {} repository.",
+                        home.package, home.repository
+                    ))
                 );
                 for line in crate::overlays::trust_note(home.official).lines() {
                     eprintln!("  {line}");
@@ -287,7 +303,7 @@ pub(crate) fn edit_then_switch(
         }
         Err(err) if apply::changed_nothing(&err) => {
             put_back()?;
-            eprintln!("✗ {err:#}");
+            eprintln!("{}", crate::progress::say(&format!("✗ {err:#}")));
             println!("{} wasn't changed either.", config.display());
             Ok(ExitCode::FAILURE)
         }
@@ -307,6 +323,24 @@ mod tests {
         std::fs::create_dir_all(&cache).unwrap();
         std::fs::write(cache.join("tmux-3.5"), "DESCRIPTION=Terminal multiplexer\n").unwrap();
         root
+    }
+
+    #[test]
+    fn search_suggests_close_names_when_nothing_matches() {
+        let repos = crate::repo::tests::fake_repos();
+        let packages = repo::all(repos.path());
+        let text = nothing_found(&packages, "firefx");
+        assert!(text.contains("Did you mean: www-client/firefox"), "{text}");
+        let text = nothing_found(&packages, "www-client/firefx");
+        assert!(text.contains("Did you mean: www-client/firefox"), "{text}");
+        // Nothing close: the old advice.
+        let text = nothing_found(&packages, "qqqqqq");
+        assert_eq!(
+            text,
+            "Nothing matches \"qqqqqq\". Try a shorter or different word.\n"
+        );
+        // Several words aren't a misspelled name.
+        assert!(!nothing_found(&packages, "firefx browser").contains("Did you mean"));
     }
 
     #[test]

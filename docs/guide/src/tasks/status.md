@@ -9,11 +9,11 @@ bunny keeps an eye on:
 
 | Line | ✓ means | If it's ⚠ or ✗ |
 |---|---|---|
-| **Config** | The system matches `bunny.toml`. | Something isn't applied yet, or was installed outside bunny (say, with `emerge` directly). Run `bunny diff` to see what. |
+| **Config** | The system matches `bunny.toml`. | Something isn't applied yet, or was installed outside bunny (say, with `emerge` directly). The line counts the changes it lists ("3 changes not applied yet: + tree, tidier boot menu, console font"; a long list ends "and 4 more"). Run `bunny diff` to see them all. |
 | **Versions** | Installed versions match `bunny.lock`. | `bunny switch` puts them back; `bunny lock` accepts them as they are. If it says packages are "not in bunny.lock yet" (installed outside bunny), `bunny switch` records them. |
 | **Last change** | (just information) | If it says to restart after a rollback, run `sudo reboot`. |
 | **Undo** | Generations are being saved. | Your disk isn't set up for undo; see [The disk layout](../reference/disk-layout.md). |
-| **Kernel** | (only shown after an undo from the boot menu, or when there's a problem) `/boot`'s kernel was put back to match the version you went back to. A `·` line saying "not checked, because /boot can only be read as root" means you ran it as yourself on an encrypted install: run `sudo bunny status` (or with doas) to check the kernel too. | The undo from the boot menu couldn't put `/boot`'s kernel back (the line says why): bunny tries again at the next start, or run `sudo bunny finish-undo`. Or `/boot` starts a kernel this system has no drivers for: hold Esc while starting and pick the older kernel under "Advanced options". |
+| **Kernel** | (only shown after an undo from the boot menu, or when there's a problem) `/boot`'s kernel was put back to match the version you went back to. A `·` line saying "not checked, because /boot can only be read as root" means you ran it as yourself on an encrypted install: run `sudo bunny status` (or with doas) to check the kernel too. | The undo from the boot menu couldn't put `/boot`'s kernel back (the line says why): bunny tries again at the next start, or run `sudo bunny finish-undo` (shown on a line of its own). Or `/boot` starts a kernel this system has no drivers for: hold Esc while starting and pick the older kernel under "Advanced options". |
 | **Updates** | The package list (Gentoo's list of packages and versions) is less than a week old. It counts from when Gentoo made the list, so right after installing it can already say "from 18 hours ago". | Run [`bunny update`](update.md). |
 | **Security** | No Gentoo security advisory affects your packages. | Run [`bunny update`](update.md) to get the fixes. `glsa-check --dump <number>` shows an advisory in full. |
 

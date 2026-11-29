@@ -15,6 +15,7 @@ mod emerge;
 mod explain;
 mod finish_undo;
 mod glsa;
+mod hardware;
 mod helper;
 mod import;
 mod init;
@@ -101,6 +102,12 @@ enum Command {
         #[arg(default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
         /// System root to compare against (for testing against another system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Suggest a [hardware] block (graphics cards, CPU features) for this computer (changes nothing)
+    Hardware {
+        /// System root to look at (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -359,9 +366,9 @@ fn main() -> ExitCode {
     let code = match run(cli) {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("✗ {err}");
+            eprintln!("{}", progress::say(&format!("✗ {err}")));
             for cause in err.chain().skip(1) {
-                eprintln!("  {cause}");
+                eprintln!("{}", progress::say(&format!("  {cause}")));
             }
             ExitCode::FAILURE
         }
@@ -385,6 +392,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         } => commands::publish(&config, repo.as_deref(), yes, dry_run, &root),
         Command::Check { config } => {
             let cfg = Config::load(&config)?;
+            // Names that don't exist are checked after the config's own
+            // problems, so "looks good" never sits above a ✗.
+            if cfg.problems().is_empty() {
+                if let Some(note) = commands::unknown_packages_note(&cfg, Path::new("/")) {
+                    eprint!("{note}");
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
             Ok(report_problems(&cfg, &config))
         }
         Command::Plan { config, root } => {
@@ -422,6 +437,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             })
         }
         Command::Diff { config, root } => diff_cmd(&config, &root),
+        Command::Hardware { root } => commands::hardware_cmd(&root),
         Command::Helper { args } => {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             let cmd = helper::command(&args);
@@ -512,21 +528,15 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let text = imported.render();
             match output {
                 Some(path) => {
-                    if path.exists() && !force {
-                        anyhow::bail!(
-                            "{} already exists, so it wasn't overwritten.\n  \
-                             Pick another name, or add --force to replace it.",
-                            path.display()
-                        );
+                    if let Some(folder) = import::save(&path, &text, force)? {
+                        eprintln!("✓ Created {}.", folder.display());
                     }
-                    std::fs::write(&path, text)
-                        .with_context(|| format!("Couldn't write {}", path.display()))?;
                     eprintln!("✓ Saved to {}.", path.display());
                     eprintln!("{}", imported.summary());
-                    eprintln!(
+                    eprintln!("{}", crate::progress::say(&format!(
                         "Next: review it, then run `bunny plan {}`. It should say nothing needs to change.",
                         path.display()
-                    );
+                    )));
                 }
                 None => {
                     print!("{text}");
