@@ -111,6 +111,7 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     add(Kind::Other, slot_conflicts(&lines));
     add(Kind::Other, blockers(&lines));
     add(Kind::Other, fetch_failures(&lines));
+    add(Kind::Other, failed_packages(&lines));
     add(Kind::Other, portage_crash(&lines));
     add(Kind::Other, config_updates(&lines));
     add(Kind::Other, notices(&lines));
@@ -1121,19 +1122,174 @@ fn blockers(lines: &[&str]) -> Vec<Explanation> {
 }
 
 fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
+    // The files that couldn't be downloaded ("!!! Couldn't download 'x'"),
+    // and whether a server said the file isn't there (404).
+    let files: Vec<&str> = lines
+        .iter()
+        .filter_map(|l| l.split("Couldn't download '").nth(1))
+        .filter_map(|rest| rest.split('\'').next())
+        .collect();
+    let not_found = lines
+        .iter()
+        .any(|l| l.contains("ERROR 404") || l.contains("404 Not Found"));
+    let mut seen = Vec::new();
     lines
         .iter()
         .filter_map(|l| l.split("Fetch failed for '").nth(1))
         .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)))
+        .filter(|package| {
+            let new = !seen.contains(package);
+            seen.push(package.clone());
+            new
+        })
         .map(|package| {
-            Explanation::new(
+            let mut e = Explanation::new(
                 Severity::Problem,
                 format!("Couldn't download the source code for {}.", short(&package)),
-            )
-            .detail("Either the internet connection dropped or the download server is down.")
-            .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
+            );
+            for file in &files {
+                e = e.detail(format!("The file: {file}"));
+            }
+            if not_found {
+                e.detail("The server said the file isn't there (404): it was moved or removed,")
+                    .detail("so the package's recipe points at an old address.")
+                .fix(format!(
+                    "this isn't your connection. Remove {} from your config for now,\n\
+                     and add it back in a few days, once its repository is fixed.",
+                    short(&package)
+                ))
+            } else {
+                e.detail("Either the internet connection dropped or the download server is down.")
+                    .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
+            }
         })
         .collect()
+}
+
+/// A package emerge couldn't build or install: "Failed to emerge
+/// cat/pkg-1.0, Log file:" and the log's path on the next line. With
+/// emerge's quiet output that's all the screen shows; the reason is in
+/// the log (see `failure_logs`). Packages whose download failure is
+/// already explained are left out.
+fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
+    let fetch_failed: Vec<String> = lines
+        .iter()
+        .filter_map(|l| l.split("Fetch failed for '").nth(1))
+        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)))
+        .collect();
+    let phase = |package: &str| {
+        lines.iter().find_map(|l| {
+            let rest = l.split("ERROR: ").nth(1)?;
+            (base_name(rest.split_whitespace().next()?) == package)
+                .then(|| rest.split(" failed (").nth(1)?.split(' ').next())
+                .flatten()
+        })
+    };
+    let mut found = Vec::new();
+    let mut seen = Vec::new();
+    for log in failure_logs(&lines.join("\n")) {
+        let package = base_name(&log.package);
+        if fetch_failed.contains(&package) || seen.contains(&package) {
+            continue;
+        }
+        seen.push(package.clone());
+        let what = match phase(&package) {
+            Some("compile") => "compiling it went wrong".to_string(),
+            Some("configure") => "getting it ready to compile went wrong".to_string(),
+            Some("install") | Some("preinst") | Some("postinst") => {
+                "installing it went wrong".to_string()
+            }
+            Some(p) => format!("its {p} step went wrong"),
+            None => "the reason is in its log".to_string(),
+        };
+        let mut e = Explanation::new(
+            Severity::Problem,
+            format!("{} couldn't be installed ({what}).", short(&package)),
+        );
+        if let Some(path) = &log.path {
+            e = e.detail(format!("Its log: {path}"));
+        }
+        let fix = match &log.path {
+            Some(path) => format!(
+                "the last lines of the log usually say why:\n    tail -n 40 {path}\n\
+                 Often a newer version fixes it: try again after `bunny update`\n\
+                 in a few days, or remove {} from your config for now.",
+                short(&package)
+            ),
+            None => format!(
+                "run the same command with --verbose to see why. Often a newer\n\
+                 version fixes it, or remove {} from your config for now.",
+                short(&package)
+            ),
+        };
+        found.push(e.fix(fix));
+    }
+    found
+}
+
+/// Explains a failed emerge, with the end of each failed package's log
+/// (under `root`). With emerge's quiet output the screen only says "Failed
+/// to emerge …, Log file: …"; why (a download that failed, the step that
+/// broke) is in the log.
+pub fn explain_with_logs(root: &std::path::Path, output: &str) -> Vec<Explanation> {
+    let mut text = output.to_string();
+    for log in failure_logs(output) {
+        let Some(path) = log.path else { continue };
+        let Ok(bytes) = std::fs::read(root.join(path.trim_start_matches('/'))) else {
+            continue;
+        };
+        let log_text = String::from_utf8_lossy(&bytes);
+        let lines: Vec<&str> = log_text.lines().collect();
+        text.push('\n');
+        text.push_str(&lines[lines.len().saturating_sub(200)..].join("\n"));
+    }
+    explain(&text)
+}
+
+/// A package emerge says it failed on, with its log file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FailureLog {
+    /// `category/name-version`
+    pub package: String,
+    pub path: Option<String>,
+}
+
+/// The packages emerge failed on ("Failed to emerge …" or "Failed to
+/// install …"), and their logs. bunny reads the end of each log to
+/// explain what emerge's quiet output leaves out.
+pub fn failure_logs(output: &str) -> Vec<FailureLog> {
+    let output = strip_ansi(output);
+    let lines: Vec<&str> = output.lines().map(str::trim_end).collect();
+    let mut found: Vec<FailureLog> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some(rest) = line
+            .split("Failed to emerge ")
+            .nth(1)
+            .or_else(|| line.split("Failed to install ").nth(1))
+        else {
+            continue;
+        };
+        let package = rest
+            .split([',', ' '])
+            .next()
+            .unwrap_or(rest)
+            .trim()
+            .to_string();
+        if !package.contains('/') {
+            continue;
+        }
+        let path = line
+            .ends_with("Log file:")
+            .then(|| lines.get(i + 1))
+            .flatten()
+            .map(|l| l.trim().trim_start_matches(">>>").trim().trim_matches('\''))
+            .filter(|p| p.starts_with('/'))
+            .map(str::to_string);
+        if !found.iter().any(|f| f.package == package) {
+            found.push(FailureLog { package, path });
+        }
+    }
+    found
 }
 
 /// emerge (Portage, which is written in Python) crashed with a Python
@@ -1519,6 +1675,67 @@ mod tests {
         for shown in [&libclc, &spirv] {
             assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
         }
+    }
+
+    #[test]
+    fn a_failed_package_is_explained_not_only_the_news() {
+        // With quiet output the screen only says "Failed to emerge"; on
+        // the G16 the only thing bunny explained was the news line.
+        let found = explain(&fixture("failed-quiet.txt"));
+        let first = found[0].render();
+        assert!(
+            first.contains("✗ foo couldn't be installed (the reason is in its log)."),
+            "{first}"
+        );
+        assert!(
+            first.contains("tail -n 40 /var/tmp/portage/app-misc/foo-6.1.2/temp/build.log"),
+            "{first}"
+        );
+        assert_eq!(
+            failure_logs(&fixture("failed-quiet.txt")),
+            [FailureLog {
+                package: "app-misc/foo-6.1.2".into(),
+                path: Some("/var/tmp/portage/app-misc/foo-6.1.2/temp/build.log".into()),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_404_says_the_file_is_gone_not_your_connection() {
+        let text = format!(
+            "{}\n{}",
+            fixture("failed-quiet.txt"),
+            fixture("build-log-404.txt")
+        );
+        let found = explain(&text);
+        let problems: Vec<&Explanation> = found
+            .iter()
+            .filter(|e| e.severity == Severity::Problem)
+            .collect();
+        assert_eq!(problems.len(), 1, "{found:#?}");
+        let shown = problems[0].render();
+        assert!(
+            shown.contains("Couldn't download the source code for foo."),
+            "{shown}"
+        );
+        assert!(shown.contains("The file: foo-6.1.2.tar.gz"), "{shown}");
+        assert!(shown.contains("isn't there (404)"), "{shown}");
+        assert!(shown.contains("this isn't your connection"), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn the_step_that_failed_is_named() {
+        let text = format!(
+            "{}\n{}",
+            fixture("failed-quiet.txt"),
+            fixture("build-log-compile.txt")
+        );
+        let found = explain(&text);
+        assert!(
+            found[0].title == "foo couldn't be installed (compiling it went wrong).",
+            "{found:#?}"
+        );
     }
 
     #[test]

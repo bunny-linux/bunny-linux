@@ -307,6 +307,9 @@ isolated = false       # compile inside a clean container
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- When a package fails, emerge's quiet output only names its log, so bunny
+  reads the end of each failed package's log (the last 200 lines) to explain
+  it: a failed download (and a 404), or the step that broke.
 - bunny's own messages fit an 80-column console (the Linux console, where a
   long line breaks mid-word): notes go through `progress::note`, and other
   long messages, errors included, through `progress::say`, which wraps only

@@ -1,0 +1,6 @@
+>>> Emerging (1 of 3) app-misc/foo-6.1.2::guru
+>>> Failed to emerge app-misc/foo-6.1.2, Log file:
+>>>  '/var/tmp/portage/app-misc/foo-6.1.2/temp/build.log'
+
+ * IMPORTANT: 1 news items need reading for repository 'gentoo'.
+ * Use eselect news read to view new items.

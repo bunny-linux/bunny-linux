@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a package fails to build or install, bunny reads the end of its
+  log to say why. emerge's short output only says "Failed to emerge" and
+  where the log is, so a failed download used to be explained as nothing
+  more than the news line. A download that the server answers with 404
+  now says the file is gone (not your connection) and what to do. `bunny
+  explain` reads the logs too, on the machine where emerge failed.
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
