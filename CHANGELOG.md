@@ -13,6 +13,11 @@ a minor version can change how things work).
 - `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
   put and stop use it), `put` copies several files and says which it copied,
   and `stop` asks you to power off from the VM window when it can't log in.
+- `[hardware]` in bunny.toml (or, better, this computer's host file):
+  `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
+  VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
+  them for this computer, and `bunny import` reads existing `*/* VIDEO_CARDS:`
+  lines into it. New Guide page: "Graphics cards and CPU features".
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.
