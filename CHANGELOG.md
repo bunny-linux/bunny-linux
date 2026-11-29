@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The unread-news tip shows once per switch, with the latest count, and says
+  "1 announcement" (not "1 announcements").
 - `bunny status`: "N changes not applied yet" counts the changes it lists
   (it said "2 changes" next to three).
 - `bunny import -o /etc/bunny/bunny.toml` works on a system without
