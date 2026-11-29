@@ -137,7 +137,7 @@ g16-full)
 	done
 	put package.use/zz-bunny 'sys-auth/pambase elogind gnome-keyring'
 	put package.use/zz-bunny 'sys-auth/seatd elogind'
-	put package.use/zz-bunny 'x11-drivers/nvidia-drivers kernel-open abi_x86_32'
+	put package.use/zz-bunny 'x11-drivers/nvidia-drivers kernel-open'
 	put package.use/zz-bunny 'gui-apps/quickshell hyprland'
 	put package.use/zz-bunny 'gnome-base/gnome-keyring pam'
 	put package.use/00-video '*/* VIDEO_CARDS: -* intel nvidia'
@@ -159,7 +159,7 @@ g16-full)
 		media-sound/cava media-sound/spotify media-video/mpv \
 		media-video/obs-studio media-video/ffmpegthumbnailer media-gfx/swayimg \
 		media-gfx/blender-bin x11-drivers/nvidia-drivers dev-util/vulkan-tools \
-		media-gfx/vkBasalt games-util/steam-launcher net-misc/networkmanager \
+		media-gfx/vkBasalt net-misc/networkmanager \
 		net-wireless/wpa_supplicant net-wireless/iw net-wireless/bluez \
 		net-vpn/tailscale net-p2p/syncthing kde-misc/kdeconnect net-firewall/ufw \
 		net-firewall/nftables net-misc/chrony net-misc/curl net-misc/freerdp:3 \
