@@ -23,7 +23,7 @@ Log out and back in. Check `ls -l /dev/kvm` exists.
 ## Trying the Bunny Linux live USB
 
 To try the installer the way a new user would, boot the live USB image
-(from a [release](https://github.com/bunnyos-dev/bunnyos/releases/latest), or
+(from a [release](https://github.com/bunny-linux/bunny-linux/releases/latest), or
 built with `tools/build-iso.sh`) in a fresh VM:
 
 ```sh
@@ -43,14 +43,14 @@ Download the amd64 **Minimal Installation CD** from
 [gentoo.org/downloads](https://www.gentoo.org/downloads/), then:
 
 ```sh
-cd bunnyos
+cd bunny-linux
 tools/bunny-vm.sh run ~/Downloads/install-amd64-minimal-*.iso
 ```
 
 In a **second terminal**, share the repository with the VM:
 
 ```sh
-cd bunnyos && python3 -m http.server 8000
+cd bunny-linux && python3 -m http.server 8000
 ```
 
 In the **VM window**, once it shows `livecd ~ #`:

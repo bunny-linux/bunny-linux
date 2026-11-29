@@ -37,7 +37,7 @@ full to-do list are in the [roadmap](docs/ROADMAP.md).
 ## Documentation
 
 - **[Changelog](CHANGELOG.md)** and **[how releases work](docs/RELEASING.md)**.
-- **[The Bunny Linux Guide](https://bunnyos-dev.github.io/bunnyos/)**: how to use
+- **[The Bunny Linux Guide](https://bunny-linux.github.io/bunny-linux/)**: how to use
   bunny, from first steps to every setting. Source in `docs/guide/`.
 
 - [Design](docs/DESIGN.md): what Bunny Linux is, every decision so far, and the

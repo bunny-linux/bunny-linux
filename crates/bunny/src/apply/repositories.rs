@@ -27,6 +27,7 @@ pub(super) fn set_up_repositories(
         .iter()
         .filter(|r| !root.join("var/db/repos").join(r).is_dir())
         .collect();
+    move_own_repository(plan, outcome)?;
     if plan.add_repositories.is_empty() && plan.remove_repositories.is_empty() && to_sync.is_empty()
     {
         return Ok(());
@@ -133,6 +134,30 @@ pub(super) fn set_up_repositories(
                 unknown.join("\n    ")
             );
         }
+    }
+    Ok(())
+}
+
+/// Points the bunny repository's repos.conf entry at its new GitHub address
+/// (the old one still works through GitHub's redirect). The file is backed
+/// up first and only the `sync-uri` line changes; Portage updates the git
+/// remote in /var/db/repos/bunny on the next sync.
+fn move_own_repository(plan: &Plan, outcome: &mut Outcome) -> Result<()> {
+    for path in &plan.move_own_repository {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("Couldn't read {}", path.display()))?;
+        let Some(new) = overlays::with_new_own_address(&text) else {
+            continue;
+        };
+        let backup = outcome.backup_dir.join("repos.conf");
+        std::fs::create_dir_all(&backup)?;
+        std::fs::copy(path, backup.join(path.file_name().unwrap_or_default()))?;
+        std::fs::write(path, new).with_context(|| format!("Couldn't write {}", path.display()))?;
+        outcome.notes.push(format!(
+            "Bunny Linux's repository moved on GitHub, so {} now gets it from {}.",
+            path.file_name().unwrap_or_default().to_string_lossy(),
+            overlays::OWN_GIT
+        ));
     }
     Ok(())
 }
