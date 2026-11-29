@@ -66,6 +66,11 @@ To keep the system as it is instead:
     bunny lock
 ```
 
+If Bunny Linux's own package repository is still set up with its old
+address (from before it moved to `bunny-linux` on GitHub), `diff` lists it
+under **Repositories** as "bunny's old address"; the next `bunny switch`
+updates it.
+
 **config only** means it's in `bunny.toml` but not on the system;
 **system only** means the opposite. For each difference you get both ways to
 fix it, and you choose:
