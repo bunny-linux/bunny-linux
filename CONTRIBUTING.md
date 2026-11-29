@@ -7,7 +7,7 @@ and why is in [docs/DESIGN.md](docs/DESIGN.md); what's next is in
 
 ## Where to start
 
-1. Read the [Guide](https://bunnyos-dev.github.io/bunnyos/)'s "Start here"
+1. Read the [Guide](https://bunny-linux.github.io/bunny-linux/)'s "Start here"
    pages. They're short and say what bunny does for a user, which is the
    spec for the code.
 2. Build it and run the read-only commands against the example config:
@@ -42,7 +42,7 @@ and why is in [docs/DESIGN.md](docs/DESIGN.md); what's next is in
 | `examples/bunny.toml` | A config to try things against. |
 
 The ebuilds live in a separate repository,
-[bunny-overlay](https://github.com/bunnyos-dev/bunny-overlay) (GPL-2).
+[bunny-overlay](https://github.com/bunny-linux/bunny-overlay) (GPL-2).
 
 ## The code, module by module
 
