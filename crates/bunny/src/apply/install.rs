@@ -345,7 +345,11 @@ fn run_install(
     let log_text = format!("{dry_run_log}\n$ {}\n{install_output}", install.join(" "));
     outcome.log = save_log(root, &opts.stamp, "emerge", &log_text);
 
-    let explained = explain::explain(&install_output);
+    let explained = if ok {
+        explain::explain(&install_output)
+    } else {
+        explain::explain_with_logs(root, &install_output)
+    };
     if !ok {
         let mut text = emerge_failed(&explained, outcome);
         if !has_cause(&explained) {
@@ -718,6 +722,24 @@ mod tests {
             happened < licence && licence < note && note < libclc,
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_failed_switch_reads_the_package_log() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let screen = std::fs::read_to_string(fixtures.join("failed-quiet.txt")).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let log = root.path().join("var/tmp/portage/app-misc/foo-6.1.2/temp");
+        std::fs::create_dir_all(&log).unwrap();
+        std::fs::copy(fixtures.join("build-log-404.txt"), log.join("build.log")).unwrap();
+        let found = explain::explain_with_logs(root.path(), &screen);
+        assert_eq!(
+            found[0].title, "Couldn't download the source code for foo.",
+            "{found:#?}"
+        );
+        // Without the log, it still says which package and where to look.
+        let found = explain::explain_with_logs(Path::new("/nonexistent"), &screen);
+        assert!(found[0].title.starts_with("foo couldn't be installed"));
     }
 
     #[test]

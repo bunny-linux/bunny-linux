@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a package fails to build or install, bunny reads the end of its
+  log to say why. emerge's short output only says "Failed to emerge" and
+  where the log is, so a failed download used to be explained as nothing
+  more than the news line. A download that the server answers with 404
+  now says the file is gone (not your connection) and what to do. `bunny
+  explain` reads the logs too, on the machine where emerge failed.
 - A skipped update ("One or more updates/rebuilds have been skipped") is no
   longer shown as the reason a switch stopped, and bunny no longer suggests
   compiling a package to get it: it's a note that emerge carried on without
