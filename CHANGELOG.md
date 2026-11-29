@@ -33,6 +33,9 @@ a minor version can change how things work).
   `bunny plan` shows licence changes, `bunny import` reads package.license
   and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
   "license changes" message.
+- "Use the terminal instead" in the graphical installer now leaves a
+  terminal you can type in: the installer gives the screen and keyboard back
+  when it closes, and the live USB makes sure of it afterwards.
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
