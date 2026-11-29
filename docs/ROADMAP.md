@@ -864,7 +864,7 @@ new is doing it through bunny.
 - [ ] **The installer on the integrated GPU** (agreed): the live USB and the
       graphical installer use the integrated graphics; Nvidia is set up on
       the installed system.
-- [~] **Graphics cards in bunny.toml, before the G16 week.** (`[hardware]`,
+- [x] **Graphics cards in bunny.toml, before the G16 week.** (`[hardware]`,
       written into `zz-bunny` rather than a separate `00video_cards`.) The
       maintainer's working Gentoo setup followed the Gentoo wiki
       (NVIDIA/nvidia-drivers): `*/* VIDEO_CARDS: -* nvidia` in
@@ -880,7 +880,7 @@ new is doing it through bunny.
       and power saving working); `-* nvidia` alone suits a desktop. This is a
       slice of the `make.conf`-in-bunny.toml work, pulled forward because the
       G16 week needs it.
-- [~] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`** (an explicit list for
+- [x] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`** (an explicit list for
       now, suggested by `bunny hardware`; `"auto"` later), same shape as
       `video_cards` and the same gap today (Gentoo's Handbook writes
       `cpuid2cpuflags` output to `package.use/00cpu-flags` as a `*/*` line).
@@ -976,12 +976,31 @@ switch); Wi-Fi checked on its own now and then.
 ## Known issues / small fixes
 
 From the test machine (November 28: today's PRs run on real hardware):
-- [~] **`bunny import` leaves out the package repositories**: `bunny plan` on
+- [x] **`bunny import` leaves out the package repositories**: `bunny plan` on
       the Dell's own imported config offers to stop using the bunny repository.
-- [ ] **`bunny check` passes packages that don't exist** (`www-client/firefx`
+- [x] **`bunny check` passes packages that don't exist** (`www-client/firefx`
       "looks good"). Check names against the package tree, like `bunny add`.
-- [ ] **`bunny search firefx` suggests nothing**, while `bunny add firefx`
+- [x] **`bunny search firefx` suggests nothing**, while `bunny add firefx`
       suggests firefox. Use the same "Did you mean" in search.
+
+From the Saturday evening test session (November 28; #163–#170 and
+#172–#177 passed and merged; #171 waits for the G16, the VM has no elogind):
+- [ ] **A USE change for a package that isn't installed shows as a change**:
+      `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
+      "nothing to install". Say "not installed; applies when it is" instead.
+- [ ] **A circular dependency when Steam comes in the same switch as the
+      desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
+      pillow → harfbuzz → glib. With glib already installed it's fine. Split
+      it: install the prebuilt packages in the cycle first, then the rest
+      (or explain it and suggest adding Steam in a second switch).
+- [~] **The resolver stalls on a single required flag and on exactly-one-of**
+      (nwg-displays' Python 3.13, swayimg's Lua): #180.
+- [ ] **The resolver's "stuck" text is only the end of emerge's output** (the
+      list of ignored prebuilt packages), not the problem. Keep the part with
+      `!!!` and what follows.
+- [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
+      what happened instead (VM not running, sshd not started, wrong user or
+      password, key changed).
 
 From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
@@ -992,36 +1011,36 @@ From the G16's import (November 28):
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
 and merged):
-- [~] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
+- [x] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
       sys-boot/grub (a profile change rebuilt it) puts back Gentoo's
       `10_linux` and `31_efi_bootnext`, so the menu says "Gentoo" again (the
       laptop's "Gentoo" entry, most likely). Re-tidy in the same switch when
       grub was reinstalled, or keep Portage from installing those two files
       (INSTALL_MASK for sys-boot/grub).
-- [~] **The lock summary lists every package** (140 lines after a desktop
+- [x] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
 - [~] **Package messages bunny already took care of**: elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
-- [~] **The news tip shows twice** ("1 announcements", then "2
+- [x] **The news tip shows twice** ("1 announcements", then "2
       announcements") in one switch, and "1 announcements" should be singular.
-- [~] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
+- [x] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
       exist**, though `bunny status` suggests exactly that. Create the folder.
-- [~] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
+- [x] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
 - [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
-- [~] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
+- [x] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
       VM's user is `test`): remember each VM's user. `put` copies only its
       first file; take several.
-- [~] **The Kernel line after an undo is wider than 80 columns.**
+- [x] **The Kernel line after an undo is wider than 80 columns.**
 
 From the Friday test session (November 28; #141–#148 passed and merged):
-- [~] **"Did you mean" misses the same name in another category**: `bunny add
+- [x] **"Did you mean" misses the same name in another category**: `bunny add
       app-misc/tree` suggested tre and two emacs packages, not app-text/tree.
       An exact name match in any category should come first.
-- [~] **Developer mode's "couldn't send a report" line wraps mid-word**
+- [x] **Developer mode's "couldn't send a report" line wraps mid-word**
       (`dev-util/` | `github-cli`): use the word-break wrapping from #141.
 - [ ] **A plain `bunny plan` tries to send a report** in developer mode
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
