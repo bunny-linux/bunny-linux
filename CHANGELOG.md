@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny diff` lists Bunny Linux's repository under its old address (from
+  before the move to bunny-linux on GitHub), as `bunny status` and the
+  plan already did. Before, it printed only "Comparing … with this system."
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
