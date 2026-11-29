@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
 - After a switch, bunny says how many packages went into or out of bunny.lock
   (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
   them, and `bunny update` still shows each new version.
