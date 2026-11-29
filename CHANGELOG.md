@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's VM page says which build of bunny to use on real hardware
+  (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
+  build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
 - bunny can accept licences. `[pkg."media-sound/spotify"] license =
   ["Spotify"]` allows one package's licence, and `[system] licenses` (like
   `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package

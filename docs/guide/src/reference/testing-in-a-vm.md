@@ -102,6 +102,24 @@ kept in the VM's folder.
 To test a build of bunny: `cargo build --release`,
 `tools/bunny-vm.sh put target/release/bunny`, then run `./bunny …` in the VM.
 
+### Which build to use
+
+- **In the VM, and on another computer** (a laptop, a test machine): plain
+  `cargo build --release`. It uses the system's own C library when it runs,
+  so it works on any x86-64 CPU.
+- **A build you didn't make yourself, or a computer without Rust:** the
+  binary CI builds. It's a fully static build for any x86-64 Linux: the
+  release page's `bunny-x86_64-linux`, or the `bunny-release-preview`
+  download from a Release workflow run started by hand (Actions → Release
+  → Run workflow, on your branch).
+- **Not `RUSTFLAGS="-C target-feature=+crt-static"`** on a Gentoo machine.
+  That copies glibc's static library into bunny, and on a system built
+  with `-march=native` that library was compiled for your CPU. The binary
+  then works on your computer and stops with "Illegal instruction" on a
+  computer with a different CPU. The VM won't show it, because it uses your
+  computer's CPU (`-cpu host`). For the same reason, leave out
+  `-C target-cpu=native`.
+
 ## A second VM shaped like a hand-made install
 
 Many people already run Gentoo with an encrypted disk, the boot partition at
