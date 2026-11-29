@@ -17,6 +17,8 @@ a minor version can change how things work).
   the part of its message that says what's wrong (not the list of ignored
   prebuilt packages at the end), and keeps the whole message in
   /var/log/bunny for `bunny explain`.
+- A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
+  switch as "left out" when emerge is installing it.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close

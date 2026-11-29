@@ -156,11 +156,15 @@ fn resolve_settings(
 /// A package that's already installed isn't left out: it's new to the
 /// world file only (pulled in before as a dependency, like `sys-apps/dbus`
 /// for `[desktop]`), so emerge rightly has nothing to do for it.
+///
+/// A package with a slot (`net-misc/freerdp:3`) is matched by its name:
+/// emerge's list never shows the slot that way.
 fn left_out(root: &Path, plan: &Plan, list: &[Merge]) -> Vec<String> {
+    let plain = |p: &str| p.split(':').next().unwrap_or(p).to_string();
     plan.add_packages
         .iter()
-        .filter(|p| !list.iter().any(|m| &m.name == *p))
-        .filter(|p| crate::portage::is_installed(root, p) != Some(true))
+        .filter(|p| !list.iter().any(|m| m.name == plain(p)))
+        .filter(|p| crate::portage::is_installed(root, &plain(p)) != Some(true))
         .cloned()
         .collect()
 }
@@ -658,5 +662,26 @@ mod tests {
             why: crate::emerge::Why::default(),
         }];
         assert_eq!(left_out(dir.path(), &p, &list), ["sys-auth/elogind"]);
+    }
+
+    #[test]
+    fn a_package_with_a_slot_is_matched_by_its_name() {
+        // The G16 (November 28): net-misc/freerdp:3 and sys-fs/fuse:0 were
+        // in emerge's plan as net-misc/freerdp and sys-fs/fuse, but called
+        // left out, so the switch stopped with an unrelated warning.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("var/db/pkg/sys-fs/fuse-2.9.9-r2")).unwrap();
+        let p = plan(&["net-misc/freerdp:3", "sys-fs/fuse:0", "app-misc/tmux:0"]);
+        let merge = |name: &str| Merge {
+            name: name.into(),
+            version: "1".into(),
+            from: None,
+            action: crate::emerge::Action::New,
+            binary: true,
+            why: crate::emerge::Why::default(),
+        };
+        // freerdp is in the plan; fuse is installed already; tmux is missing.
+        let list = vec![merge("net-misc/freerdp")];
+        assert_eq!(left_out(dir.path(), &p, &list), ["app-misc/tmux:0"]);
     }
 }
