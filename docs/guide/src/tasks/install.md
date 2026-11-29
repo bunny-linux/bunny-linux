@@ -174,8 +174,10 @@ and nothing changes.
 
 How it chooses, so you know what you're agreeing to:
 
-- **"Needs one of A or B"**: Wayland first, then whichever turns a feature on
-  rather than off.
+- **"Needs one of A or B"** (or exactly one of them): Wayland first, then
+  whichever turns a feature on rather than off.
+- **"Needs this one flag"**, e.g. a program that only works with one Python
+  version (`python_targets_python3_13`): that flag is turned on for it.
 - **A flag you set yourself is never flipped back.** When something else
   wants it the other way, it's usually a prebuilt package built without it:
   that package gets the same flag, so a prebuilt copy that matches is used

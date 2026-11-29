@@ -401,7 +401,8 @@ What the lab on the test machine showed (real Portage, Gentoo's binhost):
 So when emerge refuses (or quietly leaves a package out), bunny runs the
 helper's `resolve`: on a scratch copy of `/etc/portage`, it asks emerge
 (`--pretend --autounmask`) round after round and applies what stops it:
-needed USE changes; testing keywords; a choice for any-of and either/or
+needed USE changes; testing keywords; a single flag a package's
+REQUIRED_USE needs; a choice for any-of, exactly-one-of and either/or
 (Wayland first, then turning on rather than off); and **never flipping a
 flag already chosen** (by the config or an earlier round): the package
 that pins it the other way gets the same flag, and only if that's already
