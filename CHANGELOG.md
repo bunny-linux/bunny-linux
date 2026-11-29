@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- "Use the terminal instead" in the graphical installer now leaves a
+  terminal you can type in: the installer gives the screen and keyboard back
+  when it closes, and the live USB makes sure of it afterwards.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close

@@ -6,9 +6,12 @@
 //!   bunny-installer              on the live USB (runs bunny install for real)
 //!   bunny-installer --demo       a window with pretend disks; only dry runs
 //!   bunny-installer --screenshots DIR   draw every screen to PNG files
+//!   bunny-installer --reset-console     give the screen and keyboard back
+//!                                to the terminal (after the installer)
 //!   --bunny PATH                 which bunny to run (default: `bunny`)
 
 mod answers;
+mod console;
 mod screenshots;
 
 use std::io::{BufRead, BufReader, Write};
@@ -34,6 +37,7 @@ const DEMO_DISKS: &str = r#"{"blockdevices":[
 struct Options {
     demo: bool,
     screenshots: Option<String>,
+    reset_console: bool,
     bunny: String,
 }
 
@@ -41,12 +45,14 @@ fn options() -> Result<Options> {
     let mut o = Options {
         demo: false,
         screenshots: None,
+        reset_console: false,
         bunny: "bunny".into(),
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--demo" => o.demo = true,
+            "--reset-console" => o.reset_console = true,
             "--screenshots" => {
                 o.screenshots = Some(args.next().context("--screenshots needs a folder")?)
             }
@@ -56,7 +62,7 @@ fn options() -> Result<Options> {
                     "{}",
                     include_str!("main.rs")
                         .lines()
-                        .take(10)
+                        .take(12)
                         .map(|l| l.trim_start_matches("//!").trim_start())
                         .collect::<Vec<_>>()
                         .join("\n")
@@ -74,6 +80,18 @@ fn main() -> Result<()> {
     if let Some(dir) = &opts.screenshots {
         return screenshots::draw_all(dir);
     }
+    if opts.reset_console {
+        if !console::reset(libc::STDIN_FILENO) {
+            anyhow::bail!(
+                "Couldn't give the screen and keyboard back to the terminal. \
+                 Press Ctrl+Alt+F2 for a fresh one."
+            );
+        }
+        return Ok(());
+    }
+    // Makes sure the terminal shows text and takes typing again however the
+    // installer ends, even if Slint couldn't put the console back itself.
+    let _console = console::Guard::stdin();
     // The demo's pretend disks, as a file bunny can read.
     let lsblk = if opts.demo {
         let path = std::env::temp_dir().join("bunny-installer-demo-disks.json");
@@ -106,7 +124,11 @@ fn main() -> Result<()> {
         );
     }
 
-    ui.on_quit_to_terminal(|| std::process::exit(0));
+    // End the event loop rather than the process, so Slint gives the
+    // console back (text mode, keyboard on) on the way out.
+    ui.on_quit_to_terminal(|| {
+        let _ = slint::quit_event_loop();
+    });
     {
         let weak = ui.as_weak();
         let demo = opts.demo;

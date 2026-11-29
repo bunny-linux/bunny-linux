@@ -9,6 +9,24 @@ case "$(tty)" in
         if [ -x /usr/local/bin/bunny-installer ] && ! grep -qw bunny.terminal /proc/cmdline; then
             # No desktop: it draws straight to the screen.
             if SLINT_BACKEND=linuxkms-noseat bunny-installer; then
+                gui_ok=1
+            else
+                gui_ok=0
+            fi
+            # It draws in graphics mode with the console's keyboard off and
+            # gives both back when it closes. In case it couldn't (it
+            # crashed, or was killed), make sure this terminal shows text and
+            # takes typing again: text mode, the keyboard in Unicode mode,
+            # sane line settings, and the console font (the mode switch can
+            # drop it).
+            bunny-installer --reset-console 2>/dev/null
+            kbd_mode -u 2>/dev/null
+            stty sane 2>/dev/null
+            font=/usr/local/share/consolefonts/bunny.psfu
+            if [ -f "$font" ]; then
+                setfont "$font" 2>/dev/null
+            fi
+            if [ "$gui_ok" = 1 ]; then
                 clear
             else
                 echo "The graphical installer couldn't start, so here's the terminal."

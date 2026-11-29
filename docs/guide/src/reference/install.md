@@ -167,6 +167,21 @@ system ("Keeping the recording of this install"), so `bunny report` can send
 it after you restart. See
 [Developer mode](developer-mode.md#recording-an-install-preview-usbs).
 
+## The graphical installer
+
+On the live USB, the graphical installer is a window over `bunny install`:
+it asks the questions, and `bunny install` checks the answers, shows the
+preview and does the work. It draws straight to the screen, so while it's
+open the text console underneath is in graphics mode and its keyboard is
+off (otherwise every key would also land in the shell behind it).
+
+**Use the terminal instead** closes it and gives both back, so you're at
+the live USB's terminal and can type straight away. After the installer
+closes, for whatever reason, the live USB also runs
+`bunny-installer --reset-console`, `kbd_mode -u` and `setfont` to make sure
+the terminal shows text and takes typing. If the keyboard still doesn't
+answer, press Ctrl+Alt+F2 for a fresh login.
+
 ## The files it writes
 
 | File | What it is |
