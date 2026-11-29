@@ -357,10 +357,21 @@ pub(crate) fn unknown_packages_note(cfg: &Config, root: &Path) -> Option<String>
         if similar.is_empty() {
             out.push_str(&format!("  • {name}\n"));
         } else {
-            out.push_str(&format!(
-                "  • {name}: did you mean {}?\n",
-                similar.join(", ")
-            ));
+            let line = format!("  • {name}: did you mean {}?", similar.join(", "));
+            if line.chars().count() <= 80 {
+                out.push_str(&line);
+                out.push('\n');
+            } else {
+                // Too wide for one line: the names go underneath.
+                out.push_str(&format!("  • {name}: did you mean\n"));
+                out.push_str(&crate::progress::wrap(
+                    &format!("{}?", similar.join(", ")),
+                    "      ",
+                    "      ",
+                    80,
+                ));
+                out.push('\n');
+            }
         }
     }
     out.push_str("  Fix the names in your config, or find them with: bunny search <name>\n");
@@ -397,12 +408,12 @@ mod tests {
     fn check_names_packages_that_dont_exist_with_close_names() {
         let repos = crate::repo::tests::fake_repos();
         let cfg = crate::config::Config::parse(
-            "packages = [\"www-client/firefx\", \"app-misc/tree\", \"app-misc/tmux\"]\n",
+            "packages = [\"www-client/firefx\", \"app-misc/tree\", \"app-misc/tmux\", \"www-client/firefox-bin-nightly-x\"]\n",
         )
         .unwrap();
         let note = super::unknown_packages_note(&cfg, repos.path()).expect("two unknown names");
         assert!(
-            note.starts_with("✗ 2 packages in the config don't exist"),
+            note.starts_with("✗ 3 packages in the config don't exist"),
             "{note}"
         );
         assert!(
