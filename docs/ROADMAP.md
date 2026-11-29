@@ -1014,7 +1014,7 @@ From the Saturday evening test session (November 28; #163–#170 and
 - [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
       what happened instead (VM not running, sshd not started, wrong user or
       password, key changed).
-- [ ] **A skipped update shown as the reason a switch stopped** (the real
+- [~] **A skipped update shown as the reason a switch stopped** (the real
       G16 install). The explanation quoted emerge's "One or more
       updates/rebuilds have been skipped due to a dependency conflict" (for
       libclc) as the problem, and suggested compiling mesa_clc, which would

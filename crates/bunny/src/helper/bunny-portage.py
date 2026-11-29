@@ -77,12 +77,13 @@ Licence: GPL-3.0 (part of bunny).
 """
 
 import json
+import re
 import os
 import time
 import shlex
 import sys
 
-HELPER_VERSION = 5
+HELPER_VERSION = 6
 
 
 def say(obj):
@@ -570,14 +571,27 @@ _NOT_THE_PROBLEM = (
 )
 
 
+_SKIPPED_UPDATE = "have been skipped due to a dependency conflict"
+
+
 def _problem_part(out, limit=60):
     """The part of emerge's message that says what's wrong: from the first
     "!!!" (or "*" error, or "required to proceed" section) that isn't just
     information, without the long lists of ignored prebuilt packages. The end
     of the message if nothing like that is found."""
     lines = out.rstrip().splitlines()
-    keep, skipping, started = [], False, False
+    keep, skipping, started, in_skipped = [], False, False, False
     for line in lines:
+        # A skipped update is only a warning: emerge carries on without it.
+        # Its block is "cat/pkg:slot" lines and indented ones below them.
+        if _SKIPPED_UPDATE in line:
+            in_skipped = True
+            continue
+        if in_skipped:
+            if (not line.strip() or line.startswith((" ", "\t"))
+                    or re.match(r"^[\w.+-]+/[\w.+-]+:\S+$", line)):
+                continue
+            in_skipped = False
         info = line.startswith(_NOT_THE_PROBLEM)
         if info:
             skipping = True
