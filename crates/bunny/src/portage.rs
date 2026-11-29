@@ -21,6 +21,12 @@ pub const BUNNY_KEYWORDS_FILE: &str = "zz-bunny";
 /// file can sit next to it.
 pub const KEPT_KEYWORDS_FILE: &str = "00-yours";
 
+/// The package.license directory, and bunny's file in it (read last).
+pub const LICENSE_DIR: &str = "etc/portage/package.license";
+pub const BUNNY_LICENSE_FILE: &str = "zz-bunny";
+/// Where a package.license that was a single file goes.
+pub const KEPT_LICENSE_FILE: &str = "00-yours";
+
 /// repos.conf, and the prefix of the files bunny writes there (one per
 /// repository in `repositories`).
 pub const REPOS_CONF_DIR: &str = "etc/portage/repos.conf";
@@ -138,9 +144,40 @@ pub fn render_keywords(config: &Config) -> String {
     out
 }
 
+/// The contents bunny's package.license file should have: `[system]
+/// licenses` as a `*/*` line (`-*` first, so it replaces make.conf's
+/// ACCEPT_LICENSE; Portage applies `*/*` before the lines for single
+/// packages, wherever they are), then `[pkg] license`.
+pub fn render_licenses(config: &Config) -> String {
+    let mut out = String::from(
+        "# Managed by bunny. Edit bunny.toml ([pkg] license, [system] licenses) instead.\n",
+    );
+    for (atom, names) in config.licenses() {
+        if atom == crate::config::ALL_PACKAGES && !names.iter().any(|n| n == "*") {
+            out.push_str(&format!("{atom} -* {}\n", names.join(" ")));
+        } else {
+            out.push_str(&format!("{atom} {}\n", names.join(" ")));
+        }
+    }
+    out
+}
+
+/// What bunny's package.license file says now, per package (`*/*` for
+/// `[system] licenses`, without the `-*` bunny writes in front).
+pub fn read_bunny_licenses(root: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
+    read_lines(&root.join(LICENSE_DIR).join(BUNNY_LICENSE_FILE))
+        .into_iter()
+        .map(|(atom, names)| (atom, names.into_iter().filter(|n| n != "-*").collect()))
+        .collect()
+}
+
 /// What bunny's package.accept_keywords file says now, per package.
 pub fn read_bunny_keywords(root: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
-    let path = root.join(KEYWORDS_DIR).join(BUNNY_KEYWORDS_FILE);
+    read_lines(&root.join(KEYWORDS_DIR).join(BUNNY_KEYWORDS_FILE))
+}
+
+/// `atom word word…` lines from one of bunny's files, per atom.
+fn read_lines(path: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
@@ -230,6 +267,33 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(BUNNY_KEYWORDS_FILE), &text).unwrap();
         assert_eq!(read_bunny_keywords(root.path())["gui-wm/dwl"], ["~amd64"]);
+    }
+
+    #[test]
+    fn renders_licences_and_reads_them_back() {
+        let config = Config::parse(
+            "[system]\nlicenses = [\"@FREE\"]\n\
+             [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\"x\"]\n",
+        )
+        .unwrap();
+        let text = render_licenses(&config);
+        assert_eq!(
+            text.lines().skip(1).collect::<Vec<_>>(),
+            ["*/* -* @FREE", "media-sound/spotify Spotify"]
+        );
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join(LICENSE_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(BUNNY_LICENSE_FILE), &text).unwrap();
+        let back = read_bunny_licenses(root.path());
+        assert_eq!(back, config.licenses());
+
+        // Every licence: no `-*` needed.
+        let all = Config::parse("[system]\nlicenses = [\"*\"]\n").unwrap();
+        assert!(render_licenses(&all).contains("\n*/* *\n"));
+        // Nothing set: just the heading.
+        assert_eq!(render_licenses(&Config::default()).lines().count(), 1);
     }
 
     #[test]

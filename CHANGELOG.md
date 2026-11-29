@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny can accept licences. `[pkg."media-sound/spotify"] license =
+  ["Spotify"]` allows one package's licence, and `[system] licenses` (like
+  `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package
+  may have. When emerge needs a licence accepted (Spotify, say), bunny lists
+  it with the other settings it worked out and asks before adding it;
+  `bunny plan` shows licence changes, `bunny import` reads package.license
+  and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
+  "license changes" message.
 - A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
   switch as "left out" when emerge is installing it.
 - When emerge still can't work out a plan after bunny's settings, bunny shows

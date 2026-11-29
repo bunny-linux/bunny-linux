@@ -26,6 +26,9 @@ pub struct Plan {
     pub use_not_installed: BTreeSet<String>,
     /// Packages whose accepted keywords (testing versions) would change.
     pub keyword_changes: Vec<UseChange>,
+    /// Packages whose accepted licences would change (`[pkg] license`), and
+    /// `*/*` for `[system] licenses`.
+    pub license_changes: Vec<UseChange>,
     /// Graphics cards and CPU features (`[hardware]`) that would change.
     pub hardware_changes: Vec<crate::hardware::Change>,
     /// Repositories to add (in the config, not set up yet).
@@ -101,6 +104,7 @@ impl Plan {
             && self.remove_packages.is_empty()
             && self.use_changes.is_empty()
             && self.keyword_changes.is_empty()
+            && self.license_changes.is_empty()
             && self.hardware_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
@@ -154,6 +158,20 @@ impl Plan {
                 .map(|c| short(&c.atom))
                 .collect();
             parts.push(format!("testing versions for {}", names.join(", ")));
+        }
+        if !self.license_changes.is_empty() {
+            let names: Vec<_> = self
+                .license_changes
+                .iter()
+                .map(|c| {
+                    if c.atom == crate::config::ALL_PACKAGES {
+                        "every package".to_string()
+                    } else {
+                        short(&c.atom)
+                    }
+                })
+                .collect();
+            parts.push(format!("licences for {}", names.join(", ")));
         }
         parts.extend(
             self.remove_repositories
@@ -380,6 +398,20 @@ impl Plan {
             out.push('\n');
         }
 
+        if !self.license_changes.is_empty() {
+            out.push_str("Licences to accept ([pkg] license, [system] licenses):\n");
+            for change in &self.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {}: {} → {}",
+                    licence_target(&change.atom),
+                    show_licences(&change.atom, &change.from),
+                    show_licences(&change.atom, &change.to)
+                );
+            }
+            out.push('\n');
+        }
+
         let heading = format!("Services to start at boot ({})", self.init_name);
         section(&mut out, &heading, "+", &self.labels(&self.enable_services));
 
@@ -547,11 +579,37 @@ pub fn unknown_packages(root: &Path, wanted: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Compares bunny's package.accept_keywords file with the config's
-/// `[pkg] keywords` (other files there are left alone).
-fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
-    let current = portage::read_bunny_keywords(root);
-    let wanted = config.keywords();
+/// What a licence line is for: a package, or every package for `*/*`.
+pub fn licence_target(atom: &str) -> String {
+    if atom == crate::config::ALL_PACKAGES {
+        "every package ([system] licenses)".to_string()
+    } else {
+        atom.to_string()
+    }
+}
+
+/// Licences as a plan or diff shows them: "(none)" for a package, and
+/// "as make.conf says" when `[system] licenses` isn't set.
+pub fn show_licences(atom: &str, names: &[String]) -> String {
+    match (names.is_empty(), atom == crate::config::ALL_PACKAGES) {
+        (true, true) => "as make.conf says".to_string(),
+        (true, false) => "(none)".to_string(),
+        _ => names.join(" "),
+    }
+}
+
+/// Compares bunny's package.license file with the config's `[pkg] license`
+/// and `[system] licenses` (other files there are left alone).
+fn license_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_licenses(root), config.licenses())
+}
+
+/// Each atom whose words differ (in any order) between `current` and
+/// `wanted`.
+fn changes_in(
+    current: BTreeMap<String, Vec<String>>,
+    wanted: BTreeMap<String, Vec<String>>,
+) -> Vec<UseChange> {
     let as_set = |k: &[String]| k.iter().cloned().collect::<BTreeSet<_>>();
     let mut atoms: BTreeSet<&String> = wanted.keys().collect();
     atoms.extend(current.keys());
@@ -567,6 +625,12 @@ fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
             })
         })
         .collect()
+}
+
+/// Compares bunny's package.accept_keywords file with the config's
+/// `[pkg] keywords` (other files there are left alone).
+fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_keywords(root), config.keywords())
 }
 
 /// Compares the flags in effect (from every package.use file) with the config.
@@ -657,6 +721,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             unknown_packages(root, &to_add)
         },
         keyword_changes: keyword_changes(config, root),
+        license_changes: license_changes(config, root),
         hardware_changes: {
             let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
             crate::hardware::changes(&config.hardware, &all, &bunnys)

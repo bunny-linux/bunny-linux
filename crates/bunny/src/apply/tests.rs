@@ -2150,3 +2150,80 @@ fn hardware_goes_into_bunnys_package_use_file() {
     assert!(!ours.contains("VIDEO_CARDS"), "{ours}");
     assert!(plan::make(&plain, r).unwrap().hardware_changes.is_empty());
 }
+
+#[test]
+fn writes_licences_and_puts_them_back_when_cancelled() {
+    let root = fake_system();
+    let r = root.path();
+    // The workaround from the Saturday evening test: a package.license
+    // that's a single file of your own.
+    write(r, portage::LICENSE_DIR, "media-sound/spotify Spotify\n");
+    let config = Config::parse(
+        "packages = [\"app-editors/neovim\", \"media-sound/spotify\"]\n\
+         [system]\nlicenses = [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]\n\
+         [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n",
+    )
+    .unwrap();
+    let with_spotify = format!("{PRETEND}[ebuild  N     ] media-sound/spotify-1.3.4.479::gentoo\n");
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.license_changes.len(), 2, "{:?}", plan.license_changes);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Licences to accept ([pkg] license, [system] licenses):\n  \
+             ~ every package ([system] licenses): as make.conf says → @FREE @BINARY-REDISTRIBUTABLE\n  \
+             ~ media-sound/spotify: (none) → Spotify\n"
+        ),
+        "{shown}"
+    );
+    assert!(
+        plan.summary()
+            .contains("licences for every package, spotify"),
+        "{}",
+        plan.summary()
+    );
+
+    // Cancelled at the question: everything as it was.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    let err = switch(&config, r, &plan, &mut runner, &quiet(false, false)).unwrap_err();
+    assert!(err.is::<Cancelled>(), "{err:#}");
+    assert_eq!(
+        std::fs::read_to_string(r.join(portage::LICENSE_DIR)).unwrap(),
+        "media-sound/spotify Spotify\n",
+        "your file is back where it was"
+    );
+
+    // Applied: bunny's file next to yours, which moved into the folder.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    let dir = r.join(portage::LICENSE_DIR);
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::BUNNY_LICENSE_FILE)).unwrap(),
+        "# Managed by bunny. Edit bunny.toml ([pkg] license, [system] licenses) instead.\n\
+         */* -* @FREE @BINARY-REDISTRIBUTABLE\n\
+         media-sound/spotify Spotify\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::KEPT_LICENSE_FILE)).unwrap(),
+        "media-sound/spotify Spotify\n"
+    );
+    assert!(plan::make(&config, r).unwrap().license_changes.is_empty());
+
+    // Taken out of the config: bunny's file goes, yours stays.
+    let without = Config::parse("packages = [\"app-editors/neovim\"]").unwrap();
+    let plan = plan::make(&without, r).unwrap();
+    assert_eq!(plan.license_changes[1].from, ["Spotify"]);
+    assert!(plan.render().contains(
+        "~ every package ([system] licenses): @FREE @BINARY-REDISTRIBUTABLE → as make.conf says"
+    ));
+    let mut runner = Scripted::default();
+    switch(&without, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert!(!dir.join(portage::BUNNY_LICENSE_FILE).exists());
+    assert!(dir.join(portage::KEPT_LICENSE_FILE).exists());
+}

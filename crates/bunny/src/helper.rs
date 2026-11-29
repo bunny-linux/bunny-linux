@@ -207,6 +207,10 @@ pub struct Resolution {
     /// Testing keyword per package (`~amd64`).
     #[serde(default)]
     pub keywords: std::collections::BTreeMap<String, String>,
+    /// Licences to accept per package (emerge's "license changes"), like
+    /// `Spotify`. Never accepted without asking.
+    #[serde(default)]
+    pub licenses: std::collections::BTreeMap<String, Vec<String>>,
     /// Packages to compile instead of taking a prebuilt copy.
     #[serde(default)]
     pub compile: Vec<String>,
@@ -225,7 +229,10 @@ pub struct Resolution {
 impl Resolution {
     /// Whether there's anything to change.
     pub fn is_empty(&self) -> bool {
-        self.use_flags.is_empty() && self.keywords.is_empty() && self.compile.is_empty()
+        self.use_flags.is_empty()
+            && self.keywords.is_empty()
+            && self.licenses.is_empty()
+            && self.compile.is_empty()
     }
 
     /// Whether every name is a plain package name and every flag a plain
@@ -242,6 +249,11 @@ impl Resolution {
             && self.keywords.iter().all(|(p, k)| {
                 crate::config::is_package_name(p)
                     && (k == "**" || (k.starts_with('~') && flag(&k[1..])))
+            })
+            && self.licenses.iter().all(|(p, names)| {
+                crate::config::is_package_name(p)
+                    && !names.is_empty()
+                    && names.iter().all(|n| crate::config::is_licence_name(n))
             })
             && self
                 .compile
@@ -350,6 +362,12 @@ mod tests {
         assert_eq!(r.compile, ["dev-util/shader-slang"]);
         assert_eq!(r.why["xfce-base/libxfce4ui"], "needs one of wayland X");
         assert!(!r.is_empty());
+        assert!(r.licenses.is_empty(), "an older helper doesn't say");
+
+        let out = r#"{"ok": true, "resolved": true, "use": {}, "keywords": {}, "licenses": {"media-sound/spotify": ["Spotify"]}, "compile": [], "why": {}, "rounds": 2, "helper": 5}"#;
+        let r = parse_resolve(out).unwrap();
+        assert_eq!(r.licenses["media-sound/spotify"], ["Spotify"]);
+        assert!(!r.is_empty(), "a licence alone is something to ask about");
     }
 
     #[test]
@@ -360,6 +378,9 @@ mod tests {
             r#"{"ok": true, "resolved": true, "use": {"dev-qt/qtbase": {"open gl": true}}}"#,
             r#"{"ok": true, "resolved": true, "use": {"not a package": {"x": true}}}"#,
             r#"{"ok": true, "resolved": true, "keywords": {"dev-cpp/cpptrace": "amd64; rm"}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"media-sound/spotify": ["Spotify\nfoo"]}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"spotify": ["Spotify"]}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"media-sound/spotify": []}}"#,
             r#"{"ok": false, "reason": "no"}"#,
             "not json",
         ] {
@@ -636,6 +657,120 @@ print(json.dumps(problems(Graph(), settings, trees)))
         // a/half has an unmasked version; a/missing has none at all: both
         // are left to emerge's text.
         assert_eq!(found.len(), 4, "{found:#?}");
+    }
+
+    /// emerge's message when a licence isn't accepted, shaped like the one
+    /// from the Saturday evening test (`bunny add media-sound/spotify`; see
+    /// the fixtures' README).
+    const LICENSE_MESSAGE: &str = include_str!("../tests/fixtures/license-spotify.txt");
+
+    #[test]
+    fn reads_the_licences_emerge_wants() {
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!(
+            "{script}\nimport sys\nprint(json.dumps(_license_changes(sys.stdin.read())))\n"
+        );
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(LICENSE_MESSAGE.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let found: serde_json::Value = serde_json::from_str(text.trim()).expect(&text);
+        assert_eq!(
+            found,
+            serde_json::json!([
+                ["media-sound/spotify", ["Spotify"], null],
+                ["media-libs/widevine", ["widevine"], "media-sound/spotify"]
+            ])
+        );
+    }
+
+    /// The whole `resolve` round trip, against a stand-in for emerge that
+    /// refuses until the licence is in the scratch copy's package.license.
+    #[test]
+    fn the_resolver_accepts_licences_and_tries_again() {
+        if std::process::Command::new("python3")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("python3 not available; skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let message = dir.path().join("message.txt");
+        std::fs::write(&message, LICENSE_MESSAGE).unwrap();
+        let emerge = bin.join("emerge");
+        std::fs::write(
+            &emerge,
+            format!(
+                "#!/bin/sh\n\
+                 f=\"$PORTAGE_CONFIGROOT/etc/portage/package.license/zzz-bunny-resolve\"\n\
+                 if grep -qx 'media-sound/spotify Spotify' \"$f\" && grep -qx 'media-libs/widevine widevine' \"$f\"; then\n\
+                 \x20 echo 'Total: 2 packages'; exit 0\n\
+                 fi\n\
+                 cat '{}'; exit 1\n",
+                message.display()
+            ),
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&emerge, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The system's own settings: a package.license that's a single file.
+        let root = dir.path().join("root");
+        std::fs::create_dir_all(root.join("etc/portage")).unwrap();
+        std::fs::write(
+            root.join("etc/portage/package.license"),
+            "x11-misc/mine MIT\n",
+        )
+        .unwrap();
+
+        let path = format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let out = std::process::Command::new("python3")
+            .args(["-c", SCRIPT, "resolve", "media-sound/spotify", "@world"])
+            .env("PATH", path)
+            .env("PORTAGE_CONFIGROOT", &root)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let r = parse_resolve(&text)
+            .unwrap_or_else(|| panic!("{text}{}", String::from_utf8_lossy(&out.stderr)));
+        assert!(r.resolved, "{r:?}");
+        assert_eq!(r.licenses["media-sound/spotify"], ["Spotify"]);
+        assert_eq!(r.licenses["media-libs/widevine"], ["widevine"]);
+        assert_eq!(
+            r.why["media-sound/spotify"],
+            "licence not accepted by default, needed by what you asked for"
+        );
+        assert_eq!(
+            r.why["media-libs/widevine"],
+            "licence not accepted by default, needed by media-sound/spotify"
+        );
+        assert!(r.use_flags.is_empty() && r.keywords.is_empty());
+        // Nothing on the system changed.
+        assert_eq!(
+            std::fs::read_to_string(root.join("etc/portage/package.license")).unwrap(),
+            "x11-misc/mine MIT\n"
+        );
     }
 
     #[test]
