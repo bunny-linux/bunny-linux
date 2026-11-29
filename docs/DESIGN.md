@@ -304,6 +304,10 @@ isolated = false       # compile inside a clean container
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
   or keyworded packages, required USE changes, circular dependencies, fetch
   failures) and explains each in plain English with a suggested fix.
+- Mistakes emerge stays quiet about are caught before it runs: package names
+  no repository has (`bunny check` fails), and `[pkg] use` flags the package
+  doesn't have (a warning in `check` and the plan; flags come from each
+  repository's metadata cache, so repositories without one aren't checked).
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
