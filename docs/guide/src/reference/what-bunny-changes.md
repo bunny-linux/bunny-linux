@@ -83,7 +83,11 @@ notices (news, reminders) into short tips, and shows the messages packages
 leave after installing. Each tip shows once per switch, even when emerge says
 it more than once; for unread news that's the latest count ("Gentoo has 2
 announcements you haven't read"), and only when it changed since bunny last
-said it.
+said it. Sentences in package messages that say to enable a service bunny
+enabled in the same switch are left out: a line `rc-update add <service>`, a
+sentence that names the service and "runlevel", and a lead-in ending in `:`
+right before one of those. A paragraph that also says `rc-update del` is shown
+whole. emerge's log keeps everything.
 
 Unused packages are looked for after removing something from your config,
 after USE flag changes, and after updates, since all three can leave

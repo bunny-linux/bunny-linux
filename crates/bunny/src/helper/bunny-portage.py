@@ -79,7 +79,7 @@ import time
 import shlex
 import sys
 
-HELPER_VERSION = 4
+HELPER_VERSION = 5
 
 
 def say(obj):
@@ -503,9 +503,13 @@ def _required_use(out):
         out,
     ):
         for line in m.group(2).splitlines():
-            g = re.search(r"(?:any-of|\^\^|\|\|) \( ([^)]*) \)", line)
+            g = re.search(r"(?:any-of|exactly-one-of|\^\^|\|\|) \( ([^)]*) \)", line)
             if g:
                 found.append((_cp_of(m.group(1)), g.group(1).split()))
+            elif re.fullmatch(r"\s*[a-z0-9][a-z0-9_+.-]*\s*", line):
+                # A single flag that must be on, e.g. a package that only
+                # supports one Python: "python_targets_python3_13".
+                found.append((_cp_of(m.group(1)), [line.strip()]))
     return found
 
 
@@ -589,6 +593,23 @@ def _save_whole(out):
         return path
     except OSError:
         return None
+
+
+def _plain_flags(words):
+    """Flags as single words: "PYTHON_TARGETS: python3_13 -python3_14" (how
+    emerge writes group flags) becomes "python_targets_python3_13
+    -python_targets_python3_14"."""
+    group = None
+    flags = []
+    for w in words:
+        if w.endswith(":"):
+            group = w[:-1].lower()
+        elif group:
+            sign = "-" if w.startswith("-") else ""
+            flags.append("%s%s_%s" % (sign, group, w.lstrip("+-")))
+        else:
+            flags.append(w)
+    return flags
 
 
 def _read_flags(path):
@@ -688,7 +709,7 @@ def resolve(args):
                 parts = line.split()
                 cp = _cp_of(parts[0])
                 parent = _required_by(out, line)
-                for f in parts[1:]:
+                for f in _plain_flags(parts[1:]):
                     name, on = f.lstrip("+-"), not f.startswith("-")
                     have = chosen.get(cp, {}).get(name)
                     if have is None:

@@ -639,6 +639,67 @@ print(json.dumps(problems(Graph(), settings, trees)))
     }
 
     #[test]
+    fn resolver_reads_a_single_required_flag() {
+        // From the lab on the test machine (November 28): nwg-displays
+        // supports only Python 3.13, which isn't the default.
+        const OUT: &str = r#"!!! The ebuild selected to satisfy "gui-apps/nwg-displays" has unmet requirements.
+- gui-apps/nwg-displays-0.3.28::guru USE="" ABI_X86="(64)" PYTHON_TARGETS="-python3_13"
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    python_targets_python3_13
+
+  The above constraints are a subset of the following complete expression:
+    any-of ( python_targets_python3_13 )
+
+!!! The ebuild selected to satisfy "x/both" has unmet requirements.
+- x/both-1::gentoo USE=""
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    any-of ( wayland X )
+
+!!! The ebuild selected to satisfy "media-gfx/swayimg" has unmet requirements.
+- media-gfx/swayimg-5.7::guru USE="X wayland" ABI_X86="(64)" LUA_SINGLE_TARGET="-lua5-3 -lua5-4 -luajit"
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    exactly-one-of ( lua_single_target_luajit lua_single_target_lua5-3 lua_single_target_lua5-4 )
+
+"#;
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!(
+            "{script}\nimport json, sys\nprint(json.dumps(_required_use(sys.stdin.read())))\n\
+             print(json.dumps(_plain_flags(['X', 'PYTHON_TARGETS:', 'python3_13', '-python3_14'])))\n"
+        );
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(OUT.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap_or(""),
+            r#"[["gui-apps/nwg-displays", ["python_targets_python3_13"]], ["x/both", ["wayland", "X"]], ["media-gfx/swayimg", ["lua_single_target_luajit", "lua_single_target_lua5-3", "lua_single_target_lua5-4"]]]"#
+        );
+        // How emerge writes group flags in its USE changes.
+        assert_eq!(
+            lines.next().unwrap_or(""),
+            r#"["X", "python_targets_python3_13", "-python_targets_python3_14"]"#
+        );
+    }
+
+    #[test]
     fn stuck_message_is_the_problem_not_the_ignored_list() {
         // The G16 (November 28): the end of emerge's message was only the
         // list of ignored prebuilt packages and the news note.
