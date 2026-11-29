@@ -988,6 +988,16 @@ From the Saturday evening test session (November 28; #163–#170 and
 - [ ] **A USE change for a package that isn't installed shows as a change**:
       `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
       "nothing to install". Say "not installed; applies when it is" instead.
+- [ ] **A circular dependency when Steam comes in the same switch as the
+      desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
+      pillow → harfbuzz → glib. With glib already installed it's fine. Split
+      it: install the prebuilt packages in the cycle first, then the rest
+      (or explain it and suggest adding Steam in a second switch).
+- [~] **The resolver stalls on a single required flag and on exactly-one-of**
+      (nwg-displays' Python 3.13, swayimg's Lua): #180.
+- [ ] **The resolver's "stuck" text is only the end of emerge's output** (the
+      list of ignored prebuilt packages), not the problem. Keep the part with
+      `!!!` and what follows.
 - [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
       what happened instead (VM not running, sshd not started, wrong user or
       password, key changed).
