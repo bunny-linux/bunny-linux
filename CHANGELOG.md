@@ -23,6 +23,8 @@ a minor version can change how things work).
   the part of its message that says what's wrong (not the list of ignored
   prebuilt packages at the end), and keeps the whole message in
   /var/log/bunny for `bunny explain`.
+- A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
+  switch as "left out" when emerge is installing it.
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
