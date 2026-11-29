@@ -32,7 +32,14 @@ flags per package. Delete things you don't recognise later, not now.
 bunny check
 ```
 
-This catches mistakes in the file and tells you how to fix each one.
+This catches mistakes in the file and tells you how to fix each one,
+including package names that don't exist (with close names to pick from):
+
+```
+✗ 1 package in the config doesn't exist in your package repositories:
+  • www-client/firefx: did you mean www-client/firefox, www-client/firefox-bin?
+  Fix the names in your config, or find them with: bunny search <name>
+```
 
 ## 4. See what bunny would do
 
