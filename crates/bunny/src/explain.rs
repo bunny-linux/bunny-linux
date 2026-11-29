@@ -1011,7 +1011,7 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
         }
         let title = if skipped {
             format!(
-                "Two versions of {} are wanted at once (emerge left it out for now).",
+                "emerge left out an update of {} for now (two versions are wanted).",
                 short(&package)
             )
         } else {
@@ -1021,8 +1021,9 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
             )
         };
         let mut e = Explanation::new(
+            // A skipped update is only a note: emerge carries on without it.
             if skipped {
-                Severity::Warning
+                Severity::Info
             } else {
                 Severity::Problem
             },
@@ -1057,7 +1058,15 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
             .skip(1)
             .flat_map(|c| &c.wanted_by)
             .find(|(_, _, k)| *k == "prebuilt");
-        let fix = if let Some((who, _, _)) = stale {
+        let fix = if skipped {
+            // Never suggest compiling something just to get a skipped
+            // update: that can pull in a lot (mesa_clc needs a whole LLVM).
+            "nothing to do. emerge carries on without this update, and it\n\
+             usually comes in by itself with a later `bunny update`, once\n\
+             Gentoo's prebuilt packages catch up. Don't compile anything to\n\
+             get it sooner."
+                .to_string()
+        } else if let Some((who, _, _)) = stale {
             format!(
                 "Gentoo's prebuilt packages were built at slightly different\n\
                  times, so the prebuilt {} still expects the other {}.\n\
@@ -1695,15 +1704,18 @@ mod tests {
         let found = explain(&fixture("slot-conflict-prebuilt.txt"));
         assert_eq!(found.len(), 2, "{found:#?}");
         let libclc = found[0].render();
-        assert!(libclc.contains("Two versions of libclc"), "{libclc}");
+        assert!(libclc.contains("an update of libclc"), "{libclc}");
         assert!(libclc.contains("libclc 23.1.6 (to compile)"), "{libclc}");
         assert!(
             libclc.contains("libclc 22, wanted by mesa_clc 26.2.7 (prebuilt)"),
             "{libclc}"
         );
-        assert!(libclc.contains("[pkg.\"dev-util/mesa_clc\"]"), "{libclc}");
+        // Only a note, and it never says to compile something for it.
+        assert!(libclc.contains("Tip: nothing to do"), "{libclc}");
+        assert!(!libclc.contains("prebuilt = false"), "{libclc}");
+        assert!(found.iter().all(|e| e.severity == Severity::Info));
         let spirv = found[1].render();
-        assert!(spirv.contains("Two versions of spirv-tools"), "{spirv}");
+        assert!(spirv.contains("an update of spirv-tools"), "{spirv}");
         assert!(
             spirv.contains("spirv-tools 1.4.363.0 (prebuilt)"),
             "{spirv}"
@@ -1712,11 +1724,7 @@ mod tests {
             spirv.contains("spirv-tools 1.4.357.0, wanted by glslang 1.4.357.0 (prebuilt)"),
             "{spirv}"
         );
-        assert!(
-            spirv.contains("were built at slightly different"),
-            "{spirv}"
-        );
-        assert!(spirv.contains("prebuilt = false"), "{spirv}");
+        assert!(!spirv.contains("prebuilt = false"), "{spirv}");
         assert!(!spirv.contains("libclc"), "{spirv}");
         for shown in [&libclc, &spirv] {
             assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");

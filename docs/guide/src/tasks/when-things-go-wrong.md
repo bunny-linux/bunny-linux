@@ -63,12 +63,18 @@ Paste the message, then press **Ctrl+D**. Or save it to a file and run
 | keyword changes with `~amd64` | It's only available as a **testing** version. |
 | keyword changes with `9999` or `**` | ⚠ emerge wants **unreleased development code**. Don't accept it; bunny tells you how to find the real problem. |
 | "have been masked" | Gentoo **blocked it on purpose**; bunny shows Gentoo's reason. |
-| "slot conflict" / "skipped due to a dependency conflict" | Two programs need **different versions** of the same thing. Each conflict is shown on its own, with which version each program wants. When it's a prebuilt package wanting an older version, that's Gentoo's prebuilt packages being built at different times: `bunny update` usually fixes it within days, or compile that one package (`prebuilt = false`). |
+| "slot conflict" | Two programs need **different versions** of the same thing. Each conflict is shown on its own, with which version each program wants. When it's a prebuilt package wanting an older version, that's Gentoo's prebuilt packages being built at different times: `bunny update` usually fixes it within days, or compile that one package (`prebuilt = false`). |
+| "skipped due to a dependency conflict" | ℹ emerge **left out one update for now** and carried on without it. Nothing to do: it usually comes in with a later `bunny update`. bunny never shows this as the reason a switch stopped, and never suggests compiling something to get it. |
 | `[blocks B]` | Two programs **can't be installed together**. |
 | "Fetch failed" | A **download failed**: check your connection, try later. When the server answered 404 (the file isn't there any more), bunny says so: it's not your connection, the package's recipe points at an old address. Remove the package for now and add it back once its repository is fixed. |
 | "Failed to emerge" / "Failed to install" | A package **couldn't be built or installed**. emerge's short output only names its log, so bunny reads the end of that log to say why: a failed download, or which step broke (compiling, installing). Otherwise it tells you the `tail` command to read the log yourself. |
 | `Traceback (most recent call last)` | **emerge itself crashed** (an error inside Portage, not your config), usually while downloading. Run the same command again; bunny shows Portage's one-line error, not the whole Python trace. |
 | "no ebuilds to satisfy" / "don't exist" | **No package by that name**, usually a typo. |
+
+When emerge stops, bunny lists the problems under "Here's what happened".
+Notes emerge also printed (a skipped update, news) come after them, under
+"emerge also mentioned (not why it stopped)", so they aren't mistaken for
+the cause.
 
 If bunny doesn't recognise a message, it says so instead of guessing. Please
 [share it](https://github.com/bunny-linux/bunny-linux/issues) so it can learn it.
