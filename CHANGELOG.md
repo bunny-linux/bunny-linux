@@ -12,6 +12,8 @@ a minor version can change how things work).
 
 - `bunny status`: "N changes not applied yet" counts the changes it lists
   (it said "2 changes" next to three).
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
 - `[hardware]` in bunny.toml (or, better, this computer's host file):
   `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
   VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
