@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
 - `[hardware]` in bunny.toml (or, better, this computer's host file):
   `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
   VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
