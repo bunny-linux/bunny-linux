@@ -308,6 +308,10 @@ isolated = false       # compile inside a clean container
   update, news, the cleanup reminder) are listed apart, as "not why it
   stopped". A skipped update is a note: emerge carries on without it, and
   bunny never suggests compiling something to get it.
+- Mistakes emerge stays quiet about are caught before it runs: package names
+  no repository has (`bunny check` fails), and `[pkg] use` flags the package
+  doesn't have (a warning in `check` and the plan; flags come from each
+  repository's metadata cache, so repositories without one aren't checked).
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.

@@ -50,6 +50,8 @@ pub struct Plan {
     /// Packages to install that don't exist in any package repository
     /// (usually a typo). switch refuses to start while there are any.
     pub unknown_packages: Vec<String>,
+    /// `[pkg] use` flags the package doesn't have (emerge ignores them).
+    pub unknown_flags: Vec<crate::use_check::UnknownFlag>,
     /// Services enabled at boot that the config doesn't mention.
     pub extra_services: Vec<String>,
     /// Services set to start at boot whose start script no longer exists,
@@ -355,6 +357,11 @@ impl Plan {
                     show(&change.to)
                 );
             }
+            out.push('\n');
+        }
+
+        if let Some(note) = crate::use_check::note(&self.unknown_flags) {
+            out.push_str(&note);
             out.push('\n');
         }
 
@@ -720,6 +727,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         } else {
             unknown_packages(root, &to_add)
         },
+        unknown_flags: crate::use_check::unknown_flags(config, root),
         keyword_changes: keyword_changes(config, root),
         license_changes: license_changes(config, root),
         hardware_changes: {
@@ -994,6 +1002,31 @@ mod tests {
         assert_eq!(make(&config, r).unwrap().add_packages, ["gui-wm/dwl"]);
         std::fs::create_dir_all(r.join("var/db/pkg/gui-wm/dwl-0.7-r1")).unwrap();
         assert!(make(&config, r).unwrap().add_packages.is_empty());
+    }
+
+    #[test]
+    fn a_flag_the_package_does_not_have_is_shown() {
+        // The G16: Firefox's ebuild no longer has `lto`, and emerge said
+        // nothing about it.
+        let root = fake_root();
+        let r = root.path();
+        let cache = r.join("var/db/repos/gentoo/metadata/md5-cache/www-client");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("firefox-140.0"), "IUSE=pgo -telemetry\n").unwrap();
+        let config = Config::parse(
+            "packages = [\"www-client/firefox\"]\n\
+             [pkg.\"www-client/firefox\"]\nuse = [\"pgo\", \"lto\"]\n",
+        )
+        .unwrap();
+        let text = make(&config, r).unwrap().render();
+        assert!(
+            text.contains(
+                "USE flags that do nothing (the package doesn't have them):\n  \
+                           ⚠ www-client/firefox: lto\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("firefox: pgo"), "{text}");
     }
 
     #[test]

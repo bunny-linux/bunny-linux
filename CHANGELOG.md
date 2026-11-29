@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny check` and the plan warn about USE flags a package doesn't have
+  (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
+  without a word; bunny lists them under "USE flags that do nothing",
+  with the closest real flag when there is one.
 - When a package fails to build or install, bunny reads the end of its
   log to say why. emerge's short output only says "Failed to emerge" and
   where the log is, so a failed download used to be explained as nothing
