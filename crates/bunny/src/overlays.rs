@@ -8,6 +8,8 @@
 //! before installing anything, so packages from it can be checked and
 //! installed in the same switch.
 
+use std::path::{Path, PathBuf};
+
 use anyhow::{bail, Context, Result};
 
 use crate::apply::Runner;
@@ -19,7 +21,54 @@ pub const LIST_URL: &str = "https://api.gentoo.org/overlays/repositories.xml";
 /// `sys-apps/bunny-release`. It isn't in Gentoo's list, so bunny knows where
 /// it is.
 pub const OWN: &str = "bunny";
-pub const OWN_GIT: &str = "https://github.com/bunnyos-dev/bunny-overlay.git";
+pub const OWN_GIT: &str = "https://github.com/bunny-linux/bunny-overlay.git";
+
+/// Where Bunny Linux's own repository was before the project moved on GitHub
+/// (`bunnyos-dev` became `bunny-linux`). GitHub redirects these, but a
+/// switch rewrites them to [`OWN_GIT`] so the redirect isn't needed.
+pub const OLD_OWN_GIT: &[&str] = &[
+    "https://github.com/bunnyos-dev/bunny-overlay.git",
+    "https://github.com/bunnyos-dev/bunny-overlay",
+];
+
+/// repos.conf files whose `[bunny]` section still syncs from an old address.
+pub fn old_own_addresses(root: &Path) -> Vec<PathBuf> {
+    crate::portage::repos_conf_files(root)
+        .into_iter()
+        .filter(|f| {
+            std::fs::read_to_string(f)
+                .ok()
+                .and_then(|t| with_new_own_address(&t))
+                .is_some()
+        })
+        .collect()
+}
+
+/// `text` (a repos.conf file) with the `[bunny]` section's old `sync-uri`
+/// changed to [`OWN_GIT`], or `None` when there's nothing to change.
+/// Everything else in the file stays as it was.
+pub fn with_new_own_address(text: &str) -> Option<String> {
+    let mut in_own = false;
+    let mut changed = false;
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if let Some(name) = trimmed.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            in_own = name.trim() == OWN;
+        } else if in_own {
+            if let Some((key, value)) = trimmed.split_once('=') {
+                if key.trim() == "sync-uri" && OLD_OWN_GIT.contains(&value.trim()) {
+                    let newline = if line.ends_with('\n') { "\n" } else { "" };
+                    out.push_str(&format!("sync-uri = {OWN_GIT}{newline}"));
+                    changed = true;
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+    }
+    changed.then_some(out)
+}
 
 /// Where to get a repository bunny knows without Gentoo's list.
 pub fn built_in(name: &str) -> Option<&'static str> {
@@ -204,6 +253,49 @@ mod tests {
         );
         assert!(mango.testing.contains(&"gui-libs/scenefx"));
         assert_eq!(known_home("app-misc/tmux"), None);
+    }
+
+    #[test]
+    fn moves_only_the_bunny_repositorys_old_address() {
+        let text = "[guru]\nsync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\n\
+                    [bunny]\nlocation = /var/db/repos/bunny\n\
+                    sync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\nauto-sync = yes\n";
+        let new = with_new_own_address(text).unwrap();
+        assert_eq!(
+            new,
+            "[guru]\nsync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\n\
+             [bunny]\nlocation = /var/db/repos/bunny\n\
+             sync-uri = https://github.com/bunny-linux/bunny-overlay.git\nauto-sync = yes\n"
+        );
+        // Already moved, or somewhere else on purpose: left alone.
+        assert_eq!(with_new_own_address(&new), None);
+        assert_eq!(
+            with_new_own_address("[bunny]\nsync-uri = https://example.org/my-fork.git\n"),
+            None
+        );
+        // Without .git and without a final newline.
+        assert_eq!(
+            with_new_own_address("[bunny]\nsync-uri=https://github.com/bunnyos-dev/bunny-overlay")
+                .unwrap(),
+            "[bunny]\nsync-uri = https://github.com/bunny-linux/bunny-overlay.git"
+        );
+    }
+
+    #[test]
+    fn finds_repos_conf_files_with_the_old_address() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join(crate::portage::REPOS_CONF_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("eselect-repo.conf"),
+            "[bunny]\nsync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("gentoo.conf"), "[gentoo]\nsync-uri = x\n").unwrap();
+        assert_eq!(
+            old_own_addresses(root.path()),
+            [dir.join("eselect-repo.conf")]
+        );
     }
 
     #[test]
