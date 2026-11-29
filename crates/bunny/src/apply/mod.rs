@@ -4,6 +4,7 @@
 //! tests (and `--root` on a fake system) can see exactly what would run
 //! without running it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -196,11 +197,22 @@ pub fn switch(
     //    and before depclean (so the old tool is only removed once the new
     //    one works).
     apply_security(plan, runner, &outcome)?;
-    // 6. Remove what nothing needs any more. Always asks.
+    // 6. Remove what nothing needs any more. Always asks. Services whose
+    //    package goes with it stop starting at boot (checked before and
+    //    after, so a cleanup you said no to changes nothing).
+    let mut services = services::ServiceCommands::new(opts.verbose);
+    let owned_before = service_owners(config, root);
     remove_unused(plan, runner, opts, &mut outcome)?;
+    stop_removed_services(
+        config,
+        root,
+        &owned_before,
+        runner,
+        &mut services,
+        &mut outcome,
+    )?;
     // 7. Services. OpenRC's own lines go to the services log; bunny says
     //    what happened.
-    let mut services = services::ServiceCommands::new(opts.verbose);
     enable_services(config, root, plan, runner, &mut services, &mut outcome)?;
     if plan.enable_services.iter().any(|s| s == "elogind") {
         // Seats (the screen and keyboard a desktop takes over) are set up
@@ -414,6 +426,63 @@ fn remove_unused(
                 "Unused packages weren't removed. Run `{} emerge --depclean --ask` when you're ready.",
                 crate::security::admin()
             ));
+        }
+    }
+    Ok(())
+}
+
+/// Services that start at boot but aren't in the config, with the package
+/// their start script comes from (hand-written ones aren't listed).
+fn service_owners(config: &Config, root: &Path) -> BTreeMap<String, String> {
+    let init = init::for_config(config.system.init, root);
+    let wanted: BTreeSet<String> = config.wanted_services().into_iter().collect();
+    let Ok(enabled) = init.user_services() else {
+        return BTreeMap::new();
+    };
+    let names: Vec<String> = enabled.difference(&wanted).cloned().collect();
+    let files: Vec<String> = names.iter().map(|s| init.service_file(s)).collect();
+    let owners = crate::portage::file_owners(root, &files);
+    names
+        .into_iter()
+        .filter_map(|s| {
+            let owner = owners.get(&init.service_file(&s))?.clone();
+            Some((s, owner))
+        })
+        .collect()
+}
+
+/// Step 6, after the removal: a service whose package was removed (its
+/// owner then is gone) stops starting at boot. The removed package took
+/// its start script, so OpenRC would only complain about it at every boot.
+fn stop_removed_services(
+    config: &Config,
+    root: &Path,
+    owned_before: &BTreeMap<String, String>,
+    runner: &mut dyn Runner,
+    services: &mut services::ServiceCommands,
+    outcome: &mut Outcome,
+) -> Result<()> {
+    if owned_before.is_empty() {
+        return Ok(());
+    }
+    let still_owned = service_owners(config, root);
+    let init = init::for_config(config.system.init, root);
+    for (service, package) in owned_before {
+        if still_owned.contains_key(service) {
+            continue;
+        }
+        let mut ok = true;
+        for command in init.stop_at_boot(service) {
+            ok &= services.run(runner, &command)?;
+        }
+        if !ok {
+            outcome.notes.push(format!(
+                "{package} was removed, but \"{service}\" is still set to start at boot. \
+                 Remove it with: {} rc-update del {service}",
+                crate::security::admin()
+            ));
+        } else if !services.verbose && !runner.dry() {
+            println!("  ✓ {service} no longer starts at boot ({package} was removed).");
         }
     }
     Ok(())

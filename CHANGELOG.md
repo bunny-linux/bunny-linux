@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.

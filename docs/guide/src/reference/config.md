@@ -67,6 +67,13 @@ Services already started in the `boot` or `sysinit` runlevels (like
 the list. `bunny plan` shows them as "Also starting at boot, but not in your
 config".
 
+One exception: when a switch removes a package, the services that package
+installed stop starting at boot too (the package took their start script
+away). The plan lists them under "Stops starting at boot (its package is
+removed)", and bunny only does it after the package is really gone, so
+saying no to the cleanup changes nothing. Services you wrote yourself in
+`/etc/init.d/` (no package installed them) are never touched.
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's

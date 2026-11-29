@@ -52,6 +52,9 @@ pub struct Plan {
     pub unknown_packages: Vec<String>,
     /// Services enabled at boot that the config doesn't mention.
     pub extra_services: Vec<String>,
+    /// Services that stop starting at boot because the package they come
+    /// from is removed: (service, package).
+    pub stop_services: Vec<(String, String)>,
     /// Services set to start at boot whose start script no longer exists,
     /// usually left behind when a package was removed.
     pub leftover_services: Vec<String>,
@@ -330,6 +333,14 @@ impl Plan {
             out.push('\n');
         }
 
+        if !self.stop_services.is_empty() {
+            out.push_str("Stops starting at boot (its package is removed):\n");
+            for (service, package) in &self.stop_services {
+                let _ = writeln!(out, "  - {service} (from {package})");
+            }
+            out.push('\n');
+        }
+
         if !self.use_changes.is_empty() {
             out.push_str("USE flag changes:\n");
             for change in &self.use_changes {
@@ -553,6 +564,33 @@ fn section(out: &mut String, heading: &str, mark: &str, items: &[String]) {
     out.push('\n');
 }
 
+/// The services among `services` whose start script comes from one of
+/// `removing`: removing the package takes the script away, so the service
+/// should stop starting at boot too. Scripts no package installed (written
+/// by hand) never count.
+pub fn services_of_removed(
+    init: &dyn init::InitSystem,
+    root: &Path,
+    services: &[String],
+    removing: &[String],
+) -> Vec<(String, String)> {
+    if services.is_empty() || removing.is_empty() {
+        return Vec::new();
+    }
+    let files: Vec<String> = services.iter().map(|s| init.service_file(s)).collect();
+    let owners = portage::file_owners(root, &files);
+    services
+        .iter()
+        .filter_map(|s| {
+            let owner = owners.get(&init.service_file(s))?;
+            removing
+                .iter()
+                .any(|r| plain_name(r) == owner)
+                .then(|| (s.clone(), owner.clone()))
+        })
+        .collect()
+}
+
 /// Packages in `wanted` that no repository in `/var/db/repos` has and that
 /// aren't installed. Skipped (empty) when there are no repositories to check.
 /// Uses the same package index as `bunny search` and `bunny add`.
@@ -710,6 +748,17 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .collect()
     };
 
+    let remove_packages: Vec<String> = current_world.difference(&wanted_world).cloned().collect();
+    let stop_services = services_of_removed(
+        &*init,
+        root,
+        &user_enabled
+            .difference(&wanted_services)
+            .cloned()
+            .collect::<Vec<_>>(),
+        &remove_packages,
+    );
+
     Ok(Plan {
         init_name: init.name(),
         use_not_installed,
@@ -752,7 +801,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             })
             .cloned()
             .collect(),
-        remove_packages: current_world.difference(&wanted_world).cloned().collect(),
+        remove_packages,
         use_changes,
         enable_services: wanted_services.difference(&enabled).cloned().collect(),
         missing_services: wanted_services
@@ -763,8 +812,10 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         extra_services: user_enabled
             .difference(&wanted_services)
             .filter(|s| init.service_exists(s))
+            .filter(|s| !stop_services.iter().any(|(name, _)| name == *s))
             .cloned()
             .collect(),
+        stop_services,
         removal_requested: false,
         from_desktop,
         boot: crate::boot::changes(&config.boot, root),
