@@ -13,6 +13,15 @@ a minor version can change how things work).
 - `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
   put and stop use it), `put` copies several files and says which it copied,
   and `stop` asks you to power off from the VM window when it can't log in.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- After a switch, bunny says how many packages went into or out of bunny.lock
+  (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
+  them, and `bunny update` still shows each new version.
+- The unread-news tip shows once per switch, with the latest count, and says
+  "1 announcement" (not "1 announcements").
+- `bunny status`: "N changes not applied yet" counts the changes it lists
+  (it said "2 changes" next to three).
 - `bunny import -o /etc/bunny/bunny.toml` works on a system without
   `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
 - `[hardware]` in bunny.toml (or, better, this computer's host file):
