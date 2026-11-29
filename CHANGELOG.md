@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny diff` lists Bunny Linux's repository under its old address (from
+  before the move to bunny-linux on GitHub), as `bunny status` and the
+  plan already did. Before, it printed only "Comparing … with this system."
 - `bunny check` and the plan warn about USE flags a package doesn't have
   (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
   without a word; bunny lists them under "USE flags that do nothing",
