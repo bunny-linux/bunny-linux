@@ -327,6 +327,8 @@ pub(crate) fn print_messages(outcome: &apply::Outcome) {
     println!("\nMessages from installed packages:");
     for (name, lines) in &outcome.messages {
         println!("  {name}");
+        // Paragraph breaks aren't shown here: only a few lines are.
+        let lines: Vec<&String> = lines.iter().filter(|l| !l.is_empty()).collect();
         for line in lines.iter().take(SHOWN) {
             println!("    {line}");
         }
