@@ -239,15 +239,39 @@ vm_scp() {
 
 # Runs ssh or scp; if it fails because of the key, says what to do.
 with_key_hint() {
-    status=0
-    "$@" || status=$?
+    errf=$(mktemp)
+    # Show ssh's messages as they come, and keep a copy to explain them.
+    # (|| keeps `set -e` from ending the script before the status is kept)
+    { { st=0; "$@" 2>&1 1>&3 3>&- || st=$?; echo "$st" > "$errf.status"; } | tee "$errf" >&2; } 3>&1
+    status=$(cat "$errf.status" 2>/dev/null || echo 1)
     if [ "$status" = 255 ]; then
-        echo "✗ Couldn't connect to the ${VM:-main} VM."
-        echo "  If SSH said the host key changed, the VM was reinstalled (or is"
-        echo "  running a different system). Forget the old key and try again:"
+        explain_ssh_failure "$errf"
+    fi
+    rm -f "$errf" "$errf.status"
+    return "$status"
+}
+
+# Says why ssh or scp couldn't connect, from what it printed ($1).
+explain_ssh_failure() {
+    echo "✗ Couldn't connect to the ${VM:-main} VM."
+    if ! vm_running; then
+        echo "  It isn't running. Start it: ${VM:+VM=$VM }$0 run"
+    elif grep -q "IDENTIFICATION HAS CHANGED\|Host key verification failed" "$1"; then
+        echo "  Its SSH key changed: the VM was reinstalled (or is running a different"
+        echo "  system). Forget the old key and try again:"
+        echo "  ${VM:+VM=$VM }$0 forget-key"
+    elif grep -q "Connection reset\|kex_exchange_identification\|Connection closed by" "$1"; then
+        echo "  SSH isn't running in the VM yet. In the VM window, log in and run:"
+        echo "  sudo rc-service sshd start"
+    elif grep -q "Connection refused" "$1"; then
+        echo "  The VM is still starting. Wait a few seconds and try again."
+    elif grep -q "Permission denied" "$1"; then
+        echo "  The password was wrong, or $VM_USER isn't this VM's user. To use"
+        echo "  another user: VM_USER=<name> ${VM:+VM=$VM }$0 $CMD"
+    else
+        echo "  If SSH said the host key changed, forget the old key and try again:"
         echo "  ${VM:+VM=$VM }$0 forget-key"
     fi
-    return "$status"
 }
 
 forget_key() {
@@ -309,7 +333,8 @@ put() {
     done
 }
 
-case "${1:-run}" in
+CMD="${1:-run}"
+case "$CMD" in
     run)        shift 2>/dev/null || true; run "${1:-${ISO:-}}" ;;
     stop)       stop ;;
     snap)       check_off; qemu-img snapshot -c "${2:?name needed}" "$DISK"; echo "✓ Saved snapshot: $2" ;;
