@@ -1121,43 +1121,88 @@ fn blockers(lines: &[&str]) -> Vec<Explanation> {
     found
 }
 
-fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
-    // The files that couldn't be downloaded ("!!! Couldn't download 'x'"),
-    // and whether a server said the file isn't there (404).
-    let files: Vec<&str> = lines
+/// The packages whose download failed: the ones emerge says "Fetch failed
+/// for", and failed packages ("Failed to emerge") whose file is in a
+/// "Couldn't download" line. emerge's quiet output sometimes shows only
+/// the download part of the log, without the "Fetch failed" line (the G16).
+fn download_failed_packages(lines: &[&str]) -> Vec<String> {
+    let files = download_failed_files(lines);
+    let mut found: Vec<String> = Vec::new();
+    let named = lines
+        .iter()
+        .filter_map(|l| l.split("Fetch failed for '").nth(1))
+        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)));
+    let failed = failure_logs(&lines.join("\n"))
+        .into_iter()
+        .map(|f| base_name(&f.package))
+        .filter(|p| {
+            files
+                .iter()
+                .any(|f| f.starts_with(&format!("{}-", short(p))))
+        });
+    for package in named.chain(failed) {
+        if !found.contains(&package) {
+            found.push(package);
+        }
+    }
+    found
+}
+
+/// The files that couldn't be downloaded ("!!! Couldn't download 'x'").
+fn download_failed_files<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    let mut files: Vec<&str> = Vec::new();
+    for file in lines
         .iter()
         .filter_map(|l| l.split("Couldn't download '").nth(1))
         .filter_map(|rest| rest.split('\'').next())
-        .collect();
+    {
+        if !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
+fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
+    let files = download_failed_files(lines);
+    // Whether a server said the file isn't there (404).
     let not_found = lines
         .iter()
         .any(|l| l.contains("ERROR 404") || l.contains("404 Not Found"));
-    let mut seen = Vec::new();
-    lines
-        .iter()
-        .filter_map(|l| l.split("Fetch failed for '").nth(1))
-        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)))
-        .filter(|package| {
-            let new = !seen.contains(package);
-            seen.push(package.clone());
-            new
-        })
+    let mut packages: Vec<Option<String>> = download_failed_packages(lines)
+        .into_iter()
+        .map(Some)
+        .collect();
+    if packages.is_empty() && !files.is_empty() {
+        // A download failed, but nothing says for which package.
+        packages.push(None);
+    }
+    packages
+        .into_iter()
         .map(|package| {
-            let mut e = Explanation::new(
-                Severity::Problem,
-                format!("Couldn't download the source code for {}.", short(&package)),
-            );
-            for file in &files {
+            let (title, name) = match &package {
+                Some(p) => (
+                    format!("Couldn't download the source code for {}.", short(p)),
+                    short(p).to_string(),
+                ),
+                None => ("Couldn't download a package's source code.".to_string(), "it".to_string()),
+            };
+            let mut e = Explanation::new(Severity::Problem, title);
+            let own: Vec<&&str> = files
+                .iter()
+                .filter(|f| package.as_ref().is_none_or(|p| f.starts_with(&format!("{}-", short(p)))))
+                .collect();
+            for file in if own.is_empty() { files.iter().collect() } else { own } {
                 e = e.detail(format!("The file: {file}"));
             }
             if not_found {
                 e.detail("The server said the file isn't there (404): it was moved or removed,")
                     .detail("so the package's recipe points at an old address.")
-                .fix(format!(
-                    "this isn't your connection. Remove {} from your config for now,\n\
-                     and add it back in a few days, once its repository is fixed.",
-                    short(&package)
-                ))
+                    .fix(format!(
+                        "this isn't your connection. Remove {name} from your\n\
+                         config for now, and add it back in a few days, once its\n\
+                         repository is fixed."
+                    ))
             } else {
                 e.detail("Either the internet connection dropped or the download server is down.")
                     .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
@@ -1172,11 +1217,7 @@ fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
 /// the log (see `failure_logs`). Packages whose download failure is
 /// already explained are left out.
 fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
-    let fetch_failed: Vec<String> = lines
-        .iter()
-        .filter_map(|l| l.split("Fetch failed for '").nth(1))
-        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)))
-        .collect();
+    let fetch_failed = download_failed_packages(lines);
     let phase = |package: &str| {
         lines.iter().find_map(|l| {
             let rest = l.split("ERROR: ").nth(1)?;
@@ -1278,13 +1319,18 @@ pub fn failure_logs(output: &str) -> Vec<FailureLog> {
         if !package.contains('/') {
             continue;
         }
+        // The path is on the next line, or a few lines on: emerge's
+        // "Jobs: …" status line can come in between.
         let path = line
             .ends_with("Log file:")
-            .then(|| lines.get(i + 1))
-            .flatten()
-            .map(|l| l.trim().trim_start_matches(">>>").trim().trim_matches('\''))
-            .filter(|p| p.starts_with('/'))
-            .map(str::to_string);
+            .then(|| {
+                lines[i + 1..].iter().take(4).find_map(|l| {
+                    let p = l.trim().trim_start_matches(">>>").trim();
+                    p.starts_with("'/")
+                        .then(|| p.trim_matches('\'').to_string())
+                })
+            })
+            .flatten();
         if !found.iter().any(|f| f.package == package) {
             found.push(FailureLog { package, path });
         }
@@ -1721,6 +1767,36 @@ mod tests {
         assert!(shown.contains("The file: foo-6.1.2.tar.gz"), "{shown}");
         assert!(shown.contains("isn't there (404)"), "{shown}");
         assert!(shown.contains("this isn't your connection"), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn the_g16s_404_is_a_download_problem() {
+        // The real output: emerge's status line between "Log file:" and the
+        // path, and the download part of the log without "Fetch failed".
+        let text = fixture("fetch-404-g16.txt");
+        assert_eq!(
+            failure_logs(&text)[0].path.as_deref(),
+            Some("/var/tmp/portage/media-video/linux-enable-ir-emitter-7.0.0_beta/temp/build.log")
+        );
+        let found = explain(&text);
+        let problems: Vec<String> = found
+            .iter()
+            .filter(|e| e.severity == Severity::Problem)
+            .map(Explanation::render)
+            .collect();
+        assert_eq!(problems.len(), 1, "{problems:#?}");
+        let shown = &problems[0];
+        assert!(
+            shown.contains("Couldn't download the source code for linux-enable-ir-emitter."),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("The file: linux-enable-ir-emitter-7.0.0_beta.tar.gz\n"),
+            "{shown}"
+        );
+        assert!(shown.contains("isn't there (404)"), "{shown}");
+        assert!(shown.contains("Remove linux-enable-ir-emitter"), "{shown}");
         assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
     }
 
