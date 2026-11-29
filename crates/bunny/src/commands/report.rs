@@ -13,12 +13,12 @@ pub(crate) fn report(config: &Path, dry_run: bool, yes: bool) -> anyhow::Result<
     let unsent = dev::unsent(&dir);
     if unsent.is_empty() {
         if dev.report == dev::ReportMode::Off {
-            println!(
+            println!("{}", crate::progress::say(&format!(
                 "Developer mode is off, so nothing is recorded. To turn it on, add this to {}:\n\n  \
                  [dev]\n  report = \"auto\"\n\nThen every bunny command is recorded, and problems are \
                  sent by themselves.",
                 config.display()
-            );
+            )));
         } else {
             println!("✓ Nothing to send: every recorded command has been sent.");
         }
@@ -33,11 +33,14 @@ pub(crate) fn report(config: &Path, dry_run: bool, yes: bool) -> anyhow::Result<
         return Ok(ExitCode::SUCCESS);
     }
     println!(
-        "Ready to send {} recorded command{} to {} ({} KB), with personal details swapped out.",
-        unsent.len(),
-        if unsent.len() == 1 { "" } else { "s" },
-        dev.repo(),
-        body.len().div_ceil(1024)
+        "{}",
+        crate::progress::say(&format!(
+            "Ready to send {} recorded command{} to {} ({} KB), with personal details swapped out.",
+            unsent.len(),
+            if unsent.len() == 1 { "" } else { "s" },
+            dev.repo(),
+            body.len().div_ceil(1024)
+        ))
     );
     println!("  `bunny report --dry-run` shows exactly what's sent.");
     if !yes && !confirm("Send it?", Default::Yes)? {

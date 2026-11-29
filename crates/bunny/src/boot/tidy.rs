@@ -23,6 +23,25 @@ pub const OWN_SCRIPT: &str = "etc/grub.d/10_bunny";
 pub const OWN_TEXT: &str = include_str!("10_bunny");
 pub const LINUX_SCRIPT: &str = "etc/grub.d/10_linux";
 pub const BOOTNEXT_SCRIPT: &str = "etc/grub.d/31_efi_bootnext";
+/// Portage's per-package settings: a folder of files, or one file.
+pub const PACKAGE_ENV: &str = "etc/portage/package.env";
+/// bunny's file in that folder.
+pub const PACKAGE_ENV_FILE: &str = "etc/portage/package.env/bunny-grub";
+/// The line in it: GRUB gets the settings in `ENV_CONF`.
+pub const PACKAGE_ENV_LINE: &str = "sys-boot/grub bunny-grub.conf";
+/// Settings for GRUB only, in make.conf's format (portage(5), "package.env").
+pub const ENV_CONF: &str = "etc/portage/env/bunny-grub.conf";
+pub const ENV_CONF_TEXT: &str = "\
+# Written by bunny, for sys-boot/grub only (see /etc/portage/package.env/bunny-grub).
+# Keeps the boot menu tidy when GRUB is reinstalled: leaves out the
+# \"(EFI BootNext)\" entries' script. Undoing the switch that wrote this
+# removes it.
+INSTALL_MASK=\"/etc/grub.d/31_efi_bootnext\"
+";
+/// GRUB's package bashrc (portage(5), "/etc/portage/env/": sourced for
+/// `${CATEGORY}/${PN}:${SLOT}`).
+pub const BASHRC: &str = "etc/portage/env/sys-boot/grub:2";
+pub const BASHRC_TEXT: &str = include_str!("grub-bashrc");
 /// Written above a theme line bunny turned off.
 const THEME_NOTE: &str =
     "# Turned off by bunny: a plain menu until Bunny Linux has its own look. Remove the # to bring it back.";
@@ -36,6 +55,8 @@ pub enum Tidy {
     Titles,
     /// Make `31_efi_bootnext` non-executable.
     BootNext,
+    /// Tell Portage to keep the tidy-up when GRUB is reinstalled.
+    KeepOnReinstall,
 }
 
 impl Tidy {
@@ -50,6 +71,10 @@ impl Tidy {
             Tidy::BootNext => {
                 "remove the \"(EFI BootNext)\" entries (/etc/grub.d/31_efi_bootnext; \
                  \"UEFI Firmware Settings\" stays)"
+            }
+            Tidy::KeepOnReinstall => {
+                "keep it tidy when GRUB is reinstalled (settings for sys-boot/grub in \
+                 /etc/portage/package.env/bunny-grub and /etc/portage/env)"
             }
         }
     }
@@ -103,7 +128,84 @@ pub fn needed(root: &Path) -> Vec<Tidy> {
     if executable(&root.join(BOOTNEXT_SCRIPT)) {
         out.push(Tidy::BootNext);
     }
+    if (linux.is_file() || root.join(BOOTNEXT_SCRIPT).is_file()) && !kept_on_reinstall(root) {
+        out.push(Tidy::KeepOnReinstall);
+    }
     out
+}
+
+fn has_text(path: &Path, text: &str) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t == text)
+}
+
+/// Whether package.env (a folder or one file) gives GRUB bunny's settings.
+fn package_env_has_line(root: &Path) -> bool {
+    let path = root.join(PACKAGE_ENV);
+    let has = |p: &Path| {
+        std::fs::read_to_string(p).is_ok_and(|t| t.lines().any(|l| l.trim() == PACKAGE_ENV_LINE))
+    };
+    if path.is_dir() {
+        has(&root.join(PACKAGE_ENV_FILE))
+    } else {
+        has(&path)
+    }
+}
+
+/// Whether Portage is set up to keep the tidy-up when GRUB is reinstalled.
+/// A GRUB bashrc that isn't bunny's is left alone (and counts as done, so
+/// it isn't offered at every switch).
+fn kept_on_reinstall(root: &Path) -> bool {
+    let bashrc = root.join(BASHRC);
+    has_text(&root.join(ENV_CONF), ENV_CONF_TEXT)
+        && package_env_has_line(root)
+        && (has_text(&bashrc, BASHRC_TEXT) || bashrc.exists() && !ours(&bashrc))
+}
+
+/// Whether bunny wrote the file at `path` (an older version of it, maybe).
+fn ours(path: &Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t.starts_with("# Written by bunny"))
+}
+
+fn write_file(path: &Path, text: &str) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .with_context(|| format!("Couldn't create {}", dir.display()))?;
+    }
+    std::fs::write(path, text).with_context(|| format!("Couldn't write {}", path.display()))
+}
+
+/// Writes the Portage settings for GRUB (see the module's notes).
+fn keep_on_reinstall(root: &Path, backup: &Path) -> Result<()> {
+    write_file(&root.join(ENV_CONF), ENV_CONF_TEXT)?;
+    let bashrc = root.join(BASHRC);
+    if !bashrc.exists() || ours(&bashrc) {
+        write_file(&bashrc, BASHRC_TEXT)?;
+    }
+    if package_env_has_line(root) {
+        return Ok(());
+    }
+    let package_env = root.join(PACKAGE_ENV);
+    if package_env.is_file() {
+        // One file for every package: add bunny's line at the end.
+        back_up(root, PACKAGE_ENV, backup)?;
+        let mut text = std::fs::read_to_string(&package_env)
+            .with_context(|| format!("Couldn't read {}", package_env.display()))?;
+        if !text.is_empty() && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str("# Added by bunny: keeps the boot menu tidy when GRUB is reinstalled.\n");
+        text.push_str(PACKAGE_ENV_LINE);
+        text.push('\n');
+        std::fs::write(&package_env, text)
+            .with_context(|| format!("Couldn't write {}", package_env.display()))
+    } else {
+        write_file(
+            &root.join(PACKAGE_ENV_FILE),
+            &format!(
+                "# Written by bunny: keeps the boot menu tidy when GRUB is reinstalled.\n{PACKAGE_ENV_LINE}\n"
+            ),
+        )
+    }
 }
 
 /// Copies `rel` (under `root`) into `backup`, at the same relative path,
@@ -156,6 +258,7 @@ pub fn apply(root: &Path, todo: &[Tidy], backup: &Path) -> Result<()> {
                 back_up(root, BOOTNEXT_SCRIPT, backup)?;
                 set_mode(&root.join(BOOTNEXT_SCRIPT), 0o644)?;
             }
+            Tidy::KeepOnReinstall => keep_on_reinstall(root, backup)?,
         }
     }
     Ok(())
@@ -191,12 +294,128 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn finds_all_three_on_a_gentoo_system() {
+    fn finds_all_of_it_on_a_gentoo_system() {
         let root = gentoo_root();
         assert_eq!(
             needed(root.path()),
-            vec![Tidy::Theme, Tidy::Titles, Tidy::BootNext]
+            vec![
+                Tidy::Theme,
+                Tidy::Titles,
+                Tidy::BootNext,
+                Tidy::KeepOnReinstall
+            ]
         );
+    }
+
+    #[test]
+    fn portage_is_told_to_keep_it_when_grub_is_reinstalled() {
+        let root = gentoo_root();
+        let r = root.path();
+        apply(r, &needed(r), &r.join("b")).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(r.join(ENV_CONF)).unwrap(),
+            ENV_CONF_TEXT
+        );
+        assert!(ENV_CONF_TEXT.contains("INSTALL_MASK=\"/etc/grub.d/31_efi_bootnext\""));
+        // 10_linux isn't masked: 10_bunny runs it.
+        assert!(!ENV_CONF_TEXT.contains("10_linux"));
+        assert_eq!(
+            std::fs::read_to_string(r.join(PACKAGE_ENV_FILE)).unwrap(),
+            "# Written by bunny: keeps the boot menu tidy when GRUB is reinstalled.\n\
+             sys-boot/grub bunny-grub.conf\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.join(BASHRC)).unwrap(),
+            BASHRC_TEXT
+        );
+        assert!(needed(r).is_empty());
+    }
+
+    #[test]
+    fn a_package_env_file_gets_one_line_added() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/portage")).unwrap();
+        std::fs::write(r.join(PACKAGE_ENV), "media-gfx/gimp debug.conf").unwrap();
+        let backup = r.join("b");
+        apply(r, &[Tidy::KeepOnReinstall], &backup).unwrap();
+        let text = std::fs::read_to_string(r.join(PACKAGE_ENV)).unwrap();
+        assert!(text.starts_with("media-gfx/gimp debug.conf\n"), "{text}");
+        assert!(
+            text.ends_with("\nsys-boot/grub bunny-grub.conf\n"),
+            "{text}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(backup.join(PACKAGE_ENV)).unwrap(),
+            "media-gfx/gimp debug.conf"
+        );
+        assert!(!needed(r).contains(&Tidy::KeepOnReinstall));
+        // Once only.
+        apply(r, &[Tidy::KeepOnReinstall], &backup).unwrap();
+        assert_eq!(std::fs::read_to_string(r.join(PACKAGE_ENV)).unwrap(), text);
+    }
+
+    #[test]
+    fn someone_else_s_grub_bashrc_is_left_alone() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/portage/env/sys-boot")).unwrap();
+        std::fs::write(r.join(BASHRC), "echo mine\n").unwrap();
+        apply(r, &[Tidy::KeepOnReinstall], &r.join("b")).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(r.join(BASHRC)).unwrap(),
+            "echo mine\n"
+        );
+        assert!(r.join(ENV_CONF).is_file());
+        assert!(!needed(r).contains(&Tidy::KeepOnReinstall));
+    }
+
+    #[test]
+    fn an_older_bunny_bashrc_is_updated() {
+        let root = gentoo_root();
+        let r = root.path();
+        apply(r, &needed(r), &r.join("b")).unwrap();
+        std::fs::write(r.join(BASHRC), "# Written by bunny, long ago\n").unwrap();
+        assert_eq!(needed(r), vec![Tidy::KeepOnReinstall]);
+        apply(r, &needed(r), &r.join("b")).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(r.join(BASHRC)).unwrap(),
+            BASHRC_TEXT
+        );
+    }
+
+    /// Sources the bashrc as Portage would in `phase`, with GRUB's files in
+    /// a fake image folder; returns 10_linux's mode afterwards.
+    fn bashrc_in_phase(phase: &str) -> u32 {
+        let dir = tempfile::tempdir().unwrap();
+        let image = dir.path().join("image");
+        std::fs::create_dir_all(image.join("etc/grub.d")).unwrap();
+        let linux = image.join("etc/grub.d/10_linux");
+        std::fs::write(&linux, "#! /bin/sh\n").unwrap();
+        set_mode(&linux, 0o755).unwrap();
+        let bashrc = dir.path().join("bashrc");
+        std::fs::write(&bashrc, BASHRC_TEXT).unwrap();
+        let ok = std::process::Command::new("bash")
+            .arg("-c")
+            .arg("source \"$1\"")
+            .arg("bash")
+            .arg(&bashrc)
+            .env("EBUILD_PHASE", phase)
+            // EAPI 7 and later: no slash at the end.
+            .env("ED", &image)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        std::fs::metadata(&linux).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn the_bashrc_installs_10_linux_not_executable() {
+        assert_eq!(bashrc_in_phase("preinst"), 0o644);
+        // Only just before the files go in place; other phases are left alone.
+        assert_eq!(bashrc_in_phase("install"), 0o755);
+        assert_eq!(bashrc_in_phase("postinst"), 0o755);
     }
 
     #[test]

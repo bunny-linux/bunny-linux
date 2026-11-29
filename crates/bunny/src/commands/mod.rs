@@ -10,7 +10,7 @@ mod report;
 mod switch;
 mod undo;
 
-pub(crate) use inspect::{diff_cmd, explain_cmd, lock_cmd};
+pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
 pub(crate) use packages::{add_cmd, remove_cmd, search_cmd};
 pub(crate) use publish::publish;
@@ -213,8 +213,11 @@ pub(crate) fn confirm(question: &str, default: Default) -> anyhow::Result<bool> 
         match parse_answer(&answer, default) {
             Some(false) if default == Default::No && answer.trim().is_empty() => {
                 println!(
-                    "(Enter means no here, because this can't be undone. \
+                    "{}",
+                    crate::progress::say(
+                        "(Enter means no here, because this can't be undone. \
                      To go ahead, run it again and type y.)"
+                    )
                 );
                 return Ok(false);
             }

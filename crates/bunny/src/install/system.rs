@@ -468,7 +468,8 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
         "Tidying the boot menu",
         "Turns off Gentoo's menu theme, names the main entry \"Bunny Linux\" (not\n\
          \"Bunny Linux GNU/Linux\") with \"Advanced options\" under it, and removes\n\
-         the \"(EFI BootNext)\" entries. \"UEFI Firmware Settings\" stays.",
+         the \"(EFI BootNext)\" entries. \"UEFI Firmware Settings\" stays. Portage is\n\
+         told to keep it that way when GRUB is reinstalled.",
     );
     let mnt = &choices.mnt;
     if runner.dry() {
@@ -477,6 +478,9 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
             tidy::OWN_SCRIPT,
             tidy::LINUX_SCRIPT,
             tidy::BOOTNEXT_SCRIPT,
+            tidy::PACKAGE_ENV_FILE,
+            tidy::ENV_CONF,
+            tidy::BASHRC,
         ] {
             super::would(runner, "change", &mnt.join(file).display().to_string());
         }
@@ -487,7 +491,12 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
         }
         let backup = mnt.join("var/lib/bunny/backups/as-installed");
         if let Err(e) = tidy::apply(mnt, &todo, &backup) {
-            println!("  ⚠ Couldn't tidy the boot menu ({e:#}). It still works as it is.");
+            println!(
+                "{}",
+                crate::progress::say(&format!(
+                    "  ⚠ Couldn't tidy the boot menu ({e:#}). It still works as it is."
+                ))
+            );
             return Ok(());
         }
     }
@@ -499,8 +508,11 @@ pub fn tidy_boot_menu(choices: &Choices, runner: &mut dyn Runner) -> Result<()> 
         "/boot/grub/grub.cfg",
     ]))? {
         println!(
-            "  ⚠ Couldn't rebuild the boot menu (the message is above). After restarting, run:\n    \
-             sudo grub-mkconfig -o /boot/grub/grub.cfg"
+            "{}",
+            crate::progress::say(
+                "  ⚠ Couldn't rebuild the boot menu (the message is above). After restarting, \
+             run:\n    sudo grub-mkconfig -o /boot/grub/grub.cfg"
+            )
         );
     }
     Ok(())
