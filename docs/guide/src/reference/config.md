@@ -67,6 +67,13 @@ Services already started in the `boot` or `sysinit` runlevels (like
 the list. `bunny plan` shows them as "Also starting at boot, but not in your
 config".
 
+When `NetworkManager` is added while another network service starts at
+boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
+one), it's only enabled at boot, not started during the switch: starting it
+would take the network over at once and cut the connection in use. The plan
+says "Network: NetworkManager takes over from …"; restart afterwards. See
+[Move the network to NetworkManager](../tasks/networkmanager.md).
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's

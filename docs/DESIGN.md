@@ -480,6 +480,9 @@ when nothing is set and both are installed).
 7. Runs `emerge --depclean` if packages were removed. **Asks**, unless you
    said yes to a plan that showed exactly those packages.
 8. Enables services with `rc-update` and starts them, checking again after install.
+   Exception: NetworkManager taking over from another network service
+   (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
+   at the next restart, so the connection running the switch isn't cut.
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
    (`apply::services`); bunny prints `✓ Started <name>; it starts at every

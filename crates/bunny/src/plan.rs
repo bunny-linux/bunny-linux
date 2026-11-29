@@ -45,6 +45,10 @@ pub struct Plan {
     pub check_after_sync: bool,
     /// Services to enable at boot.
     pub enable_services: Vec<String>,
+    /// NetworkManager takes over from these network services (iwd,
+    /// dhcpcd, …). It's then only enabled at boot, not started during the
+    /// switch: starting it would cut the connection in use (SSH, Wi-Fi).
+    pub network_takes_over_from: Vec<String>,
     /// Services in the config that aren't installed (yet).
     pub missing_services: Vec<String>,
     /// Packages to install that don't exist in any package repository
@@ -414,6 +418,17 @@ impl Plan {
 
         let heading = format!("Services to start at boot ({})", self.init_name);
         section(&mut out, &heading, "+", &self.labels(&self.enable_services));
+        if !self.network_takes_over_from.is_empty() {
+            let _ = writeln!(
+                out,
+                "Network: NetworkManager takes over from {}.\n  \
+                 It starts at the next restart, not during this switch, so the\n  \
+                 connection you're using now (SSH, Wi-Fi) keeps working until then.\n  \
+                 It doesn't know your Wi-Fi network yet: after restarting, connect once with\n      \
+                 nmcli device wifi connect \"<network name>\" --ask\n",
+                self.network_takes_over_from.join(", ")
+            );
+        }
 
         if !self.missing_services.is_empty() {
             out.push_str("Note: these services aren't installed yet:\n");
@@ -551,6 +566,18 @@ fn section(out: &mut String, heading: &str, mark: &str, items: &[String]) {
         let _ = writeln!(out, "  {mark} {item}");
     }
     out.push('\n');
+}
+
+/// NetworkManager's service name.
+pub const NETWORK_MANAGER: &str = "NetworkManager";
+
+/// Services that manage the network themselves, and stop working (or cut
+/// the connection) once NetworkManager takes the network over: iwd and
+/// wpa_supplicant (Wi-Fi), dhcpcd, connman, and netifrc's `net.<device>`
+/// (not `net.lo`).
+fn is_network_service(name: &str) -> bool {
+    matches!(name, "iwd" | "wpa_supplicant" | "dhcpcd" | "connman")
+        || (name.starts_with("net.") && name != "net.lo")
 }
 
 /// Packages in `wanted` that no repository in `/var/db/repos` has and that
@@ -710,8 +737,20 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .collect()
     };
 
+    let enable_services: Vec<String> = wanted_services.difference(&enabled).cloned().collect();
+    let network_takes_over_from = if enable_services.iter().any(|s| s == NETWORK_MANAGER) {
+        enabled
+            .iter()
+            .filter(|s| is_network_service(s))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     Ok(Plan {
         init_name: init.name(),
+        network_takes_over_from,
         use_not_installed,
         compile_from_source: config.compile_from_source(),
         profile: crate::profile::wanted(root, config.system.profile),
@@ -754,7 +793,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .collect(),
         remove_packages: current_world.difference(&wanted_world).cloned().collect(),
         use_changes,
-        enable_services: wanted_services.difference(&enabled).cloned().collect(),
+        enable_services,
         missing_services: wanted_services
             .iter()
             .filter(|s| !init.service_exists(s) && !enabled.contains(*s))
