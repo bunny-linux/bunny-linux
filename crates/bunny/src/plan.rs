@@ -27,6 +27,9 @@ pub struct Plan {
     pub hardware_changes: Vec<crate::hardware::Change>,
     /// Repositories to add (in the config, not set up yet).
     pub add_repositories: Vec<String>,
+    /// repos.conf files that still get Bunny Linux's own repository from its
+    /// old GitHub address (before the project moved); a switch updates them.
+    pub move_own_repository: Vec<std::path::PathBuf>,
     /// Repositories bunny set up that the config no longer lists.
     pub remove_repositories: Vec<String>,
     /// Repositories set up outside bunny that the config doesn't list.
@@ -98,6 +101,7 @@ impl Plan {
             && self.hardware_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
+            && self.move_own_repository.is_empty()
             && !self.check_after_sync
             && self.enable_services.is_empty()
             && self.security.is_empty()
@@ -122,6 +126,9 @@ impl Plan {
                 .iter()
                 .map(|r| format!("+ repository {r}")),
         );
+        if !self.move_own_repository.is_empty() {
+            parts.push("bunny repository's new address".into());
+        }
         parts.extend(self.add_packages.iter().map(|a| format!("+ {}", short(a))));
         parts.extend(
             self.remove_packages
@@ -234,6 +241,19 @@ impl Plan {
             out.push_str(
                 "  · Repositories besides Gentoo's own aren't checked by Gentoo's developers,\n    \
                  and their packages run build steps as root. Only add ones you trust.\n\n",
+            );
+        }
+        if !self.move_own_repository.is_empty() {
+            let _ = writeln!(
+                out,
+                "Bunny Linux's repository moved on GitHub; its address will be updated:\n  \
+                 {}\n  in {}\n",
+                crate::overlays::OWN_GIT,
+                self.move_own_repository
+                    .iter()
+                    .map(|f| f.file_name().unwrap_or_default().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
         }
         if !self.remove_repositories.is_empty() {
@@ -618,6 +638,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .filter(|r| !configured.contains_key(*r))
             .cloned()
             .collect(),
+        move_own_repository: crate::overlays::old_own_addresses(root),
         remove_repositories: configured
             .iter()
             .filter(|(name, ours)| **ours && !wanted_repos.contains(*name))

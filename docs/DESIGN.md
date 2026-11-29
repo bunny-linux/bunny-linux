@@ -8,9 +8,16 @@
 **Bunny Linux** (decided November 2026; it was called BunnyOS before). It
 says what it is, and "BunnyOS" was already used by an unrelated AI and
 crypto-token site that ranks first in search results, plus several hobby
-projects. The command stays `bunny`, the shell is **Bunny Desktop**, and the
-GitHub organisation and repositories keep their `bunnyos` names for now, so
-links and the overlay's sync address don't break.
+projects. The command stays `bunny` and the shell is **Bunny Desktop**.
+
+On GitHub the project moved from `bunnyos-dev/bunnyos` to
+`bunny-linux/bunny-linux` (the organisation and the main repository were
+renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
+redirects old repository and git links, so existing installs keep syncing;
+`bunny switch` also rewrites the bunny overlay's old sync address in
+`repos.conf` to the new one. The Guide moved to
+<https://bunny-linux.github.io/bunny-linux/> and its old address does not
+redirect.
 
 ## The idea
 
@@ -1191,7 +1198,7 @@ testing and decisions.
   cleans them (colour codes, redrawn progress lines),
   swaps user names, home folders, the hostname, emails and `*.ts.net` names
   for placeholders, and files one issue in the private
-  `bunnyos-dev/bunny-reports` with the user's own `gh` login (REST API).
+  `bunny-linux/bunny-reports` with the user's own `gh` login (REST API).
   `"auto"` sends any command that fails or shows ⚠/✗, except ones that
   stopped because of the user's own input: those exit with code 4
   (`YOUR_INPUT`: a package name that doesn't exist, config mistakes, sudo or
