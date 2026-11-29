@@ -25,6 +25,10 @@ a minor version can change how things work).
   more than the news line. A download that the server answers with 404
   now says the file is gone (not your connection) and what to do. `bunny
   explain` reads the logs too, on the machine where emerge failed.
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.

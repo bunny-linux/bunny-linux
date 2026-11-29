@@ -490,6 +490,11 @@ when nothing is set and both are installed).
 6. Runs `emerge --update --deep --newuse @world` (with `--ask` unless `--yes`).
 7. Runs `emerge --depclean` if packages were removed. **Asks**, unless you
    said yes to a plan that showed exactly those packages.
+   Services not in the config whose start script came from a package
+   (`/var/db/pkg/*/*/CONTENTS`) are noted before, and checked again after:
+   if the package is gone, `rc-update del` takes them out of every runlevel
+   (`apply::stop_removed_services`; the plan predicts it for packages taken
+   out of the world set). Hand-written scripts are never touched.
 8. Enables services with `rc-update` and starts them, checking again after install.
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen

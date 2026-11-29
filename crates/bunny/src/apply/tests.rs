@@ -2227,3 +2227,120 @@ fn writes_licences_and_puts_them_back_when_cancelled() {
     assert!(!dir.join(portage::BUNNY_LICENSE_FILE).exists());
     assert!(dir.join(portage::KEPT_LICENSE_FILE).exists());
 }
+
+/// Records commands, and "removes" the packages under `var/db/pkg/<gone>`
+/// when emerge's cleanup runs (unless it fails, like a no to its question).
+struct Depclean<'a> {
+    root: &'a Path,
+    gone: &'a str,
+    removes: bool,
+    commands: Vec<String>,
+}
+
+impl Runner for Depclean<'_> {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        let line = cmd.join(" ");
+        if line.contains("--depclean") {
+            self.commands.push(line);
+            if self.removes {
+                std::fs::remove_dir_all(self.root.join("var/db/pkg").join(self.gone)).unwrap();
+            }
+            return Ok(self.removes);
+        }
+        self.commands.push(line);
+        Ok(true)
+    }
+
+    fn run_captured(&mut self, cmd: &[String]) -> Result<(bool, String)> {
+        Ok((self.run(cmd)?, String::new()))
+    }
+}
+
+/// The G16: iwd and dhcpcd were taken out of the config, removed, and
+/// still listed as starting at boot. A greetd service written by hand
+/// (no package has it) stays.
+fn network_moved_to_networkmanager() -> (tempfile::TempDir, Config) {
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        portage::WORLD_FILE,
+        "app-editors/neovim\nnet-misc/dhcpcd\n",
+    );
+    write(
+        r,
+        "var/db/pkg/net-misc/dhcpcd-10.2.4/CONTENTS",
+        "dir /etc/init.d\nobj /etc/init.d/dhcpcd 0123abcd 1700000000\n",
+    );
+    for service in ["dhcpcd", "greetd"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+        std::os::unix::fs::symlink(format!("/etc/init.d/{service}"), {
+            std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+            r.join("etc/runlevels/default").join(service)
+        })
+        .unwrap();
+    }
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    (root, config)
+}
+
+#[test]
+fn a_removed_package_stops_its_service_at_boot() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.stop_services,
+        [("dhcpcd".to_string(), "net-misc/dhcpcd".to_string())]
+    );
+    assert_eq!(plan.extra_services, ["greetd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Stops starting at boot (its package is removed):\n  - dhcpcd (from net-misc/dhcpcd)\n"
+        ),
+        "{shown}"
+    );
+
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: true,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let removed = runner
+        .commands
+        .iter()
+        .position(|c| c.contains("--depclean"))
+        .unwrap();
+    let stopped = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-update del dhcpcd default")
+        .expect("dhcpcd taken out of the runlevel");
+    assert!(removed < stopped, "{:#?}", runner.commands);
+    assert!(!runner.commands.iter().any(|c| c.contains("del greetd")));
+}
+
+#[test]
+fn a_cleanup_you_said_no_to_keeps_the_service() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: false,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("rc-update del")),
+        "{:#?}",
+        runner.commands
+    );
+}
