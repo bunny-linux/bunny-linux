@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Lab workflow can try any branch's bunny on the test machine
+  (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
   ones (`www-client/firefx` → firefox), instead of saying the config looks good.
 - "Did you mean" puts the same name in another category first:
