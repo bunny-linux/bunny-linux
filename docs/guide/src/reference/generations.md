@@ -114,12 +114,29 @@ With `[boot] undo_entry = true`:
     submenu "Advanced options", and "Bunny Linux, with Linux 6.12.58" inside
     it. Everything else (kernels, startup images, microcode, settings) is
     still `10_linux`'s own work. `10_linux` is made non-executable, so
-    `grub-mkconfig` doesn't list everything twice. If a GRUB update makes it
+    `grub-mkconfig` doesn't list everything twice. If something makes it
     executable again, `10_bunny` prints nothing (the menu says "GNU/Linux"
     again, but nothing is listed twice) and the next switch tidies it.
   - **"(EFI BootNext)" entries:** `/etc/grub.d/31_efi_bootnext` is made
     non-executable. "UEFI Firmware Settings" (`30_uefi-firmware`) and other
     systems (`30_os-prober`) stay.
+  - **Kept when GRUB is reinstalled:** reinstalling `sys-boot/grub` (an
+    update, or a rebuild after a profile change) would put Gentoo's files
+    back. Three files, read by Portage for `sys-boot/grub` only, keep the
+    tidy-up:
+    - `/etc/portage/package.env/bunny-grub` (`sys-boot/grub
+      bunny-grub.conf`; if `package.env` is one file, the line is added at
+      its end) and `/etc/portage/env/bunny-grub.conf`, which sets
+      `INSTALL_MASK="/etc/grub.d/31_efi_bootnext"`: GRUB is installed
+      without that file.
+    - `/etc/portage/env/sys-boot/grub:2`, a package bashrc that makes
+      `10_linux` non-executable just before GRUB's files go in place. It
+      can't be left out like `31_efi_bootnext`: `10_bunny` runs it. If you
+      already have a file there, bunny leaves it alone.
+
+    A switch also checks the menu again at the end, so if its own emerge
+    reinstalled GRUB and put the files back anyway, it tidies them again
+    and rebuilds `grub.cfg` ("GRUB was reinstalled in this switch…").
 
   Each file is copied to the switch's backup folder
   (`/var/lib/bunny/backups/<time>/etc/…`) first, then `grub-mkconfig` runs
@@ -194,13 +211,15 @@ might not have. bunny makes up for that:
   and clears the note. `bunny status` then says what it did:
 
   ```
-  ✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the undo from the boot menu
+  ✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the
+                  undo from the boot menu
                   (it had 6.12.60-gentoo-dist from the version you went back from)
   ```
 
-  The second line names only the kernels that were taken out of `/boot`; a
-  kernel both versions had isn't listed, and when nothing was taken out
-  there's no second line. That line shows until your next change. If it couldn't be done, the note
+  Lines are wrapped to fit an 80-column console. The "(it had …)" line
+  names only the kernels that were taken out of `/boot`; a kernel both
+  versions had isn't listed, and when nothing was taken out there's no
+  "(it had …)" line. That line shows until your next change. If it couldn't be done, the note
   stays, bunny tries again at the next start, and `bunny status` shows a
   **Kernel** warning with the reason; `sudo bunny finish-undo` tries again
   straight away. A note is only acted on while that undo is still the last

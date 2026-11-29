@@ -70,7 +70,12 @@ pub fn run(
             // Problems left after editing: the starter settings already in
             // the new system still work, so this doesn't stop the install.
             if let Err(err) = first_config::edit(&config_path, &account.hostname, runner) {
-                println!("\n⚠ {err:#}. bunny didn't apply it; fix it after restarting.");
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "\n⚠ {err:#}. bunny didn't apply it; fix it after restarting."
+                    ))
+                );
                 edited_ok = false;
             }
         }
@@ -113,8 +118,11 @@ fn keep_log(log: Option<&std::path::Path>, choices: &Choices, runner: &dyn Runne
     let dir = choices.mnt.join("var/log/bunny");
     if std::fs::create_dir_all(&dir).is_ok() && std::fs::copy(log, dir.join(name)).is_ok() {
         println!(
-            "\n  What each tool printed is in /var/log/bunny/{} (in the new system too).",
-            name.to_string_lossy()
+            "{}",
+            crate::progress::say(&format!(
+                "\n  What each tool printed is in /var/log/bunny/{} (in the new system too).",
+                name.to_string_lossy()
+            ))
         );
     }
 }
@@ -167,9 +175,12 @@ fn keep_recording(
              (it shows what it sends and asks first)."
         ),
         Err(err) => println!(
-            "  ⚠ Couldn't copy it into the new system ({err:#}).\n    \
+            "{}",
+            crate::progress::say(&format!(
+                "  ⚠ Couldn't copy it into the new system ({err:#}).\n    \
              It's still on the USB, in {}, until you restart.",
-            log.display()
+                log.display()
+            ))
         ),
     }
 }
