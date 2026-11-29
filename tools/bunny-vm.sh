@@ -241,7 +241,8 @@ vm_scp() {
 with_key_hint() {
     errf=$(mktemp)
     # Show ssh's messages as they come, and keep a copy to explain them.
-    { { "$@" 2>&1 1>&3 3>&-; echo $? > "$errf.status"; } | tee "$errf" >&2; } 3>&1
+    # (|| keeps `set -e` from ending the script before the status is kept)
+    { { st=0; "$@" 2>&1 1>&3 3>&- || st=$?; echo "$st" > "$errf.status"; } | tee "$errf" >&2; } 3>&1
     status=$(cat "$errf.status" 2>/dev/null || echo 1)
     if [ "$status" = 255 ]; then
         explain_ssh_failure "$errf"

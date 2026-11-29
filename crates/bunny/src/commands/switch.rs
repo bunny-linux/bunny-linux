@@ -200,11 +200,19 @@ fn add_resolution(
             "{}",
             crate::progress::say(&format!(
             "\n✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
-             The end of its message:\n\n{}\n\n  \
+             What it says is wrong:\n\n{}\n\n  {}\
              You can add the settings above to {} yourself and run the switch again, \
-             or paste emerge's message into `bunny explain`.",
+             or have bunny explain emerge's message: {}",
             indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
-            config.display()
+            match &resolution.log {
+                Some(log) => format!("emerge's whole message is in {log}.\n  "),
+                None => String::new(),
+            },
+            config.display(),
+            match &resolution.log {
+                Some(log) => format!("bunny explain {log}"),
+                None => "paste it into `bunny explain`".to_string(),
+            }
         ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
@@ -284,6 +292,36 @@ pub(crate) fn render_resolution(r: &crate::helper::Resolution) -> String {
         .map(|(atom, k)| (atom.clone(), k.clone(), why(atom)))
         .collect();
     section("Testing versions", testing, &mut out);
+    let licences: Vec<_> = r
+        .licenses
+        .iter()
+        .map(|(atom, names)| {
+            // The why is per package, and may be about its USE flags.
+            let reason = why(atom);
+            let reason = if reason.starts_with("licence") {
+                reason
+            } else {
+                "licence not accepted by default".to_string()
+            };
+            (atom.clone(), names.join(" "), reason)
+        })
+        .collect();
+    let any_licence = !licences.is_empty();
+    section("Licences", licences, &mut out);
+    if any_licence {
+        out.push_str(
+            "    Accepting a licence means you agree to its terms. Gentoo keeps the text in\n    \
+             /var/db/repos/gentoo/licenses/ (for example: less /var/db/repos/gentoo/licenses/",
+        );
+        out.push_str(
+            r.licenses
+                .values()
+                .flatten()
+                .next()
+                .map_or("", String::as_str),
+        );
+        out.push_str(").\n");
+    }
     let compile: Vec<_> = r
         .compile
         .iter()
@@ -327,6 +365,8 @@ pub(crate) fn print_messages(outcome: &apply::Outcome) {
     println!("\nMessages from installed packages:");
     for (name, lines) in &outcome.messages {
         println!("  {name}");
+        // Paragraph breaks aren't shown here: only a few lines are.
+        let lines: Vec<&String> = lines.iter().filter(|l| !l.is_empty()).collect();
         for line in lines.iter().take(SHOWN) {
             println!("    {line}");
         }
@@ -520,8 +560,44 @@ pub(crate) fn update_cmd(config: &Path, yes: bool, root: &Path) -> anyhow::Resul
 
 #[cfg(test)]
 mod tests {
-    use super::{fresh_tips, lock_change_text};
+    use super::{fresh_tips, lock_change_text, render_resolution};
     use crate::lock;
+
+    #[test]
+    fn the_resolver_lists_licences_in_their_own_block() {
+        let mut r = crate::helper::Resolution {
+            resolved: true,
+            ..Default::default()
+        };
+        r.licenses
+            .insert("media-sound/spotify".into(), vec!["Spotify".into()]);
+        r.why.insert(
+            "media-sound/spotify".into(),
+            "licence not accepted by default, needed by what you asked for".into(),
+        );
+        r.keywords
+            .insert("dev-cpp/cpptrace".into(), "~amd64".into());
+        let text = render_resolution(&r);
+        assert!(text.contains("\n  Licences\n"), "{text}");
+        assert!(
+            text.contains(
+                "    media-sound/spotify  Spotify  licence not accepted by default, \
+                 needed by what you asked for\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("less /var/db/repos/gentoo/licenses/Spotify"),
+            "{text}"
+        );
+        // A package whose why is about something else still says why here.
+        r.why
+            .insert("media-sound/spotify".into(), "needed by x/y".into());
+        assert!(render_resolution(&r).contains("Spotify  licence not accepted by default\n"));
+        // No licences: no block, no note.
+        r.licenses.clear();
+        assert!(!render_resolution(&r).contains("Licence"));
+    }
 
     #[test]
     fn the_lock_summary_counts_unless_verbose() {

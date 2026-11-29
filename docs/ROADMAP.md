@@ -1108,6 +1108,14 @@ From the laptop VM test of #74 (November 24):
       from …)", listing the kernel that stayed too. Name only the kernels
       that were removed.
 
+From the Saturday evening test session:
+- [~] **bunny can't accept licences**: `bunny switch` with media-sound/spotify
+      stopped at emerge's "The following license changes are necessary to
+      proceed: >=media-sound/spotify-1.3.4 Spotify" (worked around by hand
+      in /etc/portage/package.license). Now `[pkg] license = ["Spotify"]`
+      and `[system] licenses`, written to bunny's package.license file; the
+      resolver lists the licence and asks; `bunny import` reads them.
+
 - [x] Ctrl+C at doas's password question stopped bunny with no words of its
       own (sudo got "nothing was changed"). Now doas gets it too.
 - [x] Undo restores `bunny.toml` and `bunny.lock` but not `hosts/<name>.toml`.
