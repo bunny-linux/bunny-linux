@@ -985,9 +985,10 @@ From the test machine (November 28: today's PRs run on real hardware):
 
 From the Saturday evening test session (November 28; #163–#170 and
 #172–#177 passed and merged; #171 waits for the G16, the VM has no elogind):
-- [ ] **A USE change for a package that isn't installed shows as a change**:
+- [x] **A USE change for a package that isn't installed shows as a change**:
       `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
       "nothing to install". Say "not installed; applies when it is" instead.
+      (#179)
 - [ ] **A circular dependency when Steam comes in the same switch as the
       desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
       pillow → harfbuzz → glib. With glib already installed it's fine. Split
@@ -1002,11 +1003,14 @@ From the Saturday evening test session (November 28; #163–#170 and
       reports a circular dependency and a package in the cycle is "ebuild
       scheduled" (about to be compiled), install the prebuilt packages of
       the cycle first, then carry on with the switch.
-- [~] **The resolver stalls on a single required flag and on exactly-one-of**
+- [x] **The resolver stalls on a single required flag and on exactly-one-of**
       (nwg-displays' Python 3.13, swayimg's Lua): #180.
-- [ ] **The resolver's "stuck" text is only the end of emerge's output** (the
+- [x] **The resolver's "stuck" text is only the end of emerge's output** (the
       list of ignored prebuilt packages), not the problem. Keep the part with
-      `!!!` and what follows.
+      `!!!` and what follows. (#181; the whole output is saved in
+      /var/log/bunny for `bunny explain`.)
+- [x] **A package with a slot (`net-misc/freerdp:3`) is reported as "left
+      out"** after a switch that installed it. (#182)
 - [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
       what happened instead (VM not running, sshd not started, wrong user or
       password, key changed).
@@ -1025,19 +1029,56 @@ From the Saturday evening test session (November 28; #163–#170 and
       package, it should also take that package's services out of the
       runlevel, and say so in the plan ("− dhcpcd (stops starting at boot:
       its package is removed)").
-- [~] **A bunny built with `+crt-static` crashes on other computers** with
-- [ ] **A bunny built with `+crt-static` crashes on other computers** with
+- [x] **A bunny built with `+crt-static` crashes on other computers** with
       "Illegal instruction" (G16 install). Built that way on a Gentoo machine
       with `-march=native`, the binary takes in glibc's static library, which
       was compiled for that machine's CPU, so it only runs on CPUs like it.
       The VM didn't notice because it uses the host's CPU. The Guide's
       "Testing in a VM" and helping-test pages should say: for real
       hardware, build with plain `cargo build --release` (or use the binary
-      CI builds).
+      CI builds). (#187)
 - [ ] **Moving Wi-Fi from iwd to NetworkManager drops the connection** at the
       end of the switch (G16 install): iwd stops, and NetworkManager doesn't
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`.
+
+From the G16's desktop setup and the Sunday VM session (November 29;
+#171, #178–#183, #186 and #187 passed and merged):
+- [ ] **`bunny add` doesn't find packages in repositories you haven't
+      added**: sys-auth/howdy is in kcning and hyprshot in hyproverlay, but
+      bunny only says it can't find them. Look them up in Gentoo's list of
+      known repositories and offer: "howdy is in the kcning repository. Add
+      it? [y/N]".
+- [ ] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
+      although GURU was in the config; the second try found it. Probably
+      GURU's copy wasn't downloaded yet. Download a new repository before
+      looking packages up in it.
+- [ ] **USE flags a package doesn't have are accepted without a word**
+      (Firefox's `lto`, which was removed from the ebuild). `bunny check`
+      and the plan should say "www-client/firefox has no `lto` flag; it does
+      nothing", and suggest the nearest real one.
+- [ ] **A failed download is explained only as the news line**: when
+      linux-enable-ir-emitter's file gave 404, the explanation pointed at
+      "1 news item". Recognise "Couldn't download" / fetch failures and say
+      which file, from where, and that the package may be broken upstream
+      (try again later, or remove it).
+- [ ] **A firewall without an SSH rule cuts off the machine you're working
+      from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
+      config turns on a firewall and sshd is running, the plan should say so
+      and offer to allow SSH.
+- [ ] **Files you manage yourself** (the greetd service and island folder,
+      NetworkManager's Wi-Fi power setting, Firefox's policies.json): a way
+      to list files in bunny.toml so they're copied on every machine, with a
+      preview of what changes (see DESIGN.md before starting; Version 1 may
+      only need `[files]` with plain copies).
+- [ ] **No OpenRC service for greetd**: Gentoo's package only ships a
+      systemd unit, so the G16 needed a hand-written /etc/init.d/greetd.
+      Ship one in the overlay (GPL-2), and say so in the guide's login page.
+- [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
+      Intel Wi-Fi: no reply to ARP after a while idle). Guide note, and
+      maybe a `[network] wifi_powersave = false` setting.
+- [ ] **`bunny diff` doesn't show a repository address change** that
+      `bunny status` mentions (after the overlay moved to bunny-linux).
 
 From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
@@ -1110,7 +1151,7 @@ From the laptop VM test of #74 (November 24):
       that were removed.
 
 From the Saturday evening test session:
-- [~] **bunny can't accept licences**: `bunny switch` with media-sound/spotify
+- [x] **bunny can't accept licences** (#183): `bunny switch` with media-sound/spotify
       stopped at emerge's "The following license changes are necessary to
       proceed: >=media-sound/spotify-1.3.4 Spotify" (worked around by hand
       in /etc/portage/package.license). Now `[pkg] license = ["Spotify"]`
