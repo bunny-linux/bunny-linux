@@ -17,7 +17,7 @@ use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
 /// Where reports go unless `[dev] reports` says otherwise.
-pub const DEFAULT_REPORTS: &str = "bunnyos-dev/bunny-reports";
+pub const DEFAULT_REPORTS: &str = "bunny-linux/bunny-reports";
 
 /// Set while a command is being recorded, so it isn't recorded twice.
 pub const SESSION_ENV: &str = "BUNNY_SESSION";

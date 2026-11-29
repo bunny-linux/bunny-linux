@@ -152,9 +152,9 @@ jobs:
 
           The newest live USB image, rebuilt from \`main\` ($(git rev-parse --short HEAD), $(date -u +%Y-%m-%d)) whenever a change touches it. It replaces the previous preview.
 
-          - Try it in a virtual machine first: [Testing Bunny Linux in a virtual machine](https://bunnyos-dev.github.io/bunnyos/reference/testing-in-a-vm.html).
-          - Installing: [Install Bunny Linux](https://bunnyos-dev.github.io/bunnyos/start/installing.html).
-          - Preview images turn on developer mode in the system they install: bunny keeps a recording of its own commands on that computer, and sends nothing unless you run \`bunny report\`. See [Developer mode](https://bunnyos-dev.github.io/bunnyos/reference/developer-mode.html).
+          - Try it in a virtual machine first: [Testing Bunny Linux in a virtual machine](https://bunny-linux.github.io/bunny-linux/reference/testing-in-a-vm.html).
+          - Installing: [Install Bunny Linux](https://bunny-linux.github.io/bunny-linux/start/installing.html).
+          - Preview images turn on developer mode in the system they install: bunny keeps a recording of its own commands on that computer, and sends nothing unless you run \`bunny report\`. See [Developer mode](https://bunny-linux.github.io/bunny-linux/reference/developer-mode.html).
           - Check the download: \`sha256sum -c ${ISO}.sha256\`
 
           What's changed since the last release: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md), under Unreleased.
