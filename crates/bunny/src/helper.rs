@@ -213,9 +213,13 @@ pub struct Resolution {
     /// Why each package is in the list, in a few words.
     #[serde(default)]
     pub why: std::collections::BTreeMap<String, String>,
-    /// The end of emerge's last message, when it still has no plan.
+    /// The part of emerge's last message that says what's wrong, when it
+    /// still has no plan.
     #[serde(default)]
     pub stuck: Option<String>,
+    /// Where emerge's whole last message was saved, when it has no plan.
+    #[serde(default)]
+    pub log: Option<String>,
 }
 
 impl Resolution {
@@ -632,6 +636,69 @@ print(json.dumps(problems(Graph(), settings, trees)))
         // a/half has an unmasked version; a/missing has none at all: both
         // are left to emerge's text.
         assert_eq!(found.len(), 4, "{found:#?}");
+    }
+
+    #[test]
+    fn stuck_message_is_the_problem_not_the_ignored_list() {
+        // The G16 (November 28): the end of emerge's message was only the
+        // list of ignored prebuilt packages and the news note.
+        const OUT: &str = r#"These are the packages that would be merged, in order:
+
+Calculating dependencies ... done!
+
+!!! Multiple package instances within a single package slot have been pulled
+!!! into the dependency graph, resulting in a slot conflict:
+
+media-video/ffmpeg:0
+
+  (media-video/ffmpeg-8.1.3-r1:0/60::gentoo, ebuild scheduled for merge) USE="opus" pulled in by
+    media-video/ffmpeg required by (media-video/mpv-0.40:0/2::gentoo, binary scheduled for merge)
+
+!!! The following binary packages have been ignored due to non matching USE:
+
+    =media-video/pipewire-1.6.9 -elogind systemd
+    =net-misc/freerdp-3.32.1 gstreamer server
+
+NOTE: The --binpkg-respect-use=n option will prevent emerge
+      from ignoring these binary packages if possible.
+      Using --binpkg-respect-use=y will silence this warning.
+
+The following license changes are necessary to proceed:
+ (see "package.license" in the portage(5) man page for more details)
+>=media-sound/spotify-1.3.4 Spotify
+
+ * IMPORTANT: 1 news items need reading for repository 'gentoo'.
+ * Use eselect news read to view new items.
+"#;
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!("{script}\nimport sys\nprint(_problem_part(sys.stdin.read()))\n");
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(OUT.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.starts_with("!!! Multiple package instances"), "{text}");
+        assert!(text.contains("pulled in by"), "{text}");
+        assert!(
+            text.contains(">=media-sound/spotify-1.3.4 Spotify"),
+            "{text}"
+        );
+        assert!(!text.contains("=media-video/pipewire"), "{text}");
+        assert!(!text.contains("--binpkg-respect-use"), "{text}");
+        assert!(!text.contains("news items"), "{text}");
     }
 
     #[test]

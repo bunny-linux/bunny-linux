@@ -75,6 +75,7 @@ Licence: GPL-3.0 (part of bunny).
 
 import json
 import os
+import time
 import shlex
 import sys
 
@@ -532,6 +533,64 @@ def _one_of(out):
     return found
 
 
+# Blocks of emerge's output that are only information, not the problem.
+_NOT_THE_PROBLEM = (
+    "!!! The following binary packages have been ignored",
+    "NOTE: The --binpkg",
+    " * IMPORTANT:",
+    " * Use eselect news",
+)
+
+
+def _problem_part(out, limit=60):
+    """The part of emerge's message that says what's wrong: from the first
+    "!!!" (or "*" error, or "required to proceed" section) that isn't just
+    information, without the long lists of ignored prebuilt packages. The end
+    of the message if nothing like that is found."""
+    lines = out.rstrip().splitlines()
+    keep, skipping, started = [], False, False
+    for line in lines:
+        info = line.startswith(_NOT_THE_PROBLEM)
+        if info:
+            skipping = True
+            continue
+        if skipping:
+            # An ignored-package list ends at the next line that isn't
+            # indented (or a blank line before one).
+            if line.startswith((" ", "\t")) or not line.strip():
+                continue
+            skipping = False
+        problem = (
+            line.startswith("!!!")
+            or line.startswith(" * Error")
+            or "necessary to proceed" in line
+            or "conflict" in line.lower()
+        )
+        if problem:
+            started = True
+        if started:
+            keep.append(line)
+    if not keep:
+        keep = [l for l in lines if not l.startswith("        =")][-40:]
+    if len(keep) > limit:
+        keep = keep[:limit] + ["(… more in the whole message)"]
+    return "\n".join(keep).strip("\n")
+
+
+def _save_whole(out):
+    """Keeps emerge's whole message in /var/log/bunny, for the person and for
+    bunny explain. Returns the path, or None if it couldn't be written."""
+    try:
+        d = "/var/log/bunny"
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + "-resolve.txt")
+        with open(path, "w") as f:
+            f.write(out)
+        return path
+    except OSError:
+        return None
+
+
 def _read_flags(path):
     """{cp: {flag: on}} from a package.use file bunny wrote."""
     flags = {}
@@ -688,7 +747,8 @@ def resolve(args):
             "rounds": rounds,
         }
         if status != 0:
-            result["stuck"] = "\n".join(out.rstrip().splitlines()[-40:])
+            result["stuck"] = _problem_part(out)
+            result["log"] = _save_whole(out)
         return result
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
