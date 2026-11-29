@@ -864,7 +864,8 @@ new is doing it through bunny.
 - [ ] **The installer on the integrated GPU** (agreed): the live USB and the
       graphical installer use the integrated graphics; Nvidia is set up on
       the installed system.
-- [ ] **Graphics cards in bunny.toml, before the G16 week.** The
+- [~] **Graphics cards in bunny.toml, before the G16 week.** (`[hardware]`,
+      written into `zz-bunny` rather than a separate `00video_cards`.) The
       maintainer's working Gentoo setup followed the Gentoo wiki
       (NVIDIA/nvidia-drivers): `*/* VIDEO_CARDS: -* nvidia` in
       `package.use/00video_cards`, plus CUDA. bunny.toml can't say that yet:
@@ -879,7 +880,8 @@ new is doing it through bunny.
       and power saving working); `-* nvidia` alone suits a desktop. This is a
       slice of the `make.conf`-in-bunny.toml work, pulled forward because the
       G16 week needs it.
-- [ ] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`**, same shape as
+- [~] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`** (an explicit list for
+      now, suggested by `bunny hardware`; `"auto"` later), same shape as
       `video_cards` and the same gap today (Gentoo's Handbook writes
       `cpuid2cpuflags` output to `package.use/00cpu-flags` as a `*/*` line).
       Plan: `cpu_flags = "auto"` runs `cpuid2cpuflags` and writes the file;
@@ -975,33 +977,33 @@ switch); Wi-Fi checked on its own now and then.
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
 and merged):
-- [ ] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
+- [~] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
       sys-boot/grub (a profile change rebuilt it) puts back Gentoo's
       `10_linux` and `31_efi_bootnext`, so the menu says "Gentoo" again (the
       laptop's "Gentoo" entry, most likely). Re-tidy in the same switch when
       grub was reinstalled, or keep Portage from installing those two files
       (INSTALL_MASK for sys-boot/grub).
-- [ ] **The lock summary lists every package** (140 lines after a desktop
+- [~] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
 - [ ] **Package messages bunny already took care of**: elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
-- [ ] **The news tip shows twice** ("1 announcements", then "2
+- [~] **The news tip shows twice** ("1 announcements", then "2
       announcements") in one switch, and "1 announcements" should be singular.
-- [ ] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
+- [~] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
       exist**, though `bunny status` suggests exactly that. Create the folder.
-- [ ] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
+- [~] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
 - [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
-- [ ] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
+- [~] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
       VM's user is `test`): remember each VM's user. `put` copies only its
       first file; take several.
-- [ ] **The Kernel line after an undo is wider than 80 columns.**
+- [~] **The Kernel line after an undo is wider than 80 columns.**
 
 From the Friday test session (November 28; #141–#148 passed and merged):
-- [ ] **"Did you mean" misses the same name in another category**: `bunny add
+- [~] **"Did you mean" misses the same name in another category**: `bunny add
       app-misc/tree` suggested tre and two emacs packages, not app-text/tree.
       An exact name match in any category should come first.
 - [~] **Developer mode's "couldn't send a report" line wraps mid-word**
