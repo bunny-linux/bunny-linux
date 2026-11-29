@@ -249,6 +249,47 @@ pub fn repo_conf_path(root: &Path, name: &str) -> PathBuf {
         .join(format!("{BUNNY_REPO_PREFIX}{name}.conf"))
 }
 
+/// Which installed package each of `files` belongs to (`category/name`),
+/// from the package database (`/var/db/pkg/*/*/CONTENTS`). Files no
+/// package installed (written by hand) aren't in the map.
+pub fn file_owners(root: &Path, files: &[String]) -> std::collections::BTreeMap<String, String> {
+    let mut owners = std::collections::BTreeMap::new();
+    if files.is_empty() {
+        return owners;
+    }
+    let db = root.join("var/db/pkg");
+    for category in std::fs::read_dir(&db).into_iter().flatten().flatten() {
+        let cat = category.file_name().to_string_lossy().into_owned();
+        for package in std::fs::read_dir(category.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let Ok(contents) = std::fs::read_to_string(package.path().join("CONTENTS")) else {
+                continue;
+            };
+            let pf = package.file_name().to_string_lossy().into_owned();
+            let full = format!("{cat}/{pf}");
+            let name = crate::import::strip_version(&full)
+                .unwrap_or(&full)
+                .to_string();
+            for line in contents.lines() {
+                // "obj /etc/init.d/dhcpcd <md5> <time>"
+                let mut words = line.split_whitespace();
+                if words.next() != Some("obj") {
+                    continue;
+                }
+                if let Some(path) = words.next() {
+                    if files.iter().any(|f| f == path) {
+                        owners.insert(path.to_string(), name.clone());
+                    }
+                }
+            }
+        }
+    }
+    owners
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

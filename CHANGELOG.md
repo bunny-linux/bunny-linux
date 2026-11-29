@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
 - `bunny diff` lists Bunny Linux's repository under its old address (from
   before the move to bunny-linux on GitHub), as `bunny status` and the
   plan already did. Before, it printed only "Comparing … with this system."

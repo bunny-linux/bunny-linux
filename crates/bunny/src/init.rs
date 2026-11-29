@@ -25,6 +25,12 @@ pub trait InitSystem {
     fn add_boot_service(&self, name: &str, script: &str) -> io::Result<()>;
     /// Whether that service is installed as `script` and starts at boot.
     fn has_boot_service(&self, name: &str, script: &str) -> bool;
+    /// The file a package installs for this service (`/etc/init.d/<name>`),
+    /// as written in the package database: to find which package it's from.
+    fn service_file(&self, name: &str) -> String;
+    /// The command that stops a service starting at boot, one per runlevel
+    /// it's in. Empty if it isn't in any.
+    fn stop_at_boot(&self, name: &str) -> Vec<Vec<String>>;
 }
 
 /// The OpenRC runlevel a service is added to. Most go in `default`; elogind
@@ -114,6 +120,26 @@ impl InitSystem for OpenRc {
             .as_deref()
             == Some(script)
             && std::fs::symlink_metadata(self.root.join("etc/runlevels/boot").join(name)).is_ok()
+    }
+
+    fn service_file(&self, name: &str) -> String {
+        format!("/etc/init.d/{name}")
+    }
+
+    fn stop_at_boot(&self, name: &str) -> Vec<Vec<String>> {
+        ["sysinit", "boot", "default"]
+            .iter()
+            .filter(|level| {
+                std::fs::symlink_metadata(self.root.join("etc/runlevels").join(level).join(name))
+                    .is_ok()
+            })
+            .map(|level| {
+                ["rc-update", "del", name, level]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect()
+            })
+            .collect()
     }
 }
 
