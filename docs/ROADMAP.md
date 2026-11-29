@@ -1014,21 +1014,21 @@ From the Saturday evening test session (November 28; #163–#170 and
 - [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
       what happened instead (VM not running, sshd not started, wrong user or
       password, key changed).
-- [~] **A skipped update shown as the reason a switch stopped** (the real
+- [x] **A skipped update shown as the reason a switch stopped** (the real
       G16 install). The explanation quoted emerge's "One or more
       updates/rebuilds have been skipped due to a dependency conflict" (for
       libclc) as the problem, and suggested compiling mesa_clc, which would
       pull in LLVM 23. A skipped update is only a warning: emerge carries on
       without it. Don't present it as why the switch stopped (look for the
       real error), and never suggest compiling something just to get a
-      skipped update.
-- [ ] **Removing a package leaves its service at boot** (G16 install). After
+      skipped update. (#189)
+- [x] **Removing a package leaves its service at boot** (G16 install). After
       a switch removed dhcpcd and iwd, the plan still said "Also starting at
       boot, but not in your config (left alone): dhcpcd, iwd", although bunny
       removed the packages that provide them. When a switch removes a
       package, it should also take that package's services out of the
       runlevel, and say so in the plan ("− dhcpcd (stops starting at boot:
-      its package is removed)").
+      its package is removed)"). (#192)
 - [x] **A bunny built with `+crt-static` crashes on other computers** with
       "Illegal instruction" (G16 install). Built that way on a Gentoo machine
       with `-march=native`, the binary takes in glibc's static library, which
@@ -1037,10 +1037,10 @@ From the Saturday evening test session (November 28; #163–#170 and
       "Testing in a VM" and helping-test pages should say: for real
       hardware, build with plain `cargo build --release` (or use the binary
       CI builds). (#187)
-- [ ] **Moving Wi-Fi from iwd to NetworkManager drops the connection** at the
+- [x] **Moving Wi-Fi from iwd to NetworkManager drops the connection** at the
       end of the switch (G16 install): iwd stops, and NetworkManager doesn't
       know the network yet. The plan should say so beforehand, and how to
-      reconnect afterwards: `nmcli device wifi connect "<name>" --ask`.
+      reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
 From the G16's desktop setup and the Sunday VM session (November 29;
 #171, #178–#183, #186 and #187 passed and merged):
@@ -1053,15 +1053,15 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       although GURU was in the config; the second try found it. Probably
       GURU's copy wasn't downloaded yet. Download a new repository before
       looking packages up in it.
-- [ ] **USE flags a package doesn't have are accepted without a word**
+- [x] **USE flags a package doesn't have are accepted without a word**
       (Firefox's `lto`, which was removed from the ebuild). `bunny check`
       and the plan should say "www-client/firefox has no `lto` flag; it does
-      nothing", and suggest the nearest real one.
-- [ ] **A failed download is explained only as the news line**: when
+      nothing", and suggest the nearest real one. (#190)
+- [x] **A failed download is explained only as the news line**: when
       linux-enable-ir-emitter's file gave 404, the explanation pointed at
       "1 news item". Recognise "Couldn't download" / fetch failures and say
       which file, from where, and that the package may be broken upstream
-      (try again later, or remove it).
+      (try again later, or remove it). (#191)
 - [ ] **A firewall without an SSH rule cuts off the machine you're working
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
@@ -1077,8 +1077,8 @@ From the G16's desktop setup and the Sunday VM session (November 29;
 - [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
       Intel Wi-Fi: no reply to ARP after a while idle). Guide note, and
       maybe a `[network] wifi_powersave = false` setting.
-- [ ] **`bunny diff` doesn't show a repository address change** that
-      `bunny status` mentions (after the overlay moved to bunny-linux).
+- [x] **`bunny diff` doesn't show a repository address change** that
+      `bunny status` mentions (after the overlay moved to bunny-linux). (#193)
 
 From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
