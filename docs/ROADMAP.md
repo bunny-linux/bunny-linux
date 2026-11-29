@@ -1000,7 +1000,7 @@ and merged):
       (INSTALL_MASK for sys-boot/grub).
 - [~] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
-- [ ] **Package messages bunny already took care of**: elogind says "not
+- [~] **Package messages bunny already took care of**: elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
 - [~] **The news tip shows twice** ("1 announcements", then "2
