@@ -993,6 +993,15 @@ From the Saturday evening test session (November 28; #163–#170 and
       pillow → harfbuzz → glib. With glib already installed it's fine. Split
       it: install the prebuilt packages in the cycle first, then the rest
       (or explain it and suggest adding Steam in a second switch).
+      **It also happens without Steam** (the real G16 install): on a fresh
+      system the prebuilt glib is a revision behind, so emerge compiles glib
+      from source, and the same docutils → pillow → harfbuzz → glib cycle
+      stops the switch. Installing the prebuilt glib first by hand
+      (`emerge -1 --usepkgonly dev-libs/glib`) broke the cycle, and the
+      switch then went through. bunny should do this itself: when emerge
+      reports a circular dependency and a package in the cycle is "ebuild
+      scheduled" (about to be compiled), install the prebuilt packages of
+      the cycle first, then carry on with the switch.
 - [~] **The resolver stalls on a single required flag and on exactly-one-of**
       (nwg-displays' Python 3.13, swayimg's Lua): #180.
 - [ ] **The resolver's "stuck" text is only the end of emerge's output** (the
@@ -1001,6 +1010,33 @@ From the Saturday evening test session (November 28; #163–#170 and
 - [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
       what happened instead (VM not running, sshd not started, wrong user or
       password, key changed).
+- [ ] **A skipped update shown as the reason a switch stopped** (the real
+      G16 install). The explanation quoted emerge's "One or more
+      updates/rebuilds have been skipped due to a dependency conflict" (for
+      libclc) as the problem, and suggested compiling mesa_clc, which would
+      pull in LLVM 23. A skipped update is only a warning: emerge carries on
+      without it. Don't present it as why the switch stopped (look for the
+      real error), and never suggest compiling something just to get a
+      skipped update.
+- [ ] **Removing a package leaves its service at boot** (G16 install). After
+      a switch removed dhcpcd and iwd, the plan still said "Also starting at
+      boot, but not in your config (left alone): dhcpcd, iwd", although bunny
+      removed the packages that provide them. When a switch removes a
+      package, it should also take that package's services out of the
+      runlevel, and say so in the plan ("− dhcpcd (stops starting at boot:
+      its package is removed)").
+- [ ] **A bunny built with `+crt-static` crashes on other computers** with
+      "Illegal instruction" (G16 install). Built that way on a Gentoo machine
+      with `-march=native`, the binary takes in glibc's static library, which
+      was compiled for that machine's CPU, so it only runs on CPUs like it.
+      The VM didn't notice because it uses the host's CPU. The Guide's
+      "Testing in a VM" and helping-test pages should say: for real
+      hardware, build with plain `cargo build --release` (or use the binary
+      CI builds).
+- [ ] **Moving Wi-Fi from iwd to NetworkManager drops the connection** at the
+      end of the switch (G16 install): iwd stops, and NetworkManager doesn't
+      know the network yet. The plan should say so beforehand, and how to
+      reconnect afterwards: `nmcli device wifi connect "<name>" --ask`.
 
 From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
