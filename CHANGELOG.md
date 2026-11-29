@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When emerge needs settings, bunny now also works out a single flag a
+  package needs (like a program that only supports Python 3.13) and "exactly
+  one of" choices (like which Lua a program uses).
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
