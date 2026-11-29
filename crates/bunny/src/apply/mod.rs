@@ -390,7 +390,12 @@ fn install_and_update(
         }
         emerge.push("@world".into());
         let (ok, output) = runner.run_captured(&emerge)?;
-        let explained = explain::explain(&explain::strip_ansi(&output));
+        let output = explain::strip_ansi(&output);
+        let explained = if ok {
+            explain::explain(&output)
+        } else {
+            explain::explain_with_logs(root, &output)
+        };
         if !ok {
             bail!("{}", emerge_failed(&explained, outcome));
         }
