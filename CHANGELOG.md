@@ -16,6 +16,9 @@ a minor version can change how things work).
 - `bunny plan` marks flags for a package that isn't installed with "(not
   installed; applies when it is)", so a switch with nothing to build for it
   makes sense.
+- When emerge needs settings, bunny now also works out a single flag a
+  package needs (like a program that only supports Python 3.13) and "exactly
+  one of" choices (like which Lua a program uses).
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
