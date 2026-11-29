@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny plan` marks flags for a package that isn't installed with "(not
+  installed; applies when it is)", so a switch with nothing to build for it
+  makes sense.
 - Messages from installed packages no longer tell you to enable a service
   bunny just enabled (elogind's "not started from any runlevel" after
   `[desktop]`). They're still in the log.
