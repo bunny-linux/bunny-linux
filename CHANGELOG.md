@@ -15,6 +15,8 @@ a minor version can change how things work).
   to stop using them.
 - `bunny search` suggests close names when nothing matches a word
   (`firefx` → firefox), like `bunny add` does.
+- `bunny check` catches package names that don't exist and suggests close
+  ones (`www-client/firefx` → firefox), instead of saying the config looks good.
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
 - bunny's other long messages, errors included, now wrap between words on an

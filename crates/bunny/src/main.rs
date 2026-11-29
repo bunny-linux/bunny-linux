@@ -392,6 +392,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         } => commands::publish(&config, repo.as_deref(), yes, dry_run, &root),
         Command::Check { config } => {
             let cfg = Config::load(&config)?;
+            // Names that don't exist are checked after the config's own
+            // problems, so "looks good" never sits above a ✗.
+            if cfg.problems().is_empty() {
+                if let Some(note) = commands::unknown_packages_note(&cfg, Path::new("/")) {
+                    eprint!("{note}");
+                    return Ok(ExitCode::FAILURE);
+                }
+            }
             Ok(report_problems(&cfg, &config))
         }
         Command::Plan { config, root } => {
