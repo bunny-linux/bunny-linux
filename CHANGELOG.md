@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny import` now lists the system's package repositories (bunny's own
+  and any you added), so `bunny plan` on an imported config no longer offers
+  to stop using them.
 - bunny's other long messages, errors included, now wrap between words on an
   80-column console too (like developer mode's "Couldn't send a report… the
   GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to

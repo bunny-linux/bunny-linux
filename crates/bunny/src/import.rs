@@ -16,6 +16,8 @@ use crate::portage;
 pub struct Imported {
     pub packages: Vec<String>,
     pub services: Vec<String>,
+    /// Package repositories besides Gentoo's own, bunny's and others.
+    pub repositories: Vec<String>,
     pub multilib: bool,
     /// Gentoo's plain or desktop profile, when it's one of those.
     pub profile: Option<crate::profile::Profile>,
@@ -70,6 +72,7 @@ pub fn from_system(root: &Path) -> Result<Imported> {
         make_conf_hardware,
         packages,
         services,
+        repositories: portage::configured_repositories(root).into_keys().collect(),
         multilib: !profile_is_no_multilib(root),
         profile: crate::profile::current(root),
         global_use: make_conf_sets_use(root),
@@ -372,6 +375,9 @@ impl Imported {
 
         list(&mut out, "packages", &self.packages);
         list(&mut out, "services", &self.services);
+        if !self.repositories.is_empty() {
+            list(&mut out, "repositories", &self.repositories);
+        }
 
         out.push_str("[system]\ninit = \"openrc\"\n");
         let _ = writeln!(out, "multilib = {}", self.multilib);
@@ -612,6 +618,17 @@ mod tests {
             "*/* VIDEO_CARDS: -* nvidia\n",
         );
         write(root, "etc/portage/package.use/.hidden", "x/y z\n");
+        // One repository bunny set up, one set up by hand.
+        write(
+            root,
+            "etc/portage/repos.conf/bunny-bunny.conf",
+            "[bunny]\nlocation = /var/db/repos/bunny\n",
+        );
+        write(
+            root,
+            "etc/portage/repos.conf/guru.conf",
+            "[guru]\nlocation = /var/db/repos/guru\n",
+        );
         write(
             root,
             "etc/portage/make.conf",
@@ -627,6 +644,7 @@ mod tests {
         assert_eq!(imported.packages.len(), 3);
         assert_eq!(imported.services, ["sshd", "tailscale"]);
         assert_eq!(imported.leftover_services, ["tlp"]);
+        assert_eq!(imported.repositories, ["bunny", "guru"]);
         assert!(imported.multilib);
         assert!(imported.global_use);
         assert_eq!(
@@ -754,6 +772,8 @@ mod tests {
         assert!(plan.remove_packages.is_empty());
         assert!(plan.enable_services.is_empty());
         assert!(plan.extra_services.is_empty());
+        assert!(plan.remove_repositories.is_empty(), "{text}");
+        assert!(plan.extra_repositories.is_empty(), "{text}");
         assert!(
             plan.hardware_changes.is_empty(),
             "{:#?}",
