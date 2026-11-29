@@ -173,7 +173,7 @@ pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
     found
 }
 
-/// Suggestions for a search that found nothing: the same "Did you mean" as
+/// Suggestions for a name that matched nothing: the same "Did you mean" as
 /// `bunny add`, for a single word or a full `category/name`.
 pub fn suggest(packages: &[Package], query: &str) -> Vec<String> {
     let query = query.trim();
