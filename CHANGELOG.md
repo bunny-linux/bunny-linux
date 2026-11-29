@@ -12,6 +12,15 @@ a minor version can change how things work).
 
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
+- After a switch, bunny says how many packages went into or out of bunny.lock
+  (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
+  them, and `bunny update` still shows each new version.
+- The unread-news tip shows once per switch, with the latest count, and says
+  "1 announcement" (not "1 announcements").
+- `bunny status`: "N changes not applied yet" counts the changes it lists
+  (it said "2 changes" next to three).
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
 - `[hardware]` in bunny.toml (or, better, this computer's host file):
   `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
   VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
