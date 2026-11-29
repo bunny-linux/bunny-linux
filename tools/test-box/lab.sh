@@ -126,7 +126,7 @@ g16-full)
 	# every name resolves, and what compiles.
 	guru
 	for r in "hyproverlay https://codeberg.org/hyproverlay/hyproverlay.git" \
-		"steam-overlay https://github.com/gentoo-mirror/steam-overlay.git" \
+		"steam-overlay https://github.com/anyc/steam-overlay.git" \
 		"bunny https://github.com/bunnyos-dev/bunny-overlay.git -b daily/hyprshot"; do
 		set -- $r
 		name=$1 url=$2; shift 2
@@ -150,7 +150,7 @@ g16-full)
 		gnome-extra/nemo gnome-extra/polkit-gnome gnome-base/gnome-keyring \
 		gnome-base/gvfs app-crypt/seahorse sys-apps/xdg-desktop-portal \
 		sys-apps/xdg-desktop-portal-gtk x11-themes/papirus-icon-theme \
-		x11-themes/adw-gtk3 app-misc/nwg-look gui-apps/nwg-displays \
+		x11-themes/adw-gtk3 app-misc/nwg-look \
 		media-fonts/dejavu media-fonts/noto-cjk gui-apps/hyprshot gui-apps/grim \
 		gui-apps/slurp gui-apps/wf-recorder gui-apps/wl-clipboard \
 		gui-apps/wl-mirror gui-apps/wlr-randr gui-apps/wlsunset gui-apps/wtype \
