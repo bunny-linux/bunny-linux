@@ -502,7 +502,7 @@ def _required_use(out):
         out,
     ):
         for line in m.group(2).splitlines():
-            g = re.search(r"(?:any-of|\^\^|\|\|) \( ([^)]*) \)", line)
+            g = re.search(r"(?:any-of|exactly-one-of|\^\^|\|\|) \( ([^)]*) \)", line)
             if g:
                 found.append((_cp_of(m.group(1)), g.group(1).split()))
             elif re.fullmatch(r"\s*[a-z0-9][a-z0-9_+.-]*\s*", line):

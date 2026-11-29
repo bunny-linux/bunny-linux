@@ -653,6 +653,12 @@ print(json.dumps(problems(Graph(), settings, trees)))
   The following REQUIRED_USE flag constraints are unsatisfied:
     any-of ( wayland X )
 
+!!! The ebuild selected to satisfy "media-gfx/swayimg" has unmet requirements.
+- media-gfx/swayimg-5.7::guru USE="X wayland" ABI_X86="(64)" LUA_SINGLE_TARGET="-lua5-3 -lua5-4 -luajit"
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    exactly-one-of ( lua_single_target_luajit lua_single_target_lua5-3 lua_single_target_lua5-4 )
+
 "#;
         let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
         let code = format!(
@@ -680,7 +686,7 @@ print(json.dumps(problems(Graph(), settings, trees)))
         let mut lines = text.lines();
         assert_eq!(
             lines.next().unwrap_or(""),
-            r#"[["gui-apps/nwg-displays", ["python_targets_python3_13"]], ["x/both", ["wayland", "X"]]]"#
+            r#"[["gui-apps/nwg-displays", ["python_targets_python3_13"]], ["x/both", ["wayland", "X"]], ["media-gfx/swayimg", ["lua_single_target_luajit", "lua_single_target_lua5-3", "lua_single_target_lua5-4"]]]"#
         );
         // How emerge writes group flags in its USE changes.
         assert_eq!(
