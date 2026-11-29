@@ -13,6 +13,11 @@ a minor version can change how things work).
 - After a switch, bunny says how many packages went into or out of bunny.lock
   (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
   them, and `bunny update` still shows each new version.
+- `[hardware]` in bunny.toml (or, better, this computer's host file):
+  `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
+  VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
+  them for this computer, and `bunny import` reads existing `*/* VIDEO_CARDS:`
+  lines into it. New Guide page: "Graphics cards and CPU features".
 - `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
   and desktop profiles from bunny.toml. New installs say `"minimal"`;
   `bunny import` records which one a system uses.
