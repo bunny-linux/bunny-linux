@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After a switch, bunny says how many packages went into or out of bunny.lock
+  (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
+  them, and `bunny update` still shows each new version.
 - The unread-news tip shows once per switch, with the latest count, and says
   "1 announcement" (not "1 announcements").
 - `bunny status`: "N changes not applied yet" counts the changes it lists
