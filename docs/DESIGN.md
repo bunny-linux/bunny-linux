@@ -304,9 +304,20 @@ isolated = false       # compile inside a clean container
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
   or keyworded packages, required USE changes, circular dependencies, fetch
   failures) and explains each in plain English with a suggested fix.
+- Only problems and warnings count as why emerge stopped. Notes (a skipped
+  update, news, the cleanup reminder) are listed apart, as "not why it
+  stopped". A skipped update is a note: emerge carries on without it, and
+  bunny never suggests compiling something to get it.
+- Mistakes emerge stays quiet about are caught before it runs: package names
+  no repository has (`bunny check` fails), and `[pkg] use` flags the package
+  doesn't have (a warning in `check` and the plan; flags come from each
+  repository's metadata cache, so repositories without one aren't checked).
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- When a package fails, emerge's quiet output only names its log, so bunny
+  reads the end of each failed package's log (the last 200 lines) to explain
+  it: a failed download (and a 404), or the step that broke.
 - bunny's own messages fit an 80-column console (the Linux console, where a
   long line breaks mid-word): notes go through `progress::note`, and other
   long messages, errors included, through `progress::say`, which wraps only
@@ -479,6 +490,11 @@ when nothing is set and both are installed).
 6. Runs `emerge --update --deep --newuse @world` (with `--ask` unless `--yes`).
 7. Runs `emerge --depclean` if packages were removed. **Asks**, unless you
    said yes to a plan that showed exactly those packages.
+   Services not in the config whose start script came from a package
+   (`/var/db/pkg/*/*/CONTENTS`) are noted before, and checked again after:
+   if the package is gone, `rc-update del` takes them out of every runlevel
+   (`apply::stop_removed_services`; the plan predicts it for packages taken
+   out of the world set). Hand-written scripts are never touched.
 8. Enables services with `rc-update` and starts them, checking again after install.
    Exception: NetworkManager taking over from another network service
    (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts

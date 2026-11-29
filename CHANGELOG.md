@@ -16,6 +16,28 @@ a minor version can change how things work).
   session running the switch. The plan says so, with the `nmcli` command
   to join Wi-Fi afterwards. New guide page: "Move the network to
   NetworkManager".
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
+- `bunny diff` lists Bunny Linux's repository under its old address (from
+  before the move to bunny-linux on GitHub), as `bunny status` and the
+  plan already did. Before, it printed only "Comparing … with this system."
+- `bunny check` and the plan warn about USE flags a package doesn't have
+  (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
+  without a word; bunny lists them under "USE flags that do nothing",
+  with the closest real flag when there is one.
+- When a package fails to build or install, bunny reads the end of its
+  log to say why. emerge's short output only says "Failed to emerge" and
+  where the log is, so a failed download used to be explained as nothing
+  more than the news line. A download that the server answers with 404
+  now says the file is gone (not your connection) and what to do. `bunny
+  explain` reads the logs too, on the machine where emerge failed.
+- A skipped update ("One or more updates/rebuilds have been skipped") is no
+  longer shown as the reason a switch stopped, and bunny no longer suggests
+  compiling a package to get it: it's a note that emerge carried on without
+  that update. When emerge does stop, its other notes are listed apart,
+  under "emerge also mentioned (not why it stopped)".
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.

@@ -67,6 +67,13 @@ Services already started in the `boot` or `sysinit` runlevels (like
 the list. `bunny plan` shows them as "Also starting at boot, but not in your
 config".
 
+One exception: when a switch removes a package, the services that package
+installed stop starting at boot too (the package took their start script
+away). The plan lists them under "Stops starting at boot (its package is
+removed)", and bunny only does it after the package is really gone, so
+saying no to the cleanup changes nothing. Services you wrote yourself in
+`/etc/init.d/` (no package installed them) are never touched.
+
 When `NetworkManager` is added while another network service starts at
 boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
 one), it's only enabled at boot, not started during the switch: starting it
@@ -146,7 +153,7 @@ Settings for one package.
 
 | Setting | Example | Meaning |
 |---|---|---|
-| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). |
+| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). `bunny check` and the plan warn about a flag the package doesn't have (from the repository's metadata cache; repositories without one aren't checked). |
 | `keywords` | `["~amd64"]` | Versions to accept beyond stable ones. `"~amd64"` allows testing versions (most work fine; Gentoo just hasn't declared them stable yet). `"**"` allows any version, including unreleased ones from git: avoid it unless you mean it. |
 | `license` | `["Spotify"]` | Licences to accept for this package, on top of [`[system] licenses`](#system). Needed for programs that aren't free software, like Spotify. Accepting one means you agree to its terms: Gentoo keeps the text in `/var/db/repos/gentoo/licenses/<name>`. |
 | `prebuilt` | `false` | Always compile this package instead of downloading Gentoo's prebuilt copy. Leave it out normally: bunny downloads a prebuilt copy whenever one was built with your flags. bunny sets it itself only when every prebuilt copy gets in the way (see [When emerge needs settings changed](../tasks/install.md#when-emerge-needs-settings-changed)). |

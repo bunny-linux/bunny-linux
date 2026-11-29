@@ -54,8 +54,13 @@ pub struct Plan {
     /// Packages to install that don't exist in any package repository
     /// (usually a typo). switch refuses to start while there are any.
     pub unknown_packages: Vec<String>,
+    /// `[pkg] use` flags the package doesn't have (emerge ignores them).
+    pub unknown_flags: Vec<crate::use_check::UnknownFlag>,
     /// Services enabled at boot that the config doesn't mention.
     pub extra_services: Vec<String>,
+    /// Services that stop starting at boot because the package they come
+    /// from is removed: (service, package).
+    pub stop_services: Vec<(String, String)>,
     /// Services set to start at boot whose start script no longer exists,
     /// usually left behind when a package was removed.
     pub leftover_services: Vec<String>,
@@ -334,6 +339,14 @@ impl Plan {
             out.push('\n');
         }
 
+        if !self.stop_services.is_empty() {
+            out.push_str("Stops starting at boot (its package is removed):\n");
+            for (service, package) in &self.stop_services {
+                let _ = writeln!(out, "  - {service} (from {package})");
+            }
+            out.push('\n');
+        }
+
         if !self.use_changes.is_empty() {
             out.push_str("USE flag changes:\n");
             for change in &self.use_changes {
@@ -359,6 +372,11 @@ impl Plan {
                     show(&change.to)
                 );
             }
+            out.push('\n');
+        }
+
+        if let Some(note) = crate::use_check::note(&self.unknown_flags) {
+            out.push_str(&note);
             out.push('\n');
         }
 
@@ -568,6 +586,33 @@ fn section(out: &mut String, heading: &str, mark: &str, items: &[String]) {
     out.push('\n');
 }
 
+/// The services among `services` whose start script comes from one of
+/// `removing`: removing the package takes the script away, so the service
+/// should stop starting at boot too. Scripts no package installed (written
+/// by hand) never count.
+pub fn services_of_removed(
+    init: &dyn init::InitSystem,
+    root: &Path,
+    services: &[String],
+    removing: &[String],
+) -> Vec<(String, String)> {
+    if services.is_empty() || removing.is_empty() {
+        return Vec::new();
+    }
+    let files: Vec<String> = services.iter().map(|s| init.service_file(s)).collect();
+    let owners = portage::file_owners(root, &files);
+    services
+        .iter()
+        .filter_map(|s| {
+            let owner = owners.get(&init.service_file(s))?;
+            removing
+                .iter()
+                .any(|r| plain_name(r) == owner)
+                .then(|| (s.clone(), owner.clone()))
+        })
+        .collect()
+}
+
 /// NetworkManager's service name.
 pub const NETWORK_MANAGER: &str = "NetworkManager";
 
@@ -737,6 +782,17 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .collect()
     };
 
+    let remove_packages: Vec<String> = current_world.difference(&wanted_world).cloned().collect();
+    let stop_services = services_of_removed(
+        &*init,
+        root,
+        &user_enabled
+            .difference(&wanted_services)
+            .cloned()
+            .collect::<Vec<_>>(),
+        &remove_packages,
+    );
+
     let enable_services: Vec<String> = wanted_services.difference(&enabled).cloned().collect();
     let network_takes_over_from = if enable_services.iter().any(|s| s == NETWORK_MANAGER) {
         enabled
@@ -759,6 +815,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         } else {
             unknown_packages(root, &to_add)
         },
+        unknown_flags: crate::use_check::unknown_flags(config, root),
         keyword_changes: keyword_changes(config, root),
         license_changes: license_changes(config, root),
         hardware_changes: {
@@ -791,7 +848,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             })
             .cloned()
             .collect(),
-        remove_packages: current_world.difference(&wanted_world).cloned().collect(),
+        remove_packages,
         use_changes,
         enable_services,
         missing_services: wanted_services
@@ -802,8 +859,10 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         extra_services: user_enabled
             .difference(&wanted_services)
             .filter(|s| init.service_exists(s))
+            .filter(|s| !stop_services.iter().any(|(name, _)| name == *s))
             .cloned()
             .collect(),
+        stop_services,
         removal_requested: false,
         from_desktop,
         boot: crate::boot::changes(&config.boot, root),
@@ -1033,6 +1092,31 @@ mod tests {
         assert_eq!(make(&config, r).unwrap().add_packages, ["gui-wm/dwl"]);
         std::fs::create_dir_all(r.join("var/db/pkg/gui-wm/dwl-0.7-r1")).unwrap();
         assert!(make(&config, r).unwrap().add_packages.is_empty());
+    }
+
+    #[test]
+    fn a_flag_the_package_does_not_have_is_shown() {
+        // The G16: Firefox's ebuild no longer has `lto`, and emerge said
+        // nothing about it.
+        let root = fake_root();
+        let r = root.path();
+        let cache = r.join("var/db/repos/gentoo/metadata/md5-cache/www-client");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("firefox-140.0"), "IUSE=pgo -telemetry\n").unwrap();
+        let config = Config::parse(
+            "packages = [\"www-client/firefox\"]\n\
+             [pkg.\"www-client/firefox\"]\nuse = [\"pgo\", \"lto\"]\n",
+        )
+        .unwrap();
+        let text = make(&config, r).unwrap().render();
+        assert!(
+            text.contains(
+                "USE flags that do nothing (the package doesn't have them):\n  \
+                           ⚠ www-client/firefox: lto\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("firefox: pgo"), "{text}");
     }
 
     #[test]
