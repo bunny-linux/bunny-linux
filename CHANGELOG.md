@@ -13,6 +13,8 @@ a minor version can change how things work).
 - `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
   put and stop use it), `put` copies several files and says which it copied,
   and `stop` asks you to power off from the VM window when it can't log in.
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
 - `[hardware]` in bunny.toml (or, better, this computer's host file):
   `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
   VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
