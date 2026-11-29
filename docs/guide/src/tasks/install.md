@@ -145,8 +145,9 @@ front it's turned off. To see what a package's flags mean, look it up on
 ## When emerge needs settings changed
 
 Bigger programs often need a few settings first: a USE flag on one of the
-libraries they use, or a testing version of something. On Gentoo you'd run
-emerge, add what it asks for, run it again, and repeat. bunny does those
+libraries they use, a testing version of something, or a licence that isn't
+accepted by default (programs that aren't free software, like Spotify). On
+Gentoo you'd run emerge, add what it asks for, run it again, and repeat. bunny does those
 rounds for you, on a copy of the settings (nothing changes while it works),
 and shows everything at once:
 
@@ -179,6 +180,21 @@ How it chooses, so you know what you're agreeing to:
   (Gentoo builds most big packages several ways). If none matches, it's
   compiled instead, marked `prebuilt = false`.
 - **Testing versions** only for the packages that have no stable one.
+- **Licences** only for the packages emerge says need one. Accepting a
+  licence means you agree to its terms, so bunny always asks (like the rest);
+  the list ends with where to read them.
+
+For Spotify it looks like this:
+
+```text
+  Licences
+    media-sound/spotify  Spotify  licence not accepted by default, needed by what you asked for
+    Accepting a licence means you agree to its terms. Gentoo keeps the text in
+    /var/db/repos/gentoo/licenses/ (for example: less /var/db/repos/gentoo/licenses/Spotify).
+```
+
+Saying yes adds `license = ["Spotify"]` to `[pkg."media-sound/spotify"]`
+(see [`license`](../reference/config.md#pkgcategoryname)).
 
 If emerge still can't work it out, bunny says so, shows the end of emerge's
 message, and changes nothing.

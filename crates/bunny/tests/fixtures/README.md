@@ -11,6 +11,10 @@ Real emerge output used to test `bunny explain`.
 - `portage-crash-fetch.txt`: shaped like the crash on the laptop test (a
   Python error while downloading prebuilt packages); the original wasn't
   kept. Replace it with the next real one.
+- `license-spotify.txt`: the `>=media-sound/spotify-1.3.4 Spotify` line is
+  from a real laptop (`bunny switch` with media-sound/spotify, Saturday
+  evening test); the second licence (needed by another package, to test the
+  `# required by` chain) and the lines around them are approximated.
 - The others are written from emerge's documented message formats and should
   be replaced with real captures when they show up.
 

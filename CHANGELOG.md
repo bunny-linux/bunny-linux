@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny can accept licences. `[pkg."media-sound/spotify"] license =
+  ["Spotify"]` allows one package's licence, and `[system] licenses` (like
+  `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package
+  may have. When emerge needs a licence accepted (Spotify, say), bunny lists
+  it with the other settings it worked out and asks before adding it;
+  `bunny plan` shows licence changes, `bunny import` reads package.license
+  and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
+  "license changes" message.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
