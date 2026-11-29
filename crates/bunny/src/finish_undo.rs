@@ -126,7 +126,10 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
     }
     // The undo entry the startup image couldn't remove (it's on /boot).
     if let Err(e) = crate::boot::drop_entry_in(root) {
-        eprintln!("  Note: couldn't tidy the boot menu ({e:#}).");
+        eprintln!(
+            "{}",
+            crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
+        );
     }
     let plan = match crate::kernels::restore_plan(root, &generation) {
         None => {

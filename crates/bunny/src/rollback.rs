@@ -335,11 +335,19 @@ pub fn rollback(
         // failure here doesn't undo the rollback; the system is what matters.
         match crate::applied::restore_into(&top.join(ROOT_SUBVOL)) {
             Ok(path) => config_restored = path,
-            Err(e) => eprintln!("  Note: couldn't put the config back as it was ({e:#})."),
+            Err(e) => eprintln!(
+                "{}",
+                crate::progress::say(&format!(
+                    "  Note: couldn't put the config back as it was ({e:#})."
+                ))
+            ),
         }
         match crate::boot::drop_entry_in(&top.join(ROOT_SUBVOL)) {
             Ok(dropped) => undo_entry_dropped = dropped,
-            Err(e) => eprintln!("  Note: couldn't tidy the boot menu ({e:#})."),
+            Err(e) => eprintln!(
+                "{}",
+                crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
+            ),
         }
         if separate_boot {
             no_modules_for = crate::kernels::missing_modules(root, &top.join(ROOT_SUBVOL));
@@ -361,7 +369,10 @@ pub fn rollback(
         // the undo entry is removed here instead.
         match crate::boot::drop_entry_in(root) {
             Ok(dropped) => undo_entry_dropped |= dropped,
-            Err(e) => eprintln!("  Note: couldn't tidy the boot menu ({e:#})."),
+            Err(e) => eprintln!(
+                "{}",
+                crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
+            ),
         }
         match crate::kernels::restore_plan(root, generation) {
             Some(plan) if plan.is_empty() => {}

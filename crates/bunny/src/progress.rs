@@ -226,6 +226,33 @@ pub fn note(text: &str) -> String {
     wrap(text, "  Note: ", "        ", MESSAGE_WIDTH)
 }
 
+/// One of bunny's own messages, ready to print: each line wider than an
+/// 80-column console is wrapped at word breaks, its following lines lined up
+/// under its text (after its indent and a mark like `✓ `, `✗ `, `⚠ `,
+/// `Note: `). Lines that fit are left exactly as they are, and so are lines
+/// indented four spaces or more: those are quoted output or commands to
+/// copy, which shouldn't be broken up.
+pub fn say(text: &str) -> String {
+    let mut out = Vec::new();
+    for line in text.split('\n') {
+        let indent = line.len() - line.trim_start_matches(' ').len();
+        if line.chars().count() <= MESSAGE_WIDTH || indent >= 4 {
+            out.push(line.to_string());
+            continue;
+        }
+        let body = &line[indent..];
+        let mark = ["✓ ", "✗ ", "⚠ ", "· ", "+ ", "- ", "~ ", "==> ", "Note: "]
+            .iter()
+            .find(|m| body.starts_with(**m))
+            .map_or(0, |m| m.chars().count());
+        let rest = " ".repeat(indent + mark);
+        let first: String = line.chars().take(indent + mark).collect();
+        let words: String = line.chars().skip(indent + mark).collect();
+        out.push(wrap(&words, &first, &rest, MESSAGE_WIDTH));
+    }
+    out.join("\n")
+}
+
 /// The last few KB of a file (build logs can be hundreds of MB).
 fn read_tail(path: &std::path::Path) -> Option<String> {
     use std::io::{Read, Seek, SeekFrom};
@@ -278,6 +305,42 @@ mod tests {
             assert!(line.starts_with("        ") && !line.starts_with("         "));
         }
         assert!(wrapped.lines().count() >= 2);
+    }
+
+    #[test]
+    fn say_wraps_only_the_lines_too_wide() {
+        // The developer-mode line that broke `dev-util/` | `github-cli`.
+        let text = "  (developer mode) Couldn't send a report (the GitHub CLI (gh) isn't \
+                    installed. Install it with `bunny add dev-util/github-cli`, then sign in \
+                    with `gh auth login`).\n  `bunny report` sends it later.";
+        let said = say(text);
+        for line in said.lines() {
+            assert!(line.chars().count() <= MESSAGE_WIDTH, "{said}");
+            assert!(line.starts_with("  "), "{said}");
+        }
+        assert!(said.contains("`bunny add dev-util/github-cli`"), "{said}");
+        assert!(
+            said.ends_with("\n  `bunny report` sends it later."),
+            "{said}"
+        );
+        assert_eq!(
+            said.split_whitespace().collect::<Vec<_>>(),
+            text.split_whitespace().collect::<Vec<_>>()
+        );
+
+        // Short lines, blank lines, and lined-up columns stay as they are.
+        let short = "✓ Done.\n\n  name    version\n  tmux    3.6a";
+        assert_eq!(say(short), short);
+        // A mark lines the rest up under the text.
+        let marked = format!("⚠ {}", "word ".repeat(30).trim_end());
+        let said = say(&marked);
+        assert!(
+            said.lines().skip(1).all(|l| l.starts_with("  word")),
+            "{said}"
+        );
+        // Quoted output and commands (indented 4 or more) aren't broken up.
+        let quoted = format!("    {}", "x ".repeat(50).trim_end());
+        assert_eq!(say(&quoted), quoted);
     }
 
     #[test]

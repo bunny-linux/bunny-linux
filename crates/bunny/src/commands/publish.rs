@@ -90,11 +90,15 @@ pub(crate) fn publish(
         println!("\n✓ Dry run finished. Nothing was changed.");
     } else {
         println!(
-            "\n✓ Your config is on GitHub: https://github.com/{}\n  \
+            "{}",
+            crate::progress::say(&format!(
+                "\n✓ Your config is on GitHub: https://github.com/{}\n  \
              After a change, run bunny publish again to send it.\n  \
-             To install the same system on another computer, start it from the USB and run:\n    \
+             To install the same system on another computer, start it from the USB and \
+             run:\n    \
              bunny install --config github:{}",
-            plan.repo, plan.repo
+                plan.repo, plan.repo
+            ))
         );
     }
     Ok(ExitCode::SUCCESS)
