@@ -121,6 +121,21 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Licences
+        if !p.license_changes.is_empty() {
+            out.push_str("Licences ([pkg] license, [system] licenses)\n");
+            for change in &p.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  {}   config: {}, system: {}",
+                    crate::plan::licence_target(&change.atom),
+                    crate::plan::show_licences(&change.atom, &change.to),
+                    crate::plan::show_licences(&change.atom, &change.from)
+                );
+            }
+            out.push('\n');
+        }
+
         // Repositories
         if !p.add_repositories.is_empty()
             || !p.remove_repositories.is_empty()

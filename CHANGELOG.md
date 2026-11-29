@@ -10,6 +10,29 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny can accept licences. `[pkg."media-sound/spotify"] license =
+  ["Spotify"]` allows one package's licence, and `[system] licenses` (like
+  `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package
+  may have. When emerge needs a licence accepted (Spotify, say), bunny lists
+  it with the other settings it worked out and asks before adding it;
+  `bunny plan` shows licence changes, `bunny import` reads package.license
+  and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
+  "license changes" message.
+- A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
+  switch as "left out" when emerge is installing it.
+- When emerge still can't work out a plan after bunny's settings, bunny shows
+  the part of its message that says what's wrong (not the list of ignored
+  prebuilt packages at the end), and keeps the whole message in
+  /var/log/bunny for `bunny explain`.
+- When emerge needs settings, bunny now also works out a single flag a
+  package needs (like a program that only supports Python 3.13) and "exactly
+  one of" choices (like which Lua a program uses).
+- `bunny plan` marks flags for a package that isn't installed with "(not
+  installed; applies when it is)", so a switch with nothing to build for it
+  makes sense.
+- Messages from installed packages no longer tell you to enable a service
+  bunny just enabled (elogind's "not started from any runlevel" after
+  `[desktop]`). They're still in the log.
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The

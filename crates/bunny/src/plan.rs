@@ -21,8 +21,14 @@ pub struct Plan {
     pub remove_packages: Vec<String>,
     /// Packages whose USE flags would change.
     pub use_changes: Vec<UseChange>,
+    /// Packages in `use_changes` that aren't installed and aren't being
+    /// added: their flags are written now and apply when they're installed.
+    pub use_not_installed: BTreeSet<String>,
     /// Packages whose accepted keywords (testing versions) would change.
     pub keyword_changes: Vec<UseChange>,
+    /// Packages whose accepted licences would change (`[pkg] license`), and
+    /// `*/*` for `[system] licenses`.
+    pub license_changes: Vec<UseChange>,
     /// Graphics cards and CPU features (`[hardware]`) that would change.
     pub hardware_changes: Vec<crate::hardware::Change>,
     /// Repositories to add (in the config, not set up yet).
@@ -98,6 +104,7 @@ impl Plan {
             && self.remove_packages.is_empty()
             && self.use_changes.is_empty()
             && self.keyword_changes.is_empty()
+            && self.license_changes.is_empty()
             && self.hardware_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
@@ -151,6 +158,20 @@ impl Plan {
                 .map(|c| short(&c.atom))
                 .collect();
             parts.push(format!("testing versions for {}", names.join(", ")));
+        }
+        if !self.license_changes.is_empty() {
+            let names: Vec<_> = self
+                .license_changes
+                .iter()
+                .map(|c| {
+                    if c.atom == crate::config::ALL_PACKAGES {
+                        "every package".to_string()
+                    } else {
+                        short(&c.atom)
+                    }
+                })
+                .collect();
+            parts.push(format!("licences for {}", names.join(", ")));
         }
         parts.extend(
             self.remove_repositories
@@ -321,6 +342,8 @@ impl Plan {
                 };
                 let mark = if self.from_desktop.contains(&change.atom) {
                     format!("   {FROM_DESKTOP}")
+                } else if self.use_not_installed.contains(&change.atom) {
+                    "   (not installed; applies when it is)".to_string()
                 } else {
                     String::new()
                 };
@@ -370,6 +393,20 @@ impl Plan {
                     change.atom,
                     show(&change.from),
                     show(&change.to)
+                );
+            }
+            out.push('\n');
+        }
+
+        if !self.license_changes.is_empty() {
+            out.push_str("Licences to accept ([pkg] license, [system] licenses):\n");
+            for change in &self.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {}: {} → {}",
+                    licence_target(&change.atom),
+                    show_licences(&change.atom, &change.from),
+                    show_licences(&change.atom, &change.to)
                 );
             }
             out.push('\n');
@@ -542,11 +579,37 @@ pub fn unknown_packages(root: &Path, wanted: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Compares bunny's package.accept_keywords file with the config's
-/// `[pkg] keywords` (other files there are left alone).
-fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
-    let current = portage::read_bunny_keywords(root);
-    let wanted = config.keywords();
+/// What a licence line is for: a package, or every package for `*/*`.
+pub fn licence_target(atom: &str) -> String {
+    if atom == crate::config::ALL_PACKAGES {
+        "every package ([system] licenses)".to_string()
+    } else {
+        atom.to_string()
+    }
+}
+
+/// Licences as a plan or diff shows them: "(none)" for a package, and
+/// "as make.conf says" when `[system] licenses` isn't set.
+pub fn show_licences(atom: &str, names: &[String]) -> String {
+    match (names.is_empty(), atom == crate::config::ALL_PACKAGES) {
+        (true, true) => "as make.conf says".to_string(),
+        (true, false) => "(none)".to_string(),
+        _ => names.join(" "),
+    }
+}
+
+/// Compares bunny's package.license file with the config's `[pkg] license`
+/// and `[system] licenses` (other files there are left alone).
+fn license_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_licenses(root), config.licenses())
+}
+
+/// Each atom whose words differ (in any order) between `current` and
+/// `wanted`.
+fn changes_in(
+    current: BTreeMap<String, Vec<String>>,
+    wanted: BTreeMap<String, Vec<String>>,
+) -> Vec<UseChange> {
     let as_set = |k: &[String]| k.iter().cloned().collect::<BTreeSet<_>>();
     let mut atoms: BTreeSet<&String> = wanted.keys().collect();
     atoms.extend(current.keys());
@@ -562,6 +625,12 @@ fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
             })
         })
         .collect()
+}
+
+/// Compares bunny's package.accept_keywords file with the config's
+/// `[pkg] keywords` (other files there are left alone).
+fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_keywords(root), config.keywords())
 }
 
 /// Compares the flags in effect (from every package.use file) with the config.
@@ -587,6 +656,11 @@ fn use_changes(config: &Config, root: &Path) -> Result<Vec<UseChange>> {
             })
         })
         .collect())
+}
+
+/// `category/name` without a slot (`net-misc/freerdp:3` → `net-misc/freerdp`).
+fn plain_name(atom: &str) -> &str {
+    atom.split(':').next().unwrap_or(atom)
 }
 
 /// Compare `config` to the system rooted at `root`.
@@ -619,8 +693,26 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .cloned()
         .collect();
 
+    let use_not_installed = {
+        let installed: BTreeSet<String> = crate::lock::installed_packages(root)
+            .unwrap_or_default()
+            .into_keys()
+            .map(|k| plain_name(&k).to_string())
+            .collect();
+        let adding: BTreeSet<&str> = to_add.iter().map(|a| plain_name(a)).collect();
+        use_changes
+            .iter()
+            .map(|c| c.atom.clone())
+            .filter(|atom| {
+                let plain = plain_name(atom);
+                !installed.contains(plain) && !adding.contains(plain)
+            })
+            .collect()
+    };
+
     Ok(Plan {
         init_name: init.name(),
+        use_not_installed,
         compile_from_source: config.compile_from_source(),
         profile: crate::profile::wanted(root, config.system.profile),
         unknown_packages: if check_after_sync {
@@ -629,6 +721,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             unknown_packages(root, &to_add)
         },
         keyword_changes: keyword_changes(config, root),
+        license_changes: license_changes(config, root),
         hardware_changes: {
             let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
             crate::hardware::changes(&config.hardware, &all, &bunnys)
@@ -901,6 +994,35 @@ mod tests {
         assert_eq!(make(&config, r).unwrap().add_packages, ["gui-wm/dwl"]);
         std::fs::create_dir_all(r.join("var/db/pkg/gui-wm/dwl-0.7-r1")).unwrap();
         assert!(make(&config, r).unwrap().add_packages.is_empty());
+    }
+
+    #[test]
+    fn flags_for_a_package_that_isnt_installed_say_so() {
+        // From the Saturday evening test: `~ sys-auth/elogind: (none) → doc`
+        // on a system without elogind, then "nothing to install".
+        let root = fake_root();
+        let r = root.path();
+        std::fs::write(portage::world_path(r), "app-editors/neovim\n").unwrap();
+        std::fs::create_dir_all(r.join("var/db/pkg/app-editors/neovim-0.11.5")).unwrap();
+        let config = Config::parse(
+            "packages = [\"app-editors/neovim\", \"app-misc/tmux\"]\n\
+             [pkg.\"app-editors/neovim\"]\nuse = [\"lua\"]\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\"vim-syntax\"]\n\
+             [pkg.\"sys-auth/elogind\"]\nuse = [\"doc\"]\n",
+        )
+        .unwrap();
+        let plan = make(&config, r).unwrap();
+        // Installed (neovim) and being added (tmux): flags apply now.
+        assert_eq!(
+            plan.use_not_installed.iter().collect::<Vec<_>>(),
+            ["sys-auth/elogind"]
+        );
+        let text = plan.render();
+        assert!(
+            text.contains("~ sys-auth/elogind: (none) → doc   (not installed; applies when it is)"),
+            "{text}"
+        );
+        assert!(!text.contains("neovim: (none) → lua   (not"), "{text}");
     }
 
     #[test]

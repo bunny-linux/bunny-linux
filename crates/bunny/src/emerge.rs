@@ -424,6 +424,8 @@ pub fn depclean_count(output: &str) -> Option<usize> {
 
 /// Messages packages left for you after installing (emerge's "elog"),
 /// from blocks like ` * Messages for package app-admin/sudo-1.9.17_p2:`.
+/// An empty line (`""`) separates paragraphs (a bare ` * ` in emerge's
+/// output); there's never one first, last or twice in a row.
 pub fn parse_messages(output: &str) -> Vec<(String, Vec<String>)> {
     let mut found: Vec<(String, Vec<String>)> = Vec::new();
     let mut current: Option<(String, Vec<String>)> = None;
@@ -461,6 +463,8 @@ pub fn parse_messages(output: &str) -> Vec<(String, Vec<String>)> {
                 let text = text.trim();
                 if !text.is_empty() {
                     lines.push(text.to_string());
+                } else if lines.last().is_some_and(|l| !l.is_empty()) {
+                    lines.push(String::new());
                 }
             }
             None => {
@@ -473,21 +477,147 @@ pub fn parse_messages(output: &str) -> Vec<(String, Vec<String>)> {
     if let Some(done) = current {
         found.push(done);
     }
+    for (_, lines) in found.iter_mut() {
+        tidy_breaks(lines);
+    }
     // The same package can appear twice (once per phase); merge them.
     let mut merged: Vec<(String, Vec<String>)> = Vec::new();
     for (name, lines) in found.into_iter().filter(|(_, l)| !l.is_empty()) {
         match merged.iter_mut().find(|(n, _)| *n == name) {
             Some((_, existing)) => {
+                existing.push(String::new());
                 for l in lines {
-                    if !existing.contains(&l) {
+                    if l.is_empty() || !existing.contains(&l) {
                         existing.push(l);
                     }
                 }
+                tidy_breaks(existing);
             }
             None => merged.push((name, lines)),
         }
     }
     merged
+}
+
+/// No paragraph break first, last or twice in a row.
+fn tidy_breaks(lines: &mut Vec<String>) {
+    let mut out: Vec<String> = Vec::new();
+    for l in lines.drain(..) {
+        if l.is_empty() && out.last().is_none_or(|p: &String| p.is_empty()) {
+            continue;
+        }
+        out.push(l);
+    }
+    while out.last().is_some_and(|l| l.is_empty()) {
+        out.pop();
+    }
+    *lines = out;
+}
+
+/// Whether `text` has `word` in it on its own (not part of a longer name:
+/// "elogind" isn't in "elogind.conf" or "libelogind").
+fn has_word(text: &str, word: &str) -> bool {
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | '/');
+    text.match_indices(word).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let mut rest = text[at + word.len()..].chars();
+        let after = rest.next();
+        // A full stop ends the word only when a space or the end follows.
+        let ends =
+            |c: char| !part(c) || (c == '.' && rest.clone().next().is_none_or(char::is_whitespace));
+        before.is_none_or(|c| !part(c)) && after.is_none_or(ends)
+    })
+}
+
+/// Whether `line` is the command `rc-update add <service> …`.
+fn adds(line: &str, service: &str) -> bool {
+    let words: Vec<&str> = line
+        .trim_start_matches(['#', '$', ' '])
+        .split_whitespace()
+        .collect();
+    words.len() >= 3 && words[0] == "rc-update" && words[1] == "add" && words[2] == service
+}
+
+/// A paragraph of a package's message without what only says to enable
+/// `service`. It's read a sentence at a time (lines up to one ending in
+/// `.`, `:` or `!`), and a sentence is left out when it:
+/// - is the command `rc-update add <service>`,
+/// - names the service and its runlevel ("elogind is currently not started
+///   from any runlevel", "Alternatively, you can leave elogind out of any
+///   runlevel…"), or
+/// - ends with `:` and leads into one left out ("You may add it to the boot
+///   runlevel by:").
+///
+/// A paragraph that also says to take it out of a runlevel (`rc-update
+/// del`) is kept whole: bunny didn't do that.
+fn without_enable(paragraph: &[String], service: &str) -> Vec<String> {
+    if paragraph.iter().any(|l| l.contains("rc-update del")) {
+        return paragraph.to_vec();
+    }
+    let mut sentences: Vec<Vec<String>> = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    let mut after_colon = false;
+    for line in paragraph {
+        current.push(line.clone());
+        // A line after one ending in `:` is usually a command on its own.
+        if line.ends_with(['.', ':', '!']) || after_colon || adds(line, service) {
+            sentences.push(std::mem::take(&mut current));
+        }
+        after_colon = line.ends_with(':');
+    }
+    if !current.is_empty() {
+        sentences.push(current);
+    }
+    let says: Vec<bool> = sentences
+        .iter()
+        .map(|lines| {
+            let text = lines.join(" ");
+            lines.iter().any(|l| adds(l, service))
+                || (has_word(&text, service) && text.contains("runlevel"))
+        })
+        .collect();
+    let drop: Vec<bool> = (0..sentences.len())
+        .map(|i| {
+            says[i]
+                || (says.get(i + 1) == Some(&true)
+                    && sentences[i].last().is_some_and(|l| l.ends_with(':')))
+        })
+        .collect();
+    sentences
+        .into_iter()
+        .zip(drop)
+        .filter(|(_, d)| !d)
+        .flat_map(|(lines, _)| lines)
+        .collect()
+}
+
+/// `messages` without what says to enable a service in `enabled` (the
+/// switch just did, see [`without_enable`]); a package left with nothing to
+/// say is left out too. emerge's log still has everything.
+pub fn without_done(
+    messages: &[(String, Vec<String>)],
+    enabled: &[String],
+) -> Vec<(String, Vec<String>)> {
+    if enabled.is_empty() {
+        return messages.to_vec();
+    }
+    let mut out = Vec::new();
+    for (name, lines) in messages {
+        let mut kept: Vec<String> = Vec::new();
+        for paragraph in lines.split(|l| l.is_empty()) {
+            let mut paragraph = paragraph.to_vec();
+            for service in enabled {
+                paragraph = without_enable(&paragraph, service);
+            }
+            kept.push(String::new());
+            kept.extend(paragraph);
+        }
+        tidy_breaks(&mut kept);
+        if !kept.is_empty() {
+            out.push((name.clone(), kept));
+        }
+    }
+    out
 }
 
 /// The last lines of output, for when emerge failed in a way bunny doesn't
@@ -822,6 +952,110 @@ Number to remove:     2
         assert_eq!(
             parse_progress(">>> Emerging binary (6 of 6) app-editors/vim-9.2.1202-6::gentoo"),
             Some((6, 6, "app-editors/vim".into(), "9.2.1202".into(), true))
+        );
+    }
+
+    /// elogind's message after a first install (its pkg_postinst).
+    const ELOGIND: &str = "
+ * Messages for package sys-auth/elogind-255.17:
+
+ * elogind is currently not started from any runlevel.
+ * You may add it to the boot runlevel by:
+ * # rc-update add elogind boot
+ * 
+ * Alternatively, you can leave elogind out of any
+ * runlevel. It will then be started automatically
+ * when the first service calls it via dbus, or
+ * the first user logs into the system.
+ * Starting with release 252.9 the sleep configuration is now done
+ * in the /etc/elogind/sleep.conf.
+
+ * Messages for package app-admin/sudo-1.9.17_p2:
+
+ * To use the -A (askpass) option, you need to install a compatible
+ * password program.
+";
+
+    #[test]
+    fn paragraphs_are_kept_apart() {
+        let msgs = parse_messages(ELOGIND);
+        assert_eq!(msgs[0].1.len(), 10, "{:?}", msgs[0].1);
+        assert_eq!(msgs[0].1[3], "");
+        assert!(!msgs[1].1.contains(&String::new()));
+    }
+
+    #[test]
+    fn a_message_to_enable_what_the_switch_enabled_is_left_out() {
+        let msgs = parse_messages(ELOGIND);
+        let kept = without_done(&msgs, &["elogind".to_string()]);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(
+            kept[0].1,
+            [
+                "Starting with release 252.9 the sleep configuration is now done",
+                "in the /etc/elogind/sleep.conf."
+            ]
+        );
+        assert_eq!(kept[1], msgs[1]);
+        // Only for the services it enabled.
+        assert_eq!(without_done(&msgs, &["sshd".to_string()]), msgs);
+        assert_eq!(without_done(&msgs, &[]), msgs);
+    }
+
+    #[test]
+    fn a_package_with_nothing_else_to_say_is_left_out() {
+        let out = "
+ * Messages for package sys-process/cronie-1.7.2:
+
+ * To start cronie at boot, run:
+ * rc-update add cronie default
+";
+        let msgs = parse_messages(out);
+        assert_eq!(msgs.len(), 1);
+        assert!(without_done(&msgs, &["cronie".to_string()]).is_empty());
+    }
+
+    #[test]
+    fn moving_a_service_between_runlevels_is_kept() {
+        let out = "
+ * Messages for package sys-auth/elogind-255.17:
+
+ * elogind is currently started from default runlevel.
+ * Please remove elogind from the default runlevel and
+ * add it to the boot runlevel by:
+ * # rc-update del elogind default
+ * # rc-update add elogind boot
+";
+        let msgs = parse_messages(out);
+        assert_eq!(without_done(&msgs, &["elogind".to_string()]), msgs);
+    }
+
+    #[test]
+    fn a_longer_name_isn_t_the_service() {
+        let para = |s: &str| vec![s.to_string()];
+        let gone = |s: &str| without_enable(&para(s), "elogind").is_empty();
+        assert!(!gone("libelogind needs a runlevel change."));
+        assert!(!gone("See /etc/elogind/sleep.conf for the runlevel."));
+        assert!(!gone("rc-update add elogind-extra boot"));
+        assert!(gone("# rc-update add elogind boot"));
+        assert!(gone("Add elogind. It needs a runlevel."));
+        assert!(gone("Is elogind. in a runlevel?"));
+    }
+
+    #[test]
+    fn a_lead_in_is_left_out_only_with_its_command() {
+        let lines: Vec<String> = [
+            "To read the manual, run:",
+            "man cronie",
+            "Then run:",
+            "rc-update add cronie default",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            without_enable(&lines, "cronie"),
+            ["To read the manual, run:", "man cronie"]
         );
     }
 
