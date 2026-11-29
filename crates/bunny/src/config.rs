@@ -282,8 +282,15 @@ impl Config {
             }
         }
         if let Some(sec) = &self.security {
-            for (atom, defaults) in sec.privilege.default_use() {
-                if !self.pkg.contains_key(*atom) {
+            let mut defaults_for: Vec<_> = sec.privilege.default_use(sec.persist).to_vec();
+            // sudo kept in `packages` next to doas still gets its default
+            // (without it, dropping `-sendmail` pulls in a mail server).
+            let sudo = crate::security::Privilege::Sudo;
+            if sec.privilege != sudo && self.packages.iter().any(|p| p == sudo.package()) {
+                defaults_for.extend_from_slice(sudo.default_use(false));
+            }
+            for (atom, defaults) in defaults_for {
+                if !self.pkg.contains_key(atom) {
                     flags.insert(
                         atom.to_string(),
                         defaults.iter().map(|f| f.to_string()).collect(),
@@ -1007,7 +1014,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c.use_flags()["app-admin/sudo"], ["sendmail"]);
-        let c = Config::parse("[security]\nprivilege = \"doas\"\n").unwrap();
+        let c = Config::parse("[security]\nprivilege = \"doas\"\npersist = false\n").unwrap();
         assert!(c.use_flags().is_empty());
+    }
+
+    #[test]
+    fn doas_that_remembers_the_password_is_built_to() {
+        // The G16: `permit persist` with Gentoo's prebuilt doas (-persist)
+        // asked for the password every time.
+        let c = Config::parse("[security]\nprivilege = \"doas\"\n").unwrap();
+        assert_eq!(c.use_flags()["app-admin/doas"], ["persist"]);
+        assert!(!c.use_flags().contains_key("app-admin/sudo"));
+        // sudo kept in `packages` next to doas keeps its default.
+        let c =
+            Config::parse("packages = [\"app-admin/sudo\"]\n[security]\nprivilege = \"doas\"\n")
+                .unwrap();
+        assert_eq!(c.use_flags()["app-admin/sudo"], ["-sendmail"]);
+        // Your own [pkg] entry wins.
+        let c = Config::parse(
+            "[security]\nprivilege = \"doas\"\n[pkg.\"app-admin/doas\"]\nuse = [\"-pam\"]\n",
+        )
+        .unwrap();
+        assert_eq!(c.use_flags()["app-admin/doas"], ["-pam"]);
     }
 }

@@ -56,10 +56,16 @@ impl Privilege {
     /// `[pkg]` entry for it. sudo's `sendmail` flag pulls in a mail server
     /// (nullmailer) just to email root about failed attempts; desktops don't
     /// need that.
-    pub fn default_use(self) -> &'static [(&'static str, &'static [&'static str])] {
-        match self {
-            Privilege::Sudo => &[("app-admin/sudo", &["-sendmail"])],
-            Privilege::Doas => &[],
+    ///
+    /// doas only remembers the password (`persist`) when it's built with
+    /// its `persist` flag; Gentoo's prebuilt doas isn't, so without the
+    /// flag `permit persist` asked every time (the G16). `persist` is set
+    /// here to match `[security] persist`.
+    pub fn default_use(self, persist: bool) -> &'static [(&'static str, &'static [&'static str])] {
+        match (self, persist) {
+            (Privilege::Sudo, _) => &[("app-admin/sudo", &["-sendmail"])],
+            (Privilege::Doas, true) => &[("app-admin/doas", &["persist"])],
+            (Privilege::Doas, false) => &[],
         }
     }
 
