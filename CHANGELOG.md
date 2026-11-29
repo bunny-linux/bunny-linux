@@ -13,6 +13,12 @@ a minor version can change how things work).
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
+- The project moved on GitHub: it's now
+  [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
+  the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
+  Guide moved to https://bunny-linux.github.io/bunny-linux/ (the old address
+  doesn't redirect). `bunny switch` updates the bunny overlay's old address
+  in repos.conf for you, and shows it in the plan first.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
