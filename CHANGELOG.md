@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny plan` marks flags for a package that isn't installed with "(not
+  installed; applies when it is)", so a switch with nothing to build for it
+  makes sense.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
