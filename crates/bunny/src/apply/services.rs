@@ -19,6 +19,8 @@ pub struct ServiceCommands {
     pub verbose: bool,
     text: String,
     failed: bool,
+    /// Services added to a runlevel by a command that worked.
+    enabled: Vec<String>,
 }
 
 impl ServiceCommands {
@@ -27,12 +29,26 @@ impl ServiceCommands {
             verbose,
             text: String::new(),
             failed: false,
+            enabled: Vec::new(),
         }
     }
 
     /// Runs `cmd` quietly (live with `verbose`), keeping its output for the
     /// log. Returns whether it worked.
     pub fn run(&mut self, runner: &mut dyn Runner, cmd: &[String]) -> Result<bool> {
+        let ok = self.run_command(runner, cmd)?;
+        if ok && cmd.len() >= 3 && cmd[0] == "rc-update" && cmd[1] == "add" {
+            self.enabled.push(cmd[2].clone());
+        }
+        Ok(ok)
+    }
+
+    /// The services this switch added to a runlevel.
+    pub fn enabled(&self) -> &[String] {
+        &self.enabled
+    }
+
+    fn run_command(&mut self, runner: &mut dyn Runner, cmd: &[String]) -> Result<bool> {
         if self.verbose {
             return runner.run(cmd);
         }

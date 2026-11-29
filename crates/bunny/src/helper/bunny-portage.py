@@ -75,10 +75,11 @@ Licence: GPL-3.0 (part of bunny).
 
 import json
 import os
+import time
 import shlex
 import sys
 
-HELPER_VERSION = 4
+HELPER_VERSION = 5
 
 
 def say(obj):
@@ -502,9 +503,13 @@ def _required_use(out):
         out,
     ):
         for line in m.group(2).splitlines():
-            g = re.search(r"(?:any-of|\^\^|\|\|) \( ([^)]*) \)", line)
+            g = re.search(r"(?:any-of|exactly-one-of|\^\^|\|\|) \( ([^)]*) \)", line)
             if g:
                 found.append((_cp_of(m.group(1)), g.group(1).split()))
+            elif re.fullmatch(r"\s*[a-z0-9][a-z0-9_+.-]*\s*", line):
+                # A single flag that must be on, e.g. a package that only
+                # supports one Python: "python_targets_python3_13".
+                found.append((_cp_of(m.group(1)), [line.strip()]))
     return found
 
 
@@ -530,6 +535,81 @@ def _one_of(out):
         if options:
             found.append((options[0][0], options[0][1], _cp_of(m.group(2))))
     return found
+
+
+# Blocks of emerge's output that are only information, not the problem.
+_NOT_THE_PROBLEM = (
+    "!!! The following binary packages have been ignored",
+    "NOTE: The --binpkg",
+    " * IMPORTANT:",
+    " * Use eselect news",
+)
+
+
+def _problem_part(out, limit=60):
+    """The part of emerge's message that says what's wrong: from the first
+    "!!!" (or "*" error, or "required to proceed" section) that isn't just
+    information, without the long lists of ignored prebuilt packages. The end
+    of the message if nothing like that is found."""
+    lines = out.rstrip().splitlines()
+    keep, skipping, started = [], False, False
+    for line in lines:
+        info = line.startswith(_NOT_THE_PROBLEM)
+        if info:
+            skipping = True
+            continue
+        if skipping:
+            # An ignored-package list ends at the next line that isn't
+            # indented (or a blank line before one).
+            if line.startswith((" ", "\t")) or not line.strip():
+                continue
+            skipping = False
+        problem = (
+            line.startswith("!!!")
+            or line.startswith(" * Error")
+            or "necessary to proceed" in line
+            or "conflict" in line.lower()
+        )
+        if problem:
+            started = True
+        if started:
+            keep.append(line)
+    if not keep:
+        keep = [l for l in lines if not l.startswith("        =")][-40:]
+    if len(keep) > limit:
+        keep = keep[:limit] + ["(… more in the whole message)"]
+    return "\n".join(keep).strip("\n")
+
+
+def _save_whole(out):
+    """Keeps emerge's whole message in /var/log/bunny, for the person and for
+    bunny explain. Returns the path, or None if it couldn't be written."""
+    try:
+        d = "/var/log/bunny"
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + "-resolve.txt")
+        with open(path, "w") as f:
+            f.write(out)
+        return path
+    except OSError:
+        return None
+
+
+def _plain_flags(words):
+    """Flags as single words: "PYTHON_TARGETS: python3_13 -python3_14" (how
+    emerge writes group flags) becomes "python_targets_python3_13
+    -python_targets_python3_14"."""
+    group = None
+    flags = []
+    for w in words:
+        if w.endswith(":"):
+            group = w[:-1].lower()
+        elif group:
+            sign = "-" if w.startswith("-") else ""
+            flags.append("%s%s_%s" % (sign, group, w.lstrip("+-")))
+        else:
+            flags.append(w)
+    return flags
 
 
 def _read_flags(path):
@@ -629,7 +709,7 @@ def resolve(args):
                 parts = line.split()
                 cp = _cp_of(parts[0])
                 parent = _required_by(out, line)
-                for f in parts[1:]:
+                for f in _plain_flags(parts[1:]):
                     name, on = f.lstrip("+-"), not f.startswith("-")
                     have = chosen.get(cp, {}).get(name)
                     if have is None:
@@ -688,7 +768,8 @@ def resolve(args):
             "rounds": rounds,
         }
         if status != 0:
-            result["stuck"] = "\n".join(out.rstrip().splitlines()[-40:])
+            result["stuck"] = _problem_part(out)
+            result["log"] = _save_whole(out)
         return result
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

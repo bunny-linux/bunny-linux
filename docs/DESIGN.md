@@ -351,7 +351,11 @@ mode = "auto-safe"     # "ask" | "auto-safe" | "off"
   a full copy taken before the takeover, so the system is untouched. The real
   run has no `--ask`; one progress line is drawn from `>>> Emerging (n of m)`
   lines, and the full output is saved to `/var/log/bunny/<time>-emerge.log`.
-  Package messages (elog) are shown at the end, a few lines each. Removal
+  Package messages (elog) are shown at the end, a few lines each, without
+  what only says to enable a service the same switch just enabled (a
+  sentence with `rc-update add <service>`, one naming the service and
+  "runlevel", and a lead-in ending in `:` before one of those; never a
+  paragraph that also says `rc-update del`); the log keeps them. Removal
   asks the Portage helper what depclean would remove (or reads `emerge
   --depclean --pretend`'s "All selected packages" line, falling back to
   emerge's own `--ask` if the count doesn't match), and asks. Exception,
@@ -397,7 +401,8 @@ What the lab on the test machine showed (real Portage, Gentoo's binhost):
 So when emerge refuses (or quietly leaves a package out), bunny runs the
 helper's `resolve`: on a scratch copy of `/etc/portage`, it asks emerge
 (`--pretend --autounmask`) round after round and applies what stops it:
-needed USE changes; testing keywords; a choice for any-of and either/or
+needed USE changes; testing keywords; a single flag a package's
+REQUIRED_USE needs; a choice for any-of, exactly-one-of and either/or
 (Wayland first, then turning on rather than off); and **never flipping a
 flag already chosen** (by the config or an earlier round): the package
 that pins it the other way gets the same flag, and only if that's already
