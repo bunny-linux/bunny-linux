@@ -129,7 +129,8 @@ pub(crate) fn explain_cmd(file: Option<&Path>) -> anyhow::Result<ExitCode> {
             text
         }
     };
-    let found = explain::explain(&text);
+    // On the machine that failed, the packages' logs are still there.
+    let found = explain::explain_with_logs(std::path::Path::new("/"), &text);
     if found.is_empty() {
         println!(
             "bunny doesn't recognise this message yet.\n\
