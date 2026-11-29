@@ -187,9 +187,24 @@ g16-full)
 	done
 	echo "== resolve:"
 	python3 "$(dirname "$0")/../../crates/bunny/src/helper/bunny-portage.py" resolve $pkgs \
-		| tail -1 | python3 -m json.tool
-	echo; echo "== what emerge would do then (prebuilt vs compile):"
-	em --pretend --newuse $pkgs | grep -E '^Total|^\[ebuild|^!!!|masked' | head -80
+		| tail -1 > "$lab/resolved.json"
+	python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print({k: d[k] for k in ("ok","resolved","rounds","compile")}); print(len(d.get("use",{})), "packages with flags,", len(d.get("keywords",{})), "testing-only")' "$lab/resolved.json"
+	# Write what it worked out, as bunny would, and ask emerge again.
+	python3 - "$lab/resolved.json" "$lab/etc/portage" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+with open(sys.argv[2] + "/package.use/zz-bunny", "a") as f:
+    for cp, flags in d.get("use", {}).items():
+        f.write(cp + " " + " ".join(n if on else "-" + n for n, on in flags.items()) + "\n")
+with open(sys.argv[2] + "/package.accept_keywords/lab", "a") as f:
+    for cp, kw in d.get("keywords", {}).items():
+        f.write(cp + " " + kw + "\n")
+PY
+	echo; echo "== emerge with those settings:"
+	em --pretend --newuse $pkgs > "$lab/emerge.txt" 2>&1
+	grep -E '^Total' "$lab/emerge.txt"
+	echo "compiles:"; grep -E '^\[ebuild' "$lab/emerge.txt" | head -60
+	echo "problems:"; grep -v '^    =' "$lab/emerge.txt" | grep -E -A14 '^!!!' | head -80
 	;;
 g16|g16-desktop)
 	# The laptop's desktop: Hyprland (from hyproverlay, since Gentoo removed
