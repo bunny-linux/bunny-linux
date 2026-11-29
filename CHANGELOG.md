@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
+  put and stop use it), `put` copies several files and says which it copied,
+  and `stop` asks you to power off from the VM window when it can't log in.
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
 - After a switch, bunny says how many packages went into or out of bunny.lock
