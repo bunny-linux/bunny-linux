@@ -15,6 +15,10 @@ a minor version can change how things work).
   compiling a package to get it: it's a note that emerge carried on without
   that update. When emerge does stop, its other notes are listed apart,
   under "emerge also mentioned (not why it stopped)".
+- `bunny check` and the plan warn about USE flags a package doesn't have
+  (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
+  without a word; bunny lists them under "USE flags that do nothing",
+  with the closest real flag when there is one.
 - The Guide's VM page says which build of bunny to use on real hardware
   (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
   build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
