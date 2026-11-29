@@ -36,7 +36,7 @@ pub(super) fn apply_security(
             "{} rejected the file bunny generated for it, so it wasn't put in place,\n  \
              and no packages were removed. Your current admin setup still works.\n  \
              It said: {}\n  \
-             Please report this: https://github.com/bunnyos-dev/bunnyos/issues",
+             Please report this: https://github.com/bunny-linux/bunny-linux/issues",
             privilege.command(),
             said.trim()
         );
