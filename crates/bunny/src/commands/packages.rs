@@ -142,8 +142,11 @@ pub(crate) fn resolve_all(
                     continue;
                 }
                 eprintln!(
-                    "· {} isn't in Gentoo's own package tree. It's in the {} repository.",
-                    home.package, home.repository
+                    "{}",
+                    crate::progress::say(&format!(
+                        "· {} isn't in Gentoo's own package tree. It's in the {} repository.",
+                        home.package, home.repository
+                    ))
                 );
                 for line in crate::overlays::trust_note(home.official).lines() {
                     eprintln!("  {line}");
@@ -300,7 +303,7 @@ pub(crate) fn edit_then_switch(
         }
         Err(err) if apply::changed_nothing(&err) => {
             put_back()?;
-            eprintln!("✗ {err:#}");
+            eprintln!("{}", crate::progress::say(&format!("✗ {err:#}")));
             println!("{} wasn't changed either.", config.display());
             Ok(ExitCode::FAILURE)
         }
