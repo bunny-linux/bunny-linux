@@ -8,7 +8,7 @@ use std::path::Path;
 use super::layout::{self, Choices, Uuids};
 use super::system::Account;
 
-const GUIDE: &str = "https://bunnyos-dev.github.io/bunnyos/";
+const GUIDE: &str = "https://bunny-linux.github.io/bunny-linux/";
 
 /// What this computer needs to start: the kernel and its tools, the boot
 /// menu, and the disk's filesystems. They go in the host file, so a config

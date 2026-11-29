@@ -13,6 +13,25 @@ a minor version can change how things work).
 - Messages from installed packages no longer tell you to enable a service
   bunny just enabled (elogind's "not started from any runlevel" after
   `[desktop]`). They're still in the log.
+- The project moved on GitHub: it's now
+  [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
+  the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
+  Guide moved to https://bunny-linux.github.io/bunny-linux/ (the old address
+  doesn't redirect). `bunny switch` updates the bunny overlay's old address
+  in repos.conf for you, and shows it in the plan first.
+- The Lab workflow can try any branch's bunny on the test machine
+  (experiment `bunny`): it builds bunny and runs its read-only commands there.
+- `bunny check` catches package names that don't exist and suggests close
+  ones (`www-client/firefx` → firefox), instead of saying the config looks good.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny import` now lists the system's package repositories (bunny's own
+  and any you added), so `bunny plan` on an imported config no longer offers
+  to stop using them.
 - bunny's other long messages, errors included, now wrap between words on an
   80-column console too (like developer mode's "Couldn't send a report… the
   GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to

@@ -108,11 +108,19 @@ With `--verbose`, the full output is shown as it comes instead.
 - Repositories must be downloadable with git (`dev-vcs/git`, which the
   installed system has).
 - **`"bunny"`** is Bunny Linux's own repository
-  ([bunny-overlay](https://github.com/bunnyos-dev/bunny-overlay)). It isn't
+  ([bunny-overlay](https://github.com/bunny-linux/bunny-overlay)). It isn't
   in Gentoo's list, so bunny knows its address itself, and doesn't show the
   warning above for it. It has `sys-apps/bunny-release`, which makes the
   system say Bunny Linux (`/etc/os-release`, and the logo in `fastfetch`),
   and bunny itself. A config from `bunny install` has it already.
+- The project moved on GitHub (from `bunnyos-dev` to `bunny-linux`). If a
+  repos.conf file still gets the `bunny` repository from the old address,
+  even one set up with `eselect repository`, `bunny switch` changes just its
+  `sync-uri` line to the new one. The plan shows "Bunny Linux's repository
+  moved on GitHub; its address will be updated", the old file is kept in the
+  switch's backup, and Portage points `/var/db/repos/bunny` at the new
+  address on its next sync. An address you changed yourself (a fork, say) is
+  left alone.
 
 Like `packages`, put `repositories` above the first `[section]`.
 
