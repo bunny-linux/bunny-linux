@@ -45,8 +45,8 @@ section for it, the release stops before publishing anything and says which.
 ## Installing a release
 
 ```sh
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux.sha256
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
 sha256sum -c bunny-x86_64-linux.sha256
 sudo install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```

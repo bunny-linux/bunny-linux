@@ -231,7 +231,7 @@ pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<(
         crate::progress::say(&format!(
             "\n==> Your config is ready to edit. When you save and close {editor}, bunny \
          checks it and applies it. The Guide has examples: \
-         https://bunnyos-dev.github.io/bunnyos/"
+         https://bunny-linux.github.io/bunny-linux/"
         ))
     );
     loop {
