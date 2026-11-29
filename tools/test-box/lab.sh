@@ -204,7 +204,9 @@ PY
 	em --pretend --newuse $pkgs > "$lab/emerge.txt" 2>&1
 	grep -E '^Total' "$lab/emerge.txt"
 	echo "compiles:"; grep -E '^\[ebuild' "$lab/emerge.txt" | head -60
-	echo "problems:"; grep -v '^    =' "$lab/emerge.txt" | grep -E -A14 '^!!!' | head -80
+	echo "compiles in all: $(grep -c '^\[ebuild' "$lab/emerge.txt")"
+	echo "problems (everything that isn't a package line):"
+	grep -v -E '^    =|^\[(ebuild|binary)' "$lab/emerge.txt" | grep -v '^$' | tail -60
 	;;
 g16|g16-desktop)
 	# The laptop's desktop: Hyprland (from hyproverlay, since Gentoo removed
