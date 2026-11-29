@@ -2344,3 +2344,86 @@ fn a_cleanup_you_said_no_to_keeps_the_service() {
         runner.commands
     );
 }
+
+#[test]
+fn networkmanager_taking_over_waits_for_a_restart() {
+    // The G16: NetworkManager started during the switch, took Wi-Fi from
+    // iwd, and cut the SSH session running the switch.
+    let root = fake_system();
+    let r = root.path();
+    std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+    for service in ["iwd", "dhcpcd", "NetworkManager"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+    }
+    for service in ["iwd", "dhcpcd"] {
+        std::os::unix::fs::symlink(
+            format!("/etc/init.d/{service}"),
+            r.join("etc/runlevels/default").join(service),
+        )
+        .unwrap();
+    }
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_takes_over_from, ["dhcpcd", "iwd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains("Network: NetworkManager takes over from dhcpcd, iwd.\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+    assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-update add NetworkManager default"));
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c == "rc-service NetworkManager start"),
+        "{:#?}",
+        runner.commands
+    );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("starts at the next restart"))
+        .expect("a note about the restart");
+    // The command stays on one line, so it can be copied.
+    let shown = crate::progress::note(note);
+    assert!(
+        shown.contains("\n        nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn networkmanager_on_its_own_starts_right_away() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/NetworkManager", "");
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.network_takes_over_from.is_empty());
+    assert!(!plan.render().contains("takes over"));
+    let mut runner = Recorder::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-service NetworkManager start"));
+}

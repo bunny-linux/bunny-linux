@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When NetworkManager is added while iwd, dhcpcd or another network
+  service runs, the switch no longer starts it right away: it starts at
+  the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
+  session running the switch. The plan says so, with the `nmcli` command
+  to join Wi-Fi afterwards. New guide page: "Move the network to
+  NetworkManager".
 - When a switch removes a package, its services stop starting at boot
   too. Before, removing dhcpcd and iwd left them listed as starting at
   boot. The plan says so ("Stops starting at boot (its package is

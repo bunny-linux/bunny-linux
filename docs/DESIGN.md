@@ -496,6 +496,9 @@ when nothing is set and both are installed).
    (`apply::stop_removed_services`; the plan predicts it for packages taken
    out of the world set). Hand-written scripts are never touched.
 8. Enables services with `rc-update` and starts them, checking again after install.
+   Exception: NetworkManager taking over from another network service
+   (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
+   at the next restart, so the connection running the switch isn't cut.
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
    (`apply::services`); bunny prints `✓ Started <name>; it starts at every

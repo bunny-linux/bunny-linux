@@ -74,6 +74,13 @@ removed)", and bunny only does it after the package is really gone, so
 saying no to the cleanup changes nothing. Services you wrote yourself in
 `/etc/init.d/` (no package installed them) are never touched.
 
+When `NetworkManager` is added while another network service starts at
+boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
+one), it's only enabled at boot, not started during the switch: starting it
+would take the network over at once and cut the connection in use. The plan
+says "Network: NetworkManager takes over from …"; restart afterwards. See
+[Move the network to NetworkManager](../tasks/networkmanager.md).
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's

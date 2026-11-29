@@ -519,6 +519,17 @@ fn enable_services(
                 .push(format!("Couldn't enable \"{service}\" at boot."));
             continue;
         }
+        // Taking over the network now would cut the connection in use (an
+        // SSH session running this switch): it starts at the next restart.
+        if service == crate::plan::NETWORK_MANAGER && !plan.network_takes_over_from.is_empty() {
+            outcome.notes.push(format!(
+                "NetworkManager starts at the next restart, taking over from {}. \
+                 Restart when you're ready, then connect to Wi-Fi once with:\n\
+                 nmcli device wifi connect \"<network name>\" --ask",
+                plan.network_takes_over_from.join(", ")
+            ));
+            continue;
+        }
         // Start it now too, so it doesn't wait for the next reboot.
         if !services.run(runner, &cmd(&["rc-service", service, "start"]))? {
             outcome.notes.push(format!(
