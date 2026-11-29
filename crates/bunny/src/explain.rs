@@ -105,6 +105,7 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     add(Kind::Use, use_changes(&lines));
     add(Kind::Keywords, keyword_changes(&lines));
     add(Kind::Masked, masked(&lines));
+    add(Kind::Other, license_changes(&lines));
     add(Kind::Other, no_such_package(&lines));
     add(Kind::Other, skipped_world_entries(&lines));
     add(Kind::Other, slot_conflicts(&lines));
@@ -615,6 +616,54 @@ fn keyword_changes(lines: &[&str]) -> Vec<Explanation> {
             } else {
                 found.push(testing_version(&package, keyword, &chain));
             }
+        }
+    }
+    found
+}
+
+/// emerge's "The following license changes are necessary": a licence that
+/// isn't accepted by default (Spotify's, say). bunny never accepts one
+/// without asking, so the fix is a line in bunny.toml.
+fn license_changes(lines: &[&str]) -> Vec<Explanation> {
+    let mut found = Vec::new();
+    for block in blocks_after(lines, "The following license changes are necessary") {
+        for line in block
+            .iter()
+            .filter(|l| !l.starts_with('#') && !l.trim_start().starts_with('('))
+        {
+            let mut words = line.split_whitespace();
+            let Some(atom) = words.next().filter(|a| a.contains('/')) else {
+                continue;
+            };
+            let names: Vec<&str> = words
+                .filter(|n| crate::config::is_licence_name(n))
+                .collect();
+            if names.is_empty() {
+                continue;
+            }
+            let package = base_name(atom);
+            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+            found.push(
+                Explanation::new(
+                    Severity::Problem,
+                    format!(
+                        "{} has a licence that isn't accepted by default ({}).",
+                        short(&package),
+                        names.join(" ")
+                    ),
+                )
+                .detail("Usually that means it isn't free software, or it can't be shared freely.")
+                .detail(format!(
+                    "The terms are in /var/db/repos/gentoo/licenses/{} (or the same folder in its repository).",
+                    names[0]
+                ))
+                .fix(format!(
+                    "if you agree to them, add this to bunny.toml, then run the command again:\n\
+                     [pkg.\"{package}\"]\n\
+                     license = [{}]",
+                    quoted.join(", ")
+                )),
+            );
         }
     }
     found
@@ -1239,6 +1288,21 @@ mod tests {
         let colored =
             fixture("use-change-swtpm.txt").replace("emerge:", "\u{1b}[31;01memerge:\u{1b}[0m");
         assert_eq!(explain(&strip_ansi(&colored)).len(), 1);
+    }
+
+    #[test]
+    fn licence_changes_from_the_spotify_switch() {
+        let found = explain(&fixture("license-spotify.txt"));
+        let text: String = found.iter().map(Explanation::render).collect();
+        assert!(
+            text.contains("spotify has a licence that isn't accepted by default (Spotify)."),
+            "{text}"
+        );
+        assert!(
+            text.contains("[pkg.\"media-sound/spotify\"]\n       license = [\"Spotify\"]"),
+            "{text}"
+        );
+        assert!(text.contains("[pkg.\"media-libs/widevine\"]"), "{text}");
     }
 
     #[test]

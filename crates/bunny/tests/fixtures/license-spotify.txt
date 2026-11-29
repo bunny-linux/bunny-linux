@@ -1,0 +1,23 @@
+These are the packages that would be merged, in order:
+
+Calculating dependencies... done!
+Dependency resolution took 1.84 s (backtrack: 0/20).
+
+[binary   R    ] dev-libs/libayatana-appindicator-0.5.93::gentoo  0 KiB
+[ebuild  N     ] media-sound/spotify-1.3.4.479::gentoo  USE="-libnotify -pax-kernel -pulseaudio" 0 KiB
+
+Total: 2 packages (1 new, 1 reinstall, 1 binary), Size of downloads: 0 KiB
+
+The following license changes are necessary to proceed:
+ (see "package.license" in the portage(5) man page for more details)
+# required by media-sound/spotify (argument)
+>=media-sound/spotify-1.3.4 Spotify
+# required by media-sound/spotify-1.3.4.479::gentoo
+# required by @selected
+# required by @world (argument)
+>=media-libs/widevine-4.10 widevine
+
+Use --autounmask-write to write changes to config files (honoring
+CONFIG_PROTECT). Carefully examine the list of proposed changes,
+paying special attention to mask or keyword changes that may expose
+experimental or unstable packages.

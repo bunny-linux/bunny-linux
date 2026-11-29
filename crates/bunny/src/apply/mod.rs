@@ -32,7 +32,7 @@ pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 use admin::apply_security;
 use boot_menu::{install_boot_module, rebuild_menu, tidy_menu, write_menu};
 use install::{drop_snapshot, emerge_failed, install_quietly, is_tip, remove_quietly};
-use package_use::{adopt_package_use, copy_tree, write_keywords, USE_BEFORE};
+use package_use::{adopt_package_use, copy_tree, write_keywords, write_licenses, USE_BEFORE};
 use repositories::set_up_repositories;
 
 /// The user said no at a question, so the switch stopped and its file
@@ -186,7 +186,8 @@ pub fn switch(
     if let crate::profile::Wanted::Change(change) = &plan.profile {
         crate::profile::apply(root, change, &outcome.backup_dir)?;
     }
-    // 2–3. package.use, package.accept_keywords and the world file, each
+    // 2–3. package.use, package.accept_keywords, package.license and the
+    //      world file, each
     //      backed up first.
     write_package_files(config, root, &outcome)?;
     // 4. Install and update.
@@ -327,6 +328,7 @@ fn write_package_files(config: &Config, root: &Path, outcome: &Outcome) -> Resul
     }
     adopt_package_use(config, root, &outcome.backup_dir)?;
     write_keywords(config, root, &outcome.backup_dir)?;
+    write_licenses(config, root, &outcome.backup_dir)?;
 
     // 3. World set.
     let world = portage::world_path(root);
@@ -350,6 +352,7 @@ fn needs_emerge(plan: &Plan, opts: &Options) -> bool {
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()
         || !plan.keyword_changes.is_empty()
+        || !plan.license_changes.is_empty()
         || matches!(plan.profile, crate::profile::Wanted::Change(_))
 }
 

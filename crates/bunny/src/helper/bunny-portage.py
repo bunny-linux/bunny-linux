@@ -45,6 +45,8 @@ exit status 0 when Portage answered, even with "no plan"):
           --autounmask) and applies what stops it:
             - USE changes emerge says are needed;
             - testing-only versions (keywords);
+            - licences that aren't accepted by default (emerge's "license
+              changes"), like Spotify's;
             - "any-of ( a b )" REQUIRED_USE and emerge's "One of the
               following ... (Change USE: ...)": picks one (Wayland first,
               then flags turned on rather than off);
@@ -54,7 +56,8 @@ exit status 0 when Portage answered, even with "no plan"):
               same flag instead, so a matching prebuilt flavour is used;
               if that doesn't help, it's compiled instead (usepkg-exclude).
           {"ok": true, "resolved": bool, "use": {cp: {flag: on}},
-           "keywords": {cp: kw}, "compile": [cp], "why": {cp: "..."},
+           "keywords": {cp: kw}, "licenses": {cp: [name]}, "compile": [cp],
+           "why": {cp: "..."},
            "rounds": n, "stuck": "end of emerge's last message"}
           Only changes beyond the config are listed.
 
@@ -492,6 +495,27 @@ def _required_by(out, line):
     return _cp_of(m.group(1)) if m else None
 
 
+def _license_changes(out):
+    """[(cp, [licence], parent)] from emerge's "The following license
+    changes are necessary to proceed:" lines (`>=cat/pkg-1.0 Name ...`).
+    `parent` is the package that needs it, or None when it's what was asked
+    for (an argument, or a set like @world)."""
+    import re
+
+    found = []
+    for line in _section(out, "The following license changes are necessary to proceed:"):
+        parts = line.split()
+        # Licence names and @groups only (never `|| ( … )` or a comment).
+        names = [n for n in parts[1:] if re.match(r"^@?[A-Za-z0-9_][A-Za-z0-9+_.-]*$", n)]
+        if not names:
+            continue
+        parent = _required_by(out, line)
+        if parent and parent.startswith("@"):
+            parent = None
+        found.append((_cp_of(parts[0]), names, parent))
+    return found
+
+
 def _required_use(out):
     """[(cp, [flags])] for unmet any-of / exactly-one-of REQUIRED_USE."""
     import re
@@ -659,7 +683,8 @@ def resolve(args):
             os.symlink(target, profile)
         use_dir = os.path.join(scratch, "etc/portage/package.use")
         kw_dir = os.path.join(scratch, "etc/portage/package.accept_keywords")
-        for d in (use_dir, kw_dir):
+        lic_dir = os.path.join(scratch, "etc/portage/package.license")
+        for d in (use_dir, kw_dir, lic_dir):
             if os.path.isfile(d):  # a single file instead of a folder
                 text = open(d).read()
                 os.remove(d)
@@ -670,6 +695,7 @@ def resolve(args):
         chosen = _read_flags(os.path.join(use_dir, "zz-bunny"))  # the config's own
         given = {cp: dict(fl) for cp, fl in chosen.items()}
         keywords = {}
+        licenses = {}
         why = {}
         status, out, rounds = 1, "", 0
 
@@ -680,6 +706,9 @@ def resolve(args):
             with open(os.path.join(kw_dir, "zzz-bunny-resolve"), "w") as f:
                 for cp, kw in sorted(keywords.items()):
                     f.write(cp + " " + kw + "\n")
+            with open(os.path.join(lic_dir, "zzz-bunny-resolve"), "w") as f:
+                for cp, names in sorted(licenses.items()):
+                    f.write(cp + " " + " ".join(names) + "\n")
 
         def choose(cp, name, on, reason):
             if chosen.get(cp, {}).get(name) == on:
@@ -730,6 +759,13 @@ def resolve(args):
                     keywords[cp] = parts[1] if len(parts) > 1 else "~" + os.environ.get("ARCH", "amd64")
                     why.setdefault(cp, "only a testing version, needed by %s" % (_required_by(out, line) or "what you asked for"))
                     changed = True
+            for cp, names, parent in _license_changes(out):
+                have = licenses.setdefault(cp, [])
+                new = [n for n in names if n not in have]
+                if new:
+                    have.extend(new)
+                    why.setdefault(cp, "licence not accepted by default, needed by %s" % (parent or "what you asked for"))
+                    changed = True
             for cp, options in _required_use(out):
                 pick = next((f for f in PREFERRED if f in options), options[0])
                 if not any(chosen.get(cp, {}).get(f) for f in options):
@@ -763,6 +799,7 @@ def resolve(args):
             "resolved": status == 0,
             "use": use,
             "keywords": keywords,
+            "licenses": {cp: names for cp, names in sorted(licenses.items()) if names},
             "compile": sorted(exclude),
             "why": why,
             "rounds": rounds,

@@ -131,13 +131,14 @@ fn pkg_entry<'a>(doc: &'a mut DocumentMut, atom: &str) -> Result<&'a mut dyn tom
 
 /// Writes what bunny's resolver found into the config: USE flags merged
 /// into each package's existing `use` list (a flag already there is turned
-/// the new way, not listed twice), testing keywords added, and `prebuilt =
+/// the new way, not listed twice), testing keywords and licences added, and `prebuilt =
 /// false` for packages to compile. Each package keeps its one `[pkg]`
 /// section, comments and other settings.
 pub fn apply_resolution(text: &str, r: &crate::helper::Resolution) -> Result<String> {
     let mut doc = parse(text)?;
     let mut atoms: std::collections::BTreeSet<&String> = r.use_flags.keys().collect();
     atoms.extend(r.keywords.keys());
+    atoms.extend(r.licenses.keys());
     atoms.extend(r.compile.iter());
     for atom in atoms {
         let entry = pkg_entry(&mut doc, atom)?;
@@ -178,6 +179,19 @@ pub fn apply_resolution(text: &str, r: &crate::helper::Resolution) -> Result<Str
             };
             if !list.iter().any(|v| v.as_str() == Some(keyword.as_str())) {
                 list.push(keyword.as_str());
+            }
+        }
+        if let Some(names) = r.licenses.get(atom) {
+            if !entry.contains_key("license") {
+                entry.insert("license", Item::Value(Value::Array(Array::new())));
+            }
+            let Some(list) = entry.get_mut("license").and_then(Item::as_array_mut) else {
+                bail!("`license` for {atom} in bunny.toml should be a list, like license = [\"Spotify\"].");
+            };
+            for name in names {
+                if !list.iter().any(|v| v.as_str() == Some(name.as_str())) {
+                    list.push(name.as_str());
+                }
             }
         }
         if r.compile.contains(atom) {
@@ -324,6 +338,10 @@ mod tests {
         r.keywords
             .insert("dev-cpp/cpptrace".into(), "~amd64".into());
         r.compile.push("dev-util/shader-slang".into());
+        r.licenses
+            .insert("media-sound/spotify".into(), vec!["Spotify".into()]);
+        r.licenses
+            .insert("dev-qt/qtbase".into(), vec!["MIT".into()]);
         let out = apply_resolution(text, &r).unwrap();
         let config = crate::config::Config::parse(&out).unwrap();
         // One section per package: no duplicate tables (that's a TOML error).
@@ -337,6 +355,9 @@ mod tests {
         assert_eq!(config.pkg["xfce-base/libxfce4ui"].use_flags, ["wayland"]);
         assert_eq!(config.pkg["dev-cpp/cpptrace"].keywords, ["~amd64"]);
         assert_eq!(config.pkg["dev-util/shader-slang"].prebuilt, Some(false));
+        assert_eq!(config.pkg["media-sound/spotify"].license, ["Spotify"]);
+        assert_eq!(config.pkg["dev-qt/qtbase"].license, ["MIT"]);
+        assert_eq!(out.matches("[pkg.\"dev-qt/qtbase\"]").count(), 1, "{out}");
         assert_eq!(config.compile_from_source(), ["dev-util/shader-slang"]);
         // Applying it again changes nothing.
         assert_eq!(apply_resolution(&out, &r).unwrap(), out);
