@@ -19,6 +19,15 @@
 > sets one up with the right layout. See
 > [Testing Bunny Linux in a virtual machine](../reference/testing-in-a-vm.md).
 
+> **The project moved.** On GitHub, Bunny Linux is now
+> [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux) (it
+> was bunnyos-dev/bunnyos). Old GitHub links, including the overlay's git
+> address, redirect to the new place. This Guide moved too, to
+> <https://bunny-linux.github.io/bunny-linux/>; its old address doesn't
+> redirect, so update your bookmark. If you added the overlay with the old
+> address, the next `bunny switch` updates it for you (the plan shows it
+> first).
+
 ## Add the Bunny Linux overlay
 
 An overlay is an extra package repository that sits next to Gentoo's own.
@@ -27,7 +36,7 @@ to download it:
 
 ```sh
 sudo emerge --ask app-eselect/eselect-repository dev-vcs/git
-sudo eselect repository add bunny git https://github.com/bunnyos-dev/bunny-overlay.git
+sudo eselect repository add bunny git https://github.com/bunny-linux/bunny-overlay.git
 sudo emaint sync -r bunny
 ```
 
@@ -65,8 +74,8 @@ emerge swaps one for the other.
 **Without the overlay**, download the release yourself:
 
 ```sh
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux.sha256
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
 sha256sum -c bunny-x86_64-linux.sha256
 sudo install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```

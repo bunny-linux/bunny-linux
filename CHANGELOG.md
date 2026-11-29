@@ -18,6 +18,12 @@ a minor version can change how things work).
   `bunny plan` shows licence changes, `bunny import` reads package.license
   and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
   "license changes" message.
+- The project moved on GitHub: it's now
+  [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
+  the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
+  Guide moved to https://bunny-linux.github.io/bunny-linux/ (the old address
+  doesn't redirect). `bunny switch` updates the bunny overlay's old address
+  in repos.conf for you, and shows it in the plan first.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close

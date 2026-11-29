@@ -999,7 +999,7 @@ mod tests {
     }
 
     #[test]
-    fn sudo_gets_bunnyos_default_flags_unless_set() {
+    fn sudo_gets_bunny_default_flags_unless_set() {
         let c = Config::parse("[security]\nprivilege = \"sudo\"\nadmins = [\"you\"]\n").unwrap();
         assert_eq!(c.use_flags()["app-admin/sudo"], ["-sendmail"]);
         let c = Config::parse(

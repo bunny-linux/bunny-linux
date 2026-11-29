@@ -196,19 +196,7 @@ fn read_lines(path: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
 /// Gentoo's own (`[gentoo]`) and `[DEFAULT]` aren't included.
 pub fn configured_repositories(root: &Path) -> std::collections::BTreeMap<String, bool> {
     let mut found = std::collections::BTreeMap::new();
-    let dir = root.join(REPOS_CONF_DIR);
-    let files: Vec<PathBuf> = if dir.is_file() {
-        vec![dir]
-    } else {
-        std::fs::read_dir(&dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-            .collect()
-    };
-    for file in files {
+    for file in repos_conf_files(root) {
         let ours = file
             .file_name()
             .map(|n| n.to_string_lossy().starts_with(BUNNY_REPO_PREFIX))
@@ -224,6 +212,24 @@ pub fn configured_repositories(root: &Path) -> std::collections::BTreeMap<String
         }
     }
     found
+}
+
+/// Every repos.conf file: `/etc/portage/repos.conf` itself when it's a single
+/// file, otherwise the files in that folder, sorted.
+pub fn repos_conf_files(root: &Path) -> Vec<PathBuf> {
+    let dir = root.join(REPOS_CONF_DIR);
+    if dir.is_file() {
+        return vec![dir];
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    files.sort();
+    files
 }
 
 /// bunny's repos.conf file for one repository.

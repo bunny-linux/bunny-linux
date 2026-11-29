@@ -1791,6 +1791,40 @@ fn a_misspelled_package_is_caught_after_the_new_repository_arrives() {
 }
 
 #[test]
+fn a_switch_moves_the_bunny_repository_to_its_new_address() {
+    let root = fake_system();
+    let r = root.path();
+    let old = "[bunny]\nlocation = /var/db/repos/bunny\n\
+               sync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\n";
+    write(r, "etc/portage/repos.conf/eselect-repo.conf", old);
+    std::fs::create_dir_all(r.join("var/db/repos/bunny")).unwrap();
+    let config = Config::parse("packages = [\"app-editors/neovim\", \"app-misc/old\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(!plan.is_empty());
+    let shown = plan.render();
+    assert!(shown.contains("repository moved on GitHub"), "{shown}");
+    assert!(shown.contains("in eselect-repo.conf"), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let conf = std::fs::read_to_string(r.join("etc/portage/repos.conf/eselect-repo.conf")).unwrap();
+    assert!(
+        conf.contains("sync-uri = https://github.com/bunny-linux/bunny-overlay.git"),
+        "{conf}"
+    );
+    assert!(conf.contains("location = /var/db/repos/bunny"));
+    let backup = r.join("var/lib/bunny/backups/20261116-120000/repos.conf/eselect-repo.conf");
+    assert_eq!(std::fs::read_to_string(backup).unwrap(), old);
+    assert!(outcome.notes.iter().any(|n| n.contains("moved on GitHub")));
+    // Nothing is downloaded for it, and the next plan has nothing to move.
+    assert!(!runner.commands.iter().any(|c| c.starts_with("emaint")));
+    assert!(plan::make(&config, r)
+        .unwrap()
+        .move_own_repository
+        .is_empty());
+}
+
+#[test]
 fn bunny_linuxs_own_repository_needs_no_list_and_no_warning() {
     let root = fake_system();
     let r = root.path();
@@ -1820,7 +1854,7 @@ fn bunny_linuxs_own_repository_needs_no_list_and_no_warning() {
         .any(|c| c == "emaint sync --repo bunny"));
     let conf = std::fs::read_to_string(portage::repo_conf_path(r, "bunny")).unwrap();
     assert!(
-        conf.contains("sync-uri = https://github.com/bunnyos-dev/bunny-overlay.git"),
+        conf.contains("sync-uri = https://github.com/bunny-linux/bunny-overlay.git"),
         "{conf}"
     );
 
