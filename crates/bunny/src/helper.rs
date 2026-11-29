@@ -897,6 +897,51 @@ The following license changes are necessary to proceed:
         assert!(!text.contains("news items"), "{text}");
     }
 
+    /// Runs the helper's `_problem_part` on `out`; None without python3.
+    fn problem_part(out: &str) -> Option<String> {
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!("{script}\nimport sys\nprint(_problem_part(sys.stdin.read()))\n");
+        let mut child = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(out.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    #[test]
+    fn a_skipped_update_is_not_the_stuck_message() {
+        // The G16 install: a skipped libclc update came before the real
+        // problem, and was shown as why emerge stopped.
+        const OUT: &str = r#"WARNING: One or more updates/rebuilds have been skipped due to a dependency conflict:
+
+llvm-runtimes/libclc:0
+
+  (llvm-runtimes/libclc-23.1.6:0/0::gentoo, ebuild scheduled for merge) USE="spirv" conflicts with
+    =llvm-runtimes/libclc-22* required by (dev-util/mesa_clc-26.2.7-1:0/0::gentoo, binary scheduled for merge)
+    ^                     ^^^
+
+The following license changes are necessary to proceed:
+ (see "package.license" in the portage(5) man page for more details)
+>=media-sound/spotify-1.3.4 Spotify
+"#;
+        let Some(text) = problem_part(OUT) else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        assert!(text.starts_with("The following license changes"), "{text}");
+        assert!(!text.contains("libclc"), "{text}");
+    }
+
     #[test]
     fn the_script_is_valid_python() {
         let ok = std::process::Command::new("python3")
