@@ -524,7 +524,7 @@ fn enable_services(
         if service == crate::plan::NETWORK_MANAGER && !plan.network_takes_over_from.is_empty() {
             outcome.notes.push(format!(
                 "NetworkManager starts at the next restart, taking over from {}. \
-                 Restart when you're ready, then connect to Wi-Fi once with: \
+                 Restart when you're ready, then connect to Wi-Fi once with:\n\
                  nmcli device wifi connect \"<network name>\" --ask",
                 plan.network_takes_over_from.join(", ")
             ));
