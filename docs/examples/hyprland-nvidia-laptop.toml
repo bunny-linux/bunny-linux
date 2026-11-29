@@ -1,0 +1,189 @@
+# bunny.toml for a Hyprland laptop with Intel + NVIDIA graphics (the G16
+# reinstall, November 28, 2026). This computer's own parts (kernel, GRUB,
+# disk, [hardware]) stay in hosts/<host name>.toml from bunny install.
+#
+# Get it on the laptop (replaces YOUR-USER with you):
+#   curl -L <raw URL of this file> | sed "s/YOUR-USER/$USER/" > bunny.toml
+
+packages = [
+    # From bunny install (keep these)
+    "app-admin/sysklogd",
+    "app-admin/sudo",
+    "dev-vcs/git",
+    "x11-terms/kitty-terminfo",
+    "sys-apps/bunny-release",
+    # Desktop
+    "gui-wm/hyprland",
+    "gui-libs/xdg-desktop-portal-hyprland",
+    "gui-apps/hyprlock",
+    "gui-apps/hypridle",
+    "gui-apps/quickshell",
+    "gui-libs/greetd",
+    "x11-terms/kitty",
+    "gnome-extra/nemo",
+    "gnome-extra/polkit-gnome",
+    "gnome-base/gnome-keyring",
+    "gnome-base/gvfs",
+    "app-crypt/seahorse",
+    "sys-apps/xdg-desktop-portal",
+    "sys-apps/xdg-desktop-portal-gtk",
+    "x11-themes/papirus-icon-theme",
+    "x11-themes/adw-gtk3",
+    "app-misc/nwg-look",
+    # "gui-apps/nwg-displays",   # needs the resolver fix (#180)
+    "media-fonts/dejavu",
+    "media-fonts/noto-cjk",
+    # Screenshots, recording, clipboard, display
+    "gui-apps/hyprshot",
+    "gui-apps/grim",
+    "gui-apps/slurp",
+    "gui-apps/wf-recorder",
+    "gui-apps/wl-clipboard",
+    "gui-apps/wl-mirror",
+    "gui-apps/wlr-randr",
+    "gui-apps/wlsunset",
+    "gui-apps/wtype",
+    "app-misc/brightnessctl",
+    # Sound and media
+    "media-video/pipewire",
+    "media-video/wireplumber",
+    "sys-auth/rtkit",
+    "media-sound/pavucontrol",
+    "media-sound/playerctl",
+    "media-sound/cava",
+    "media-sound/spotify",
+    "media-video/mpv",
+    "media-video/obs-studio",
+    "media-video/ffmpegthumbnailer",
+    "media-gfx/swayimg",
+    "media-gfx/blender-bin",
+    # Graphics and games
+    "x11-drivers/nvidia-drivers",
+    "dev-util/vulkan-tools",
+    "media-gfx/vkBasalt",
+    # "games-util/steam-launcher",   # phase 2: a second switch
+    # Network
+    "net-misc/networkmanager",
+    "net-wireless/wpa_supplicant",
+    "net-wireless/iw",
+    "net-wireless/bluez",
+    "net-vpn/tailscale",
+    "net-p2p/syncthing",
+    "kde-misc/kdeconnect",
+    "net-firewall/ufw",
+    "net-firewall/nftables",
+    "net-misc/chrony",
+    "net-misc/curl",
+    "net-misc/freerdp:3",
+    "net-fs/cifs-utils",
+    "net-analyzer/nmap",
+    "net-analyzer/speedtest-cli",
+    "net-analyzer/tcpdump",
+    "net-misc/iperf",
+    # Apps
+    "www-client/firefox",
+    "net-im/signal-desktop-bin",
+    # Tools
+    "app-editors/nano",
+    "app-editors/neovim",
+    "app-misc/fastfetch",
+    "app-misc/fetch",
+    "app-misc/khal",
+    "app-misc/trash-cli",
+    "app-misc/cmatrix",
+    "app-arch/7zip",
+    "app-arch/unrar",
+    "app-arch/unzip",
+    "app-benchmarks/stress-ng",
+    "app-portage/eix",
+    "app-portage/gentoolkit",
+    "app-portage/cpuid2cpuflags",
+    "app-shells/bash-completion",
+    "app-text/wgetpaste",
+    "dev-debug/strace",
+    "dev-lang/rust-bin",
+    "dev-libs/libratbag",
+    "dev-util/github-cli",
+    "sys-apps/fd",
+    "sys-apps/flatpak",
+    "sys-apps/gnome-disk-utility",
+    "sys-apps/gptfdisk",
+    "sys-apps/lm-sensors",
+    "sys-apps/mlocate",
+    "sys-apps/usbutils",
+    "sys-fs/btrfs-progs",
+    "sys-fs/cryptsetup",
+    "sys-fs/exfatprogs",
+    "sys-fs/fuse:0",
+    "sys-fs/ntfs3g",
+    "sys-fs/udiskie",
+    "sys-fs/udisks",
+    "sys-firmware/sof-firmware",
+    "sys-kernel/linux-firmware",
+    "sys-process/btop",
+    "sys-process/cronie",
+]
+
+repositories = ["bunny", "guru", "hyproverlay", "steam-overlay"]
+
+services = [
+    "NetworkManager",
+    "bluetooth",
+    "chronyd",
+    "cronie",
+    "dbus",
+    "greetd",
+    "local",
+    "netmount",
+    "sshd",
+    "sysklogd",
+    "tailscale",
+    "ufw",
+]
+
+[system]
+profile = "desktop"
+
+[desktop]
+wayland = true
+
+# sudo for now, as bunny install set it up. doas comes in its own small
+# switch afterwards, with a root shell open just in case.
+[security]
+privilege = "sudo"
+admins = ["YOUR-USER"]
+
+[boot]
+undo_entry = true
+
+# NVIDIA's open kernel modules (needed for RTX 50 cards).
+# Phase 2 (with Steam): use = ["kernel-open", "abi_x86_32"]
+[pkg."x11-drivers/nvidia-drivers"]
+use = ["kernel-open"]
+
+# swayimg needs exactly one Lua.
+[pkg."media-gfx/swayimg"]
+use = ["lua_single_target_lua5-4"]
+
+# Quickshell's Hyprland support.
+[pkg."gui-apps/quickshell"]
+use = ["hyprland"]
+
+[pkg."gnome-base/gnome-keyring"]
+use = ["pam"]
+
+[pkg."sys-auth/pambase"]
+use = ["elogind", "gnome-keyring"]
+
+[pkg."net-misc/freerdp"]
+use = ["X"]
+
+[pkg."media-video/ffmpeg"]
+use = ["opus"]
+
+[pkg."app-misc/fastfetch"]
+use = ["imagemagick"]
+
+# Firefox with PGO compiles for hours: add "pgo" last, overnight.
+[pkg."www-client/firefox"]
+use = ["-debug"]
