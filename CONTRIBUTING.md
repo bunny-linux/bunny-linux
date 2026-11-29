@@ -167,6 +167,9 @@ tools/bunny-vm.sh ssh
 `VM=laptop` gives a second VM shaped like an encrypted laptop (LUKS2, `/boot`
 on the EFI partition).
 
+For real hardware, use the same `cargo build --release` (or the binary CI
+builds), not a `+crt-static` build: see "Which build to use" on the VM page.
+
 ## Rules
 
 These apply to everyone, people and AI sessions alike (`CLAUDE.md` has the

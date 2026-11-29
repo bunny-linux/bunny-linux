@@ -1025,7 +1025,7 @@ From the Saturday evening test session (November 28; #163–#170 and
       package, it should also take that package's services out of the
       runlevel, and say so in the plan ("− dhcpcd (stops starting at boot:
       its package is removed)").
-- [ ] **A bunny built with `+crt-static` crashes on other computers** with
+- [~] **A bunny built with `+crt-static` crashes on other computers** with
       "Illegal instruction" (G16 install). Built that way on a Gentoo machine
       with `-march=native`, the binary takes in glibc's static library, which
       was compiled for that machine's CPU, so it only runs on CPUs like it.

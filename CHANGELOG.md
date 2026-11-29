@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's VM page says which build of bunny to use on real hardware
+  (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
+  build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
 - The Lab workflow can try any branch's bunny on the test machine
   (experiment `bunny`): it builds bunny and runs its read-only commands there.
 - `bunny check` catches package names that don't exist and suggests close
