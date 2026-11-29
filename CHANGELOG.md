@@ -36,6 +36,9 @@ a minor version can change how things work).
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
+- The Guide's VM page says which build of bunny to use on real hardware
+  (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
+  build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
