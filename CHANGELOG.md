@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
 - `bunny import` now lists the system's package repositories (bunny's own
   and any you added), so `bunny plan` on an imported config no longer offers
   to stop using them.

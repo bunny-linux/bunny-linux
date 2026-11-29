@@ -16,6 +16,14 @@ To install one: bunny add <name>
 Search looks at names **and** descriptions, so you can search for what a
 program does. Installed ones are marked `(installed)`.
 
+If nothing matches a single word, bunny suggests close names:
+
+```
+$ bunny search firefx
+Nothing matches "firefx".
+  Did you mean: www-client/firefox, www-client/firefox-bin, www-client/firefox-l10n?
+```
+
 ## Add it
 
 ```sh

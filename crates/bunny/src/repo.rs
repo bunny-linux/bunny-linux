@@ -155,7 +155,7 @@ pub fn resolve(packages: &[Package], input: &str) -> Resolved {
 /// The 3 closest names: the same name in any category first (`app-misc/tree`
 /// → `app-text/tree`), then names that start with, or contain, what was
 /// typed.
-fn similar(packages: &[Package], name: &str) -> Vec<String> {
+pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
     let name = name.to_lowercase();
     let mut found: Vec<String> = packages
         .iter()
@@ -171,6 +171,17 @@ fn similar(packages: &[Package], name: &str) -> Vec<String> {
     }
     found.truncate(3);
     found
+}
+
+/// Suggestions for a name that matched nothing: the same "Did you mean" as
+/// `bunny add`, for a single word or a full `category/name`.
+pub fn suggest(packages: &[Package], query: &str) -> Vec<String> {
+    let query = query.trim();
+    if query.is_empty() || query.contains(char::is_whitespace) {
+        return Vec::new();
+    }
+    let name = query.split(':').next().unwrap_or(query);
+    similar(packages, name.rsplit('/').next().unwrap_or(name))
 }
 
 #[cfg(test)]
