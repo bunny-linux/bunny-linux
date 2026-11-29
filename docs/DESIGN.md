@@ -275,11 +275,22 @@ isolated = false       # compile inside a clean container
   sed. Chosen over writing the entries from scratch because `10_linux`'s
   kernel discovery, microcode, recovery entries and settings keep working
   and keep up with GRUB; and over editing `10_linux` or `grub.cfg` because
-  GRUB updates and every kernel update's `grub-mkconfig` would undo it. A
-  GRUB update can make `10_linux` executable again (Portage restores the
-  mode of an unedited file); `10_bunny` then prints nothing, so nothing is
-  listed twice, and the next switch tidies it again. Everything changed is
-  in `/etc`, so undo puts it back.
+  GRUB updates and every kernel update's `grub-mkconfig` would undo it.
+  Reinstalling GRUB puts Gentoo's files back as they were (Portage replaces
+  an unedited config file, mode included), so bunny tells Portage to keep
+  the tidy-up, for `sys-boot/grub` only: `INSTALL_MASK` for
+  `31_efi_bootnext` (in `/etc/portage/env/bunny-grub.conf`, given to GRUB
+  by `/etc/portage/package.env/bunny-grub`; portage(5), "package.env":
+  INSTALL_MASK doesn't work from a bashrc), and a package bashrc
+  (`/etc/portage/env/sys-boot/grub:2`; portage(5), "/etc/portage/env/")
+  that makes `10_linux` non-executable in the `preinst` phase, before the
+  files are merged (so binary packages are covered too). `10_linux` can't
+  be masked: `10_bunny` runs it. A bashrc already there that bunny didn't
+  write is left alone. As a backstop the end of every switch checks the
+  tidy-up again (not only the plan made before emerge) and redoes it, with
+  one `grub-mkconfig`, if the switch's emerge undid it. If `10_linux` is
+  executable anyway, `10_bunny` prints nothing, so nothing is listed twice.
+  Everything changed is in `/etc`, so undo puts it back.
 
 ### Explaining and fixing errors
 
@@ -289,6 +300,13 @@ isolated = false       # compile inside a clean container
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- bunny's own messages fit an 80-column console (the Linux console, where a
+  long line breaks mid-word): notes go through `progress::note`, and other
+  long messages, errors included, through `progress::say`, which wraps only
+  the lines that are too wide, at word breaks, lined up under their indent
+  and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
+  output, commands to copy) are never wrapped, so a command to copy goes on
+  a line of its own.
 - Auto-fix levels:
 
 ```toml
@@ -566,6 +584,39 @@ admins = ["you"]
   use the configured tool if installed, otherwise whichever of sudo/doas is.
 - On doas systems an optional `sudo` shim covers scripts that hardcode `sudo`.
 - GUI permission prompts use polkit with a Bunny Linux-styled agent.
+
+### Hardware: graphics cards and CPU features (current behaviour)
+
+```toml
+# hosts/laptop.toml
+[hardware]
+video_cards = ["intel", "nvidia"]   # Gentoo's VIDEO_CARDS
+cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
+```
+
+- Decided November 2026 (for the G16): a small slice of "make.conf in
+  bunny.toml", pulled forward. bunny still never writes make.conf; it writes
+  `*/* VIDEO_CARDS: -* …` and `*/* CPU_FLAGS_X86: …` lines (Gentoo's
+  package.use USE_EXPAND syntax) at the top of its own `zz-bunny`, so a
+  package's own `[pkg]` flags still win.
+- `video_cards` is the whole list (`-*` first, like Gentoo's NVIDIA guide);
+  `cpu_flags` adds to the profile's defaults, like `cpuid2cpuflags` output.
+  Either one left out isn't managed. It belongs in the host file (it differs
+  per computer); the host file's value wins per setting.
+- The plan compares with what every package.use file's `*/*` lines add up
+  to; a change is a "hardware change" (shown, counted by `status` and
+  `diff`, and it makes the switch run emerge with `--newuse` and depclean).
+  Lines of the user's own stay in `00-bunny-kept` unless `[hardware]` sets
+  everything they set. The resolver ignores `*/*` lines (they aren't one
+  package's flags).
+- `bunny hardware` (read only) suggests values: graphics from `lspci -nn`
+  (falling back to `/sys/class/drm/card*/device/vendor`), CPU features from
+  `cpuid2cpuflags` if installed. `bunny import` reads the package.use lines
+  into `[hardware]` and suggests make.conf's as comments.
+- Cost, said in the plan and the Guide: these are USE flags, so values that
+  differ from what Gentoo's binary packages were built with make those
+  packages compile.
+- Later: `cpu_flags = "auto"`, and recording effective USE flags in the lock.
 
 ### Profiles (current behaviour)
 

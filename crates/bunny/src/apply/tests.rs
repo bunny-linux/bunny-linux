@@ -1395,7 +1395,12 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     let plan = plan::make(&config, r).unwrap();
     assert_eq!(
         plan.boot.tidy,
-        vec![Tidy::Theme, Tidy::Titles, Tidy::BootNext]
+        vec![
+            Tidy::Theme,
+            Tidy::Titles,
+            Tidy::BootNext,
+            Tidy::KeepOnReinstall
+        ]
     );
     let shown = plan.render();
     assert!(shown.contains("Boot menu, tidied:"), "{shown}");
@@ -1445,6 +1450,90 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     assert!(snap < rebuilt);
 
     assert!(plan::make(&config, r).unwrap().boot.tidy.is_empty());
+}
+
+#[test]
+fn a_switch_that_reinstalled_grub_tidies_the_menu_again() {
+    use crate::boot::tidy;
+    use std::os::unix::fs::PermissionsExt;
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    tidy::apply(r, &tidy::needed(r), &r.join("var/lib/bunny/backups/1")).unwrap();
+    // Tidy when the plan was made...
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.boot.tidy.is_empty());
+    assert!(!plan.render().contains("Boot menu, tidied"));
+    // ...then the switch's emerge reinstalled GRUB, without bunny's Portage
+    // settings (a GRUB from before them): its files are back as Gentoo had them.
+    std::fs::set_permissions(
+        r.join(tidy::LINUX_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        r.join(tidy::BOOTNEXT_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(!is_executable(&r.join(tidy::LINUX_SCRIPT)));
+    assert!(!is_executable(&r.join(tidy::BOOTNEXT_SCRIPT)));
+    assert!(tidy::needed(r).is_empty());
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.starts_with("GRUB was reinstalled in this switch")),
+        "{:?}",
+        outcome.notes
+    );
+    // grub.cfg is written again, once, so the menu shows it.
+    let mkconfig = runner
+        .commands
+        .iter()
+        .filter(|c| c.starts_with("grub-mkconfig -o "))
+        .count();
+    assert_eq!(mkconfig, 1, "{:?}", runner.commands);
+    // Backed up as GRUB put them back, so undo has them too.
+    assert!(is_executable(&outcome.backup_dir.join(tidy::LINUX_SCRIPT)));
+}
+
+#[test]
+fn a_tidy_menu_after_a_switch_rebuilds_nothing_extra() {
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    crate::boot::tidy::apply(
+        r,
+        &crate::boot::tidy::needed(r),
+        &r.join("var/lib/bunny/backups/1"),
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("boot menu files")),
+        "{:?}",
+        outcome.notes
+    );
 }
 
 #[test]
@@ -1931,4 +2020,99 @@ fn a_quiet_switch_keeps_openrcs_lines_in_the_services_log() {
         notes.contains("What OpenRC printed is in /var/log/bunny/20261116-120000-services.log."),
         "{notes}"
     );
+}
+
+#[test]
+fn hardware_goes_into_bunnys_package_use_file() {
+    let root = fake_system();
+    let r = root.path();
+    // The Gentoo wiki's way, in a file of your own; and cpuid2cpuflags'.
+    write(
+        r,
+        "etc/portage/package.use/00video_cards",
+        "*/* VIDEO_CARDS: -* nvidia\n",
+    );
+    write(
+        r,
+        "etc/portage/package.use/00cpuflags",
+        "*/* CPU_FLAGS_X86: aes avx\n",
+    );
+    // [hardware] in the host file sets the graphics cards only.
+    let dir = tempfile::tempdir().unwrap();
+    let config_path = dir.path().join("bunny.toml");
+    std::fs::write(&config_path, CONFIG).unwrap();
+    write(
+        dir.path(),
+        "hosts/laptop.toml",
+        "[hardware]\nvideo_cards = [\"intel\", \"nvidia\"]\n",
+    );
+    let config = Config::load_for_host(&config_path, Some("laptop")).unwrap();
+
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.hardware_changes.len(),
+        1,
+        "{:#?}",
+        plan.hardware_changes
+    );
+    let text = plan.render();
+    assert!(
+        text.contains("~ graphics cards (VIDEO_CARDS): nvidia → intel nvidia"),
+        "{text}"
+    );
+    assert!(
+        plan.summary().contains("graphics cards"),
+        "{}",
+        plan.summary()
+    );
+
+    let mut runner = Recorder::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("emerge --update --deep --newuse")),
+        "{:#?}",
+        runner.commands
+    );
+    let use_dir = r.join(portage::PACKAGE_USE_DIR);
+    let ours = std::fs::read_to_string(use_dir.join(portage::BUNNY_USE_FILE)).unwrap();
+    assert!(
+        ours.starts_with(
+            "# Managed by bunny. Edit bunny.toml instead of this file.\n\
+             */* VIDEO_CARDS: -* intel nvidia\n"
+        ),
+        "{ours}"
+    );
+    assert!(!ours.contains("CPU_FLAGS_X86"), "{ours}");
+    // The CPU flags line isn't [hardware]'s, so it's kept word for word;
+    // the old graphics line is replaced by bunny's.
+    let kept = std::fs::read_to_string(use_dir.join(portage::KEPT_USE_FILE)).unwrap();
+    assert!(kept.contains("*/* CPU_FLAGS_X86: aes avx"), "{kept}");
+    assert!(!kept.contains("VIDEO_CARDS"), "{kept}");
+    assert!(!use_dir.join("00video_cards").exists());
+
+    // Nothing left to do afterwards.
+    let after = plan::make(&config, r).unwrap();
+    assert!(
+        after.hardware_changes.is_empty(),
+        "{:#?}",
+        after.hardware_changes
+    );
+
+    // Taken out of [hardware] again: bunny's line goes.
+    let plain = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&plain, r).unwrap();
+    assert_eq!(plan.hardware_changes.len(), 1);
+    assert!(
+        plan.render()
+            .contains("intel nvidia → not managed by bunny any more"),
+        "{}",
+        plan.render()
+    );
+    switch(&plain, r, &plan, &mut Recorder::default(), &opts()).unwrap();
+    let ours = std::fs::read_to_string(use_dir.join(portage::BUNNY_USE_FILE)).unwrap();
+    assert!(!ours.contains("VIDEO_CARDS"), "{ours}");
+    assert!(plan::make(&plain, r).unwrap().hardware_changes.is_empty());
 }

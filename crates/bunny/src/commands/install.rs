@@ -223,7 +223,10 @@ fn show_config_line(source: &first_config::Source, edit: bool) {
     let first = if edit { " (you edit it first)" } else { "" };
     match source {
         first_config::Source::Starter => println!(
-            "  A starter config in /etc/bunny/bunny.toml, applied before you restart{first}."
+            "{}",
+            crate::progress::say(&format!(
+                "  A starter config in /etc/bunny/bunny.toml, applied before you restart{first}."
+            ))
         ),
         first_config::Source::File(path) => println!(
             "  Your config from {}, applied before you restart{first}.",
@@ -306,9 +309,12 @@ fn mounted_flow(
     };
     println!("\nWhat you'll get:");
     println!(
-        "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and bunny.\n  \
-         Nothing is erased or formatted: bunny only writes into {}.",
-        folder.display()
+        "{}",
+        crate::progress::say(&format!(
+            "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and \
+         bunny. Nothing is erased or formatted: bunny only writes into {}.",
+            folder.display()
+        ))
     );
     show_config_line(source, args.edit);
     if args.dry_run {
@@ -420,8 +426,11 @@ fn erase_disk_flow(
         println!("  {line}");
     }
     println!(
-        "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and bunny.\n  \
-         No desktop yet: adding one with bunny is the first thing the Guide shows."
+        "{}",
+        crate::progress::say(
+            "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and \
+         bunny. No desktop yet: adding one with bunny is the first thing the Guide shows."
+        )
     );
     let untouched: Vec<&str> = others
         .iter()
@@ -711,13 +720,17 @@ fn ask_password(
 ) -> anyhow::Result<String> {
     if dry_run {
         println!(
-            "\nPassword: not asked on a dry run (nothing is encrypted and no account is made)."
+            "{}",
+            crate::progress::say(
+                "\nPassword: not asked on a dry run (nothing is encrypted and no account is made)."
+            )
         );
         return Ok(DRY_RUN_PASSWORD.to_string());
     }
     if encrypt {
         println!(
-            "\nOne password, for your account and for unlocking the disk when the computer starts."
+            "{}",
+            crate::progress::say("\nOne password, for your account and for unlocking the disk when the computer starts.")
         );
     }
     loop {

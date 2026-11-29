@@ -461,7 +461,12 @@ impl Publish {
         }
         if let Some((root, inside)) = &self.trust {
             if let Err(e) = trust(root, inside, runner) {
-                println!("  ⚠ {e:#}. Your user can't read its history with git yet.");
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "  ⚠ {e:#}. Your user can't read its history with git yet."
+                    ))
+                );
             }
         }
         if self.create {

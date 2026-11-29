@@ -277,21 +277,39 @@ fn install_menu_script(
 
 /// Tidies Gentoo's leftovers in the boot menu (its theme, "GNU/Linux",
 /// "(EFI BootNext)"), backing up each file into this switch's backup folder.
-/// Returns whether anything changed (so grub-mkconfig needs to run).
+/// Checked again here, not only in the plan: when this switch reinstalled
+/// GRUB, Gentoo's files may be back. Returns whether anything changed (so
+/// grub-mkconfig needs to run).
 pub(super) fn tidy_menu(
     root: &Path,
     plan: &crate::plan::Plan,
     outcome: &mut Outcome,
 ) -> Result<bool> {
-    if plan.boot.tidy.is_empty() {
+    let mut todo = plan.boot.tidy.clone();
+    if root.join("boot/grub/grub.cfg").exists() {
+        for item in crate::boot::tidy::needed(root) {
+            if !todo.contains(&item) {
+                todo.push(item);
+            }
+        }
+    }
+    if todo.is_empty() {
         return Ok(false);
     }
-    crate::boot::tidy::apply(root, &plan.boot.tidy, &outcome.backup_dir)
+    crate::boot::tidy::apply(root, &todo, &outcome.backup_dir)
         .context("Couldn't tidy the boot menu")?;
-    outcome.notes.push(format!(
-        "Tidied the boot menu. The old files are in {}.",
-        outcome.backup_dir.display()
-    ));
+    if todo.len() > plan.boot.tidy.len() {
+        outcome.notes.push(format!(
+            "GRUB was reinstalled in this switch and put back Gentoo's boot menu files, \
+             so bunny tidied the menu again. The old files are in {}.",
+            outcome.backup_dir.display()
+        ));
+    } else {
+        outcome.notes.push(format!(
+            "Tidied the boot menu. The old files are in {}.",
+            outcome.backup_dir.display()
+        ));
+    }
     Ok(true)
 }
 
