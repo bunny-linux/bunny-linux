@@ -150,7 +150,7 @@ g16-full)
 		gnome-extra/nemo gnome-extra/polkit-gnome gnome-base/gnome-keyring \
 		gnome-base/gvfs app-crypt/seahorse sys-apps/xdg-desktop-portal \
 		sys-apps/xdg-desktop-portal-gtk x11-themes/papirus-icon-theme \
-		x11-themes/adw-gtk3 app-misc/nwg-look \
+		x11-themes/adw-gtk3 app-misc/nwg-look gui-apps/nwg-displays \
 		media-fonts/dejavu media-fonts/noto-cjk gui-apps/hyprshot gui-apps/grim \
 		gui-apps/slurp gui-apps/wf-recorder gui-apps/wl-clipboard \
 		gui-apps/wl-mirror gui-apps/wlr-randr gui-apps/wlsunset gui-apps/wtype \
