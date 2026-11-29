@@ -70,7 +70,7 @@ Paste the message, then press **Ctrl+D**. Or save it to a file and run
 | "no ebuilds to satisfy" / "don't exist" | **No package by that name**, usually a typo. |
 
 If bunny doesn't recognise a message, it says so instead of guessing. Please
-[share it](https://github.com/bunnyos-dev/bunnyos/issues) so it can learn it.
+[share it](https://github.com/bunny-linux/bunny-linux/issues) so it can learn it.
 
 ## Typos are caught early
 
