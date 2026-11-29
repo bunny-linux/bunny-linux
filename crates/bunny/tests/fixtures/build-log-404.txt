@@ -1,0 +1,10 @@
+>>> Downloading 'https://example.invalid/foo/archive/6.1.2.tar.gz'
+--2026-11-29 10:00:00--  https://example.invalid/foo/archive/6.1.2.tar.gz
+Resolving example.invalid... 192.0.2.10
+Connecting to example.invalid|192.0.2.10|:443... connected.
+HTTP request sent, awaiting response... 404 Not Found
+2026-11-29 10:00:00 ERROR 404: Not Found.
+
+!!! Couldn't download 'foo-6.1.2.tar.gz'. Aborting.
+ * Fetch failed for 'app-misc/foo-6.1.2', Log file:
+ *   '/var/tmp/portage/app-misc/foo-6.1.2/temp/build.log'

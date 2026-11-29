@@ -1,0 +1,6 @@
+make: *** [Makefile:42: foo.o] Error 1
+ * ERROR: app-misc/foo-6.1.2::guru failed (compile phase):
+ *   emake failed
+ *
+ * If you need support, post the output of `emerge --info '=app-misc/foo-6.1.2::guru'`,
+ * the complete build log and the output of `emerge -pqv '=app-misc/foo-6.1.2::guru'`.
