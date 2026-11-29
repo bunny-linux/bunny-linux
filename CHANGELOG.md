@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status`: the Kernel lines after an undo from the boot menu fit an
+  80-column console, and `bunny finish-undo` is on a line of its own.
 - The tidied boot menu stays tidy when GRUB is reinstalled (an update, or a
   rebuild after a profile change): it no longer says "Gentoo" again.
 - `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
