@@ -167,6 +167,10 @@ new port, then remembers it.
 - **Black window?** Start with `GL=0 tools/bunny-vm.sh run`.
 - **"Connection refused" from ssh:** the VM isn't running or hasn't finished
   booting yet.
+- **"Couldn't connect to the VM"**: the line under it says why: the VM isn't
+  running (`tools/bunny-vm.sh run`), SSH isn't started in it yet (log in in
+  the VM window and run `sudo rc-service sshd start`), the password or the
+  user is wrong (`VM_USER=<name>`), or its key changed (below).
 - **"REMOTE HOST IDENTIFICATION HAS CHANGED" or "Host key verification
   failed":** each VM remembers its own SSH key (in `~/bunny-vm-<name>/known_hosts`,
   or `~/bunny-vm/known_hosts` for the main one), so two VMs never mix up
