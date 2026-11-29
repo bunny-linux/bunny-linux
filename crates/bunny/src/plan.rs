@@ -21,6 +21,9 @@ pub struct Plan {
     pub remove_packages: Vec<String>,
     /// Packages whose USE flags would change.
     pub use_changes: Vec<UseChange>,
+    /// Packages in `use_changes` that aren't installed and aren't being
+    /// added: their flags are written now and apply when they're installed.
+    pub use_not_installed: BTreeSet<String>,
     /// Packages whose accepted keywords (testing versions) would change.
     pub keyword_changes: Vec<UseChange>,
     /// Packages whose accepted licences would change (`[pkg] license`), and
@@ -339,6 +342,8 @@ impl Plan {
                 };
                 let mark = if self.from_desktop.contains(&change.atom) {
                     format!("   {FROM_DESKTOP}")
+                } else if self.use_not_installed.contains(&change.atom) {
+                    "   (not installed; applies when it is)".to_string()
                 } else {
                     String::new()
                 };
@@ -653,6 +658,11 @@ fn use_changes(config: &Config, root: &Path) -> Result<Vec<UseChange>> {
         .collect())
 }
 
+/// `category/name` without a slot (`net-misc/freerdp:3` → `net-misc/freerdp`).
+fn plain_name(atom: &str) -> &str {
+    atom.split(':').next().unwrap_or(atom)
+}
+
 /// Compare `config` to the system rooted at `root`.
 pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     let current_world = portage::read_world(root).context("Couldn't read the world set")?;
@@ -683,8 +693,26 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .cloned()
         .collect();
 
+    let use_not_installed = {
+        let installed: BTreeSet<String> = crate::lock::installed_packages(root)
+            .unwrap_or_default()
+            .into_keys()
+            .map(|k| plain_name(&k).to_string())
+            .collect();
+        let adding: BTreeSet<&str> = to_add.iter().map(|a| plain_name(a)).collect();
+        use_changes
+            .iter()
+            .map(|c| c.atom.clone())
+            .filter(|atom| {
+                let plain = plain_name(atom);
+                !installed.contains(plain) && !adding.contains(plain)
+            })
+            .collect()
+    };
+
     Ok(Plan {
         init_name: init.name(),
+        use_not_installed,
         compile_from_source: config.compile_from_source(),
         profile: crate::profile::wanted(root, config.system.profile),
         unknown_packages: if check_after_sync {
@@ -966,6 +994,35 @@ mod tests {
         assert_eq!(make(&config, r).unwrap().add_packages, ["gui-wm/dwl"]);
         std::fs::create_dir_all(r.join("var/db/pkg/gui-wm/dwl-0.7-r1")).unwrap();
         assert!(make(&config, r).unwrap().add_packages.is_empty());
+    }
+
+    #[test]
+    fn flags_for_a_package_that_isnt_installed_say_so() {
+        // From the Saturday evening test: `~ sys-auth/elogind: (none) → doc`
+        // on a system without elogind, then "nothing to install".
+        let root = fake_root();
+        let r = root.path();
+        std::fs::write(portage::world_path(r), "app-editors/neovim\n").unwrap();
+        std::fs::create_dir_all(r.join("var/db/pkg/app-editors/neovim-0.11.5")).unwrap();
+        let config = Config::parse(
+            "packages = [\"app-editors/neovim\", \"app-misc/tmux\"]\n\
+             [pkg.\"app-editors/neovim\"]\nuse = [\"lua\"]\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\"vim-syntax\"]\n\
+             [pkg.\"sys-auth/elogind\"]\nuse = [\"doc\"]\n",
+        )
+        .unwrap();
+        let plan = make(&config, r).unwrap();
+        // Installed (neovim) and being added (tmux): flags apply now.
+        assert_eq!(
+            plan.use_not_installed.iter().collect::<Vec<_>>(),
+            ["sys-auth/elogind"]
+        );
+        let text = plan.render();
+        assert!(
+            text.contains("~ sys-auth/elogind: (none) → doc   (not installed; applies when it is)"),
+            "{text}"
+        );
+        assert!(!text.contains("neovim: (none) → lua   (not"), "{text}");
     }
 
     #[test]

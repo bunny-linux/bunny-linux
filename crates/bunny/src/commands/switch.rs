@@ -200,11 +200,19 @@ fn add_resolution(
             "{}",
             crate::progress::say(&format!(
             "\n✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
-             The end of its message:\n\n{}\n\n  \
+             What it says is wrong:\n\n{}\n\n  {}\
              You can add the settings above to {} yourself and run the switch again, \
-             or paste emerge's message into `bunny explain`.",
+             or have bunny explain emerge's message: {}",
             indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
-            config.display()
+            match &resolution.log {
+                Some(log) => format!("emerge's whole message is in {log}.\n  "),
+                None => String::new(),
+            },
+            config.display(),
+            match &resolution.log {
+                Some(log) => format!("bunny explain {log}"),
+                None => "paste it into `bunny explain`".to_string(),
+            }
         ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
@@ -357,6 +365,8 @@ pub(crate) fn print_messages(outcome: &apply::Outcome) {
     println!("\nMessages from installed packages:");
     for (name, lines) in &outcome.messages {
         println!("  {name}");
+        // Paragraph breaks aren't shown here: only a few lines are.
+        let lines: Vec<&String> = lines.iter().filter(|l| !l.is_empty()).collect();
         for line in lines.iter().take(SHOWN) {
             println!("    {line}");
         }

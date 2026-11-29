@@ -584,6 +584,69 @@ fn quiet_install_asks_emerge_first_then_installs_without_its_questions() {
         .contains(">>> Emerging binary (2 of 2)"));
 }
 
+#[test]
+fn a_message_to_enable_a_service_the_switch_enabled_is_left_out() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.enable_services, ["elogind"]);
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * elogind is currently not started from any runlevel.\n\
+         * You may add it to the boot runlevel by:\n\
+         * # rc-update add elogind boot\n * \n\
+         * Alternatively, you can leave elogind out of any\n\
+         * runlevel. It will then be started automatically\n\
+         * when the first service calls it via dbus, or\n\
+         * the first user logs into the system.\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(
+        outcome.messages,
+        [(
+            "app-misc/tmux".to_string(),
+            vec!["Read the manual.".to_string()]
+        )]
+    );
+    // emerge's log still has it.
+    let log = std::fs::read_to_string(outcome.log.expect("log saved")).unwrap();
+    assert!(log.contains("not started from any runlevel"));
+}
+
+#[test]
+fn a_message_stays_when_enabling_the_service_failed() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * # rc-update add elogind boot\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+            ("rc-update add elogind", false, "no".into()),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(outcome.messages.len(), 2, "{:?}", outcome.messages);
+}
+
 /// emerge's answer for a package that only has a testing version, asked
 /// about by name.
 const MASKED: &str = "!!! All ebuilds that could satisfy \"app-shells/zsh\" have been masked.\n\

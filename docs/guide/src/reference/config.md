@@ -147,6 +147,11 @@ Settings for one package.
 Group flags (Gentoo's `PYTHON_TARGETS: python3_12` style) are written as one
 word: `python_targets_python3_12`.
 
+A `[pkg]` block can be for a package that isn't installed (yet): its flags are
+written now and apply when something installs it. `bunny plan` marks it
+`(not installed; applies when it is)`, and the switch then has nothing to
+build for it.
+
 `keywords` go in bunny's own `/etc/portage/package.accept_keywords/zz-bunny`.
 Other files in that folder are left alone (and a `package.accept_keywords`
 that's a single file is moved into the folder as `00-yours`, unchanged).
