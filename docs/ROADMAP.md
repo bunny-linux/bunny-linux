@@ -975,6 +975,21 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
+From the test machine (November 28: today's PRs run on real hardware):
+- [~] **`bunny import` leaves out the package repositories**: `bunny plan` on
+      the Dell's own imported config offers to stop using the bunny repository.
+- [ ] **`bunny check` passes packages that don't exist** (`www-client/firefx`
+      "looks good"). Check names against the package tree, like `bunny add`.
+- [ ] **`bunny search firefx` suggests nothing**, while `bunny add firefx`
+      suggests firefox. Use the same "Did you mean" in search.
+
+From the G16's import (November 28):
+- [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
+- [ ] **Version-tied lines from `--autounmask-write` clutter the import** (86
+      on one desktop), and `python_targets` pins too.
+- [ ] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
+      installing: with it on, the SSD is slow under Linux.
+
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
 and merged):
 - [~] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling

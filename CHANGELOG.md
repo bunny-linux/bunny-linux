@@ -14,6 +14,13 @@ a minor version can change how things work).
   ones (`www-client/firefx` → firefox), instead of saying the config looks good.
 - "Did you mean" puts the same name in another category first:
   `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny import` now lists the system's package repositories (bunny's own
+  and any you added), so `bunny plan` on an imported config no longer offers
+  to stop using them.
 - bunny's other long messages, errors included, now wrap between words on an
   80-column console too (like developer mode's "Couldn't send a report… the
   GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to
