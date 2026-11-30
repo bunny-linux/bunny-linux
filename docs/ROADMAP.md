@@ -525,7 +525,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       full-screen programs refuse to start. Add the terminfo of common
       terminals to the base system (`x11-terms/kitty-terminfo`, and check
       foot, alacritty and wezterm), so SSHing in from any of them just works.
-- [~] **"Use the terminal instead" leaves a terminal you can't type in**
+- [x] **"Use the terminal instead" leaves a terminal you can't type in** (#185; checked on the G16 from the USB, November 30)
       (real hardware, November 23, and again on an Asus laptop; picking the
       terminal entry in the boot menu works). The graphical installer takes over the console in
       graphics mode and exits with `std::process::exit` without giving it
