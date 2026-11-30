@@ -25,7 +25,7 @@ echo "Checking the commands the USB uses"
 # the welcome, the console, and getting online.
 for cmd in bunny bash sh chronyd wget sha512sum tar xz sfdisk wipefs lsblk \
     blkid findmnt mkfs.vfat mkfs.btrfs btrfs cryptsetup mount umount chroot \
-    udevadm cp git nano dhcpcd iwd iwctl ip ping loadkeys setfont agetty \
+    udevadm cp git nano dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
     openrc rc-service modprobe; do
     command -v "$cmd" >/dev/null 2>&1 \
         || [ -x "/usr/libexec/$cmd" ] || [ -x "/usr/libexec/iwd/$cmd" ] \

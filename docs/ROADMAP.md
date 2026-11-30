@@ -525,9 +525,9 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       full-screen programs refuse to start. Add the terminfo of common
       terminals to the base system (`x11-terms/kitty-terminfo`, and check
       foot, alacritty and wezterm), so SSHing in from any of them just works.
-- [ ] **"Use the terminal instead" leaves a terminal you can't type in**
-      (real hardware, November 23; picking the terminal entry in the boot
-      menu works). The graphical installer takes over the console in
+- [~] **"Use the terminal instead" leaves a terminal you can't type in**
+      (real hardware, November 23, and again on an Asus laptop; picking the
+      terminal entry in the boot menu works). The graphical installer takes over the console in
       graphics mode and exits with `std::process::exit` without giving it
       back. Restore the console when it leaves (the VT's text mode and
       keyboard mode, e.g. let Slint shut down cleanly instead of exiting

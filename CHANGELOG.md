@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- "Use the terminal instead" in the graphical installer now leaves a
+  terminal you can type in: the installer gives the screen and keyboard back
+  when it closes, and the live USB makes sure of it afterwards.
 - Fixed: reports sent under `sudo bunny …` or `doas bunny …` said "gh
   isn't signed in", because they used root's GitHub sign-in. They now use
   the sign-in of whoever ran sudo or doas, like `bunny publish`.
