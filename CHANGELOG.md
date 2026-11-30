@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The starter and imported configs mention that sudo-rs (sudo rewritten in
+  Rust) is coming as a `privilege` choice once Gentoo marks it stable.
 - With `privilege = "doas"` and `persist = true` (the default), doas now
   really remembers your password: bunny turns on doas's `persist` USE flag,
   which Gentoo's prebuilt doas is built without, so doas asked every time.

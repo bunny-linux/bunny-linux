@@ -596,7 +596,7 @@ impl Imported {
              # /etc/sudoers.d/bunny (sudo) or /etc/doas.conf (doas) and keeps these users\n\
              # in the wheel group.\n\
              # [security]\n\
-             # privilege = \"{}\"   # \"sudo\" or \"doas\"\n\
+             # privilege = \"{}\"   # \"sudo\" or \"doas\"; \"sudo-rs\" once Gentoo marks it stable\n\
              # persist = true       # remember your password for a few minutes\n\
              # admins = [{}]\n",
             self.admin_tool.unwrap_or("sudo"),

@@ -165,7 +165,8 @@ services = {services}
 [system]
 profile = \"minimal\"
 
-# Who can use sudo.
+# Who can use sudo. \"doas\" is the small alternative. \"sudo-rs\" (sudo
+# rewritten in Rust) comes later, once Gentoo marks it stable.
 [security]
 privilege = \"sudo\"
 admins = [\"{user}\"]
