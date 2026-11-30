@@ -756,6 +756,14 @@ to-do list. Appearance work comes last and a little at a time.
         from all its versions. Customising and finding your way around the
         system through Quickshell, the way macOS's System Settings and
         Windows' Settings do (no terminal needed).
+  - [ ] **Brainstorm, not decided (November 30, 2026):** a file manager of
+        Bunny's own, written in Rust, working together with the shell (a
+        Finder-like browser: sidebar, icon/list views, previews, Quick
+        Look-style spacebar preview), with Nemo kept for the rare heavy jobs.
+        The island gets a bunny name (ideas: Binky, Burrow, Hop, Warren),
+        staying a small living pill that expands as needed. One day maybe a
+        Rust-based shell instead of Quickshell (the maintainer saw one on
+        r/unixporn).
 - [ ] ISO build (Net and Offline editions), checksums and signatures
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
