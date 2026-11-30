@@ -328,7 +328,7 @@ admins = ["you"]     # users who get admin rights
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
 | `privilege` | `"sudo"` / `"doas"` | `"sudo"` | The admin tool. bunny installs it. `"sudo-rs"` (sudo rewritten in Rust) is planned once Gentoo marks it stable; it's only a testing version there today. |
-| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. |
+| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. With doas this also turns on doas's `persist` USE flag (Gentoo's prebuilt doas is built without it, so doas is compiled; it takes under a minute). |
 | `admins` | user names | none | Added to the `wheel` group, which is what gets admin rights. |
 
 On a switch, bunny:

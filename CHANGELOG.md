@@ -12,6 +12,10 @@ a minor version can change how things work).
 
 - The starter and imported configs mention that sudo-rs (sudo rewritten in
   Rust) is coming as a `privilege` choice once Gentoo marks it stable.
+- With `privilege = "doas"` and `persist = true` (the default), doas now
+  really remembers your password: bunny turns on doas's `persist` USE flag,
+  which Gentoo's prebuilt doas is built without, so doas asked every time.
+  sudo kept in `packages` next to doas keeps its `-sendmail` default.
 - When NetworkManager is added while iwd, dhcpcd or another network
   service runs, the switch no longer starts it right away: it starts at
   the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
