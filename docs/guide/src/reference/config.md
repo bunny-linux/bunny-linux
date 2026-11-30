@@ -67,6 +67,20 @@ Services already started in the `boot` or `sysinit` runlevels (like
 the list. `bunny plan` shows them as "Also starting at boot, but not in your
 config".
 
+One exception: when a switch removes a package, the services that package
+installed stop starting at boot too (the package took their start script
+away). The plan lists them under "Stops starting at boot (its package is
+removed)", and bunny only does it after the package is really gone, so
+saying no to the cleanup changes nothing. Services you wrote yourself in
+`/etc/init.d/` (no package installed them) are never touched.
+
+When `NetworkManager` is added while another network service starts at
+boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
+one), it's only enabled at boot, not started during the switch: starting it
+would take the network over at once and cut the connection in use. The plan
+says "Network: NetworkManager takes over from …"; restart afterwards. See
+[Move the network to NetworkManager](../tasks/networkmanager.md).
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's
@@ -131,6 +145,7 @@ Like `packages`, put `repositories` above the first `[section]`.
 | `init` | `"openrc"` | `"openrc"` | The init system. Only OpenRC for now. |
 | `multilib` | `true` / `false` | `true` | 32-bit support (needed for Steam). Decided when Gentoo is installed. Changing it later needs a reinstall. |
 | `profile` | `"minimal"` / `"desktop"` | not set (left as it is) | Gentoo's defaults. `"minimal"` is Gentoo's plain profile: only what a system needs is on. `"desktop"` is Gentoo's desktop profile: what most desktops need (Wayland, X, sound, D-Bus, …) is on by default, so installing a desktop needs fewer settings. Gentoo prebuilds packages for both. Changing it shows `Profile: minimal → desktop` in the plan; packages whose features change are downloaded again or rebuilt, and undo puts the old profile back. A system on another profile (hardened, plasma, systemd, …) is left alone, with a note. |
+| `licenses` | `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, `["*"]` | not set (what make.conf says) | The licences every package may have (Gentoo's `ACCEPT_LICENSE`). Licence names as Gentoo writes them (`Spotify`, `MIT`) and groups (`@FREE`: free software; `@BINARY-REDISTRIBUTABLE`: may be shared, like most firmware). `["*"]` accepts every licence. Not set, the system keeps what `bunny install` wrote in make.conf: `-* @FREE @BINARY-REDISTRIBUTABLE`. To allow one package more, use [`[pkg] license`](#pkgcategoryname) instead. |
 
 ## `[pkg."category/name"]`
 
@@ -138,18 +153,43 @@ Settings for one package.
 
 | Setting | Example | Meaning |
 |---|---|---|
-| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). |
+| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). `bunny check` and the plan warn about a flag the package doesn't have (from the repository's metadata cache; repositories without one aren't checked). |
 | `keywords` | `["~amd64"]` | Versions to accept beyond stable ones. `"~amd64"` allows testing versions (most work fine; Gentoo just hasn't declared them stable yet). `"**"` allows any version, including unreleased ones from git: avoid it unless you mean it. |
+| `license` | `["Spotify"]` | Licences to accept for this package, on top of [`[system] licenses`](#system). Needed for programs that aren't free software, like Spotify. Accepting one means you agree to its terms: Gentoo keeps the text in `/var/db/repos/gentoo/licenses/<name>`. |
 | `prebuilt` | `false` | Always compile this package instead of downloading Gentoo's prebuilt copy. Leave it out normally: bunny downloads a prebuilt copy whenever one was built with your flags. bunny sets it itself only when every prebuilt copy gets in the way (see [When emerge needs settings changed](../tasks/install.md#when-emerge-needs-settings-changed)). |
 
 Group flags (Gentoo's `PYTHON_TARGETS: python3_12` style) are written as one
 word: `python_targets_python3_12`.
+
+A `[pkg]` block can be for a package that isn't installed (yet): its flags are
+written now and apply when something installs it. `bunny plan` marks it
+`(not installed; applies when it is)`, and the switch then has nothing to
+build for it.
 
 `keywords` go in bunny's own `/etc/portage/package.accept_keywords/zz-bunny`.
 Other files in that folder are left alone (and a `package.accept_keywords`
 that's a single file is moved into the folder as `00-yours`, unchanged).
 When emerge says a package is only available as a testing version, bunny's
 explanation shows the exact lines to add.
+
+`license` and [`[system] licenses`](#system) go in bunny's own
+`/etc/portage/package.license/zz-bunny`, the same way: other files there are
+left alone, and a single-file `package.license` becomes `00-yours`.
+`[system] licenses` is written as a `*/* -* …` line (Portage applies it
+before the lines for single packages, in any file), so make.conf is never
+changed. `bunny plan` shows both under "Licences to accept":
+
+```text
+Licences to accept ([pkg] license, [system] licenses):
+  ~ every package ([system] licenses): as make.conf says → @FREE
+  ~ media-sound/spotify: (none) → Spotify
+```
+
+When emerge needs a licence accepted, bunny lists it and asks before writing
+it into bunny.toml (see [When emerge needs settings changed](../tasks/install.md#when-emerge-needs-settings-changed));
+it never accepts one by itself. `bunny import` reads `package.license` into
+`license`, and an `ACCEPT_LICENSE` in make.conf other than the default into
+`[system] licenses`.
 
 ## `[boot]`
 
@@ -287,8 +327,8 @@ admins = ["you"]     # users who get admin rights
 
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
-| `privilege` | `"sudo"` / `"doas"` | `"sudo"` | The admin tool. bunny installs it. |
-| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. |
+| `privilege` | `"sudo"` / `"doas"` | `"sudo"` | The admin tool. bunny installs it. `"sudo-rs"` (sudo rewritten in Rust) is planned once Gentoo marks it stable; it's only a testing version there today. |
+| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. With doas this also turns on doas's `persist` USE flag (Gentoo's prebuilt doas is built without it, so doas is compiled; it takes under a minute). |
 | `admins` | user names | none | Added to the `wheel` group, which is what gets admin rights. |
 
 On a switch, bunny:

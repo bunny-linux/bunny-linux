@@ -515,7 +515,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       install rebuilds nothing.
 - [~] **Existing systems don't get the console font**; only `bunny install`
       sets it. A switch should set it up too.
-- [ ] **Reports under `sudo bunny` use root's GitHub sign-in** ("gh isn't
+- [x] **Reports under `sudo bunny` use root's GitHub sign-in** (#99) ("gh isn't
       signed in"). Use the sign-in of whoever ran sudo or doas, like
       `bunny publish` does.
 
@@ -864,7 +864,7 @@ new is doing it through bunny.
 - [ ] **The installer on the integrated GPU** (agreed): the live USB and the
       graphical installer use the integrated graphics; Nvidia is set up on
       the installed system.
-- [~] **Graphics cards in bunny.toml, before the G16 week.** (`[hardware]`,
+- [x] **Graphics cards in bunny.toml, before the G16 week.** (`[hardware]`,
       written into `zz-bunny` rather than a separate `00video_cards`.) The
       maintainer's working Gentoo setup followed the Gentoo wiki
       (NVIDIA/nvidia-drivers): `*/* VIDEO_CARDS: -* nvidia` in
@@ -880,7 +880,7 @@ new is doing it through bunny.
       and power saving working); `-* nvidia` alone suits a desktop. This is a
       slice of the `make.conf`-in-bunny.toml work, pulled forward because the
       G16 week needs it.
-- [~] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`** (an explicit list for
+- [x] **CPU flags (`CPU_FLAGS_X86`) in `[hardware]`** (an explicit list for
       now, suggested by `bunny hardware`; `"auto"` later), same shape as
       `video_cards` and the same gap today (Gentoo's Handbook writes
       `cpuid2cpuflags` output to `package.use/00cpu-flags` as a `*/*` line).
@@ -976,12 +976,175 @@ switch); Wi-Fi checked on its own now and then.
 ## Known issues / small fixes
 
 From the test machine (November 28: today's PRs run on real hardware):
-- [~] **`bunny import` leaves out the package repositories**: `bunny plan` on
+- [x] **`bunny import` leaves out the package repositories**: `bunny plan` on
       the Dell's own imported config offers to stop using the bunny repository.
-- [ ] **`bunny check` passes packages that don't exist** (`www-client/firefx`
+- [x] **`bunny check` passes packages that don't exist** (`www-client/firefx`
       "looks good"). Check names against the package tree, like `bunny add`.
-- [ ] **`bunny search firefx` suggests nothing**, while `bunny add firefx`
+- [x] **`bunny search firefx` suggests nothing**, while `bunny add firefx`
       suggests firefox. Use the same "Did you mean" in search.
+
+From the Saturday evening test session (November 28; #163–#170 and
+#172–#177 passed and merged; #171 waits for the G16, the VM has no elogind):
+- [x] **A USE change for a package that isn't installed shows as a change**:
+      `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
+      "nothing to install". Say "not installed; applies when it is" instead.
+      (#179)
+- [ ] **A circular dependency when Steam comes in the same switch as the
+      desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
+      pillow → harfbuzz → glib. With glib already installed it's fine. Split
+      it: install the prebuilt packages in the cycle first, then the rest
+      (or explain it and suggest adding Steam in a second switch).
+      **It also happens without Steam** (the real G16 install): on a fresh
+      system the prebuilt glib is a revision behind, so emerge compiles glib
+      from source, and the same docutils → pillow → harfbuzz → glib cycle
+      stops the switch. Installing the prebuilt glib first by hand
+      (`emerge -1 --usepkgonly dev-libs/glib`) broke the cycle, and the
+      switch then went through. bunny should do this itself: when emerge
+      reports a circular dependency and a package in the cycle is "ebuild
+      scheduled" (about to be compiled), install the prebuilt packages of
+      the cycle first, then carry on with the switch.
+- [x] **The resolver stalls on a single required flag and on exactly-one-of**
+      (nwg-displays' Python 3.13, swayimg's Lua): #180.
+- [x] **The resolver's "stuck" text is only the end of emerge's output** (the
+      list of ignored prebuilt packages), not the problem. Keep the part with
+      `!!!` and what follows. (#181; the whole output is saved in
+      /var/log/bunny for `bunny explain`.)
+- [x] **A package with a slot (`net-misc/freerdp:3`) is reported as "left
+      out"** after a switch that installed it. (#182)
+- [x] **tools/bunny-vm.sh says "host key changed" for every failure**: say
+      what happened instead (VM not running, sshd not started, wrong user or
+      password, key changed).
+- [x] **A skipped update shown as the reason a switch stopped** (the real
+      G16 install). The explanation quoted emerge's "One or more
+      updates/rebuilds have been skipped due to a dependency conflict" (for
+      libclc) as the problem, and suggested compiling mesa_clc, which would
+      pull in LLVM 23. A skipped update is only a warning: emerge carries on
+      without it. Don't present it as why the switch stopped (look for the
+      real error), and never suggest compiling something just to get a
+      skipped update. (#189)
+- [x] **Removing a package leaves its service at boot** (G16 install). After
+      a switch removed dhcpcd and iwd, the plan still said "Also starting at
+      boot, but not in your config (left alone): dhcpcd, iwd", although bunny
+      removed the packages that provide them. When a switch removes a
+      package, it should also take that package's services out of the
+      runlevel, and say so in the plan ("− dhcpcd (stops starting at boot:
+      its package is removed)"). (#192)
+- [x] **A bunny built with `+crt-static` crashes on other computers** with
+      "Illegal instruction" (G16 install). Built that way on a Gentoo machine
+      with `-march=native`, the binary takes in glibc's static library, which
+      was compiled for that machine's CPU, so it only runs on CPUs like it.
+      The VM didn't notice because it uses the host's CPU. The Guide's
+      "Testing in a VM" and helping-test pages should say: for real
+      hardware, build with plain `cargo build --release` (or use the binary
+      CI builds). (#187)
+- [x] **Moving Wi-Fi from iwd to NetworkManager drops the connection** at the
+      end of the switch (G16 install): iwd stops, and NetworkManager doesn't
+      know the network yet. The plan should say so beforehand, and how to
+      reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
+
+From the maintainer on Monday (November 30):
+- [ ] **Installer: a separate disk password.** Using the same password for
+      the disk and the user stays the default, with an option to set a
+      different disk password.
+- [ ] **Installer: log in automatically after unlocking the disk**, like
+      macOS. A checkbox, ticked by default for the full desktop and off for
+      the minimal install: the disk password already proves who you are,
+      and the lock screen still uses the user password. (Needs the desktop's
+      greeter; for later, with Bunny Desktop.)
+- [ ] **A plan run as yourself skips the doas/sudo check silently.** It
+      can't read /etc/doas.conf, so "Admin rights" only shows under doas.
+      Say "not checked; run with doas to check it", as the boot menu does.
+- [ ] **`bunny report` prints "Adding `bunny status` to the report…" twice**
+      (before and after "Send it?").
+- [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
+      the network (and to a Pi-hole, whose default limit of 1,000 lookups a
+      minute a Steam download passed on the G16, cutting the laptop off). A
+      small local cache would make lookups faster and gentler.
+- [ ] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
+      the config and ufw is on, the plan should offer to open them.
+
+From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
+- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+      download, twelve "emerge left out an update" notes followed, each with
+      the same four-line tip, and after a successful switch it was five.
+      Collapse them into one line ("emerge also left out 12 updates for now;
+      nothing to do. `bunny explain <log>` lists them"); show them in full
+      only with --verbose or in `bunny explain`.
+- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+      continue at the left edge, so they read like new items; one (libglvnd)
+      wasn't wrapped at all. Wrap under the text, not the bullet.
+- [ ] **A DNS failure is explained as "the connection dropped or the server
+      is down".** "Temporary failure in name resolution" on every address
+      means this computer couldn't look the servers up. Say that, and what to
+      check (another big download, the DNS server, Tailscale's MagicDNS).
+- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+      that emerge only unpacks, but the plan says "compile" and "Compiling can
+      take a while". Say "ready-made (from its own download)" for them.
+- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+      showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
+      Leave USE changes out for packages the plan removes.
+- [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
+      doas or sudo: show the plan as yourself, then run the changes through
+      the tool `[security]` names (like paru on Arch), asking for the
+      password only then.
+- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** The G16
+      needed media-libs/libva-intel-media-driver and `vaapi` on ffmpeg and
+      dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
+      tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
+      AMD: mesa's VA-API) should get these with the video card.
+- [ ] **The desktop's Qt pieces come one error at a time.** The island
+      needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
+      found from its log. A desktop set (`[desktop] shell = "island"` or a
+      package set in the overlay) should bring them together.
+- [ ] **Dark by default.** Firefox, Signal and Flatpak apps follow the
+      portal's `color-scheme`, which nothing sets on a new system; nwg-look
+      only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
+      gtk-theme, icon-theme; the Flatpak theme) would cover them all.
+- [ ] **Things to redo after a package update.** Spicetify has to be applied
+      again after every Spotify update (and its folder made writable). A
+      small "after updating <package>, run …" setting in bunny.toml would
+      cover it, and similar cases.
+- [ ] **A big download starves everything else** (Steam, then emerge's
+      downloads failed DNS). Not bunny's bug; the guide should mention a
+      download limit in Steam and SQM on the router.
+
+From the G16's desktop setup and the Sunday VM session (November 29;
+#171, #178–#183, #186 and #187 passed and merged):
+- [ ] **`bunny add` doesn't find packages in repositories you haven't
+      added**: sys-auth/howdy is in kcning and hyprshot in hyproverlay, but
+      bunny only says it can't find them. Look them up in Gentoo's list of
+      known repositories and offer: "howdy is in the kcning repository. Add
+      it? [y/N]".
+- [ ] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
+      although GURU was in the config; the second try found it. Probably
+      GURU's copy wasn't downloaded yet. Download a new repository before
+      looking packages up in it.
+- [x] **USE flags a package doesn't have are accepted without a word**
+      (Firefox's `lto`, which was removed from the ebuild). `bunny check`
+      and the plan should say "www-client/firefox has no `lto` flag; it does
+      nothing", and suggest the nearest real one. (#190)
+- [x] **A failed download is explained only as the news line**: when
+      linux-enable-ir-emitter's file gave 404, the explanation pointed at
+      "1 news item". Recognise "Couldn't download" / fetch failures and say
+      which file, from where, and that the package may be broken upstream
+      (try again later, or remove it). (#191)
+- [ ] **A firewall without an SSH rule cuts off the machine you're working
+      from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
+      config turns on a firewall and sshd is running, the plan should say so
+      and offer to allow SSH.
+- [ ] **Files you manage yourself** (the greetd service and island folder,
+      NetworkManager's Wi-Fi power setting, Firefox's policies.json): a way
+      to list files in bunny.toml so they're copied on every machine, with a
+      preview of what changes (see DESIGN.md before starting; Version 1 may
+      only need `[files]` with plain copies).
+- [ ] **No OpenRC service for greetd**: Gentoo's package only ships a
+      systemd unit, so the G16 needed a hand-written /etc/init.d/greetd.
+      Ship one in the overlay (GPL-2), and say so in the guide's login page.
+- [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
+      Intel Wi-Fi: no reply to ARP after a while idle). Guide note, and
+      maybe a `[network] wifi_powersave = false` setting.
+- [x] **`bunny diff` doesn't show a repository address change** that
+      `bunny status` mentions (after the overlay moved to bunny-linux). (#193)
 
 From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
@@ -992,36 +1155,36 @@ From the G16's import (November 28):
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
 and merged):
-- [~] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
+- [x] **A GRUB rebuild undoes the boot menu tidy-up**: reinstalling
       sys-boot/grub (a profile change rebuilt it) puts back Gentoo's
       `10_linux` and `31_efi_bootnext`, so the menu says "Gentoo" again (the
       laptop's "Gentoo" entry, most likely). Re-tidy in the same switch when
       grub was reinstalled, or keep Portage from installing those two files
       (INSTALL_MASK for sys-boot/grub).
-- [~] **The lock summary lists every package** (140 lines after a desktop
+- [x] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
-- [ ] **Package messages bunny already took care of**: elogind says "not
+- [~] **Package messages bunny already took care of**: elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
-- [~] **The news tip shows twice** ("1 announcements", then "2
+- [x] **The news tip shows twice** ("1 announcements", then "2
       announcements") in one switch, and "1 announcements" should be singular.
-- [~] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
+- [x] **`bunny import -o /etc/bunny/bunny.toml` fails when /etc/bunny doesn't
       exist**, though `bunny status` suggests exactly that. Create the folder.
-- [~] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
+- [x] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
 - [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
-- [~] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
+- [x] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
       VM's user is `test`): remember each VM's user. `put` copies only its
       first file; take several.
-- [~] **The Kernel line after an undo is wider than 80 columns.**
+- [x] **The Kernel line after an undo is wider than 80 columns.**
 
 From the Friday test session (November 28; #141–#148 passed and merged):
-- [~] **"Did you mean" misses the same name in another category**: `bunny add
+- [x] **"Did you mean" misses the same name in another category**: `bunny add
       app-misc/tree` suggested tre and two emacs packages, not app-text/tree.
       An exact name match in any category should come first.
-- [~] **Developer mode's "couldn't send a report" line wraps mid-word**
+- [x] **Developer mode's "couldn't send a report" line wraps mid-word**
       (`dev-util/` | `github-cli`): use the word-break wrapping from #141.
 - [ ] **A plain `bunny plan` tries to send a report** in developer mode
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
@@ -1052,6 +1215,14 @@ From the laptop VM test of #74 (November 24):
 - [~] After the kernel is put back, status says "(it had 6.18.63…, 9.9.9-test
       from …)", listing the kernel that stayed too. Name only the kernels
       that were removed.
+
+From the Saturday evening test session:
+- [x] **bunny can't accept licences** (#183): `bunny switch` with media-sound/spotify
+      stopped at emerge's "The following license changes are necessary to
+      proceed: >=media-sound/spotify-1.3.4 Spotify" (worked around by hand
+      in /etc/portage/package.license). Now `[pkg] license = ["Spotify"]`
+      and `[system] licenses`, written to bunny's package.license file; the
+      resolver lists the licence and asks; `bunny import` reads them.
 
 - [x] Ctrl+C at doas's password question stopped bunny with no words of its
       own (sudo got "nothing was changed"). Now doas gets it too.

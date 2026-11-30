@@ -94,7 +94,10 @@ If you say **no** at either question, nothing is installed and `bunny.toml` is
 put back exactly as it was.
 
 Some packages leave a message after installing (a setup step, a tip). bunny
-shows those at the end under **Messages from installed packages**.
+shows those at the end under **Messages from installed packages**. A message
+that only says to turn on a service bunny turned on in the same change (like
+elogind's "not started from any runlevel … `rc-update add elogind boot`") is
+left out; it's still in the log in `/var/log/bunny/`.
 
 ## Several at once
 
@@ -145,8 +148,9 @@ front it's turned off. To see what a package's flags mean, look it up on
 ## When emerge needs settings changed
 
 Bigger programs often need a few settings first: a USE flag on one of the
-libraries they use, or a testing version of something. On Gentoo you'd run
-emerge, add what it asks for, run it again, and repeat. bunny does those
+libraries they use, a testing version of something, or a licence that isn't
+accepted by default (programs that aren't free software, like Spotify). On
+Gentoo you'd run emerge, add what it asks for, run it again, and repeat. bunny does those
 rounds for you, on a copy of the settings (nothing changes while it works),
 and shows everything at once:
 
@@ -171,14 +175,31 @@ and nothing changes.
 
 How it chooses, so you know what you're agreeing to:
 
-- **"Needs one of A or B"**: Wayland first, then whichever turns a feature on
-  rather than off.
+- **"Needs one of A or B"** (or exactly one of them): Wayland first, then
+  whichever turns a feature on rather than off.
+- **"Needs this one flag"**, e.g. a program that only works with one Python
+  version (`python_targets_python3_13`): that flag is turned on for it.
 - **A flag you set yourself is never flipped back.** When something else
   wants it the other way, it's usually a prebuilt package built without it:
   that package gets the same flag, so a prebuilt copy that matches is used
   (Gentoo builds most big packages several ways). If none matches, it's
   compiled instead, marked `prebuilt = false`.
 - **Testing versions** only for the packages that have no stable one.
+- **Licences** only for the packages emerge says need one. Accepting a
+  licence means you agree to its terms, so bunny always asks (like the rest);
+  the list ends with where to read them.
+
+For Spotify it looks like this:
+
+```text
+  Licences
+    media-sound/spotify  Spotify  licence not accepted by default, needed by what you asked for
+    Accepting a licence means you agree to its terms. Gentoo keeps the text in
+    /var/db/repos/gentoo/licenses/ (for example: less /var/db/repos/gentoo/licenses/Spotify).
+```
+
+Saying yes adds `license = ["Spotify"]` to `[pkg."media-sound/spotify"]`
+(see [`license`](../reference/config.md#pkgcategoryname)).
 
 If emerge still can't work it out, bunny says so, shows the end of emerge's
 message, and changes nothing.

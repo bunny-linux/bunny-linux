@@ -41,6 +41,13 @@ pub struct Imported {
     pub admin_tool: Option<&'static str>,
     /// Users in the wheel group (except root), for the suggested [security].
     pub wheel: Vec<String>,
+    /// Licences accepted per package, from package.license.
+    pub licenses: BTreeMap<String, Vec<String>>,
+    /// Licences every package may have, when they're not the ones `bunny
+    /// install` sets (make.conf's ACCEPT_LICENSE, and `*/*` lines).
+    pub system_licenses: Option<Vec<String>>,
+    /// package.license lines bunny can't represent yet, with their file.
+    pub license_skipped: Vec<(PathBuf, String)>,
 }
 
 pub fn from_system(root: &Path) -> Result<Imported> {
@@ -56,6 +63,7 @@ pub fn from_system(root: &Path) -> Result<Imported> {
         .partition(|s| init.service_exists(s));
 
     let package_use = read_package_use(root)?;
+    let licences = read_licenses(root)?;
     let mut hardware = crate::hardware::Hardware::default();
     let found = package_use.hardware_settings();
     let mut make_conf_hardware = crate::hardware::from_make_conf(root);
@@ -91,7 +99,130 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             .filter(|u| u != "root")
             .collect(),
         leftover_services,
+        licenses: licences.per_package,
+        system_licenses: licences.system,
+        license_skipped: licences.skipped,
     })
+}
+
+/// What `bunny install` sets ACCEPT_LICENSE to (after `-*`), so an import
+/// leaves `[system] licenses` out when it's that.
+pub const DEFAULT_LICENSES: [&str; 2] = ["@FREE", "@BINARY-REDISTRIBUTABLE"];
+
+/// Accepted licences, from make.conf and package.license.
+#[derive(Debug, Default)]
+pub struct Licences {
+    pub per_package: BTreeMap<String, Vec<String>>,
+    /// `None` when it's the default.
+    pub system: Option<Vec<String>>,
+    pub skipped: Vec<(PathBuf, String)>,
+}
+
+/// Reads every package.license file and make.conf's ACCEPT_LICENSE.
+pub fn read_licenses(root: &Path) -> Result<Licences> {
+    let mut found = Licences::default();
+    let dir = root.join(portage::LICENSE_DIR);
+    let bunnys = dir.join(portage::BUNNY_LICENSE_FILE);
+    // Without ACCEPT_LICENSE in make.conf, Gentoo's profile says `-* @FREE`.
+    let make_conf = accept_license_in_make_conf(root);
+    let mut system: Vec<String> = vec!["@FREE".into()];
+    let mut set = false;
+    if let Some(words) = &make_conf {
+        set = true;
+        apply_licence_words(&mut system, words);
+    }
+    let mut from_bunny: Option<Vec<String>> = None;
+    for file in package_use_files(&dir)? {
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("Couldn't read {}", file.display()))?;
+        let shown = Path::new("/").join(file.strip_prefix(root).unwrap_or(&file));
+        for line in text.lines() {
+            let line = line.split('#').next().unwrap_or("").trim();
+            let mut words = line.split_whitespace();
+            let Some(atom) = words.next() else {
+                continue;
+            };
+            let names: Vec<String> = words.map(String::from).collect();
+            if atom == crate::config::ALL_PACKAGES {
+                let plain = names
+                    .iter()
+                    .all(|n| crate::config::is_licence_name(n.strip_prefix('-').unwrap_or(n)));
+                if !plain {
+                    found.skipped.push((shown.clone(), line.to_string()));
+                    continue;
+                }
+                if file == bunnys {
+                    from_bunny = Some(names.iter().filter(|n| *n != "-*").cloned().collect());
+                } else {
+                    set = true;
+                    apply_licence_words(&mut system, &names);
+                }
+                continue;
+            }
+            let atom = normalize_atom(atom).map(|(a, _)| a);
+            match atom {
+                Some(atom)
+                    if !names.is_empty()
+                        && names.iter().all(|n| crate::config::is_licence_name(n)) =>
+                {
+                    let entry = found.per_package.entry(atom).or_default();
+                    for name in names {
+                        if !entry.contains(&name) {
+                            entry.push(name);
+                        }
+                    }
+                }
+                _ => found.skipped.push((shown.clone(), line.to_string())),
+            }
+        }
+    }
+    let default: Vec<String> = DEFAULT_LICENSES.iter().map(|s| s.to_string()).collect();
+    found.system = from_bunny.or_else(|| {
+        let same = system.len() == default.len() && default.iter().all(|d| system.contains(d));
+        (set && !same).then_some(system)
+    });
+    Ok(found)
+}
+
+/// Applies ACCEPT_LICENSE words in order: `-*` clears, `*` is every
+/// licence, `-name` takes one out, anything else is added.
+fn apply_licence_words(list: &mut Vec<String>, words: &[String]) {
+    for word in words {
+        if word == "-*" {
+            list.clear();
+        } else if word == "*" {
+            // Every licence: nothing else needs listing.
+            *list = vec!["*".to_string()];
+        } else if let Some(name) = word.strip_prefix('-') {
+            list.retain(|n| n != name);
+        } else if !list.contains(word) {
+            list.push(word.clone());
+        }
+    }
+}
+
+/// make.conf's ACCEPT_LICENSE, as words (`${ACCEPT_LICENSE}` in it stands
+/// for the value so far). `None` when make.conf doesn't set it.
+fn accept_license_in_make_conf(root: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(root.join("etc/portage/make.conf")).ok()?;
+    let mut value: Option<Vec<String>> = None;
+    for line in text.lines() {
+        let Some(rest) = line.trim().strip_prefix("ACCEPT_LICENSE=") else {
+            continue;
+        };
+        let rest = rest.split(" #").next().unwrap_or(rest).trim();
+        let rest = rest.trim_matches('"').trim_matches('\'');
+        let mut words = Vec::new();
+        for word in rest.split_whitespace() {
+            if word == "${ACCEPT_LICENSE}" || word == "$ACCEPT_LICENSE" {
+                words.extend(value.clone().unwrap_or_default());
+            } else {
+                words.push(word.to_string());
+            }
+        }
+        value = Some(words);
+    }
+    value
 }
 
 /// Whether a package is installed (any version).
@@ -384,20 +515,29 @@ impl Imported {
         if let Some(profile) = self.profile {
             let _ = writeln!(out, "profile = \"{}\"", profile.name());
         }
+        if let Some(names) = &self.system_licenses {
+            let names: Vec<_> = names.iter().map(|n| quote(n)).collect();
+            let _ = writeln!(out, "licenses = [{}]", names.join(", "));
+        }
 
         self.render_hardware(&mut out);
 
-        for (atom, flags) in &self.use_flags {
-            if flags.is_empty() {
-                continue;
+        let mut atoms: std::collections::BTreeSet<&String> = self
+            .use_flags
+            .iter()
+            .filter(|(_, f)| !f.is_empty())
+            .map(|(a, _)| a)
+            .collect();
+        atoms.extend(self.licenses.keys());
+        let quoted = |list: &[String]| list.iter().map(|f| quote(f)).collect::<Vec<_>>().join(", ");
+        for atom in atoms {
+            let _ = write!(out, "\n[pkg.{}]\n", quote(atom));
+            if let Some(flags) = self.use_flags.get(atom).filter(|f| !f.is_empty()) {
+                let _ = writeln!(out, "use = [{}]", quoted(flags));
             }
-            let flags: Vec<_> = flags.iter().map(|f| quote(f)).collect();
-            let _ = write!(
-                out,
-                "\n[pkg.{}]\nuse = [{}]\n",
-                quote(atom),
-                flags.join(", ")
-            );
+            if let Some(names) = self.licenses.get(atom) {
+                let _ = writeln!(out, "license = [{}]", quoted(names));
+            }
         }
 
         if !self.leftover_services.is_empty() {
@@ -435,6 +575,16 @@ impl Imported {
                 let _ = writeln!(out, "#   {}: {line}", file.display());
             }
         }
+        if !self.license_skipped.is_empty() {
+            out.push_str(
+                "\n# These package.license lines couldn't be imported yet (`<`/`>` version\n\
+                 # ranges, wildcards, or `-` in front of a licence). They stay in their\n\
+                 # files and keep working:\n",
+            );
+            for (file, line) in &self.license_skipped {
+                let _ = writeln!(out, "#   {}: {line}", file.display());
+            }
+        }
         let admins: Vec<String> = if self.wheel.is_empty() {
             vec!["\"you\"".to_string()]
         } else {
@@ -446,7 +596,7 @@ impl Imported {
              # /etc/sudoers.d/bunny (sudo) or /etc/doas.conf (doas) and keeps these users\n\
              # in the wheel group.\n\
              # [security]\n\
-             # privilege = \"{}\"   # \"sudo\" or \"doas\"\n\
+             # privilege = \"{}\"   # \"sudo\" or \"doas\"; \"sudo-rs\" once Gentoo marks it stable\n\
              # persist = true       # remember your password for a few minutes\n\
              # admins = [{}]\n",
             self.admin_tool.unwrap_or("sudo"),
@@ -503,6 +653,16 @@ impl Imported {
         );
         if !self.hardware.is_empty() {
             text.push_str("\nGraphics cards and CPU features went into [hardware].");
+        }
+        if !self.licenses.is_empty() {
+            let _ = write!(
+                text,
+                "\nAccepted licences for {} package(s) went into [pkg] license.",
+                self.licenses.len()
+            );
+        }
+        if self.system_licenses.is_some() {
+            text.push_str("\nThe licences every package may have went into [system] licenses.");
         }
         if !self.make_conf_hardware.is_empty() {
             text.push_str(
@@ -632,7 +792,20 @@ mod tests {
         write(
             root,
             "etc/portage/make.conf",
-            "USE=\"wayland -X\"\nVIDEO_CARDS=\"amdgpu radeonsi\"\nCPU_FLAGS_X86=\"aes avx\"\n",
+            "USE=\"wayland -X\"\nVIDEO_CARDS=\"amdgpu radeonsi\"\nCPU_FLAGS_X86=\"aes avx\"\n\
+             ACCEPT_LICENSE=\"-* @FREE\"\nACCEPT_LICENSE=\"${ACCEPT_LICENSE} @BINARY-REDISTRIBUTABLE\"\n",
+        );
+        // The workaround from the Saturday evening test, and one written
+        // by `emerge --autounmask-write`.
+        write(
+            root,
+            "etc/portage/package.license/spotify",
+            "media-sound/spotify Spotify\n",
+        );
+        write(
+            root,
+            "etc/portage/package.license/zz-autounmask",
+            "# required by www-client/firefox\n>=media-libs/widevine-4.10 widevine\n<x/old-2 Foo\n",
         );
         dir
     }
@@ -687,6 +860,88 @@ mod tests {
         assert!(
             !text.contains("#   /etc/portage/package.use/00video_cards"),
             "{text}"
+        );
+
+        // Licences: per package, and make.conf's default (what `bunny
+        // install` writes, built up in two lines here) isn't repeated.
+        assert_eq!(imported.licenses["media-sound/spotify"], ["Spotify"]);
+        assert_eq!(imported.licenses["media-libs/widevine"], ["widevine"]);
+        assert_eq!(imported.system_licenses, None);
+        assert_eq!(imported.license_skipped.len(), 1);
+        assert!(
+            text.contains("[pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n"),
+            "{text}"
+        );
+        assert!(!text.contains("licenses ="), "{text}");
+        assert!(
+            text.contains("#   /etc/portage/package.license/zz-autounmask: <x/old-2 Foo"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn imports_licences_every_package_may_have() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        write(r, "etc/portage/make.conf", "ACCEPT_LICENSE=\"*\"\n");
+        // A package with USE flags and a licence gets one section.
+        write(
+            r,
+            "etc/portage/package.use/x",
+            "media-sound/spotify pulseaudio\n",
+        );
+        write(
+            r,
+            "etc/portage/package.license",
+            "media-sound/spotify Spotify\n",
+        );
+        let imported = from_system(r).unwrap();
+        assert_eq!(
+            imported.system_licenses.as_deref(),
+            Some(&["*".to_string()][..])
+        );
+        let text = imported.render();
+        assert!(
+            text.contains("[system]\ninit = \"openrc\"\nmultilib = true\nlicenses = [\"*\"]\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "[pkg.\"media-sound/spotify\"]\nuse = [\"pulseaudio\"]\nlicense = [\"Spotify\"]\n"
+            ),
+            "{text}"
+        );
+        let config = Config::parse(&text).unwrap();
+        assert!(config.problems().is_empty(), "{:?}", config.problems());
+
+        // `*/*` lines count too, after make.conf.
+        write(
+            r,
+            "etc/portage/make.conf",
+            "ACCEPT_LICENSE=\"-* @FREE @BINARY-REDISTRIBUTABLE\"\n",
+        );
+        write(
+            r,
+            "etc/portage/package.license",
+            "*/* -@BINARY-REDISTRIBUTABLE\n",
+        );
+        assert_eq!(
+            from_system(r).unwrap().system_licenses.as_deref(),
+            Some(&["@FREE".to_string()][..])
+        );
+        // No ACCEPT_LICENSE at all: Gentoo's default, nothing to import.
+        std::fs::remove_file(r.join("etc/portage/package.license")).unwrap();
+        write(r, "etc/portage/make.conf", "USE=\"x\"\n");
+        assert_eq!(from_system(r).unwrap().system_licenses, None);
+        // bunny's own file says it exactly, whatever make.conf says.
+        write(
+            r,
+            "etc/portage/package.license/zz-bunny",
+            "# Managed by bunny.\n*/* -* @FREE @BINARY-REDISTRIBUTABLE\n",
+        );
+        assert_eq!(
+            from_system(r).unwrap().system_licenses.as_deref(),
+            Some(&["@FREE".to_string(), "@BINARY-REDISTRIBUTABLE".to_string()][..])
         );
     }
 

@@ -12,6 +12,8 @@ use crate::portage;
 pub(super) const USE_BEFORE: &str = "package.use.before";
 /// The same for package.accept_keywords.
 pub(super) const KEYWORDS_BEFORE: &str = "package.accept_keywords.before";
+/// The same for package.license.
+pub(super) const LICENSE_BEFORE: &str = "package.license.before";
 
 /// package.use files that aren't bunny's (they'll be moved to the backup).
 pub fn foreign_package_use_files(root: &Path) -> Vec<String> {
@@ -164,15 +166,24 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
     if before.exists() {
         copy_tree(&before, &use_dir).context("Couldn't put package.use back")?;
     }
-    let keywords = root.join(portage::KEYWORDS_DIR);
-    if keywords.is_dir() {
-        std::fs::remove_dir_all(&keywords)?;
-    } else if keywords.exists() {
-        std::fs::remove_file(&keywords)?;
+    put_back(root, backup, portage::KEYWORDS_DIR, KEYWORDS_BEFORE)?;
+    put_back(root, backup, portage::LICENSE_DIR, LICENSE_BEFORE)?;
+    Ok(())
+}
+
+/// Puts `etc/portage/<name>` back as the backup's `before` copy has it
+/// (or removes it, when there was none).
+fn put_back(root: &Path, backup: &Path, dir: &str, before: &str) -> Result<()> {
+    let path = root.join(dir);
+    if path.is_dir() {
+        std::fs::remove_dir_all(&path)?;
+    } else if path.exists() {
+        std::fs::remove_file(&path)?;
     }
-    let before = backup.join(KEYWORDS_BEFORE);
-    if before.exists() {
-        copy_tree(&before, &keywords).context("Couldn't put package.accept_keywords back")?;
+    let saved = backup.join(before);
+    if saved.exists() {
+        let name = dir.rsplit('/').next().unwrap_or(dir);
+        copy_tree(&saved, &path).with_context(|| format!("Couldn't put {name} back"))?;
     }
     Ok(())
 }
@@ -182,8 +193,54 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
 /// file moves into the folder unchanged (`00-yours`), so bunny's file can sit
 /// next to it.
 pub(super) fn write_keywords(config: &Config, root: &Path, backup: &Path) -> Result<()> {
-    let dir = root.join(portage::KEYWORDS_DIR);
-    let saved = backup.join(KEYWORDS_BEFORE);
+    let text = (!config.keywords().is_empty()).then(|| portage::render_keywords(config));
+    write_owned(
+        root,
+        backup,
+        Owned {
+            dir: portage::KEYWORDS_DIR,
+            ours: portage::BUNNY_KEYWORDS_FILE,
+            kept: portage::KEPT_KEYWORDS_FILE,
+            before: KEYWORDS_BEFORE,
+        },
+        text,
+    )
+}
+
+/// Writes bunny's package.license file from `[pkg] license` and `[system]
+/// licenses`, the same way: other files there are left alone.
+pub(super) fn write_licenses(config: &Config, root: &Path, backup: &Path) -> Result<()> {
+    let text = (!config.licenses().is_empty()).then(|| portage::render_licenses(config));
+    write_owned(
+        root,
+        backup,
+        Owned {
+            dir: portage::LICENSE_DIR,
+            ours: portage::BUNNY_LICENSE_FILE,
+            kept: portage::KEPT_LICENSE_FILE,
+            before: LICENSE_BEFORE,
+        },
+        text,
+    )
+}
+
+/// A folder in /etc/portage where bunny owns one file.
+struct Owned {
+    /// The folder, relative to the root.
+    dir: &'static str,
+    /// bunny's file in it.
+    ours: &'static str,
+    /// What a single file there is renamed to when it becomes a folder.
+    kept: &'static str,
+    /// The copy in the backup folder, taken first.
+    before: &'static str,
+}
+
+/// Backs the folder up, then writes bunny's file (or removes it, for
+/// `None`).
+fn write_owned(root: &Path, backup: &Path, owned: Owned, text: Option<String>) -> Result<()> {
+    let dir = root.join(owned.dir);
+    let saved = backup.join(owned.before);
     if saved.is_dir() {
         std::fs::remove_dir_all(&saved)?;
     } else if saved.exists() {
@@ -192,21 +249,21 @@ pub(super) fn write_keywords(config: &Config, root: &Path, backup: &Path) -> Res
     if dir.exists() {
         copy_tree(&dir, &saved)?;
     }
-    let ours = dir.join(portage::BUNNY_KEYWORDS_FILE);
-    if config.keywords().is_empty() {
+    let ours = dir.join(owned.ours);
+    let Some(text) = text else {
         if ours.is_file() {
             std::fs::remove_file(&ours)?;
         }
         return Ok(());
-    }
+    };
+    let name = owned.dir.rsplit('/').next().unwrap_or(owned.dir);
     if dir.is_file() {
-        let tmp = root.join("etc/portage/.accept_keywords.bunny-move");
+        let tmp = root.join(format!("etc/portage/.{name}.bunny-move"));
         std::fs::rename(&dir, &tmp)?;
         std::fs::create_dir_all(&dir)?;
-        std::fs::rename(&tmp, dir.join(portage::KEPT_KEYWORDS_FILE))?;
+        std::fs::rename(&tmp, dir.join(owned.kept))?;
     }
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(&ours, portage::render_keywords(config))
-        .context("Couldn't write package.accept_keywords")?;
+    std::fs::write(&ours, text).with_context(|| format!("Couldn't write {name}"))?;
     Ok(())
 }

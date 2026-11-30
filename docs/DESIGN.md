@@ -304,9 +304,20 @@ isolated = false       # compile inside a clean container
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
   or keyworded packages, required USE changes, circular dependencies, fetch
   failures) and explains each in plain English with a suggested fix.
+- Only problems and warnings count as why emerge stopped. Notes (a skipped
+  update, news, the cleanup reminder) are listed apart, as "not why it
+  stopped". A skipped update is a note: emerge carries on without it, and
+  bunny never suggests compiling something to get it.
+- Mistakes emerge stays quiet about are caught before it runs: package names
+  no repository has (`bunny check` fails), and `[pkg] use` flags the package
+  doesn't have (a warning in `check` and the plan; flags come from each
+  repository's metadata cache, so repositories without one aren't checked).
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- When a package fails, emerge's quiet output only names its log, so bunny
+  reads the end of each failed package's log (the last 200 lines) to explain
+  it: a failed download (and a 404), or the step that broke.
 - bunny's own messages fit an 80-column console (the Linux console, where a
   long line breaks mid-word): notes go through `progress::note`, and other
   long messages, errors included, through `progress::say`, which wraps only
@@ -351,7 +362,11 @@ mode = "auto-safe"     # "ask" | "auto-safe" | "off"
   a full copy taken before the takeover, so the system is untouched. The real
   run has no `--ask`; one progress line is drawn from `>>> Emerging (n of m)`
   lines, and the full output is saved to `/var/log/bunny/<time>-emerge.log`.
-  Package messages (elog) are shown at the end, a few lines each. Removal
+  Package messages (elog) are shown at the end, a few lines each, without
+  what only says to enable a service the same switch just enabled (a
+  sentence with `rc-update add <service>`, one naming the service and
+  "runlevel", and a lead-in ending in `:` before one of those; never a
+  paragraph that also says `rc-update del`); the log keeps them. Removal
   asks the Portage helper what depclean would remove (or reads `emerge
   --depclean --pretend`'s "All selected packages" line, falling back to
   emerge's own `--ask` if the count doesn't match), and asks. Exception,
@@ -397,7 +412,10 @@ What the lab on the test machine showed (real Portage, Gentoo's binhost):
 So when emerge refuses (or quietly leaves a package out), bunny runs the
 helper's `resolve`: on a scratch copy of `/etc/portage`, it asks emerge
 (`--pretend --autounmask`) round after round and applies what stops it:
-needed USE changes; testing keywords; a choice for any-of and either/or
+needed USE changes; testing keywords; licences emerge says aren't accepted
+(listed like the rest and always asked about, never accepted silently); a
+single flag a package's REQUIRED_USE needs; a choice for any-of,
+exactly-one-of and either/or
 (Wayland first, then turning on rather than off); and **never flipping a
 flag already chosen** (by the config or an earlier round): the package
 that pins it the other way gets the same flag, and only if that's already
@@ -472,7 +490,15 @@ when nothing is set and both are installed).
 6. Runs `emerge --update --deep --newuse @world` (with `--ask` unless `--yes`).
 7. Runs `emerge --depclean` if packages were removed. **Asks**, unless you
    said yes to a plan that showed exactly those packages.
+   Services not in the config whose start script came from a package
+   (`/var/db/pkg/*/*/CONTENTS`) are noted before, and checked again after:
+   if the package is gone, `rc-update del` takes them out of every runlevel
+   (`apply::stop_removed_services`; the plan predicts it for packages taken
+   out of the world set). Hand-written scripts are never touched.
 8. Enables services with `rc-update` and starts them, checking again after install.
+   Exception: NetworkManager taking over from another network service
+   (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
+   at the next restart, so the connection running the switch isn't cut.
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
    (`apply::services`); bunny prints `✓ Started <name>; it starts at every
@@ -570,6 +596,10 @@ admins = ["you"]
 
 - Steam's Linux client went 64-bit in October 2026, but Valve still requires
   32-bit libraries. bunny enables 32-bit only for the packages Steam needs.
+- USE defaults (`Privilege::default_use`, unless the config has its own
+  `[pkg]` entry): sudo gets `-sendmail`, also when it's kept in `packages`
+  next to doas; doas gets `persist` when `[security] persist` is on, since
+  `permit persist` does nothing without it (the prebuilt doas lacks it).
 - **sudo is the default** (decided November 2026): most scripts, guides and
   answers online assume it, so it's the least surprising for new users. doas
   is a one-word choice. sudo-rs is planned once Gentoo marks it stable (it's
@@ -669,7 +699,10 @@ lookup and gets no trust warning. The starter config from `bunny install`
 lists it and `sys-apps/bunny-release` (Bunny Linux's `/etc/os-release` and
 fastfetch logo); the first switch inside the new system installs it, since
 the install script's own emerge only sees Gentoo's tree. `[pkg] keywords` go in
-`package.accept_keywords/zz-bunny`. `bunny add` has a short list of
+`package.accept_keywords/zz-bunny`. `[pkg] license` and `[system] licenses`
+go in `package.license/zz-bunny` (the system-wide list as a `*/* -* …` line,
+so make.conf, where `bunny install` writes `-* @FREE @BINARY-REDISTRIBUTABLE`,
+is never changed). `bunny add` has a short list of
 well-known packages outside `::gentoo` (Mango in GURU, Hyprland in
 hyproverlay) and offers their repository and keywords. Custom repository
 addresses (not in Gentoo's list) are later work.
@@ -1199,6 +1232,9 @@ testing and decisions.
   swaps user names, home folders, the hostname, emails and `*.ts.net` names
   for placeholders, and files one issue in the private
   `bunny-linux/bunny-reports` with the user's own `gh` login (REST API).
+  As root with `SUDO_USER`/`DOAS_USER` set (`sudo bunny …`), `gh` runs as
+  that user through `config_repo::Person::run_as`, the same code
+  `bunny publish` uses, since root has no sign-in.
   `"auto"` sends any command that fails or shows ⚠/✗, except ones that
   stopped because of the user's own input: those exit with code 4
   (`YOUR_INPUT`: a package name that doesn't exist, config mistakes, sudo or

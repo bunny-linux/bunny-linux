@@ -45,6 +45,8 @@ exit status 0 when Portage answered, even with "no plan"):
           --autounmask) and applies what stops it:
             - USE changes emerge says are needed;
             - testing-only versions (keywords);
+            - licences that aren't accepted by default (emerge's "license
+              changes"), like Spotify's;
             - "any-of ( a b )" REQUIRED_USE and emerge's "One of the
               following ... (Change USE: ...)": picks one (Wayland first,
               then flags turned on rather than off);
@@ -54,7 +56,8 @@ exit status 0 when Portage answered, even with "no plan"):
               same flag instead, so a matching prebuilt flavour is used;
               if that doesn't help, it's compiled instead (usepkg-exclude).
           {"ok": true, "resolved": bool, "use": {cp: {flag: on}},
-           "keywords": {cp: kw}, "compile": [cp], "why": {cp: "..."},
+           "keywords": {cp: kw}, "licenses": {cp: [name]}, "compile": [cp],
+           "why": {cp: "..."},
            "rounds": n, "stuck": "end of emerge's last message"}
           Only changes beyond the config are listed.
 
@@ -74,11 +77,13 @@ Licence: GPL-3.0 (part of bunny).
 """
 
 import json
+import re
 import os
+import time
 import shlex
 import sys
 
-HELPER_VERSION = 4
+HELPER_VERSION = 6
 
 
 def say(obj):
@@ -491,6 +496,27 @@ def _required_by(out, line):
     return _cp_of(m.group(1)) if m else None
 
 
+def _license_changes(out):
+    """[(cp, [licence], parent)] from emerge's "The following license
+    changes are necessary to proceed:" lines (`>=cat/pkg-1.0 Name ...`).
+    `parent` is the package that needs it, or None when it's what was asked
+    for (an argument, or a set like @world)."""
+    import re
+
+    found = []
+    for line in _section(out, "The following license changes are necessary to proceed:"):
+        parts = line.split()
+        # Licence names and @groups only (never `|| ( … )` or a comment).
+        names = [n for n in parts[1:] if re.match(r"^@?[A-Za-z0-9_][A-Za-z0-9+_.-]*$", n)]
+        if not names:
+            continue
+        parent = _required_by(out, line)
+        if parent and parent.startswith("@"):
+            parent = None
+        found.append((_cp_of(parts[0]), names, parent))
+    return found
+
+
 def _required_use(out):
     """[(cp, [flags])] for unmet any-of / exactly-one-of REQUIRED_USE."""
     import re
@@ -502,9 +528,13 @@ def _required_use(out):
         out,
     ):
         for line in m.group(2).splitlines():
-            g = re.search(r"(?:any-of|\^\^|\|\|) \( ([^)]*) \)", line)
+            g = re.search(r"(?:any-of|exactly-one-of|\^\^|\|\|) \( ([^)]*) \)", line)
             if g:
                 found.append((_cp_of(m.group(1)), g.group(1).split()))
+            elif re.fullmatch(r"\s*[a-z0-9][a-z0-9_+.-]*\s*", line):
+                # A single flag that must be on, e.g. a package that only
+                # supports one Python: "python_targets_python3_13".
+                found.append((_cp_of(m.group(1)), [line.strip()]))
     return found
 
 
@@ -530,6 +560,94 @@ def _one_of(out):
         if options:
             found.append((options[0][0], options[0][1], _cp_of(m.group(2))))
     return found
+
+
+# Blocks of emerge's output that are only information, not the problem.
+_NOT_THE_PROBLEM = (
+    "!!! The following binary packages have been ignored",
+    "NOTE: The --binpkg",
+    " * IMPORTANT:",
+    " * Use eselect news",
+)
+
+
+_SKIPPED_UPDATE = "have been skipped due to a dependency conflict"
+
+
+def _problem_part(out, limit=60):
+    """The part of emerge's message that says what's wrong: from the first
+    "!!!" (or "*" error, or "required to proceed" section) that isn't just
+    information, without the long lists of ignored prebuilt packages. The end
+    of the message if nothing like that is found."""
+    lines = out.rstrip().splitlines()
+    keep, skipping, started, in_skipped = [], False, False, False
+    for line in lines:
+        # A skipped update is only a warning: emerge carries on without it.
+        # Its block is "cat/pkg:slot" lines and indented ones below them.
+        if _SKIPPED_UPDATE in line:
+            in_skipped = True
+            continue
+        if in_skipped:
+            if (not line.strip() or line.startswith((" ", "\t"))
+                    or re.match(r"^[\w.+-]+/[\w.+-]+:\S+$", line)):
+                continue
+            in_skipped = False
+        info = line.startswith(_NOT_THE_PROBLEM)
+        if info:
+            skipping = True
+            continue
+        if skipping:
+            # An ignored-package list ends at the next line that isn't
+            # indented (or a blank line before one).
+            if line.startswith((" ", "\t")) or not line.strip():
+                continue
+            skipping = False
+        problem = (
+            line.startswith("!!!")
+            or line.startswith(" * Error")
+            or "necessary to proceed" in line
+            or "conflict" in line.lower()
+        )
+        if problem:
+            started = True
+        if started:
+            keep.append(line)
+    if not keep:
+        keep = [l for l in lines if not l.startswith("        =")][-40:]
+    if len(keep) > limit:
+        keep = keep[:limit] + ["(… more in the whole message)"]
+    return "\n".join(keep).strip("\n")
+
+
+def _save_whole(out):
+    """Keeps emerge's whole message in /var/log/bunny, for the person and for
+    bunny explain. Returns the path, or None if it couldn't be written."""
+    try:
+        d = "/var/log/bunny"
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + "-resolve.txt")
+        with open(path, "w") as f:
+            f.write(out)
+        return path
+    except OSError:
+        return None
+
+
+def _plain_flags(words):
+    """Flags as single words: "PYTHON_TARGETS: python3_13 -python3_14" (how
+    emerge writes group flags) becomes "python_targets_python3_13
+    -python_targets_python3_14"."""
+    group = None
+    flags = []
+    for w in words:
+        if w.endswith(":"):
+            group = w[:-1].lower()
+        elif group:
+            sign = "-" if w.startswith("-") else ""
+            flags.append("%s%s_%s" % (sign, group, w.lstrip("+-")))
+        else:
+            flags.append(w)
+    return flags
 
 
 def _read_flags(path):
@@ -579,7 +697,8 @@ def resolve(args):
             os.symlink(target, profile)
         use_dir = os.path.join(scratch, "etc/portage/package.use")
         kw_dir = os.path.join(scratch, "etc/portage/package.accept_keywords")
-        for d in (use_dir, kw_dir):
+        lic_dir = os.path.join(scratch, "etc/portage/package.license")
+        for d in (use_dir, kw_dir, lic_dir):
             if os.path.isfile(d):  # a single file instead of a folder
                 text = open(d).read()
                 os.remove(d)
@@ -590,6 +709,7 @@ def resolve(args):
         chosen = _read_flags(os.path.join(use_dir, "zz-bunny"))  # the config's own
         given = {cp: dict(fl) for cp, fl in chosen.items()}
         keywords = {}
+        licenses = {}
         why = {}
         status, out, rounds = 1, "", 0
 
@@ -600,6 +720,9 @@ def resolve(args):
             with open(os.path.join(kw_dir, "zzz-bunny-resolve"), "w") as f:
                 for cp, kw in sorted(keywords.items()):
                     f.write(cp + " " + kw + "\n")
+            with open(os.path.join(lic_dir, "zzz-bunny-resolve"), "w") as f:
+                for cp, names in sorted(licenses.items()):
+                    f.write(cp + " " + " ".join(names) + "\n")
 
         def choose(cp, name, on, reason):
             if chosen.get(cp, {}).get(name) == on:
@@ -629,7 +752,7 @@ def resolve(args):
                 parts = line.split()
                 cp = _cp_of(parts[0])
                 parent = _required_by(out, line)
-                for f in parts[1:]:
+                for f in _plain_flags(parts[1:]):
                     name, on = f.lstrip("+-"), not f.startswith("-")
                     have = chosen.get(cp, {}).get(name)
                     if have is None:
@@ -649,6 +772,13 @@ def resolve(args):
                 if cp not in keywords:
                     keywords[cp] = parts[1] if len(parts) > 1 else "~" + os.environ.get("ARCH", "amd64")
                     why.setdefault(cp, "only a testing version, needed by %s" % (_required_by(out, line) or "what you asked for"))
+                    changed = True
+            for cp, names, parent in _license_changes(out):
+                have = licenses.setdefault(cp, [])
+                new = [n for n in names if n not in have]
+                if new:
+                    have.extend(new)
+                    why.setdefault(cp, "licence not accepted by default, needed by %s" % (parent or "what you asked for"))
                     changed = True
             for cp, options in _required_use(out):
                 pick = next((f for f in PREFERRED if f in options), options[0])
@@ -683,12 +813,14 @@ def resolve(args):
             "resolved": status == 0,
             "use": use,
             "keywords": keywords,
+            "licenses": {cp: names for cp, names in sorted(licenses.items()) if names},
             "compile": sorted(exclude),
             "why": why,
             "rounds": rounds,
         }
         if status != 0:
-            result["stuck"] = "\n".join(out.rstrip().splitlines()[-40:])
+            result["stuck"] = _problem_part(out)
+            result["log"] = _save_whole(out)
         return result
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

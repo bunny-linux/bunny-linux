@@ -13,6 +13,69 @@ a minor version can change how things work).
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
+- Fixed: reports sent under `sudo bunny …` or `doas bunny …` said "gh
+  isn't signed in", because they used root's GitHub sign-in. They now use
+  the sign-in of whoever ran sudo or doas, like `bunny publish`.
+- The starter and imported configs mention that sudo-rs (sudo rewritten in
+  Rust) is coming as a `privilege` choice once Gentoo marks it stable.
+- With `privilege = "doas"` and `persist = true` (the default), doas now
+  really remembers your password: bunny turns on doas's `persist` USE flag,
+  which Gentoo's prebuilt doas is built without, so doas asked every time.
+  sudo kept in `packages` next to doas keeps its `-sendmail` default.
+- When NetworkManager is added while iwd, dhcpcd or another network
+  service runs, the switch no longer starts it right away: it starts at
+  the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
+  session running the switch. The plan says so, with the `nmcli` command
+  to join Wi-Fi afterwards. New guide page: "Move the network to
+  NetworkManager".
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
+- `bunny diff` lists Bunny Linux's repository under its old address (from
+  before the move to bunny-linux on GitHub), as `bunny status` and the
+  plan already did. Before, it printed only "Comparing … with this system."
+- `bunny check` and the plan warn about USE flags a package doesn't have
+  (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
+  without a word; bunny lists them under "USE flags that do nothing",
+  with the closest real flag when there is one.
+- When a package fails to build or install, bunny reads the end of its
+  log to say why. emerge's short output only says "Failed to emerge" and
+  where the log is, so a failed download used to be explained as nothing
+  more than the news line. A download that the server answers with 404
+  now says the file is gone (not your connection) and what to do. `bunny
+  explain` reads the logs too, on the machine where emerge failed.
+- A skipped update ("One or more updates/rebuilds have been skipped") is no
+  longer shown as the reason a switch stopped, and bunny no longer suggests
+  compiling a package to get it: it's a note that emerge carried on without
+  that update. When emerge does stop, its other notes are listed apart,
+  under "emerge also mentioned (not why it stopped)".
+- The Guide's VM page says which build of bunny to use on real hardware
+  (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
+  build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
+- bunny can accept licences. `[pkg."media-sound/spotify"] license =
+  ["Spotify"]` allows one package's licence, and `[system] licenses` (like
+  `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package
+  may have. When emerge needs a licence accepted (Spotify, say), bunny lists
+  it with the other settings it worked out and asks before adding it;
+  `bunny plan` shows licence changes, `bunny import` reads package.license
+  and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
+  "license changes" message.
+- A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
+  switch as "left out" when emerge is installing it.
+- When emerge still can't work out a plan after bunny's settings, bunny shows
+  the part of its message that says what's wrong (not the list of ignored
+  prebuilt packages at the end), and keeps the whole message in
+  /var/log/bunny for `bunny explain`.
+- When emerge needs settings, bunny now also works out a single flag a
+  package needs (like a program that only supports Python 3.13) and "exactly
+  one of" choices (like which Lua a program uses).
+- `bunny plan` marks flags for a package that isn't installed with "(not
+  installed; applies when it is)", so a switch with nothing to build for it
+  makes sense.
+- Messages from installed packages no longer tell you to enable a service
+  bunny just enabled (elogind's "not started from any runlevel" after
+  `[desktop]`). They're still in the log.
 - The project moved on GitHub: it's now
   [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
   the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The

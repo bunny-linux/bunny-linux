@@ -584,6 +584,69 @@ fn quiet_install_asks_emerge_first_then_installs_without_its_questions() {
         .contains(">>> Emerging binary (2 of 2)"));
 }
 
+#[test]
+fn a_message_to_enable_a_service_the_switch_enabled_is_left_out() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.enable_services, ["elogind"]);
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * elogind is currently not started from any runlevel.\n\
+         * You may add it to the boot runlevel by:\n\
+         * # rc-update add elogind boot\n * \n\
+         * Alternatively, you can leave elogind out of any\n\
+         * runlevel. It will then be started automatically\n\
+         * when the first service calls it via dbus, or\n\
+         * the first user logs into the system.\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(
+        outcome.messages,
+        [(
+            "app-misc/tmux".to_string(),
+            vec!["Read the manual.".to_string()]
+        )]
+    );
+    // emerge's log still has it.
+    let log = std::fs::read_to_string(outcome.log.expect("log saved")).unwrap();
+    assert!(log.contains("not started from any runlevel"));
+}
+
+#[test]
+fn a_message_stays_when_enabling_the_service_failed() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * # rc-update add elogind boot\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+            ("rc-update add elogind", false, "no".into()),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(outcome.messages.len(), 2, "{:?}", outcome.messages);
+}
+
 /// emerge's answer for a package that only has a testing version, asked
 /// about by name.
 const MASKED: &str = "!!! All ebuilds that could satisfy \"app-shells/zsh\" have been masked.\n\
@@ -2086,4 +2149,281 @@ fn hardware_goes_into_bunnys_package_use_file() {
     let ours = std::fs::read_to_string(use_dir.join(portage::BUNNY_USE_FILE)).unwrap();
     assert!(!ours.contains("VIDEO_CARDS"), "{ours}");
     assert!(plan::make(&plain, r).unwrap().hardware_changes.is_empty());
+}
+
+#[test]
+fn writes_licences_and_puts_them_back_when_cancelled() {
+    let root = fake_system();
+    let r = root.path();
+    // The workaround from the Saturday evening test: a package.license
+    // that's a single file of your own.
+    write(r, portage::LICENSE_DIR, "media-sound/spotify Spotify\n");
+    let config = Config::parse(
+        "packages = [\"app-editors/neovim\", \"media-sound/spotify\"]\n\
+         [system]\nlicenses = [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]\n\
+         [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n",
+    )
+    .unwrap();
+    let with_spotify = format!("{PRETEND}[ebuild  N     ] media-sound/spotify-1.3.4.479::gentoo\n");
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.license_changes.len(), 2, "{:?}", plan.license_changes);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Licences to accept ([pkg] license, [system] licenses):\n  \
+             ~ every package ([system] licenses): as make.conf says → @FREE @BINARY-REDISTRIBUTABLE\n  \
+             ~ media-sound/spotify: (none) → Spotify\n"
+        ),
+        "{shown}"
+    );
+    assert!(
+        plan.summary()
+            .contains("licences for every package, spotify"),
+        "{}",
+        plan.summary()
+    );
+
+    // Cancelled at the question: everything as it was.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    let err = switch(&config, r, &plan, &mut runner, &quiet(false, false)).unwrap_err();
+    assert!(err.is::<Cancelled>(), "{err:#}");
+    assert_eq!(
+        std::fs::read_to_string(r.join(portage::LICENSE_DIR)).unwrap(),
+        "media-sound/spotify Spotify\n",
+        "your file is back where it was"
+    );
+
+    // Applied: bunny's file next to yours, which moved into the folder.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    let dir = r.join(portage::LICENSE_DIR);
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::BUNNY_LICENSE_FILE)).unwrap(),
+        "# Managed by bunny. Edit bunny.toml ([pkg] license, [system] licenses) instead.\n\
+         */* -* @FREE @BINARY-REDISTRIBUTABLE\n\
+         media-sound/spotify Spotify\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::KEPT_LICENSE_FILE)).unwrap(),
+        "media-sound/spotify Spotify\n"
+    );
+    assert!(plan::make(&config, r).unwrap().license_changes.is_empty());
+
+    // Taken out of the config: bunny's file goes, yours stays.
+    let without = Config::parse("packages = [\"app-editors/neovim\"]").unwrap();
+    let plan = plan::make(&without, r).unwrap();
+    assert_eq!(plan.license_changes[1].from, ["Spotify"]);
+    assert!(plan.render().contains(
+        "~ every package ([system] licenses): @FREE @BINARY-REDISTRIBUTABLE → as make.conf says"
+    ));
+    let mut runner = Scripted::default();
+    switch(&without, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert!(!dir.join(portage::BUNNY_LICENSE_FILE).exists());
+    assert!(dir.join(portage::KEPT_LICENSE_FILE).exists());
+}
+
+/// Records commands, and "removes" the packages under `var/db/pkg/<gone>`
+/// when emerge's cleanup runs (unless it fails, like a no to its question).
+struct Depclean<'a> {
+    root: &'a Path,
+    gone: &'a str,
+    removes: bool,
+    commands: Vec<String>,
+}
+
+impl Runner for Depclean<'_> {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        let line = cmd.join(" ");
+        if line.contains("--depclean") {
+            self.commands.push(line);
+            if self.removes {
+                std::fs::remove_dir_all(self.root.join("var/db/pkg").join(self.gone)).unwrap();
+            }
+            return Ok(self.removes);
+        }
+        self.commands.push(line);
+        Ok(true)
+    }
+
+    fn run_captured(&mut self, cmd: &[String]) -> Result<(bool, String)> {
+        Ok((self.run(cmd)?, String::new()))
+    }
+}
+
+/// The G16: iwd and dhcpcd were taken out of the config, removed, and
+/// still listed as starting at boot. A greetd service written by hand
+/// (no package has it) stays.
+fn network_moved_to_networkmanager() -> (tempfile::TempDir, Config) {
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        portage::WORLD_FILE,
+        "app-editors/neovim\nnet-misc/dhcpcd\n",
+    );
+    write(
+        r,
+        "var/db/pkg/net-misc/dhcpcd-10.2.4/CONTENTS",
+        "dir /etc/init.d\nobj /etc/init.d/dhcpcd 0123abcd 1700000000\n",
+    );
+    for service in ["dhcpcd", "greetd"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+        std::os::unix::fs::symlink(format!("/etc/init.d/{service}"), {
+            std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+            r.join("etc/runlevels/default").join(service)
+        })
+        .unwrap();
+    }
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    (root, config)
+}
+
+#[test]
+fn a_removed_package_stops_its_service_at_boot() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.stop_services,
+        [("dhcpcd".to_string(), "net-misc/dhcpcd".to_string())]
+    );
+    assert_eq!(plan.extra_services, ["greetd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Stops starting at boot (its package is removed):\n  - dhcpcd (from net-misc/dhcpcd)\n"
+        ),
+        "{shown}"
+    );
+
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: true,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let removed = runner
+        .commands
+        .iter()
+        .position(|c| c.contains("--depclean"))
+        .unwrap();
+    let stopped = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-update del dhcpcd default")
+        .expect("dhcpcd taken out of the runlevel");
+    assert!(removed < stopped, "{:#?}", runner.commands);
+    assert!(!runner.commands.iter().any(|c| c.contains("del greetd")));
+}
+
+#[test]
+fn a_cleanup_you_said_no_to_keeps_the_service() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: false,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("rc-update del")),
+        "{:#?}",
+        runner.commands
+    );
+}
+
+#[test]
+fn networkmanager_taking_over_waits_for_a_restart() {
+    // The G16: NetworkManager started during the switch, took Wi-Fi from
+    // iwd, and cut the SSH session running the switch.
+    let root = fake_system();
+    let r = root.path();
+    std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+    for service in ["iwd", "dhcpcd", "NetworkManager"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+    }
+    for service in ["iwd", "dhcpcd"] {
+        std::os::unix::fs::symlink(
+            format!("/etc/init.d/{service}"),
+            r.join("etc/runlevels/default").join(service),
+        )
+        .unwrap();
+    }
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_takes_over_from, ["dhcpcd", "iwd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains("Network: NetworkManager takes over from dhcpcd, iwd.\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+    assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-update add NetworkManager default"));
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c == "rc-service NetworkManager start"),
+        "{:#?}",
+        runner.commands
+    );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("starts at the next restart"))
+        .expect("a note about the restart");
+    // The command stays on one line, so it can be copied.
+    let shown = crate::progress::note(note);
+    assert!(
+        shown.contains("\n        nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn networkmanager_on_its_own_starts_right_away() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/NetworkManager", "");
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.network_takes_over_from.is_empty());
+    assert!(!plan.render().contains("takes over"));
+    let mut runner = Recorder::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-service NetworkManager start"));
 }

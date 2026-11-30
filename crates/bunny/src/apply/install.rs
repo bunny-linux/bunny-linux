@@ -156,11 +156,15 @@ fn resolve_settings(
 /// A package that's already installed isn't left out: it's new to the
 /// world file only (pulled in before as a dependency, like `sys-apps/dbus`
 /// for `[desktop]`), so emerge rightly has nothing to do for it.
+///
+/// A package with a slot (`net-misc/freerdp:3`) is matched by its name:
+/// emerge's list never shows the slot that way.
 fn left_out(root: &Path, plan: &Plan, list: &[Merge]) -> Vec<String> {
+    let plain = |p: &str| p.split(':').next().unwrap_or(p).to_string();
     plan.add_packages
         .iter()
-        .filter(|p| !list.iter().any(|m| &m.name == *p))
-        .filter(|p| crate::portage::is_installed(root, p) != Some(true))
+        .filter(|p| !list.iter().any(|m| m.name == plain(p)))
+        .filter(|p| crate::portage::is_installed(root, &plain(p)) != Some(true))
         .cloned()
         .collect()
 }
@@ -193,7 +197,8 @@ fn explain_left_out(
         &format!("$ {}\n{raw}", pretend.join(" ")),
     );
     let mut text = refusal_message(&output, &[], log);
-    if explain::explain_with_problems(&output, &[]).is_empty() {
+    // Notes (a skipped update, news) aren't why something was left out.
+    if !has_cause(&explain::explain_with_problems(&output, &[])) {
         text = format!(
             "emerge's plan leaves out {}, although your config asks for {}.\n{text}",
             left_out.join(", "),
@@ -214,19 +219,16 @@ fn refusal_message(
     let mut text = String::from(
         "emerge found a problem before installing anything, so nothing was changed.\n",
     );
-    if explained.is_empty() {
+    if !has_cause(&explained) {
         text.push_str("\nbunny doesn't recognise emerge's message yet. The end of it:\n\n");
         text.push_str(&crate::emerge::tail(output, 20));
         text.push_str(
             "\n\nPaste the full message into `bunny explain`, or run with --verbose to see it all.\n\
-             If you share it, bunny can learn to explain it.",
+             If you share it, bunny can learn to explain it.\n",
         );
+        text.push_str(&render_notes(&explained));
     } else {
-        text.push_str("\nHere's what happened:\n\n");
-        for e in &explained {
-            text.push_str(&e.render());
-            text.push('\n');
-        }
+        text.push_str(&render_causes(&explained));
         text.push_str("Fix the problem, then run the same bunny command again.");
     }
     if let Some(log) = log {
@@ -343,10 +345,14 @@ fn run_install(
     let log_text = format!("{dry_run_log}\n$ {}\n{install_output}", install.join(" "));
     outcome.log = save_log(root, &opts.stamp, "emerge", &log_text);
 
-    let explained = explain::explain(&install_output);
+    let explained = if ok {
+        explain::explain(&install_output)
+    } else {
+        explain::explain_with_logs(root, &install_output)
+    };
     if !ok {
         let mut text = emerge_failed(&explained, outcome);
-        if explained.is_empty() {
+        if !has_cause(&explained) {
             text = text.replace(
                 "bunny doesn't recognise emerge's message yet (it's shown above).",
                 &format!(
@@ -564,17 +570,14 @@ pub(super) fn interrupted_message(
 /// recognised the message, and where their old system is.
 pub(super) fn emerge_failed(explained: &[explain::Explanation], outcome: &Outcome) -> String {
     let mut text = String::from("emerge stopped, so the changes weren't installed.\n");
-    if explained.is_empty() {
+    if !has_cause(explained) {
         text.push_str(
             "\nbunny doesn't recognise emerge's message yet (it's shown above).\n\
              If you share it, bunny can learn to explain it.\n",
         );
+        text.push_str(&render_notes(explained));
     } else {
-        text.push_str("\nHere's what happened:\n\n");
-        for e in explained {
-            text.push_str(&e.render());
-            text.push('\n');
-        }
+        text.push_str(&render_causes(explained));
     }
     text.push_str(&format!(
         "Nothing is lost: your old files are backed up in {}.",
@@ -587,6 +590,42 @@ pub(super) fn emerge_failed(explained: &[explain::Explanation], outcome: &Outcom
         ));
     }
     text.push_str("\nFix the problem, then run the same bunny command again.");
+    text
+}
+
+/// Whether any explanation can be why emerge stopped: a problem or a
+/// warning. Notes (a skipped update, news, the cleanup reminder) never are.
+pub(super) fn has_cause(explained: &[explain::Explanation]) -> bool {
+    explained.iter().any(is_cause)
+}
+
+fn is_cause(e: &explain::Explanation) -> bool {
+    e.severity != explain::Severity::Info
+}
+
+/// "Here's what happened": the problems, then anything else emerge
+/// mentioned, kept apart so a note isn't read as the reason.
+fn render_causes(explained: &[explain::Explanation]) -> String {
+    let mut text = String::from("\nHere's what happened:\n\n");
+    for e in explained.iter().filter(|e| is_cause(e)) {
+        text.push_str(&e.render());
+        text.push('\n');
+    }
+    text.push_str(&render_notes(explained));
+    text
+}
+
+/// emerge's other notices, labelled as not being why it stopped.
+fn render_notes(explained: &[explain::Explanation]) -> String {
+    let notes: Vec<_> = explained.iter().filter(|e| !is_cause(e)).collect();
+    if notes.is_empty() {
+        return String::new();
+    }
+    let mut text = String::from("\nemerge also mentioned (not why it stopped):\n\n");
+    for e in notes {
+        text.push_str(&e.render());
+        text.push('\n');
+    }
     text
 }
 
@@ -641,6 +680,68 @@ mod tests {
         }
     }
 
+    fn skipped_libclc() -> String {
+        std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/slot-conflict-prebuilt.txt"),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_skipped_update_is_not_shown_as_why_emerge_refused() {
+        // The G16 install: emerge's only other words were a skipped libclc
+        // update, and bunny showed that as the problem.
+        let text = refusal_message(&skipped_libclc(), &[], None);
+        assert!(
+            text.contains("doesn't recognise emerge's message"),
+            "{text}"
+        );
+        assert!(!text.contains("Here's what happened"), "{text}");
+        assert!(
+            text.contains("emerge also mentioned (not why it stopped):"),
+            "{text}"
+        );
+        assert!(!text.contains("prebuilt = false"), "{text}");
+        assert!(!has_cause(&explain::explain(&skipped_libclc())));
+    }
+
+    #[test]
+    fn a_skipped_update_comes_after_the_real_problem() {
+        let output = format!(
+            "{}\nThe following license changes are necessary to proceed:\n \
+             (see \"package.license\" in the portage(5) man page for more details)\n\
+             >=media-sound/spotify-1.3.4 Spotify\n",
+            skipped_libclc()
+        );
+        let text = refusal_message(&output, &[], None);
+        let happened = text.find("Here's what happened").expect(&text);
+        let licence = text.find("Spotify").expect(&text);
+        let note = text.find("not why it stopped").expect(&text);
+        let libclc = text.find("libclc").expect(&text);
+        assert!(
+            happened < licence && licence < note && note < libclc,
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_failed_switch_reads_the_package_log() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+        let screen = std::fs::read_to_string(fixtures.join("failed-quiet.txt")).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let log = root.path().join("var/tmp/portage/app-misc/foo-6.1.2/temp");
+        std::fs::create_dir_all(&log).unwrap();
+        std::fs::copy(fixtures.join("build-log-404.txt"), log.join("build.log")).unwrap();
+        let found = explain::explain_with_logs(root.path(), &screen);
+        assert_eq!(
+            found[0].title, "Couldn't download the source code for foo.",
+            "{found:#?}"
+        );
+        // Without the log, it still says which package and where to look.
+        let found = explain::explain_with_logs(Path::new("/nonexistent"), &screen);
+        assert!(found[0].title.starts_with("foo couldn't be installed"));
+    }
+
     #[test]
     fn an_installed_dependency_new_to_world_is_not_left_out() {
         // [desktop] adds sys-apps/dbus to the world file, but the base
@@ -658,5 +759,26 @@ mod tests {
             why: crate::emerge::Why::default(),
         }];
         assert_eq!(left_out(dir.path(), &p, &list), ["sys-auth/elogind"]);
+    }
+
+    #[test]
+    fn a_package_with_a_slot_is_matched_by_its_name() {
+        // The G16 (November 28): net-misc/freerdp:3 and sys-fs/fuse:0 were
+        // in emerge's plan as net-misc/freerdp and sys-fs/fuse, but called
+        // left out, so the switch stopped with an unrelated warning.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("var/db/pkg/sys-fs/fuse-2.9.9-r2")).unwrap();
+        let p = plan(&["net-misc/freerdp:3", "sys-fs/fuse:0", "app-misc/tmux:0"]);
+        let merge = |name: &str| Merge {
+            name: name.into(),
+            version: "1".into(),
+            from: None,
+            action: crate::emerge::Action::New,
+            binary: true,
+            why: crate::emerge::Why::default(),
+        };
+        // freerdp is in the plan; fuse is installed already; tmux is missing.
+        let list = vec![merge("net-misc/freerdp")];
+        assert_eq!(left_out(dir.path(), &p, &list), ["app-misc/tmux:0"]);
     }
 }

@@ -33,6 +33,7 @@ mod repo;
 mod rollback;
 mod security;
 mod status;
+mod use_check;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -400,7 +401,13 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                     return Ok(ExitCode::FAILURE);
                 }
             }
-            Ok(report_problems(&cfg, &config))
+            let result = report_problems(&cfg, &config);
+            // Flags that do nothing are a warning: the config still works.
+            let unknown = use_check::unknown_flags(&cfg, Path::new("/"));
+            if let Some(note) = use_check::note(&unknown) {
+                eprint!("\n{note}");
+            }
+            Ok(result)
         }
         Command::Plan { config, root } => {
             let cfg = Config::load(&config)?;

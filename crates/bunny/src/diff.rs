@@ -121,12 +121,54 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Licences
+        if !p.license_changes.is_empty() {
+            out.push_str("Licences ([pkg] license, [system] licenses)\n");
+            for change in &p.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  {}   config: {}, system: {}",
+                    crate::plan::licence_target(&change.atom),
+                    crate::plan::show_licences(&change.atom, &change.to),
+                    crate::plan::show_licences(&change.atom, &change.from)
+                );
+            }
+            out.push('\n');
+        }
+
         // Repositories
         if !p.add_repositories.is_empty()
             || !p.remove_repositories.is_empty()
             || !p.extra_repositories.is_empty()
+            || !p.move_own_repository.is_empty()
         {
             out.push_str("Repositories\n");
+            if !p.move_own_repository.is_empty() {
+                // Bunny Linux's repository moved on GitHub; the old address
+                // still works through a redirect.
+                let files: Vec<String> = p
+                    .move_own_repository
+                    .iter()
+                    .map(|f| {
+                        f.file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect();
+                let pad = " ".repeat(16);
+                let _ = writeln!(
+                    out,
+                    "  system only   {}'s old address, in {}",
+                    crate::overlays::OWN,
+                    files.join(", ")
+                );
+                let _ = writeln!(
+                    out,
+                    "{pad}(it moved on GitHub; a switch updates it to\n{pad}{})",
+                    crate::overlays::OWN_GIT
+                );
+            }
             for r in &p.add_repositories {
                 let _ = writeln!(out, "  config only   {r}   (not set up yet)");
             }
@@ -374,6 +416,26 @@ mod tests {
             init_name: "OpenRC",
             ..Plan::default()
         }
+    }
+
+    #[test]
+    fn the_repository_move_is_shown() {
+        // After the move to bunny-linux, status said so but diff printed
+        // only its heading.
+        let mut p = plan();
+        p.move_own_repository = vec!["/etc/portage/repos.conf/bunny.conf".into()];
+        let shown = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        assert!(
+            shown.contains("Repositories\n  system only   bunny's old address, in bunny.conf\n"),
+            "{shown}"
+        );
+        assert!(shown.contains(crate::overlays::OWN_GIT), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
     }
 
     #[test]
