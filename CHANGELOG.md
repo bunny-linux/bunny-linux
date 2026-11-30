@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The starter and imported configs mention that sudo-rs (sudo rewritten in
+  Rust) is coming as a `privilege` choice once Gentoo marks it stable.
 - When NetworkManager is added while iwd, dhcpcd or another network
   service runs, the switch no longer starts it right away: it starts at
   the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
