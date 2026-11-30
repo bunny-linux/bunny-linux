@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Fixed: reports sent under `sudo bunny …` or `doas bunny …` said "gh
+  isn't signed in", because they used root's GitHub sign-in. They now use
+  the sign-in of whoever ran sudo or doas, like `bunny publish`.
 - The starter and imported configs mention that sudo-rs (sudo rewritten in
   Rust) is coming as a `privilege` choice once Gentoo marks it stable.
 - With `privilege = "doas"` and `persist = true` (the default), doas now
