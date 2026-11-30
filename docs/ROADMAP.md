@@ -727,7 +727,8 @@ to-do list. Appearance work comes last and a little at a time.
         `bunny wifi`, the guide's "Installing by hand", how to get back, and
         how to start from the Baseline or your own config.
   - [ ] **Three tabs: Installer · Terminal · Guide.** The guide is on the
-        USB (works offline; offers the newest version when online), with
+        USB (2.7 MB, about 0.7 MB compressed, so it barely changes the
+        image's size; works offline; offers the newest version when online), with
         Copy and **Run in terminal** buttons on commands. Copy and paste
         between them needs a small graphical session on the USB (a tiny
         compositor with the installer, a terminal app and a docs viewer)
@@ -749,6 +750,12 @@ to-do list. Appearance work comes last and a little at a time.
       selling point. Function first: Settings that edit `bunny.toml` and
       Apply / Undo, a launcher that can get apps, notifications with Undo. Plus KDE Plasma, Xfce, bare Hyprland, bare MangoWM and
       "no desktop" as installer choices (`[desktop]` section)
+  - [ ] **The maintainer's direction (November 30, 2026):** after the
+        installer is done. Hyprland + Quickshell, with a **dynamic island**
+        of its own: not a copy of the maintainer's, but taking inspiration
+        from all its versions. Customising and finding your way around the
+        system through Quickshell, the way macOS's System Settings and
+        Windows' Settings do (no terminal needed).
 - [ ] ISO build (Net and Offline editions), checksums and signatures
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
@@ -1081,9 +1088,11 @@ From the maintainer on Monday (November 30):
       and the lock screen still uses the user password. (Needs the desktop's
       greeter; for later, with Bunny Desktop.)
   - [ ] **Several users:** with more than one user, auto-login switches
-        itself off and the login screen asks who you are. Later, like macOS:
-        each user's own password unlocks the disk (one LUKS key slot each),
-        and bunny logs in whoever unlocked it.
+        itself off and the login screen asks who you are.
+  - [ ] **One disk password per user, like macOS** (for the future; an
+        option, not the default; the maintainer wants it on their own
+        systems): each user's own password unlocks the disk (one LUKS key
+        slot each), and bunny logs in whoever unlocked it.
   - [ ] **Changeable after installing:** `[login] after_unlock = "auto"`
         or `"ask"` in bunny.toml. Disk passwords: `bunny disk password`,
         `add-password`, `remove-password` (never removes the last one).
