@@ -596,6 +596,10 @@ admins = ["you"]
 
 - Steam's Linux client went 64-bit in October 2026, but Valve still requires
   32-bit libraries. bunny enables 32-bit only for the packages Steam needs.
+- USE defaults (`Privilege::default_use`, unless the config has its own
+  `[pkg]` entry): sudo gets `-sendmail`, also when it's kept in `packages`
+  next to doas; doas gets `persist` when `[security] persist` is on, since
+  `permit persist` does nothing without it (the prebuilt doas lacks it).
 - **sudo is the default** (decided November 2026): most scripts, guides and
   answers online assume it, so it's the least surprising for new users. doas
   is a one-word choice. sudo-rs is planned once Gentoo marks it stable (it's
