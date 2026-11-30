@@ -515,7 +515,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       install rebuilds nothing.
 - [~] **Existing systems don't get the console font**; only `bunny install`
       sets it. A switch should set it up too.
-- [~] **Reports under `sudo bunny` use root's GitHub sign-in** ("gh isn't
+- [x] **Reports under `sudo bunny` use root's GitHub sign-in** (#99) ("gh isn't
       signed in"). Use the sign-in of whoever ran sudo or doas, like
       `bunny publish` does.
 
@@ -1041,6 +1041,27 @@ From the Saturday evening test session (November 28; #163–#170 and
       end of the switch (G16 install): iwd stops, and NetworkManager doesn't
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
+
+From the maintainer on Monday (November 30):
+- [ ] **Installer: a separate disk password.** Using the same password for
+      the disk and the user stays the default, with an option to set a
+      different disk password.
+- [ ] **Installer: log in automatically after unlocking the disk**, like
+      macOS. A checkbox, ticked by default for the full desktop and off for
+      the minimal install: the disk password already proves who you are,
+      and the lock screen still uses the user password. (Needs the desktop's
+      greeter; for later, with Bunny Desktop.)
+- [ ] **A plan run as yourself skips the doas/sudo check silently.** It
+      can't read /etc/doas.conf, so "Admin rights" only shows under doas.
+      Say "not checked; run with doas to check it", as the boot menu does.
+- [ ] **`bunny report` prints "Adding `bunny status` to the report…" twice**
+      (before and after "Send it?").
+- [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
+      the network (and to a Pi-hole, whose default limit of 1,000 lookups a
+      minute a Steam download passed on the G16, cutting the laptop off). A
+      small local cache would make lookups faster and gentler.
+- [ ] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
+      the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
 - [ ] **Notes drown the real problem.** When emerge stopped over one failed
