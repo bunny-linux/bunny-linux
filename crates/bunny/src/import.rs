@@ -16,7 +16,11 @@ use crate::portage;
 pub struct Imported {
     pub packages: Vec<String>,
     pub services: Vec<String>,
+    /// Package repositories besides Gentoo's own, bunny's and others.
+    pub repositories: Vec<String>,
     pub multilib: bool,
+    /// Gentoo's plain or desktop profile, when it's one of those.
+    pub profile: Option<crate::profile::Profile>,
     /// USE flags per package, in the order they were found.
     pub use_flags: BTreeMap<String, Vec<String>>,
     /// package.use lines bunny can't represent yet, with the file they came from.
@@ -25,6 +29,11 @@ pub struct Imported {
     pub versioned: usize,
     /// Whether make.conf sets global USE flags (not managed by bunny yet).
     pub global_use: bool,
+    /// Graphics cards and CPU features from package.use's `*/*` lines.
+    pub hardware: crate::hardware::Hardware,
+    /// The same settings from make.conf, only suggested (commented out):
+    /// bunny doesn't manage make.conf.
+    pub make_conf_hardware: crate::hardware::Hardware,
     /// Services set to start at boot whose start script is gone. Left out of
     /// the config so another machine doesn't try to enable them.
     pub leftover_services: Vec<String>,
@@ -32,6 +41,13 @@ pub struct Imported {
     pub admin_tool: Option<&'static str>,
     /// Users in the wheel group (except root), for the suggested [security].
     pub wheel: Vec<String>,
+    /// Licences accepted per package, from package.license.
+    pub licenses: BTreeMap<String, Vec<String>>,
+    /// Licences every package may have, when they're not the ones `bunny
+    /// install` sets (make.conf's ACCEPT_LICENSE, and `*/*` lines).
+    pub system_licenses: Option<Vec<String>>,
+    /// package.license lines bunny can't represent yet, with their file.
+    pub license_skipped: Vec<(PathBuf, String)>,
 }
 
 pub fn from_system(root: &Path) -> Result<Imported> {
@@ -47,10 +63,26 @@ pub fn from_system(root: &Path) -> Result<Imported> {
         .partition(|s| init.service_exists(s));
 
     let package_use = read_package_use(root)?;
+    let licences = read_licenses(root)?;
+    let mut hardware = crate::hardware::Hardware::default();
+    let found = package_use.hardware_settings();
+    let mut make_conf_hardware = crate::hardware::from_make_conf(root);
+    for group in crate::hardware::Group::ALL {
+        if let Some(words) = found.get(&group) {
+            // `-* nvidia` → ["nvidia"]: bunny writes the `-*` itself.
+            let values: Vec<String> = words.iter().filter(|w| *w != "-*").cloned().collect();
+            hardware.set(group, Some(values));
+            make_conf_hardware.set(group, None);
+        }
+    }
     Ok(Imported {
+        hardware,
+        make_conf_hardware,
         packages,
         services,
+        repositories: portage::configured_repositories(root).into_keys().collect(),
         multilib: !profile_is_no_multilib(root),
+        profile: crate::profile::current(root),
         global_use: make_conf_sets_use(root),
         use_flags: package_use.flags,
         skipped: package_use.skipped,
@@ -67,7 +99,130 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             .filter(|u| u != "root")
             .collect(),
         leftover_services,
+        licenses: licences.per_package,
+        system_licenses: licences.system,
+        license_skipped: licences.skipped,
     })
+}
+
+/// What `bunny install` sets ACCEPT_LICENSE to (after `-*`), so an import
+/// leaves `[system] licenses` out when it's that.
+pub const DEFAULT_LICENSES: [&str; 2] = ["@FREE", "@BINARY-REDISTRIBUTABLE"];
+
+/// Accepted licences, from make.conf and package.license.
+#[derive(Debug, Default)]
+pub struct Licences {
+    pub per_package: BTreeMap<String, Vec<String>>,
+    /// `None` when it's the default.
+    pub system: Option<Vec<String>>,
+    pub skipped: Vec<(PathBuf, String)>,
+}
+
+/// Reads every package.license file and make.conf's ACCEPT_LICENSE.
+pub fn read_licenses(root: &Path) -> Result<Licences> {
+    let mut found = Licences::default();
+    let dir = root.join(portage::LICENSE_DIR);
+    let bunnys = dir.join(portage::BUNNY_LICENSE_FILE);
+    // Without ACCEPT_LICENSE in make.conf, Gentoo's profile says `-* @FREE`.
+    let make_conf = accept_license_in_make_conf(root);
+    let mut system: Vec<String> = vec!["@FREE".into()];
+    let mut set = false;
+    if let Some(words) = &make_conf {
+        set = true;
+        apply_licence_words(&mut system, words);
+    }
+    let mut from_bunny: Option<Vec<String>> = None;
+    for file in package_use_files(&dir)? {
+        let text = std::fs::read_to_string(&file)
+            .with_context(|| format!("Couldn't read {}", file.display()))?;
+        let shown = Path::new("/").join(file.strip_prefix(root).unwrap_or(&file));
+        for line in text.lines() {
+            let line = line.split('#').next().unwrap_or("").trim();
+            let mut words = line.split_whitespace();
+            let Some(atom) = words.next() else {
+                continue;
+            };
+            let names: Vec<String> = words.map(String::from).collect();
+            if atom == crate::config::ALL_PACKAGES {
+                let plain = names
+                    .iter()
+                    .all(|n| crate::config::is_licence_name(n.strip_prefix('-').unwrap_or(n)));
+                if !plain {
+                    found.skipped.push((shown.clone(), line.to_string()));
+                    continue;
+                }
+                if file == bunnys {
+                    from_bunny = Some(names.iter().filter(|n| *n != "-*").cloned().collect());
+                } else {
+                    set = true;
+                    apply_licence_words(&mut system, &names);
+                }
+                continue;
+            }
+            let atom = normalize_atom(atom).map(|(a, _)| a);
+            match atom {
+                Some(atom)
+                    if !names.is_empty()
+                        && names.iter().all(|n| crate::config::is_licence_name(n)) =>
+                {
+                    let entry = found.per_package.entry(atom).or_default();
+                    for name in names {
+                        if !entry.contains(&name) {
+                            entry.push(name);
+                        }
+                    }
+                }
+                _ => found.skipped.push((shown.clone(), line.to_string())),
+            }
+        }
+    }
+    let default: Vec<String> = DEFAULT_LICENSES.iter().map(|s| s.to_string()).collect();
+    found.system = from_bunny.or_else(|| {
+        let same = system.len() == default.len() && default.iter().all(|d| system.contains(d));
+        (set && !same).then_some(system)
+    });
+    Ok(found)
+}
+
+/// Applies ACCEPT_LICENSE words in order: `-*` clears, `*` is every
+/// licence, `-name` takes one out, anything else is added.
+fn apply_licence_words(list: &mut Vec<String>, words: &[String]) {
+    for word in words {
+        if word == "-*" {
+            list.clear();
+        } else if word == "*" {
+            // Every licence: nothing else needs listing.
+            *list = vec!["*".to_string()];
+        } else if let Some(name) = word.strip_prefix('-') {
+            list.retain(|n| n != name);
+        } else if !list.contains(word) {
+            list.push(word.clone());
+        }
+    }
+}
+
+/// make.conf's ACCEPT_LICENSE, as words (`${ACCEPT_LICENSE}` in it stands
+/// for the value so far). `None` when make.conf doesn't set it.
+fn accept_license_in_make_conf(root: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(root.join("etc/portage/make.conf")).ok()?;
+    let mut value: Option<Vec<String>> = None;
+    for line in text.lines() {
+        let Some(rest) = line.trim().strip_prefix("ACCEPT_LICENSE=") else {
+            continue;
+        };
+        let rest = rest.split(" #").next().unwrap_or(rest).trim();
+        let rest = rest.trim_matches('"').trim_matches('\'');
+        let mut words = Vec::new();
+        for word in rest.split_whitespace() {
+            if word == "${ACCEPT_LICENSE}" || word == "$ACCEPT_LICENSE" {
+                words.extend(value.clone().unwrap_or_default());
+            } else {
+                words.push(word.to_string());
+            }
+        }
+        value = Some(words);
+    }
+    value
 }
 
 /// Whether a package is installed (any version).
@@ -95,7 +250,58 @@ pub struct PackageUse {
     pub skipped: Vec<(PathBuf, String)>,
     /// How many lines had a version number that was dropped.
     pub versioned: usize,
+    /// `*/* VIDEO_CARDS: …` and `*/* CPU_FLAGS_X86: …` lines (`[hardware]`),
+    /// in Portage's order.
+    pub hardware: Vec<HardwareLine>,
 }
+
+/// A package.use line that sets only `[hardware]` settings.
+#[derive(Debug, Clone)]
+pub struct HardwareLine {
+    /// The file it's in, as shown to the user (`/etc/portage/package.use/…`).
+    pub file: PathBuf,
+    pub line: String,
+    pub groups: Vec<(crate::hardware::Group, Vec<String>)>,
+}
+
+impl HardwareLine {
+    /// Whether it's in bunny's own package.use file.
+    pub fn in_bunnys_file(&self) -> bool {
+        self.file
+            .file_name()
+            .is_some_and(|n| n == portage::BUNNY_USE_FILE)
+    }
+}
+
+impl PackageUse {
+    /// What the `[hardware]` lines add up to, per setting.
+    pub fn hardware_settings(&self) -> BTreeMap<crate::hardware::Group, Vec<String>> {
+        crate::hardware::evaluate(self.hardware.iter().flat_map(|h| &h.groups))
+    }
+
+    /// Every `[hardware]` setting on the system, and the ones in bunny's
+    /// own file, for [`crate::hardware::changes`].
+    pub fn hardware_groups(&self) -> HardwareGroups {
+        let all = self
+            .hardware
+            .iter()
+            .flat_map(|h| h.groups.iter().cloned())
+            .collect();
+        let bunnys = self
+            .hardware
+            .iter()
+            .filter(|h| h.in_bunnys_file())
+            .flat_map(|h| h.groups.iter().cloned())
+            .collect();
+        (all, bunnys)
+    }
+}
+
+/// All `[hardware]` settings on the system, and the ones in bunny's file.
+pub type HardwareGroups = (
+    Vec<(crate::hardware::Group, Vec<String>)>,
+    Vec<(crate::hardware::Group, Vec<String>)>,
+);
 
 pub fn read_package_use(root: &Path) -> Result<PackageUse> {
     let mut result = PackageUse::default();
@@ -118,7 +324,14 @@ pub fn read_package_use(root: &Path) -> Result<PackageUse> {
                         merge_flag(entry, flag);
                     }
                 }
-                None => result.skipped.push((shown.clone(), line.to_string())),
+                None => match crate::hardware::parse_line(line) {
+                    Some(groups) => result.hardware.push(HardwareLine {
+                        file: shown.clone(),
+                        line: line.to_string(),
+                        groups,
+                    }),
+                    None => result.skipped.push((shown.clone(), line.to_string())),
+                },
             }
         }
     }
@@ -293,21 +506,38 @@ impl Imported {
 
         list(&mut out, "packages", &self.packages);
         list(&mut out, "services", &self.services);
+        if !self.repositories.is_empty() {
+            list(&mut out, "repositories", &self.repositories);
+        }
 
         out.push_str("[system]\ninit = \"openrc\"\n");
         let _ = writeln!(out, "multilib = {}", self.multilib);
+        if let Some(profile) = self.profile {
+            let _ = writeln!(out, "profile = \"{}\"", profile.name());
+        }
+        if let Some(names) = &self.system_licenses {
+            let names: Vec<_> = names.iter().map(|n| quote(n)).collect();
+            let _ = writeln!(out, "licenses = [{}]", names.join(", "));
+        }
 
-        for (atom, flags) in &self.use_flags {
-            if flags.is_empty() {
-                continue;
+        self.render_hardware(&mut out);
+
+        let mut atoms: std::collections::BTreeSet<&String> = self
+            .use_flags
+            .iter()
+            .filter(|(_, f)| !f.is_empty())
+            .map(|(a, _)| a)
+            .collect();
+        atoms.extend(self.licenses.keys());
+        let quoted = |list: &[String]| list.iter().map(|f| quote(f)).collect::<Vec<_>>().join(", ");
+        for atom in atoms {
+            let _ = write!(out, "\n[pkg.{}]\n", quote(atom));
+            if let Some(flags) = self.use_flags.get(atom).filter(|f| !f.is_empty()) {
+                let _ = writeln!(out, "use = [{}]", quoted(flags));
             }
-            let flags: Vec<_> = flags.iter().map(|f| quote(f)).collect();
-            let _ = write!(
-                out,
-                "\n[pkg.{}]\nuse = [{}]\n",
-                quote(atom),
-                flags.join(", ")
-            );
+            if let Some(names) = self.licenses.get(atom) {
+                let _ = writeln!(out, "license = [{}]", quoted(names));
+            }
         }
 
         if !self.leftover_services.is_empty() {
@@ -345,6 +575,16 @@ impl Imported {
                 let _ = writeln!(out, "#   {}: {line}", file.display());
             }
         }
+        if !self.license_skipped.is_empty() {
+            out.push_str(
+                "\n# These package.license lines couldn't be imported yet (`<`/`>` version\n\
+                 # ranges, wildcards, or `-` in front of a licence). They stay in their\n\
+                 # files and keep working:\n",
+            );
+            for (file, line) in &self.license_skipped {
+                let _ = writeln!(out, "#   {}: {line}", file.display());
+            }
+        }
         let admins: Vec<String> = if self.wheel.is_empty() {
             vec!["\"you\"".to_string()]
         } else {
@@ -356,13 +596,52 @@ impl Imported {
              # /etc/sudoers.d/bunny (sudo) or /etc/doas.conf (doas) and keeps these users\n\
              # in the wheel group.\n\
              # [security]\n\
-             # privilege = \"{}\"   # \"sudo\" or \"doas\"\n\
+             # privilege = \"{}\"   # \"sudo\" or \"doas\"; \"sudo-rs\" once Gentoo marks it stable\n\
              # persist = true       # remember your password for a few minutes\n\
              # admins = [{}]\n",
             self.admin_tool.unwrap_or("sudo"),
             admins.join(", ")
         );
         out
+    }
+
+    /// `[hardware]`: what package.use sets, and (commented out) what
+    /// make.conf sets.
+    fn render_hardware(&self, out: &mut String) {
+        use crate::hardware::Group;
+        let line = |group: Group, values: &[String]| {
+            let values: Vec<_> = values.iter().map(|v| quote(v)).collect();
+            format!("{} = [{}]\n", group.key(), values.join(", "))
+        };
+        if !self.hardware.is_empty() {
+            out.push_str(
+                "\n# Graphics cards and CPU features (Gentoo's VIDEO_CARDS and CPU_FLAGS_X86).\n\
+                 # They differ per computer, so they usually belong in this computer's\n\
+                 # host file (/etc/bunny/hosts/<name>.toml). Its [hardware] wins.\n\
+                 [hardware]\n",
+            );
+            for group in Group::ALL {
+                if let Some(values) = self.hardware.get(group) {
+                    out.push_str(&line(group, values));
+                }
+            }
+        }
+        if !self.make_conf_hardware.is_empty() {
+            out.push_str(
+                "\n# make.conf sets these (bunny leaves make.conf alone). To keep them in\n\
+                 # bunny.toml instead, uncomment them",
+            );
+            if self.hardware.is_empty() {
+                out.push_str(":\n# [hardware]\n");
+            } else {
+                out.push_str(" and move them under [hardware] above:\n");
+            }
+            for group in Group::ALL {
+                if let Some(values) = self.make_conf_hardware.get(group) {
+                    out.push_str(&format!("# {}", line(group, values)));
+                }
+            }
+        }
     }
 
     pub fn summary(&self) -> String {
@@ -372,6 +651,24 @@ impl Imported {
             self.services.len(),
             self.use_flags.values().filter(|f| !f.is_empty()).count(),
         );
+        if !self.hardware.is_empty() {
+            text.push_str("\nGraphics cards and CPU features went into [hardware].");
+        }
+        if !self.licenses.is_empty() {
+            let _ = write!(
+                text,
+                "\nAccepted licences for {} package(s) went into [pkg] license.",
+                self.licenses.len()
+            );
+        }
+        if self.system_licenses.is_some() {
+            text.push_str("\nThe licences every package may have went into [system] licenses.");
+        }
+        if !self.make_conf_hardware.is_empty() {
+            text.push_str(
+                "\nmake.conf sets graphics cards or CPU features; they're suggested (commented out) under [hardware].",
+            );
+        }
         if !self.leftover_services.is_empty() {
             let _ = write!(
                 text,
@@ -398,6 +695,29 @@ impl Imported {
         }
         text
     }
+}
+
+/// Writes the imported config to `path`, creating its folder (usually
+/// /etc/bunny, which a Gentoo system doesn't have yet) if needed. Returns
+/// the folder when it was created. Refuses to overwrite unless `force`.
+pub fn save(path: &Path, text: &str, force: bool) -> Result<Option<PathBuf>> {
+    if path.exists() && !force {
+        anyhow::bail!(
+            "{} already exists, so it wasn't overwritten.\n  \
+             Pick another name, or add --force to replace it.",
+            path.display()
+        );
+    }
+    let folder = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty() && !p.exists())
+        .map(Path::to_path_buf);
+    if let Some(folder) = &folder {
+        std::fs::create_dir_all(folder)
+            .with_context(|| format!("Couldn't create the folder {}", folder.display()))?;
+    }
+    std::fs::write(path, text).with_context(|| format!("Couldn't write {}", path.display()))?;
+    Ok(folder)
 }
 
 fn list(out: &mut String, key: &str, items: &[String]) {
@@ -452,8 +772,41 @@ mod tests {
              media-gfx/swayimg LUA_SINGLE_TARGET: -* lua5-4\n\
              */* PYTHON_TARGETS: python3_13\n",
         );
+        write(
+            root,
+            "etc/portage/package.use/00video_cards",
+            "*/* VIDEO_CARDS: -* nvidia\n",
+        );
         write(root, "etc/portage/package.use/.hidden", "x/y z\n");
-        write(root, "etc/portage/make.conf", "USE=\"wayland -X\"\n");
+        // One repository bunny set up, one set up by hand.
+        write(
+            root,
+            "etc/portage/repos.conf/bunny-bunny.conf",
+            "[bunny]\nlocation = /var/db/repos/bunny\n",
+        );
+        write(
+            root,
+            "etc/portage/repos.conf/guru.conf",
+            "[guru]\nlocation = /var/db/repos/guru\n",
+        );
+        write(
+            root,
+            "etc/portage/make.conf",
+            "USE=\"wayland -X\"\nVIDEO_CARDS=\"amdgpu radeonsi\"\nCPU_FLAGS_X86=\"aes avx\"\n\
+             ACCEPT_LICENSE=\"-* @FREE\"\nACCEPT_LICENSE=\"${ACCEPT_LICENSE} @BINARY-REDISTRIBUTABLE\"\n",
+        );
+        // The workaround from the Saturday evening test, and one written
+        // by `emerge --autounmask-write`.
+        write(
+            root,
+            "etc/portage/package.license/spotify",
+            "media-sound/spotify Spotify\n",
+        );
+        write(
+            root,
+            "etc/portage/package.license/zz-autounmask",
+            "# required by www-client/firefox\n>=media-libs/widevine-4.10 widevine\n<x/old-2 Foo\n",
+        );
         dir
     }
 
@@ -464,6 +817,7 @@ mod tests {
         assert_eq!(imported.packages.len(), 3);
         assert_eq!(imported.services, ["sshd", "tailscale"]);
         assert_eq!(imported.leftover_services, ["tlp"]);
+        assert_eq!(imported.repositories, ["bunny", "guru"]);
         assert!(imported.multilib);
         assert!(imported.global_use);
         assert_eq!(
@@ -483,6 +837,127 @@ mod tests {
         // `<` range, `-*` wildcard, `*/*` wildcard
         assert_eq!(imported.skipped.len(), 3, "{:#?}", imported.skipped);
         assert!(!imported.use_flags.contains_key("x/y"));
+        // `*/* VIDEO_CARDS:` goes into [hardware], not the skipped lines;
+        // make.conf's are only suggested, and package.use's win.
+        assert_eq!(
+            imported.hardware.video_cards.as_deref(),
+            Some(&["nvidia".to_string()][..])
+        );
+        assert_eq!(imported.make_conf_hardware.video_cards, None);
+        assert_eq!(
+            imported.make_conf_hardware.cpu_flags.as_deref(),
+            Some(&["aes".to_string(), "avx".to_string()][..])
+        );
+        let text = imported.render();
+        assert!(
+            text.contains("[hardware]\nvideo_cards = [\"nvidia\"]\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("# cpu_flags = [\"aes\", \"avx\"]\n"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("#   /etc/portage/package.use/00video_cards"),
+            "{text}"
+        );
+
+        // Licences: per package, and make.conf's default (what `bunny
+        // install` writes, built up in two lines here) isn't repeated.
+        assert_eq!(imported.licenses["media-sound/spotify"], ["Spotify"]);
+        assert_eq!(imported.licenses["media-libs/widevine"], ["widevine"]);
+        assert_eq!(imported.system_licenses, None);
+        assert_eq!(imported.license_skipped.len(), 1);
+        assert!(
+            text.contains("[pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n"),
+            "{text}"
+        );
+        assert!(!text.contains("licenses ="), "{text}");
+        assert!(
+            text.contains("#   /etc/portage/package.license/zz-autounmask: <x/old-2 Foo"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn imports_licences_every_package_may_have() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        write(r, "etc/portage/make.conf", "ACCEPT_LICENSE=\"*\"\n");
+        // A package with USE flags and a licence gets one section.
+        write(
+            r,
+            "etc/portage/package.use/x",
+            "media-sound/spotify pulseaudio\n",
+        );
+        write(
+            r,
+            "etc/portage/package.license",
+            "media-sound/spotify Spotify\n",
+        );
+        let imported = from_system(r).unwrap();
+        assert_eq!(
+            imported.system_licenses.as_deref(),
+            Some(&["*".to_string()][..])
+        );
+        let text = imported.render();
+        assert!(
+            text.contains("[system]\ninit = \"openrc\"\nmultilib = true\nlicenses = [\"*\"]\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "[pkg.\"media-sound/spotify\"]\nuse = [\"pulseaudio\"]\nlicense = [\"Spotify\"]\n"
+            ),
+            "{text}"
+        );
+        let config = Config::parse(&text).unwrap();
+        assert!(config.problems().is_empty(), "{:?}", config.problems());
+
+        // `*/*` lines count too, after make.conf.
+        write(
+            r,
+            "etc/portage/make.conf",
+            "ACCEPT_LICENSE=\"-* @FREE @BINARY-REDISTRIBUTABLE\"\n",
+        );
+        write(
+            r,
+            "etc/portage/package.license",
+            "*/* -@BINARY-REDISTRIBUTABLE\n",
+        );
+        assert_eq!(
+            from_system(r).unwrap().system_licenses.as_deref(),
+            Some(&["@FREE".to_string()][..])
+        );
+        // No ACCEPT_LICENSE at all: Gentoo's default, nothing to import.
+        std::fs::remove_file(r.join("etc/portage/package.license")).unwrap();
+        write(r, "etc/portage/make.conf", "USE=\"x\"\n");
+        assert_eq!(from_system(r).unwrap().system_licenses, None);
+        // bunny's own file says it exactly, whatever make.conf says.
+        write(
+            r,
+            "etc/portage/package.license/zz-bunny",
+            "# Managed by bunny.\n*/* -* @FREE @BINARY-REDISTRIBUTABLE\n",
+        );
+        assert_eq!(
+            from_system(r).unwrap().system_licenses.as_deref(),
+            Some(&["@FREE".to_string(), "@BINARY-REDISTRIBUTABLE".to_string()][..])
+        );
+    }
+
+    #[test]
+    fn saving_creates_the_folder_and_never_overwrites_by_accident() {
+        let root = tempfile::tempdir().unwrap();
+        // A Gentoo system has no /etc/bunny yet.
+        let path = root.path().join("etc/bunny/bunny.toml");
+        let created = save(&path, "packages = []\n", false).unwrap();
+        assert_eq!(created, Some(root.path().join("etc/bunny")));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "packages = []\n");
+
+        let err = save(&path, "x", false).unwrap_err().to_string();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(save(&path, "services = []\n", true).unwrap(), None);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "services = []\n");
     }
 
     #[test]
@@ -552,6 +1027,17 @@ mod tests {
         assert!(plan.remove_packages.is_empty());
         assert!(plan.enable_services.is_empty());
         assert!(plan.extra_services.is_empty());
+        assert!(plan.remove_repositories.is_empty(), "{text}");
+        assert!(plan.extra_repositories.is_empty(), "{text}");
+        assert!(
+            plan.hardware_changes.is_empty(),
+            "{:#?}",
+            plan.hardware_changes
+        );
+        assert_eq!(
+            config.hardware.video_cards.as_deref(),
+            Some(&["nvidia".to_string()][..])
+        );
     }
 
     #[test]

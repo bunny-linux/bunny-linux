@@ -21,10 +21,21 @@ pub struct Plan {
     pub remove_packages: Vec<String>,
     /// Packages whose USE flags would change.
     pub use_changes: Vec<UseChange>,
+    /// Packages in `use_changes` that aren't installed and aren't being
+    /// added: their flags are written now and apply when they're installed.
+    pub use_not_installed: BTreeSet<String>,
     /// Packages whose accepted keywords (testing versions) would change.
     pub keyword_changes: Vec<UseChange>,
+    /// Packages whose accepted licences would change (`[pkg] license`), and
+    /// `*/*` for `[system] licenses`.
+    pub license_changes: Vec<UseChange>,
+    /// Graphics cards and CPU features (`[hardware]`) that would change.
+    pub hardware_changes: Vec<crate::hardware::Change>,
     /// Repositories to add (in the config, not set up yet).
     pub add_repositories: Vec<String>,
+    /// repos.conf files that still get Bunny Linux's own repository from its
+    /// old GitHub address (before the project moved); a switch updates them.
+    pub move_own_repository: Vec<std::path::PathBuf>,
     /// Repositories bunny set up that the config no longer lists.
     pub remove_repositories: Vec<String>,
     /// Repositories set up outside bunny that the config doesn't list.
@@ -34,13 +45,22 @@ pub struct Plan {
     pub check_after_sync: bool,
     /// Services to enable at boot.
     pub enable_services: Vec<String>,
+    /// NetworkManager takes over from these network services (iwd,
+    /// dhcpcd, …). It's then only enabled at boot, not started during the
+    /// switch: starting it would cut the connection in use (SSH, Wi-Fi).
+    pub network_takes_over_from: Vec<String>,
     /// Services in the config that aren't installed (yet).
     pub missing_services: Vec<String>,
     /// Packages to install that don't exist in any package repository
     /// (usually a typo). switch refuses to start while there are any.
     pub unknown_packages: Vec<String>,
+    /// `[pkg] use` flags the package doesn't have (emerge ignores them).
+    pub unknown_flags: Vec<crate::use_check::UnknownFlag>,
     /// Services enabled at boot that the config doesn't mention.
     pub extra_services: Vec<String>,
+    /// Services that stop starting at boot because the package they come
+    /// from is removed: (service, package).
+    pub stop_services: Vec<(String, String)>,
     /// Services set to start at boot whose start script no longer exists,
     /// usually left behind when a package was removed.
     pub leftover_services: Vec<String>,
@@ -55,6 +75,11 @@ pub struct Plan {
     /// Packages, services and packages' USE flags that are only in effect
     /// because of `[desktop]`, so they can be marked "from [desktop]".
     pub from_desktop: BTreeSet<String>,
+    /// Packages to compile instead of downloading (`prebuilt = false`),
+    /// passed to emerge as `--usepkg-exclude`.
+    pub compile_from_source: Vec<String>,
+    /// A change of Gentoo profile (`[system] profile`), or why not.
+    pub profile: crate::profile::Wanted,
 }
 
 /// The note shown after something `[desktop]` adds.
@@ -88,27 +113,38 @@ impl Plan {
             && self.remove_packages.is_empty()
             && self.use_changes.is_empty()
             && self.keyword_changes.is_empty()
+            && self.license_changes.is_empty()
+            && self.hardware_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
+            && self.move_own_repository.is_empty()
             && !self.check_after_sync
             && self.enable_services.is_empty()
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
+            && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
-    /// A one-line summary, e.g. "+ tmux, + cronie, start cronie".
-    pub fn summary(&self) -> String {
+    /// The changes, each as a short phrase: "+ tmux", "start cronie",
+    /// "USE flags for firefox, mpv" (one phrase for all USE changes).
+    pub fn summary_parts(&self) -> Vec<String> {
         let short = |atom: &String| {
             let name = atom.split(':').next().unwrap_or(atom);
             name.rsplit('/').next().unwrap_or(name).to_string()
         };
         let mut parts: Vec<String> = Vec::new();
+        if let crate::profile::Wanted::Change(c) = &self.profile {
+            parts.push(format!("{} profile", c.to.name()));
+        }
         parts.extend(
             self.add_repositories
                 .iter()
                 .map(|r| format!("+ repository {r}")),
         );
+        if !self.move_own_repository.is_empty() {
+            parts.push("bunny repository's new address".into());
+        }
         parts.extend(self.add_packages.iter().map(|a| format!("+ {}", short(a))));
         parts.extend(
             self.remove_packages
@@ -119,6 +155,11 @@ impl Plan {
             let names: Vec<_> = self.use_changes.iter().map(|c| short(&c.atom)).collect();
             parts.push(format!("USE flags for {}", names.join(", ")));
         }
+        parts.extend(
+            self.hardware_changes
+                .iter()
+                .map(|c| c.group.plain().to_string()),
+        );
         if !self.keyword_changes.is_empty() {
             let names: Vec<_> = self
                 .keyword_changes
@@ -126,6 +167,20 @@ impl Plan {
                 .map(|c| short(&c.atom))
                 .collect();
             parts.push(format!("testing versions for {}", names.join(", ")));
+        }
+        if !self.license_changes.is_empty() {
+            let names: Vec<_> = self
+                .license_changes
+                .iter()
+                .map(|c| {
+                    if c.atom == crate::config::ALL_PACKAGES {
+                        "every package".to_string()
+                    } else {
+                        short(&c.atom)
+                    }
+                })
+                .collect();
+            parts.push(format!("licences for {}", names.join(", ")));
         }
         parts.extend(
             self.remove_repositories
@@ -147,7 +202,21 @@ impl Plan {
         if !self.console_font.is_empty() {
             parts.push("console font".into());
         }
+        if self.boot.remove_entry {
+            parts.push("- boot menu undo".into());
+        }
+        parts
+    }
 
+    /// How many changes [`Plan::summary`] lists (before it shortens the
+    /// list), so a count next to it always matches.
+    pub fn change_count(&self) -> usize {
+        self.summary_parts().len()
+    }
+
+    /// A one-line summary, e.g. "+ tmux, + cronie, start cronie".
+    pub fn summary(&self) -> String {
+        let mut parts = self.summary_parts();
         const MAX: usize = 6;
         let extra = parts.len().saturating_sub(MAX);
         parts.truncate(MAX);
@@ -165,6 +234,29 @@ impl Plan {
             out.push_str("✓ This system already matches your config. Nothing to do.\n");
         }
 
+        match &self.profile {
+            crate::profile::Wanted::Change(c) => {
+                let _ = writeln!(out, "Profile: {} → {}", c.from.name(), c.to.name());
+                out.push_str(match c.to {
+                    crate::profile::Profile::Desktop => {
+                        "  Gentoo's desktop profile: the features most desktops need (Wayland, X,\n  \
+                         sound, D-Bus, …) are on by default. Packages whose features change are\n  \
+                         downloaded again (Gentoo prebuilds for this profile) or rebuilt.\n\n"
+                    }
+                    crate::profile::Profile::Minimal => {
+                        "  Gentoo's plain profile: only what a system needs is on by default.\n  \
+                         Packages whose features change are downloaded again or rebuilt;\n  \
+                         a desktop still works, with more settings in bunny.toml.\n\n"
+                    }
+                });
+            }
+            // A note, not ⚠: nothing is wrong with the system.
+            crate::profile::Wanted::Unsupported(why) => {
+                let _ = writeln!(out, "· Profile: {why}\n");
+            }
+            crate::profile::Wanted::Nothing => {}
+        }
+
         if !self.add_repositories.is_empty() {
             section(&mut out, "Repositories to add", "+", &self.add_repositories);
         }
@@ -179,6 +271,19 @@ impl Plan {
             out.push_str(
                 "  · Repositories besides Gentoo's own aren't checked by Gentoo's developers,\n    \
                  and their packages run build steps as root. Only add ones you trust.\n\n",
+            );
+        }
+        if !self.move_own_repository.is_empty() {
+            let _ = writeln!(
+                out,
+                "Bunny Linux's repository moved on GitHub; its address will be updated:\n  \
+                 {}\n  in {}\n",
+                crate::overlays::OWN_GIT,
+                self.move_own_repository
+                    .iter()
+                    .map(|f| f.file_name().unwrap_or_default().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
         }
         if !self.remove_repositories.is_empty() {
@@ -234,6 +339,14 @@ impl Plan {
             out.push('\n');
         }
 
+        if !self.stop_services.is_empty() {
+            out.push_str("Stops starting at boot (its package is removed):\n");
+            for (service, package) in &self.stop_services {
+                let _ = writeln!(out, "  - {service} (from {package})");
+            }
+            out.push('\n');
+        }
+
         if !self.use_changes.is_empty() {
             out.push_str("USE flag changes:\n");
             for change in &self.use_changes {
@@ -246,6 +359,8 @@ impl Plan {
                 };
                 let mark = if self.from_desktop.contains(&change.atom) {
                     format!("   {FROM_DESKTOP}")
+                } else if self.use_not_installed.contains(&change.atom) {
+                    "   (not installed; applies when it is)".to_string()
                 } else {
                     String::new()
                 };
@@ -258,6 +373,30 @@ impl Plan {
                 );
             }
             out.push('\n');
+        }
+
+        if let Some(note) = crate::use_check::note(&self.unknown_flags) {
+            out.push_str(&note);
+            out.push('\n');
+        }
+
+        if !self.hardware_changes.is_empty() {
+            out.push_str("Graphics cards and CPU features ([hardware]):\n");
+            for change in &self.hardware_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {} ({}): {} → {}",
+                    change.group.plain(),
+                    change.group.portage(),
+                    crate::hardware::show(&change.from),
+                    change.render_to()
+                );
+            }
+            out.push_str(
+                "    Packages that use them (Mesa, video codecs, crypto libraries…) are rebuilt\n    \
+                 to match. Settings that differ from Gentoo's prebuilt packages mean those\n    \
+                 packages compile on this computer instead of downloading.\n\n",
+            );
         }
 
         if !self.keyword_changes.is_empty() {
@@ -281,8 +420,33 @@ impl Plan {
             out.push('\n');
         }
 
+        if !self.license_changes.is_empty() {
+            out.push_str("Licences to accept ([pkg] license, [system] licenses):\n");
+            for change in &self.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {}: {} → {}",
+                    licence_target(&change.atom),
+                    show_licences(&change.atom, &change.from),
+                    show_licences(&change.atom, &change.to)
+                );
+            }
+            out.push('\n');
+        }
+
         let heading = format!("Services to start at boot ({})", self.init_name);
         section(&mut out, &heading, "+", &self.labels(&self.enable_services));
+        if !self.network_takes_over_from.is_empty() {
+            let _ = writeln!(
+                out,
+                "Network: NetworkManager takes over from {}.\n  \
+                 It starts at the next restart, not during this switch, so the\n  \
+                 connection you're using now (SSH, Wi-Fi) keeps working until then.\n  \
+                 It doesn't know your Wi-Fi network yet: after restarting, connect once with\n      \
+                 nmcli device wifi connect \"<network name>\" --ask\n",
+                self.network_takes_over_from.join(", ")
+            );
+        }
 
         if !self.missing_services.is_empty() {
             out.push_str("Note: these services aren't installed yet:\n");
@@ -422,6 +586,45 @@ fn section(out: &mut String, heading: &str, mark: &str, items: &[String]) {
     out.push('\n');
 }
 
+/// The services among `services` whose start script comes from one of
+/// `removing`: removing the package takes the script away, so the service
+/// should stop starting at boot too. Scripts no package installed (written
+/// by hand) never count.
+pub fn services_of_removed(
+    init: &dyn init::InitSystem,
+    root: &Path,
+    services: &[String],
+    removing: &[String],
+) -> Vec<(String, String)> {
+    if services.is_empty() || removing.is_empty() {
+        return Vec::new();
+    }
+    let files: Vec<String> = services.iter().map(|s| init.service_file(s)).collect();
+    let owners = portage::file_owners(root, &files);
+    services
+        .iter()
+        .filter_map(|s| {
+            let owner = owners.get(&init.service_file(s))?;
+            removing
+                .iter()
+                .any(|r| plain_name(r) == owner)
+                .then(|| (s.clone(), owner.clone()))
+        })
+        .collect()
+}
+
+/// NetworkManager's service name.
+pub const NETWORK_MANAGER: &str = "NetworkManager";
+
+/// Services that manage the network themselves, and stop working (or cut
+/// the connection) once NetworkManager takes the network over: iwd and
+/// wpa_supplicant (Wi-Fi), dhcpcd, connman, and netifrc's `net.<device>`
+/// (not `net.lo`).
+fn is_network_service(name: &str) -> bool {
+    matches!(name, "iwd" | "wpa_supplicant" | "dhcpcd" | "connman")
+        || (name.starts_with("net.") && name != "net.lo")
+}
+
 /// Packages in `wanted` that no repository in `/var/db/repos` has and that
 /// aren't installed. Skipped (empty) when there are no repositories to check.
 /// Uses the same package index as `bunny search` and `bunny add`.
@@ -448,11 +651,37 @@ pub fn unknown_packages(root: &Path, wanted: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Compares bunny's package.accept_keywords file with the config's
-/// `[pkg] keywords` (other files there are left alone).
-fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
-    let current = portage::read_bunny_keywords(root);
-    let wanted = config.keywords();
+/// What a licence line is for: a package, or every package for `*/*`.
+pub fn licence_target(atom: &str) -> String {
+    if atom == crate::config::ALL_PACKAGES {
+        "every package ([system] licenses)".to_string()
+    } else {
+        atom.to_string()
+    }
+}
+
+/// Licences as a plan or diff shows them: "(none)" for a package, and
+/// "as make.conf says" when `[system] licenses` isn't set.
+pub fn show_licences(atom: &str, names: &[String]) -> String {
+    match (names.is_empty(), atom == crate::config::ALL_PACKAGES) {
+        (true, true) => "as make.conf says".to_string(),
+        (true, false) => "(none)".to_string(),
+        _ => names.join(" "),
+    }
+}
+
+/// Compares bunny's package.license file with the config's `[pkg] license`
+/// and `[system] licenses` (other files there are left alone).
+fn license_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_licenses(root), config.licenses())
+}
+
+/// Each atom whose words differ (in any order) between `current` and
+/// `wanted`.
+fn changes_in(
+    current: BTreeMap<String, Vec<String>>,
+    wanted: BTreeMap<String, Vec<String>>,
+) -> Vec<UseChange> {
     let as_set = |k: &[String]| k.iter().cloned().collect::<BTreeSet<_>>();
     let mut atoms: BTreeSet<&String> = wanted.keys().collect();
     atoms.extend(current.keys());
@@ -468,6 +697,12 @@ fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
             })
         })
         .collect()
+}
+
+/// Compares bunny's package.accept_keywords file with the config's
+/// `[pkg] keywords` (other files there are left alone).
+fn keyword_changes(config: &Config, root: &Path) -> Vec<UseChange> {
+    changes_in(portage::read_bunny_keywords(root), config.keywords())
 }
 
 /// Compares the flags in effect (from every package.use file) with the config.
@@ -493,6 +728,11 @@ fn use_changes(config: &Config, root: &Path) -> Result<Vec<UseChange>> {
             })
         })
         .collect())
+}
+
+/// `category/name` without a slot (`net-misc/freerdp:3` → `net-misc/freerdp`).
+fn plain_name(atom: &str) -> &str {
+    atom.split(':').next().unwrap_or(atom)
 }
 
 /// Compare `config` to the system rooted at `root`.
@@ -525,19 +765,69 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .cloned()
         .collect();
 
+    let use_not_installed = {
+        let installed: BTreeSet<String> = crate::lock::installed_packages(root)
+            .unwrap_or_default()
+            .into_keys()
+            .map(|k| plain_name(&k).to_string())
+            .collect();
+        let adding: BTreeSet<&str> = to_add.iter().map(|a| plain_name(a)).collect();
+        use_changes
+            .iter()
+            .map(|c| c.atom.clone())
+            .filter(|atom| {
+                let plain = plain_name(atom);
+                !installed.contains(plain) && !adding.contains(plain)
+            })
+            .collect()
+    };
+
+    let remove_packages: Vec<String> = current_world.difference(&wanted_world).cloned().collect();
+    let stop_services = services_of_removed(
+        &*init,
+        root,
+        &user_enabled
+            .difference(&wanted_services)
+            .cloned()
+            .collect::<Vec<_>>(),
+        &remove_packages,
+    );
+
+    let enable_services: Vec<String> = wanted_services.difference(&enabled).cloned().collect();
+    let network_takes_over_from = if enable_services.iter().any(|s| s == NETWORK_MANAGER) {
+        enabled
+            .iter()
+            .filter(|s| is_network_service(s))
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     Ok(Plan {
         init_name: init.name(),
+        network_takes_over_from,
+        use_not_installed,
+        compile_from_source: config.compile_from_source(),
+        profile: crate::profile::wanted(root, config.system.profile),
         unknown_packages: if check_after_sync {
             Vec::new()
         } else {
             unknown_packages(root, &to_add)
         },
+        unknown_flags: crate::use_check::unknown_flags(config, root),
         keyword_changes: keyword_changes(config, root),
+        license_changes: license_changes(config, root),
+        hardware_changes: {
+            let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
+            crate::hardware::changes(&config.hardware, &all, &bunnys)
+        },
         add_repositories: wanted_repos
             .iter()
             .filter(|r| !configured.contains_key(*r))
             .cloned()
             .collect(),
+        move_own_repository: crate::overlays::old_own_addresses(root),
         remove_repositories: configured
             .iter()
             .filter(|(name, ours)| **ours && !wanted_repos.contains(*name))
@@ -558,9 +848,9 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             })
             .cloned()
             .collect(),
-        remove_packages: current_world.difference(&wanted_world).cloned().collect(),
+        remove_packages,
         use_changes,
-        enable_services: wanted_services.difference(&enabled).cloned().collect(),
+        enable_services,
         missing_services: wanted_services
             .iter()
             .filter(|s| !init.service_exists(s) && !enabled.contains(*s))
@@ -569,8 +859,10 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         extra_services: user_enabled
             .difference(&wanted_services)
             .filter(|s| init.service_exists(s))
+            .filter(|s| !stop_services.iter().any(|(name, _)| name == *s))
             .cloned()
             .collect(),
+        stop_services,
         removal_requested: false,
         from_desktop,
         boot: crate::boot::changes(&config.boot, root),
@@ -590,6 +882,35 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_change_count_matches_the_summary() {
+        // From the Saturday test: "2 changes not applied yet: + tree,
+        // tidier boot menu, console font" (three things listed).
+        let p = Plan {
+            add_packages: vec!["app-text/tree".into()],
+            boot: crate::boot::Changes {
+                install_module: Some(vec!["6.12.58".into()]),
+                ..Default::default()
+            },
+            console_font: vec![
+                crate::console_font::Step::Font,
+                crate::console_font::Step::Setting,
+            ],
+            ..Plan::default()
+        };
+        assert_eq!(p.summary(), "+ tree, boot menu undo, console font");
+        assert_eq!(p.change_count(), 3);
+
+        // Shortened summaries still count everything.
+        let many = Plan {
+            add_packages: (1..=9).map(|n| format!("app-misc/p{n}")).collect(),
+            ..Plan::default()
+        };
+        assert!(many.summary().ends_with("and 3 more"), "{}", many.summary());
+        assert_eq!(many.change_count(), 9);
+    }
+
     use super::*;
 
     #[test]
@@ -771,6 +1092,60 @@ mod tests {
         assert_eq!(make(&config, r).unwrap().add_packages, ["gui-wm/dwl"]);
         std::fs::create_dir_all(r.join("var/db/pkg/gui-wm/dwl-0.7-r1")).unwrap();
         assert!(make(&config, r).unwrap().add_packages.is_empty());
+    }
+
+    #[test]
+    fn a_flag_the_package_does_not_have_is_shown() {
+        // The G16: Firefox's ebuild no longer has `lto`, and emerge said
+        // nothing about it.
+        let root = fake_root();
+        let r = root.path();
+        let cache = r.join("var/db/repos/gentoo/metadata/md5-cache/www-client");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("firefox-140.0"), "IUSE=pgo -telemetry\n").unwrap();
+        let config = Config::parse(
+            "packages = [\"www-client/firefox\"]\n\
+             [pkg.\"www-client/firefox\"]\nuse = [\"pgo\", \"lto\"]\n",
+        )
+        .unwrap();
+        let text = make(&config, r).unwrap().render();
+        assert!(
+            text.contains(
+                "USE flags that do nothing (the package doesn't have them):\n  \
+                           ⚠ www-client/firefox: lto\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("firefox: pgo"), "{text}");
+    }
+
+    #[test]
+    fn flags_for_a_package_that_isnt_installed_say_so() {
+        // From the Saturday evening test: `~ sys-auth/elogind: (none) → doc`
+        // on a system without elogind, then "nothing to install".
+        let root = fake_root();
+        let r = root.path();
+        std::fs::write(portage::world_path(r), "app-editors/neovim\n").unwrap();
+        std::fs::create_dir_all(r.join("var/db/pkg/app-editors/neovim-0.11.5")).unwrap();
+        let config = Config::parse(
+            "packages = [\"app-editors/neovim\", \"app-misc/tmux\"]\n\
+             [pkg.\"app-editors/neovim\"]\nuse = [\"lua\"]\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\"vim-syntax\"]\n\
+             [pkg.\"sys-auth/elogind\"]\nuse = [\"doc\"]\n",
+        )
+        .unwrap();
+        let plan = make(&config, r).unwrap();
+        // Installed (neovim) and being added (tmux): flags apply now.
+        assert_eq!(
+            plan.use_not_installed.iter().collect::<Vec<_>>(),
+            ["sys-auth/elogind"]
+        );
+        let text = plan.render();
+        assert!(
+            text.contains("~ sys-auth/elogind: (none) → doc   (not installed; applies when it is)"),
+            "{text}"
+        );
+        assert!(!text.contains("neovim: (none) → lua   (not"), "{text}");
     }
 
     #[test]

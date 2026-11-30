@@ -83,6 +83,22 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Graphics cards and CPU features
+        if !p.hardware_changes.is_empty() {
+            out.push_str("Graphics cards and CPU features ([hardware])\n");
+            for change in &p.hardware_changes {
+                let _ = writeln!(
+                    out,
+                    "  {} ({})   config: {}, system: {}",
+                    change.group.plain(),
+                    change.group.portage(),
+                    change.render_to(),
+                    crate::hardware::show(&change.from)
+                );
+            }
+            out.push('\n');
+        }
+
         // Testing versions
         if !p.keyword_changes.is_empty() {
             out.push_str("Testing versions ([pkg] keywords)\n");
@@ -105,12 +121,54 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Licences
+        if !p.license_changes.is_empty() {
+            out.push_str("Licences ([pkg] license, [system] licenses)\n");
+            for change in &p.license_changes {
+                let _ = writeln!(
+                    out,
+                    "  {}   config: {}, system: {}",
+                    crate::plan::licence_target(&change.atom),
+                    crate::plan::show_licences(&change.atom, &change.to),
+                    crate::plan::show_licences(&change.atom, &change.from)
+                );
+            }
+            out.push('\n');
+        }
+
         // Repositories
         if !p.add_repositories.is_empty()
             || !p.remove_repositories.is_empty()
             || !p.extra_repositories.is_empty()
+            || !p.move_own_repository.is_empty()
         {
             out.push_str("Repositories\n");
+            if !p.move_own_repository.is_empty() {
+                // Bunny Linux's repository moved on GitHub; the old address
+                // still works through a redirect.
+                let files: Vec<String> = p
+                    .move_own_repository
+                    .iter()
+                    .map(|f| {
+                        f.file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect();
+                let pad = " ".repeat(16);
+                let _ = writeln!(
+                    out,
+                    "  system only   {}'s old address, in {}",
+                    crate::overlays::OWN,
+                    files.join(", ")
+                );
+                let _ = writeln!(
+                    out,
+                    "{pad}(it moved on GitHub; a switch updates it to\n{pad}{})",
+                    crate::overlays::OWN_GIT
+                );
+            }
             for r in &p.add_repositories {
                 let _ = writeln!(out, "  config only   {r}   (not set up yet)");
             }
@@ -285,6 +343,23 @@ impl Diff<'_> {
             }
         }
 
+        for change in &p.hardware_changes {
+            let key = change.group.key();
+            // The system's values, as [hardware] would write them. Only a
+            // list of its own (not "Gentoo's defaults + …") can be copied.
+            let replaces = change.from.first().is_some_and(|w| w == "-*");
+            let values: Vec<&String> = change.from.iter().filter(|w| *w != "-*").collect();
+            if change.from.is_empty() {
+                let _ = writeln!(edits, "    • take `{key}` out of [hardware]");
+            } else if replaces == (change.group == crate::hardware::Group::VideoCards) {
+                let _ = writeln!(
+                    edits,
+                    "    • under [hardware], set: {key} = [{}]",
+                    quoted(&values)
+                );
+            }
+        }
+
         if p.boot.install_module.is_some() {
             edits.push_str("    • set `undo_entry = false` under [boot]\n");
         }
@@ -341,6 +416,26 @@ mod tests {
             init_name: "OpenRC",
             ..Plan::default()
         }
+    }
+
+    #[test]
+    fn the_repository_move_is_shown() {
+        // After the move to bunny-linux, status said so but diff printed
+        // only its heading.
+        let mut p = plan();
+        p.move_own_repository = vec!["/etc/portage/repos.conf/bunny.conf".into()];
+        let shown = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        assert!(
+            shown.contains("Repositories\n  system only   bunny's old address, in bunny.conf\n"),
+            "{shown}"
+        );
+        assert!(shown.contains(crate::overlays::OWN_GIT), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
     }
 
     #[test]
@@ -526,5 +621,43 @@ mod tests {
         assert!(text.contains("config only   /etc/sudoers.d/bunny"));
         assert!(text.contains("config only   you in the wheel group"));
         assert!(text.contains("remove the [security] section"));
+    }
+
+    #[test]
+    fn shows_hardware_differences_and_the_edit() {
+        use crate::hardware::{Change, Group};
+        let p = Plan {
+            hardware_changes: vec![
+                Change {
+                    group: Group::VideoCards,
+                    from: vec!["-*".into(), "nvidia".into()],
+                    to: Some(vec!["-*".into(), "intel".into(), "nvidia".into()]),
+                },
+                Change {
+                    group: Group::CpuFlags,
+                    from: vec![],
+                    to: Some(vec!["aes".into()]),
+                },
+            ],
+            ..Plan::default()
+        };
+        let text = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        assert!(
+            text.contains("graphics cards (VIDEO_CARDS)   config: intel nvidia, system: nvidia"),
+            "{text}"
+        );
+        assert!(
+            text.contains("under [hardware], set: video_cards = [\"nvidia\"]"),
+            "{text}"
+        );
+        assert!(
+            text.contains("take `cpu_flags` out of [hardware]"),
+            "{text}"
+        );
     }
 }

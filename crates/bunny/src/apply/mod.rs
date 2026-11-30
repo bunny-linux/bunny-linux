@@ -4,6 +4,7 @@
 //! tests (and `--root` on a fake system) can see exactly what would run
 //! without running it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -21,6 +22,7 @@ mod install;
 mod package_use;
 mod repositories;
 mod runner;
+pub mod services;
 #[cfg(test)]
 mod tests;
 
@@ -31,7 +33,7 @@ pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 use admin::apply_security;
 use boot_menu::{install_boot_module, rebuild_menu, tidy_menu, write_menu};
 use install::{drop_snapshot, emerge_failed, install_quietly, is_tip, remove_quietly};
-use package_use::{adopt_package_use, copy_tree, write_keywords, USE_BEFORE};
+use package_use::{adopt_package_use, copy_tree, write_keywords, write_licenses, USE_BEFORE};
 use repositories::set_up_repositories;
 
 /// The user said no at a question, so the switch stopped and its file
@@ -61,9 +63,27 @@ impl std::fmt::Display for NothingChanged {
 
 impl std::error::Error for NothingChanged {}
 
+/// emerge refused, but bunny's resolver found the settings that make it
+/// work. Nothing was changed: the caller shows them, and (if the user
+/// agrees) writes them into bunny.toml and runs the switch again.
+#[derive(Debug)]
+pub struct NeedsChanges(pub crate::helper::Resolution);
+
+impl std::fmt::Display for NeedsChanges {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("emerge needs some settings changed first. Nothing was changed.")
+    }
+}
+
+impl std::error::Error for NeedsChanges {}
+
 /// Marks an error as coming from before anything was changed.
 pub fn nothing_changed(e: anyhow::Error) -> anyhow::Error {
-    if e.is::<NothingChanged>() || e.is::<Cancelled>() || e.is::<Refused>() {
+    if e.is::<NothingChanged>()
+        || e.is::<Cancelled>()
+        || e.is::<Refused>()
+        || e.is::<NeedsChanges>()
+    {
         return e;
     }
     anyhow::Error::new(NothingChanged(format!("{e:#}")))
@@ -71,7 +91,7 @@ pub fn nothing_changed(e: anyhow::Error) -> anyhow::Error {
 
 /// Whether nothing on the system was changed when `e` happened.
 pub fn changed_nothing(e: &anyhow::Error) -> bool {
-    e.is::<NothingChanged>() || e.is::<Cancelled>() || e.is::<Refused>()
+    e.is::<NothingChanged>() || e.is::<Cancelled>() || e.is::<Refused>() || e.is::<NeedsChanges>()
 }
 
 /// emerge refused before installing anything (its dry run failed), and the
@@ -161,7 +181,14 @@ pub fn switch(
         let _ = drop_snapshot(runner, &mut outcome);
         return Err(err);
     }
-    // 2–3. package.use, package.accept_keywords and the world file, each
+    // 2. The Gentoo profile (`[system] profile`), before the package files,
+    //    so emerge plans with the new defaults. The old link is kept in the
+    //    backup, so a cancelled switch puts it back.
+    if let crate::profile::Wanted::Change(change) = &plan.profile {
+        crate::profile::apply(root, change, &outcome.backup_dir)?;
+    }
+    // 2–3. package.use, package.accept_keywords, package.license and the
+    //      world file, each
     //      backed up first.
     write_package_files(config, root, &outcome)?;
     // 4. Install and update.
@@ -170,11 +197,33 @@ pub fn switch(
     //    and before depclean (so the old tool is only removed once the new
     //    one works).
     apply_security(plan, runner, &outcome)?;
-    // 6. Remove what nothing needs any more. Always asks.
+    // 6. Remove what nothing needs any more. Always asks. Services whose
+    //    package goes with it stop starting at boot (checked before and
+    //    after, so a cleanup you said no to changes nothing).
+    let mut services = services::ServiceCommands::new(opts.verbose);
+    let owned_before = service_owners(config, root);
     remove_unused(plan, runner, opts, &mut outcome)?;
-    // 7. Services.
-    enable_services(config, root, plan, runner, &mut outcome)?;
-    if plan
+    stop_removed_services(
+        config,
+        root,
+        &owned_before,
+        runner,
+        &mut services,
+        &mut outcome,
+    )?;
+    // 7. Services. OpenRC's own lines go to the services log; bunny says
+    //    what happened.
+    enable_services(config, root, plan, runner, &mut services, &mut outcome)?;
+    if plan.enable_services.iter().any(|s| s == "elogind") {
+        // Seats (the screen and keyboard a desktop takes over) are set up
+        // when the computer starts: a desktop started before that says
+        // "Could not take device". Logging out isn't enough.
+        outcome.notes.push(
+            "Desktop logins are set up (elogind). Restart the computer once before \
+             starting a desktop: until then it can't take over the screen and keyboard."
+                .into(),
+        );
+    } else if plan
         .use_changes
         .iter()
         .any(|c| c.atom == "sys-auth/pambase")
@@ -187,9 +236,26 @@ pub fn switch(
     }
     // 7b. The console font that draws ✓ ✗ ⚠ (bunny install sets it up;
     //     existing systems get it here). Problems are notes, never a stop.
-    let font_notes =
-        crate::console_font::apply(root, &plan.console_font, &outcome.backup_dir, runner)?;
+    let font_notes = crate::console_font::apply(
+        root,
+        &plan.console_font,
+        &outcome.backup_dir,
+        runner,
+        &mut services,
+    )?;
     outcome.notes.extend(font_notes);
+    // Packages' messages that say to enable a service this switch just
+    // enabled ("elogind is currently not started from any runlevel") are
+    // left out; emerge's log still has them.
+    outcome.messages = crate::emerge::without_done(&outcome.messages, services.enabled());
+    if let (Some(log), true) = (services.save(root, &opts.stamp), services.failed()) {
+        outcome.notes.push(format!(
+            "What OpenRC printed is in {}.",
+            Path::new("/")
+                .join(log.strip_prefix(root).unwrap_or(&log))
+                .display()
+        ));
+    }
     // 8. The boot menu's undo entry, pointing at this switch's snapshot.
     update_boot_menu(config, root, plan, opts, runner, &mut outcome)?;
 
@@ -274,6 +340,7 @@ fn write_package_files(config: &Config, root: &Path, outcome: &Outcome) -> Resul
     }
     adopt_package_use(config, root, &outcome.backup_dir)?;
     write_keywords(config, root, &outcome.backup_dir)?;
+    write_licenses(config, root, &outcome.backup_dir)?;
 
     // 3. World set.
     let world = portage::world_path(root);
@@ -288,6 +355,19 @@ fn write_package_files(config: &Config, root: &Path, outcome: &Outcome) -> Resul
     Ok(())
 }
 
+/// Whether the switch has to run emerge: something to install, other
+/// features or versions, or a new profile (its defaults change features,
+/// so packages are downloaded again or rebuilt to match).
+fn needs_emerge(plan: &Plan, opts: &Options) -> bool {
+    opts.update_all
+        || !plan.add_packages.is_empty()
+        || !plan.use_changes.is_empty()
+        || !plan.hardware_changes.is_empty()
+        || !plan.keyword_changes.is_empty()
+        || !plan.license_changes.is_empty()
+        || matches!(plan.profile, crate::profile::Wanted::Change(_))
+}
+
 /// Step 4: emerge installs and updates, quietly (bunny's summary and
 /// progress line) or, with `--verbose` or a test root, with its own output.
 fn install_and_update(
@@ -297,10 +377,7 @@ fn install_and_update(
     opts: &Options,
     outcome: &mut Outcome,
 ) -> Result<()> {
-    let needs_emerge = opts.update_all
-        || !plan.add_packages.is_empty()
-        || !plan.use_changes.is_empty()
-        || !plan.keyword_changes.is_empty();
+    let needs_emerge = needs_emerge(plan, opts);
     if needs_emerge && !opts.verbose && !runner.dry() {
         install_quietly(root, plan, runner, opts, outcome)?;
     } else if needs_emerge {
@@ -313,7 +390,12 @@ fn install_and_update(
         }
         emerge.push("@world".into());
         let (ok, output) = runner.run_captured(&emerge)?;
-        let explained = explain::explain(&explain::strip_ansi(&output));
+        let output = explain::strip_ansi(&output);
+        let explained = if ok {
+            explain::explain(&output)
+        } else {
+            explain::explain_with_logs(root, &output)
+        };
         if !ok {
             bail!("{}", emerge_failed(&explained, outcome));
         }
@@ -334,8 +416,10 @@ fn remove_unused(
     opts: &Options,
     outcome: &mut Outcome,
 ) -> Result<()> {
-    let cleanup =
-        !plan.remove_packages.is_empty() || !plan.use_changes.is_empty() || opts.update_all;
+    let cleanup = !plan.remove_packages.is_empty()
+        || !plan.use_changes.is_empty()
+        || !plan.hardware_changes.is_empty()
+        || opts.update_all;
     if cleanup {
         let removed = if opts.verbose || runner.dry() {
             runner.run(&cmd(&["emerge", "--depclean", "--ask"]))?
@@ -352,6 +436,63 @@ fn remove_unused(
     Ok(())
 }
 
+/// Services that start at boot but aren't in the config, with the package
+/// their start script comes from (hand-written ones aren't listed).
+fn service_owners(config: &Config, root: &Path) -> BTreeMap<String, String> {
+    let init = init::for_config(config.system.init, root);
+    let wanted: BTreeSet<String> = config.wanted_services().into_iter().collect();
+    let Ok(enabled) = init.user_services() else {
+        return BTreeMap::new();
+    };
+    let names: Vec<String> = enabled.difference(&wanted).cloned().collect();
+    let files: Vec<String> = names.iter().map(|s| init.service_file(s)).collect();
+    let owners = crate::portage::file_owners(root, &files);
+    names
+        .into_iter()
+        .filter_map(|s| {
+            let owner = owners.get(&init.service_file(&s))?.clone();
+            Some((s, owner))
+        })
+        .collect()
+}
+
+/// Step 6, after the removal: a service whose package was removed (its
+/// owner then is gone) stops starting at boot. The removed package took
+/// its start script, so OpenRC would only complain about it at every boot.
+fn stop_removed_services(
+    config: &Config,
+    root: &Path,
+    owned_before: &BTreeMap<String, String>,
+    runner: &mut dyn Runner,
+    services: &mut services::ServiceCommands,
+    outcome: &mut Outcome,
+) -> Result<()> {
+    if owned_before.is_empty() {
+        return Ok(());
+    }
+    let still_owned = service_owners(config, root);
+    let init = init::for_config(config.system.init, root);
+    for (service, package) in owned_before {
+        if still_owned.contains_key(service) {
+            continue;
+        }
+        let mut ok = true;
+        for command in init.stop_at_boot(service) {
+            ok &= services.run(runner, &command)?;
+        }
+        if !ok {
+            outcome.notes.push(format!(
+                "{package} was removed, but \"{service}\" is still set to start at boot. \
+                 Remove it with: {} rc-update del {service}",
+                crate::security::admin()
+            ));
+        } else if !services.verbose && !runner.dry() {
+            println!("  ✓ {service} no longer starts at boot ({package} was removed).");
+        }
+    }
+    Ok(())
+}
+
 /// Step 7: enable and start services. Checked again here: packages
 /// installed above may have added them.
 fn enable_services(
@@ -359,6 +500,7 @@ fn enable_services(
     root: &Path,
     plan: &Plan,
     runner: &mut dyn Runner,
+    services: &mut services::ServiceCommands,
     outcome: &mut Outcome,
 ) -> Result<()> {
     let init = init::for_config(config.system.init, root);
@@ -371,19 +513,32 @@ fn enable_services(
             continue;
         }
         let runlevel = init::openrc_runlevel(service);
-        if !runner.run(&cmd(&["rc-update", "add", service, runlevel]))? {
+        if !services.run(runner, &cmd(&["rc-update", "add", service, runlevel]))? {
             outcome
                 .notes
                 .push(format!("Couldn't enable \"{service}\" at boot."));
             continue;
         }
+        // Taking over the network now would cut the connection in use (an
+        // SSH session running this switch): it starts at the next restart.
+        if service == crate::plan::NETWORK_MANAGER && !plan.network_takes_over_from.is_empty() {
+            outcome.notes.push(format!(
+                "NetworkManager starts at the next restart, taking over from {}. \
+                 Restart when you're ready, then connect to Wi-Fi once with:\n\
+                 nmcli device wifi connect \"<network name>\" --ask",
+                plan.network_takes_over_from.join(", ")
+            ));
+            continue;
+        }
         // Start it now too, so it doesn't wait for the next reboot.
-        if !runner.run(&cmd(&["rc-service", service, "start"]))? {
+        if !services.run(runner, &cmd(&["rc-service", service, "start"]))? {
             outcome.notes.push(format!(
                 "\"{service}\" will start at boot, but didn't start now. \
                  Check it with: {} rc-service {service} status",
                 crate::security::admin()
             ));
+        } else if !services.verbose && !runner.dry() {
+            println!("  ✓ Started {service}; it starts at every boot too.");
         }
     }
     Ok(())

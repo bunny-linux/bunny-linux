@@ -21,6 +21,12 @@ pub const BUNNY_KEYWORDS_FILE: &str = "zz-bunny";
 /// file can sit next to it.
 pub const KEPT_KEYWORDS_FILE: &str = "00-yours";
 
+/// The package.license directory, and bunny's file in it (read last).
+pub const LICENSE_DIR: &str = "etc/portage/package.license";
+pub const BUNNY_LICENSE_FILE: &str = "zz-bunny";
+/// Where a package.license that was a single file goes.
+pub const KEPT_LICENSE_FILE: &str = "00-yours";
+
 /// repos.conf, and the prefix of the files bunny writes there (one per
 /// repository in `repositories`).
 pub const REPOS_CONF_DIR: &str = "etc/portage/repos.conf";
@@ -118,9 +124,11 @@ pub fn render_world(config: &Config, root: &Path) -> String {
     out
 }
 
-/// The contents bunny's package.use file should have.
+/// The contents bunny's package.use file should have. `[hardware]`'s `*/*`
+/// lines come first, so a package's own flags still win over them.
 pub fn render_package_use(config: &Config) -> String {
     let mut out = String::from("# Managed by bunny. Edit bunny.toml instead of this file.\n");
+    out.push_str(&config.hardware.render());
     for (atom, flags) in config.use_flags() {
         out.push_str(&format!("{atom} {}\n", flags.join(" ")));
     }
@@ -136,9 +144,40 @@ pub fn render_keywords(config: &Config) -> String {
     out
 }
 
+/// The contents bunny's package.license file should have: `[system]
+/// licenses` as a `*/*` line (`-*` first, so it replaces make.conf's
+/// ACCEPT_LICENSE; Portage applies `*/*` before the lines for single
+/// packages, wherever they are), then `[pkg] license`.
+pub fn render_licenses(config: &Config) -> String {
+    let mut out = String::from(
+        "# Managed by bunny. Edit bunny.toml ([pkg] license, [system] licenses) instead.\n",
+    );
+    for (atom, names) in config.licenses() {
+        if atom == crate::config::ALL_PACKAGES && !names.iter().any(|n| n == "*") {
+            out.push_str(&format!("{atom} -* {}\n", names.join(" ")));
+        } else {
+            out.push_str(&format!("{atom} {}\n", names.join(" ")));
+        }
+    }
+    out
+}
+
+/// What bunny's package.license file says now, per package (`*/*` for
+/// `[system] licenses`, without the `-*` bunny writes in front).
+pub fn read_bunny_licenses(root: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
+    read_lines(&root.join(LICENSE_DIR).join(BUNNY_LICENSE_FILE))
+        .into_iter()
+        .map(|(atom, names)| (atom, names.into_iter().filter(|n| n != "-*").collect()))
+        .collect()
+}
+
 /// What bunny's package.accept_keywords file says now, per package.
 pub fn read_bunny_keywords(root: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
-    let path = root.join(KEYWORDS_DIR).join(BUNNY_KEYWORDS_FILE);
+    read_lines(&root.join(KEYWORDS_DIR).join(BUNNY_KEYWORDS_FILE))
+}
+
+/// `atom word word…` lines from one of bunny's files, per atom.
+fn read_lines(path: &Path) -> std::collections::BTreeMap<String, Vec<String>> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()
@@ -157,19 +196,7 @@ pub fn read_bunny_keywords(root: &Path) -> std::collections::BTreeMap<String, Ve
 /// Gentoo's own (`[gentoo]`) and `[DEFAULT]` aren't included.
 pub fn configured_repositories(root: &Path) -> std::collections::BTreeMap<String, bool> {
     let mut found = std::collections::BTreeMap::new();
-    let dir = root.join(REPOS_CONF_DIR);
-    let files: Vec<PathBuf> = if dir.is_file() {
-        vec![dir]
-    } else {
-        std::fs::read_dir(&dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-            .collect()
-    };
-    for file in files {
+    for file in repos_conf_files(root) {
         let ours = file
             .file_name()
             .map(|n| n.to_string_lossy().starts_with(BUNNY_REPO_PREFIX))
@@ -187,6 +214,24 @@ pub fn configured_repositories(root: &Path) -> std::collections::BTreeMap<String
     found
 }
 
+/// Every repos.conf file: `/etc/portage/repos.conf` itself when it's a single
+/// file, otherwise the files in that folder, sorted.
+pub fn repos_conf_files(root: &Path) -> Vec<PathBuf> {
+    let dir = root.join(REPOS_CONF_DIR);
+    if dir.is_file() {
+        return vec![dir];
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    files.sort();
+    files
+}
+
 /// bunny's repos.conf file for one repository.
 pub fn render_repo_conf(name: &str, sync_uri: &str) -> String {
     format!(
@@ -202,6 +247,47 @@ pub fn render_repo_conf(name: &str, sync_uri: &str) -> String {
 pub fn repo_conf_path(root: &Path, name: &str) -> PathBuf {
     root.join(REPOS_CONF_DIR)
         .join(format!("{BUNNY_REPO_PREFIX}{name}.conf"))
+}
+
+/// Which installed package each of `files` belongs to (`category/name`),
+/// from the package database (`/var/db/pkg/*/*/CONTENTS`). Files no
+/// package installed (written by hand) aren't in the map.
+pub fn file_owners(root: &Path, files: &[String]) -> std::collections::BTreeMap<String, String> {
+    let mut owners = std::collections::BTreeMap::new();
+    if files.is_empty() {
+        return owners;
+    }
+    let db = root.join("var/db/pkg");
+    for category in std::fs::read_dir(&db).into_iter().flatten().flatten() {
+        let cat = category.file_name().to_string_lossy().into_owned();
+        for package in std::fs::read_dir(category.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let Ok(contents) = std::fs::read_to_string(package.path().join("CONTENTS")) else {
+                continue;
+            };
+            let pf = package.file_name().to_string_lossy().into_owned();
+            let full = format!("{cat}/{pf}");
+            let name = crate::import::strip_version(&full)
+                .unwrap_or(&full)
+                .to_string();
+            for line in contents.lines() {
+                // "obj /etc/init.d/dhcpcd <md5> <time>"
+                let mut words = line.split_whitespace();
+                if words.next() != Some("obj") {
+                    continue;
+                }
+                if let Some(path) = words.next() {
+                    if files.iter().any(|f| f == path) {
+                        owners.insert(path.to_string(), name.clone());
+                    }
+                }
+            }
+        }
+    }
+    owners
 }
 
 #[cfg(test)]
@@ -222,6 +308,33 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(BUNNY_KEYWORDS_FILE), &text).unwrap();
         assert_eq!(read_bunny_keywords(root.path())["gui-wm/dwl"], ["~amd64"]);
+    }
+
+    #[test]
+    fn renders_licences_and_reads_them_back() {
+        let config = Config::parse(
+            "[system]\nlicenses = [\"@FREE\"]\n\
+             [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\"x\"]\n",
+        )
+        .unwrap();
+        let text = render_licenses(&config);
+        assert_eq!(
+            text.lines().skip(1).collect::<Vec<_>>(),
+            ["*/* -* @FREE", "media-sound/spotify Spotify"]
+        );
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join(LICENSE_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(BUNNY_LICENSE_FILE), &text).unwrap();
+        let back = read_bunny_licenses(root.path());
+        assert_eq!(back, config.licenses());
+
+        // Every licence: no `-*` needed.
+        let all = Config::parse("[system]\nlicenses = [\"*\"]\n").unwrap();
+        assert!(render_licenses(&all).contains("\n*/* *\n"));
+        // Nothing set: just the heading.
+        assert_eq!(render_licenses(&Config::default()).lines().count(), 1);
     }
 
     #[test]

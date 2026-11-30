@@ -61,6 +61,9 @@ pub struct Status {
     /// Kernels in a separate /boot that this system has no modules (drivers)
     /// for, e.g. after undoing a kernel update from the boot menu.
     pub kernels_without_drivers: Vec<String>,
+    /// The kernel check above was skipped: /boot is separate and can only be
+    /// read as root (an encrypted install), and this isn't root.
+    pub kernels_unchecked: bool,
     /// What bunny did at start-up after the last undo from the boot menu
     /// (only while that undo is the last thing that happened).
     pub boot_undo: Option<crate::finish_undo::Record>,
@@ -91,17 +94,10 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                     match made {
                         Err(_) => ConfigState::Unreadable,
                         Ok(p) if p.is_empty() => ConfigState::Matches,
+                        // Count what the summary lists, so "2 changes"
+                        // never sits next to three of them.
                         Ok(p) => ConfigState::Differs {
-                            count: p.add_packages.len()
-                                + p.remove_packages.len()
-                                + p.use_changes.len()
-                                + p.keyword_changes.len()
-                                + p.add_repositories.len()
-                                + p.remove_repositories.len()
-                                + p.enable_services.len()
-                                + usize::from(p.security.file.is_some())
-                                + usize::from(!p.boot.is_empty())
-                                + p.security.add_to_wheel.len(),
+                            count: p.change_count().max(1),
                             summary: p.summary(),
                         },
                     }
@@ -162,6 +158,9 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
             })
     });
 
+    let (kernels_without_drivers, kernels_unchecked) =
+        kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
+
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
             .ok()
@@ -181,19 +180,34 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         tree_synced: tree_synced(root),
         // glsa-check reads the real system only.
         security: (root == Path::new("/")).then(crate::glsa::check),
-        kernels_without_drivers: if separate_boot {
-            crate::kernels::missing_modules(root, root)
-        } else {
-            Vec::new()
-        },
+        kernels_without_drivers,
+        kernels_unchecked,
         boot_undo,
         boot_undo_waiting,
         now,
     }
 }
 
-/// When the Gentoo package tree was last synced: the newest of the files a
-/// sync touches (rsync/webrsync write `timestamp.chk`, git updates `FETCH_HEAD`).
+/// The kernels in a separate /boot that have no drivers, and whether that
+/// check had to be skipped because /boot can only be read as root
+/// (`needs_root`, passed in so tests, which run as root, can check it).
+fn kernel_check(root: &Path, separate_boot: bool, needs_root: bool) -> (Vec<String>, bool) {
+    if !separate_boot {
+        (Vec::new(), false)
+    } else if needs_root {
+        (Vec::new(), true)
+    } else {
+        (crate::kernels::missing_modules(root, root), false)
+    }
+}
+
+/// How old the Gentoo package tree is: the newest of the files a sync
+/// touches (rsync/webrsync write `timestamp.chk`, git updates `FETCH_HEAD`).
+/// emerge-webrsync (what `bunny install` uses) keeps the snapshot's own date
+/// on `timestamp.chk`, so on a new install this is when Gentoo made the
+/// list, often the day before, not when it was downloaded. That's the age
+/// that matters for security fixes, so `status` shows it as the package
+/// list's age ("package list from 18 hours ago"), not as a last check.
 fn tree_synced(root: &Path) -> Option<i64> {
     let repo = root.join("var/db/repos/gentoo");
     ["metadata/timestamp.chk", ".git/FETCH_HEAD", ".git/HEAD"]
@@ -231,6 +245,25 @@ impl Status {
         };
         let more = |out: &mut String, text: &str| {
             let _ = writeln!(out, "  {:<14}{text}", "");
+        };
+        // For text that can be wider than an 80-column console (kernel
+        // names): wrapped at word breaks, lined up under the text. Not for
+        // commands, which should stay on one line to copy.
+        const UNDER: &str = "                ";
+        let line_wrapped = |out: &mut String, mark: &str, label: &str, text: &str| {
+            let first = format!("{mark} {label:<14}");
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(text, &first, UNDER, crate::progress::MESSAGE_WIDTH)
+            );
+        };
+        let more_wrapped = |out: &mut String, text: &str| {
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(text, UNDER, UNDER, crate::progress::MESSAGE_WIDTH)
+            );
         };
 
         // Your config
@@ -425,24 +458,24 @@ impl Status {
                     .as_ref()
                     .map(|_| "/boot may still have the newer kernel".to_string())
             });
+        let kernel_line = unfinished.is_some() || self.boot_undo.is_some();
         if let Some(problem) = unfinished {
-            line(
+            line_wrapped(
                 &mut out,
                 "⚠",
                 "Kernel",
                 &format!("the undo from the boot menu isn't finished: {problem}"),
             );
+            // The command on a line of its own, whole.
+            more(&mut out, "bunny tries again at the next start, or run:");
             more(
                 &mut out,
-                &format!(
-                    "bunny tries again at the next start, or run: {} bunny finish-undo",
-                    crate::security::admin()
-                ),
+                &format!("{} bunny finish-undo", crate::security::admin()),
             );
         } else if let Some(record) = &self.boot_undo {
             let after = record.kernels_after.join(", ");
             if record.kernels_before == record.kernels_after {
-                line(
+                line_wrapped(
                     &mut out,
                     "✓",
                     "Kernel",
@@ -451,18 +484,55 @@ impl Status {
                     ),
                 );
             } else {
-                line(
+                line_wrapped(
                     &mut out,
                     "✓",
                     "Kernel",
-                    &format!("/boot has kernel {after} again, put back after the undo from the boot menu"),
+                    &format!(
+                        "/boot has kernel {after} again, put back after the undo from the boot menu"
+                    ),
+                );
+                // Only the kernels that were taken out: one that stayed
+                // isn't something it "had".
+                let removed: Vec<&str> = record
+                    .kernels_before
+                    .iter()
+                    .filter(|k| !record.kernels_after.contains(k))
+                    .map(String::as_str)
+                    .collect();
+                if !removed.is_empty() {
+                    more_wrapped(
+                        &mut out,
+                        &format!(
+                            "(it had {} from the version you went back from)",
+                            removed.join(", ")
+                        ),
+                    );
+                }
+            }
+        }
+        if self.kernels_unchecked && self.boot_undo_waiting.is_none() {
+            let admin = crate::security::admin();
+            if kernel_line {
+                // Under the Kernel line that's already there.
+                more(
+                    &mut out,
+                    "Its drivers weren't checked: /boot can only be read as root.",
                 );
                 more(
                     &mut out,
-                    &format!(
-                        "(it had {} from the version you went back from)",
-                        record.kernels_before.join(", ")
-                    ),
+                    &format!("To check them too, run with {admin}: {admin} bunny status"),
+                );
+            } else {
+                line(
+                    &mut out,
+                    "·",
+                    "Kernel",
+                    "not checked, because /boot can only be read as root",
+                );
+                more(
+                    &mut out,
+                    &format!("To check it too, run with {admin}: {admin} bunny status"),
                 );
             }
         }
@@ -504,11 +574,16 @@ impl Status {
                         &mut out,
                         "⚠",
                         "Updates",
-                        &format!("last checked {ago}; there may be security fixes waiting"),
+                        &format!("package list from {ago}; there may be security fixes waiting"),
                     );
                     more(&mut out, "Run `bunny update`.");
                 } else {
-                    line(&mut out, "✓", "Updates", &format!("last checked {ago}"));
+                    line(
+                        &mut out,
+                        "✓",
+                        "Updates",
+                        &format!("package list from {ago}"),
+                    );
                 }
             }
         }
@@ -672,6 +747,7 @@ mod tests {
             tree_synced: Some(NOW - 2 * 86_400),
             security: Some(crate::glsa::Check::Done(vec![])),
             kernels_without_drivers: vec![],
+            kernels_unchecked: false,
             boot_undo: None,
             boot_undo_waiting: None,
             now: NOW,
@@ -710,7 +786,7 @@ mod tests {
         );
         assert!(!text.contains("UTC"), "{text}");
         assert!(text.contains("1 generation saved"));
-        assert!(text.contains("last checked 2 days ago"));
+        assert!(text.contains("package list from 2 days ago"));
         assert!(text.ends_with("Everything is in order.\n"));
     }
 
@@ -743,7 +819,7 @@ mod tests {
         let mut s = good();
         s.tree_synced = Some(NOW - 12 * 86_400);
         let text = s.render();
-        assert!(text.contains("last checked 12 days ago; there may be security fixes waiting"));
+        assert!(text.contains("package list from 12 days ago; there may be security fixes waiting"));
         assert!(text.contains("Run `bunny update`."));
         assert!(!s.all_good());
     }
@@ -837,6 +913,68 @@ mod tests {
     }
 
     #[test]
+    fn says_when_the_kernel_wasnt_checked() {
+        let mut s = good();
+        s.kernels_unchecked = true;
+        let text = s.render();
+        let admin = crate::security::admin();
+        assert!(
+            text.contains("· Kernel        not checked, because /boot can only be read as root"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "To check it too, run with {admin}: {admin} bunny status"
+            )),
+            "{text}"
+        );
+        // Not a problem in itself, like a security check that couldn't run.
+        assert!(s.all_good());
+
+        // Under a Kernel line that's already there, not a second one.
+        s.boot_undo = Some(crate::finish_undo::Record {
+            to: "bunny-20261117-091500".into(),
+            at: "20261118-080000".into(),
+            kernels_before: vec!["6.12.60-gentoo-dist".into()],
+            kernels_after: vec!["6.12.58-gentoo-dist".into()],
+            problem: None,
+        });
+        let text = s.render();
+        assert_eq!(text.matches("Kernel").count(), 1, "{text}");
+        assert!(text.contains("Its drivers weren't checked"), "{text}");
+        assert!(text.contains(&format!("{admin} bunny status")), "{text}");
+
+        // An unfinished undo already says what to do; nothing more.
+        s.boot_undo = None;
+        s.boot_undo_waiting = Some("bunny-20261117-091500".into());
+        let text = s.render();
+        assert!(
+            !text.contains("not checked") && !text.contains("weren't checked"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_kernel_check_is_skipped_only_when_boot_is_root_only() {
+        let root = tempfile::tempdir().unwrap();
+        for f in [
+            "boot/vmlinuz-6.18.63-gentoo-dist-bin",
+            "boot/initramfs-6.18.63-gentoo-dist-bin.img",
+        ] {
+            std::fs::create_dir_all(root.path().join(f).parent().unwrap()).unwrap();
+            std::fs::write(root.path().join(f), "").unwrap();
+        }
+        // No /lib/modules for it: a kernel without drivers.
+        assert_eq!(
+            kernel_check(root.path(), true, false),
+            (vec!["6.18.63-gentoo-dist-bin".to_string()], false)
+        );
+        assert_eq!(kernel_check(root.path(), true, true), (vec![], true));
+        // /boot on the root filesystem: nothing to check, nothing skipped.
+        assert_eq!(kernel_check(root.path(), false, true), (vec![], false));
+    }
+
+    #[test]
     fn a_kernel_without_drivers_is_pointed_out() {
         let mut s = good();
         s.kernels_without_drivers = vec!["6.12.60-gentoo-dist".into()];
@@ -861,11 +999,114 @@ mod tests {
         assert!(s.all_good(), "{text}");
         assert!(
             text.contains(
-                "✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the undo from the boot menu"
+                "✓ Kernel        /boot has kernel 6.12.58-gentoo-dist again, put back after the\n\
+                 \x20               undo from the boot menu\n"
             ),
             "{text}"
         );
         assert!(text.contains("(it had 6.12.60-gentoo-dist"), "{text}");
+    }
+
+    /// `text` with every run of spaces and line breaks made one space, to
+    /// look for a sentence wherever it was wrapped.
+    fn flat(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The Kernel lines, in every form, fit an 80-column console, and the
+    /// command to finish an undo stays whole on its own line.
+    #[test]
+    fn the_kernel_lines_fit_80_columns() {
+        let fits = |text: &str| {
+            for l in text.lines() {
+                assert!(
+                    l.chars().count() <= 80,
+                    "{} columns: {l}\n{text}",
+                    l.chars().count()
+                );
+            }
+        };
+        let record = |before: &[&str], after: &[&str]| crate::finish_undo::Record {
+            to: "bunny-20261117-091500".into(),
+            at: "20261118-080000".into(),
+            kernels_before: before.iter().map(|k| k.to_string()).collect(),
+            kernels_after: after.iter().map(|k| k.to_string()).collect(),
+            problem: None,
+        };
+        let long = ["6.18.62-gentoo-dist-bin", "6.18.63-gentoo-dist-bin"];
+        let mut s = good();
+        for (before, after) in [
+            (&["6.12.60-gentoo-dist"][..], &["6.12.58-gentoo-dist"][..]),
+            (&["6.12.58-gentoo-dist"][..], &["6.12.58-gentoo-dist"][..]),
+            (&["6.18.64-gentoo-dist-bin", "9.9.9-test"][..], &long[..]),
+            (&long[..], &long[..]),
+        ] {
+            s.boot_undo = Some(record(before, after));
+            let text = s.render();
+            fits(&text);
+            assert!(
+                flat(&text).contains("after the undo from the boot menu"),
+                "{text}"
+            );
+        }
+        let mut problem = record(&["6.12.60-gentoo-dist"], &["6.12.60-gentoo-dist"]);
+        problem.problem = Some("couldn't copy the kernel back to /boot (no space left)".into());
+        s.boot_undo = Some(problem);
+        let text = s.render();
+        fits(&text);
+        let command = format!("{} bunny finish-undo", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        s.boot_undo = None;
+        s.boot_undo_waiting = Some("bunny-20261117-091500".into());
+        fits(&s.render());
+    }
+
+    #[test]
+    fn names_only_the_kernels_that_were_removed() {
+        // The laptop VM test: the version undone had the same kernel plus a
+        // test one; only the test one was taken out.
+        let mut s = good();
+        s.boot_undo = Some(crate::finish_undo::Record {
+            to: "bunny-20261117-091500".into(),
+            at: "20261118-080000".into(),
+            kernels_before: vec!["6.18.63-gentoo-dist-bin".into(), "9.9.9-test".into()],
+            kernels_after: vec!["6.18.63-gentoo-dist-bin".into()],
+            problem: None,
+        });
+        let text = s.render();
+        assert!(
+            text.contains("(it had 9.9.9-test from the version you went back from)"),
+            "{text}"
+        );
+        assert_eq!(text.matches("6.18.63-gentoo-dist-bin").count(), 1, "{text}");
+
+        // Two taken out, one kept.
+        s.boot_undo.as_mut().unwrap().kernels_before = vec![
+            "6.18.63-gentoo-dist-bin".into(),
+            "6.18.64-gentoo-dist-bin".into(),
+            "9.9.9-test".into(),
+        ];
+        let text = s.render();
+        assert!(
+            flat(&text).contains("(it had 6.18.64-gentoo-dist-bin, 9.9.9-test from the version"),
+            "{text}"
+        );
+
+        // Nothing taken out, only one added: no "(it had …)" line.
+        let record = s.boot_undo.as_mut().unwrap();
+        record.kernels_before = vec!["6.18.63-gentoo-dist-bin".into()];
+        record.kernels_after = vec![
+            "6.18.62-gentoo-dist-bin".into(),
+            "6.18.63-gentoo-dist-bin".into(),
+        ];
+        let text = s.render();
+        assert!(
+            flat(&text).contains(
+                "/boot has kernel 6.18.62-gentoo-dist-bin, 6.18.63-gentoo-dist-bin again"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("(it had"), "{text}");
     }
 
     #[test]

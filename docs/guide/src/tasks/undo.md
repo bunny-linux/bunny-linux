@@ -93,7 +93,8 @@ The same switch tidies what Gentoo's setup leaves in the menu: its theme
 (the menu is plain dark until Bunny Linux has its own look), "GNU/Linux"
 after the name, and the "(EFI BootNext)" entries. Other systems on the
 computer, like Windows, still show. `bunny plan` lists each of these under
-"Boot menu, tidied" first, and undoing that switch puts them back.
+"Boot menu, tidied" first, and undoing that switch puts them back. It stays
+tidy when GRUB is updated or rebuilt: bunny tells Portage to keep it that way.
 
 **Undo the last change** says what it undoes and when (in your time zone).
 If a change leaves the system unable to start, restart, pick it, and the

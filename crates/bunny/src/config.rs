@@ -38,6 +38,10 @@ pub struct Config {
     /// What a graphical desktop needs from the base system.
     #[serde(default)]
     pub desktop: crate::desktop::Desktop,
+    /// This computer's graphics cards and CPU features. Usually set in the
+    /// host file, whose settings win.
+    #[serde(default)]
+    pub hardware: crate::hardware::Hardware,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -51,8 +55,9 @@ pub struct Config {
 /// `hosts/<host name>.toml` next to the config: what belongs to one
 /// computer only, so the main config works on any machine. Its packages,
 /// services and `[pkg]` settings are added to the main config's (its `[pkg]`
-/// wins for the same package). `[machine]` records how `bunny install` set
-/// up this computer's disk; bunny reads it but never changes disks from it.
+/// wins for the same package, and so do its `[hardware]` settings).
+/// `[machine]` records how `bunny install` set up this computer's disk;
+/// bunny reads it but never changes disks from it.
 #[derive(Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Host {
@@ -64,6 +69,8 @@ pub struct Host {
     pub pkg: BTreeMap<String, PkgSettings>,
     #[serde(default)]
     pub machine: Option<Machine>,
+    #[serde(default)]
+    pub hardware: crate::hardware::Hardware,
 }
 
 /// How this computer was set up (written by `bunny install`).
@@ -184,6 +191,16 @@ pub struct System {
     pub init: Init,
     #[serde(default = "default_true")]
     pub multilib: bool,
+    /// Gentoo's plain profile ("minimal") or its desktop one ("desktop").
+    /// Not set: bunny leaves the profile as it is.
+    #[serde(default)]
+    pub profile: Option<crate::profile::Profile>,
+    /// Licences every package may have, like `["@FREE",
+    /// "@BINARY-REDISTRIBUTABLE"]` (Portage's ACCEPT_LICENSE); `["*"]`
+    /// accepts every licence. Not set: what make.conf says (`bunny install`
+    /// writes `-* @FREE @BINARY-REDISTRIBUTABLE`).
+    #[serde(default)]
+    pub licenses: Option<Vec<String>>,
 }
 
 impl Default for System {
@@ -191,6 +208,8 @@ impl Default for System {
         Self {
             init: Init::default(),
             multilib: true,
+            profile: None,
+            licenses: None,
         }
     }
 }
@@ -216,6 +235,17 @@ pub struct PkgSettings {
     /// versions (Portage's package.accept_keywords).
     #[serde(default)]
     pub keywords: Vec<String>,
+    /// Licences to accept for this package beyond the system-wide ones, e.g.
+    /// `["Spotify"]` (Portage's package.license).
+    #[serde(default)]
+    pub license: Vec<String>,
+    /// `false`: always compile this package instead of downloading Gentoo's
+    /// prebuilt copy (emerge's `--usepkg-exclude`). For a package whose
+    /// prebuilt copies were all built with flags that don't fit (bunny's
+    /// fixer sets this when that's the only way). Unset: prebuilt when a
+    /// matching one exists, like everything else.
+    #[serde(default)]
+    pub prebuilt: Option<bool>,
 }
 
 /// Something wrong with the config, explained for humans.
@@ -252,8 +282,15 @@ impl Config {
             }
         }
         if let Some(sec) = &self.security {
-            for (atom, defaults) in sec.privilege.default_use() {
-                if !self.pkg.contains_key(*atom) {
+            let mut defaults_for: Vec<_> = sec.privilege.default_use(sec.persist).to_vec();
+            // sudo kept in `packages` next to doas still gets its default
+            // (without it, dropping `-sendmail` pulls in a mail server).
+            let sudo = crate::security::Privilege::Sudo;
+            if sec.privilege != sudo && self.packages.iter().any(|p| p == sudo.package()) {
+                defaults_for.extend_from_slice(sudo.default_use(false));
+            }
+            for (atom, defaults) in defaults_for {
+                if !self.pkg.contains_key(atom) {
                     flags.insert(
                         atom.to_string(),
                         defaults.iter().map(|f| f.to_string()).collect(),
@@ -288,6 +325,15 @@ impl Config {
         package || service || flags
     }
 
+    /// Packages the config says to always compile (`prebuilt = false`).
+    pub fn compile_from_source(&self) -> Vec<String> {
+        self.pkg
+            .iter()
+            .filter(|(_, s)| s.prebuilt == Some(false))
+            .map(|(atom, _)| atom.clone())
+            .collect()
+    }
+
     /// Accepted keywords per package, from `[pkg] keywords`.
     pub fn keywords(&self) -> BTreeMap<String, Vec<String>> {
         self.pkg
@@ -295,6 +341,22 @@ impl Config {
             .filter(|(_, s)| !s.keywords.is_empty())
             .map(|(atom, s)| (atom.clone(), s.keywords.clone()))
             .collect()
+    }
+
+    /// Accepted licences per package, from `[pkg] license`, plus `*/*` for
+    /// `[system] licenses` when it's set (it sorts first; Portage applies
+    /// it before the per-package lines anyway).
+    pub fn licenses(&self) -> BTreeMap<String, Vec<String>> {
+        let mut all: BTreeMap<String, Vec<String>> = self
+            .pkg
+            .iter()
+            .filter(|(_, s)| !s.license.is_empty())
+            .map(|(atom, s)| (atom.clone(), s.license.clone()))
+            .collect();
+        if let Some(system) = &self.system.licenses {
+            all.insert(ALL_PACKAGES.to_string(), system.clone());
+        }
+        all
     }
 
     /// Reads the config and, if there is one, this computer's host file
@@ -356,6 +418,7 @@ impl Config {
         for (atom, settings) in host.pkg {
             self.pkg.insert(atom, settings);
         }
+        self.hardware.add_host(host.hardware);
         self.host = Some(HostLayer {
             name: name.to_string(),
             path,
@@ -430,6 +493,43 @@ impl Config {
                     });
                 }
             }
+            for name in &settings.license {
+                if !is_licence_name(name) {
+                    problems.push(Problem {
+                        what: format!(
+                            "\"{name}\" in the licences for {atom} isn't a licence name."
+                        ),
+                        fix:
+                            "Use the licence's name as Gentoo writes it, like \"Spotify\" \
+                              (emerge says which one), or a group like \"@BINARY-REDISTRIBUTABLE\"."
+                                .into(),
+                    });
+                }
+            }
+        }
+
+        if let Some(names) = &self.system.licenses {
+            if names.is_empty() {
+                problems.push(Problem {
+                    what:
+                        "`licenses` in [system] is an empty list, which accepts no licence at all \
+                           (not even free ones)."
+                            .into(),
+                    fix: "Remove the line to keep the default, or list what to accept, like \
+                          [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]."
+                        .into(),
+                });
+            }
+            for name in names {
+                if !is_licence_name(name) {
+                    problems.push(Problem {
+                        what: format!("\"{name}\" in `licenses` in [system] isn't a licence name."),
+                        fix: "Use licence names and groups, like [\"@FREE\", \
+                              \"@BINARY-REDISTRIBUTABLE\"], or [\"*\"] to accept every licence."
+                            .into(),
+                    });
+                }
+            }
         }
 
         for name in &self.repositories {
@@ -449,6 +549,7 @@ impl Config {
             }
         }
         check_duplicates(&self.repositories, "repositories", &mut problems);
+        problems.extend(self.hardware.problems());
 
         problems
     }
@@ -498,6 +599,22 @@ fn is_keyword(s: &str) -> bool {
     let mut chars = arch.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// The `[pkg]` key bunny uses for `[system] licenses` in [`Config::licenses`]
+/// (and in its package.license file).
+pub const ALL_PACKAGES: &str = "*/*";
+
+/// A licence name as Gentoo writes them (`Spotify`, `GPL-2+`,
+/// `MPL-2.0`), a group of them (`@FREE`), or `*` for every licence.
+pub fn is_licence_name(s: &str) -> bool {
+    if s == "*" {
+        return true;
+    }
+    let name = s.strip_prefix('@').unwrap_or(s);
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_alphanumeric() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || "+_.-".contains(c))
 }
 
 /// A repository name as Portage allows: letters, digits, `_` and `-`, not
@@ -586,6 +703,52 @@ mod tests {
     }
 
     #[test]
+    fn checks_licences() {
+        let c = Config::parse(
+            "[system]\nlicenses = [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]\n\
+             [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n\
+             [pkg.\"app-misc/x\"]\nlicense = [\"GPL-2+\", \"MPL-2.0\", \"*\"]\n",
+        )
+        .unwrap();
+        assert!(c.problems().is_empty(), "{:?}", c.problems());
+        let all = c.licenses();
+        assert_eq!(all["media-sound/spotify"], ["Spotify"]);
+        assert_eq!(all[ALL_PACKAGES], ["@FREE", "@BINARY-REDISTRIBUTABLE"]);
+        // `*/*` sorts first.
+        assert_eq!(all.keys().next().map(String::as_str), Some(ALL_PACKAGES));
+
+        // Not set: nothing system-wide.
+        let c = Config::parse("[pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n").unwrap();
+        assert!(!c.licenses().contains_key(ALL_PACKAGES));
+        assert_eq!(c.system.licenses, None);
+
+        let bad = Config::parse(
+            "[system]\nlicenses = [\"-*\", \"@FREE\"]\n\
+             [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify; rm\", \"-Spotify\"]\n",
+        )
+        .unwrap();
+        let text: Vec<String> = bad.problems().iter().map(|p| p.what.clone()).collect();
+        assert_eq!(text.len(), 3, "{text:?}");
+        assert!(text
+            .iter()
+            .any(|t| t.contains("\"-*\" in `licenses` in [system]")));
+        assert!(text
+            .iter()
+            .any(|t| t.contains("\"Spotify; rm\" in the licences")));
+
+        let empty = Config::parse("[system]\nlicenses = []\n").unwrap();
+        assert!(empty.problems()[0]
+            .what
+            .contains("accepts no licence at all"));
+
+        assert!(is_licence_name("@BINARY-REDISTRIBUTABLE"));
+        assert!(is_licence_name("all-rights-reserved"));
+        assert!(!is_licence_name("@"));
+        assert!(!is_licence_name(""));
+        assert!(!is_licence_name("a b"));
+    }
+
+    #[test]
     fn adds_the_host_file_on_top() {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("bunny.toml");
@@ -600,6 +763,7 @@ mod tests {
             dir.path().join("hosts/laptop.toml"),
             "packages = [\"sys-fs/btrfs-progs\", \"sys-fs/cryptsetup\"]\nservices = [\"tlp\"]\n\
              [pkg.\"app-misc/tmux\"]\nuse = [\"-vim-syntax\"]\n\
+             [hardware]\nvideo_cards = [\"intel\", \"nvidia\"]\n\
              [machine]\ndisk = \"/dev/vda\"\nencrypted = true\ntimezone = \"UTC\"\n",
         )
         .unwrap();
@@ -611,6 +775,10 @@ mod tests {
         );
         assert_eq!(c.services, ["sshd", "tlp"]);
         assert_eq!(c.pkg["app-misc/tmux"].use_flags, ["-vim-syntax"]);
+        assert_eq!(
+            c.hardware.video_cards.as_deref(),
+            Some(&["intel".to_string(), "nvidia".to_string()][..])
+        );
         let host = c.host.as_ref().unwrap();
         assert_eq!(host.name, "laptop");
         assert!(host.machine.as_ref().unwrap().encrypted);
@@ -838,7 +1006,7 @@ mod tests {
     }
 
     #[test]
-    fn sudo_gets_bunnyos_default_flags_unless_set() {
+    fn sudo_gets_bunny_default_flags_unless_set() {
         let c = Config::parse("[security]\nprivilege = \"sudo\"\nadmins = [\"you\"]\n").unwrap();
         assert_eq!(c.use_flags()["app-admin/sudo"], ["-sendmail"]);
         let c = Config::parse(
@@ -846,7 +1014,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c.use_flags()["app-admin/sudo"], ["sendmail"]);
-        let c = Config::parse("[security]\nprivilege = \"doas\"\n").unwrap();
+        let c = Config::parse("[security]\nprivilege = \"doas\"\npersist = false\n").unwrap();
         assert!(c.use_flags().is_empty());
+    }
+
+    #[test]
+    fn doas_that_remembers_the_password_is_built_to() {
+        // The G16: `permit persist` with Gentoo's prebuilt doas (-persist)
+        // asked for the password every time.
+        let c = Config::parse("[security]\nprivilege = \"doas\"\n").unwrap();
+        assert_eq!(c.use_flags()["app-admin/doas"], ["persist"]);
+        assert!(!c.use_flags().contains_key("app-admin/sudo"));
+        // sudo kept in `packages` next to doas keeps its default.
+        let c =
+            Config::parse("packages = [\"app-admin/sudo\"]\n[security]\nprivilege = \"doas\"\n")
+                .unwrap();
+        assert_eq!(c.use_flags()["app-admin/sudo"], ["-sendmail"]);
+        // Your own [pkg] entry wins.
+        let c = Config::parse(
+            "[security]\nprivilege = \"doas\"\n[pkg.\"app-admin/doas\"]\nuse = [\"-pam\"]\n",
+        )
+        .unwrap();
+        assert_eq!(c.use_flags()["app-admin/doas"], ["-pam"]);
     }
 }

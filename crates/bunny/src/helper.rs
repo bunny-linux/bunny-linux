@@ -176,13 +176,127 @@ pub fn parse_plan_answer(json: &str) -> PlanAnswer {
     list.map_or(PlanAnswer::Unavailable, PlanAnswer::List)
 }
 
+/// `--usepkg-exclude=a,b` for the packages to compile, as the helper takes
+/// it (`None` when there are none).
+fn exclude_arg(compile: &[String]) -> Option<String> {
+    (!compile.is_empty()).then(|| format!("--usepkg-exclude={}", compile.join(",")))
+}
+
 /// What `emerge --update --deep --newuse @world` would install, from Portage
-/// itself, or why it can't.
-pub fn plan(runner: &mut dyn Runner) -> PlanAnswer {
-    match runner.output(&command(&["plan"])) {
+/// itself, or why it can't. `compile`: packages never to take prebuilt.
+pub fn plan(runner: &mut dyn Runner, compile: &[String]) -> PlanAnswer {
+    let mut args = vec!["plan".to_string()];
+    args.extend(exclude_arg(compile));
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match runner.output(&command(&args)) {
         Ok(Some(out)) => parse_plan_answer(&out),
         _ => PlanAnswer::Unavailable,
     }
+}
+
+/// What has to change for Portage to work out a plan, found by the
+/// helper's `resolve` (the way a Gentoo user would, round after round, but
+/// in one go). Only what goes beyond the config is listed.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+pub struct Resolution {
+    /// Whether Portage has a plan once these are applied.
+    pub resolved: bool,
+    /// USE flags per package: flag → on.
+    #[serde(default, rename = "use")]
+    pub use_flags: std::collections::BTreeMap<String, std::collections::BTreeMap<String, bool>>,
+    /// Testing keyword per package (`~amd64`).
+    #[serde(default)]
+    pub keywords: std::collections::BTreeMap<String, String>,
+    /// Licences to accept per package (emerge's "license changes"), like
+    /// `Spotify`. Never accepted without asking.
+    #[serde(default)]
+    pub licenses: std::collections::BTreeMap<String, Vec<String>>,
+    /// Packages to compile instead of taking a prebuilt copy.
+    #[serde(default)]
+    pub compile: Vec<String>,
+    /// Why each package is in the list, in a few words.
+    #[serde(default)]
+    pub why: std::collections::BTreeMap<String, String>,
+    /// The part of emerge's last message that says what's wrong, when it
+    /// still has no plan.
+    #[serde(default)]
+    pub stuck: Option<String>,
+    /// Where emerge's whole last message was saved, when it has no plan.
+    #[serde(default)]
+    pub log: Option<String>,
+}
+
+impl Resolution {
+    /// Whether there's anything to change.
+    pub fn is_empty(&self) -> bool {
+        self.use_flags.is_empty()
+            && self.keywords.is_empty()
+            && self.licenses.is_empty()
+            && self.compile.is_empty()
+    }
+
+    /// Whether every name is a plain package name and every flag a plain
+    /// flag, so nothing odd ends up in bunny.toml.
+    fn sane(&self) -> bool {
+        let flag = |f: &str| {
+            !f.is_empty()
+                && f.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+' | '@'))
+        };
+        self.use_flags
+            .iter()
+            .all(|(p, flags)| crate::config::is_package_name(p) && flags.keys().all(|f| flag(f)))
+            && self.keywords.iter().all(|(p, k)| {
+                crate::config::is_package_name(p)
+                    && (k == "**" || (k.starts_with('~') && flag(&k[1..])))
+            })
+            && self.licenses.iter().all(|(p, names)| {
+                crate::config::is_package_name(p)
+                    && !names.is_empty()
+                    && names.iter().all(|n| crate::config::is_licence_name(n))
+            })
+            && self
+                .compile
+                .iter()
+                .all(|p| crate::config::is_package_name(p))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ResolveReply {
+    ok: bool,
+    #[serde(flatten)]
+    resolution: Resolution,
+}
+
+/// Parses the helper's answer to `resolve` (its last line; progress lines
+/// come before it). `None` if it didn't answer, or answered oddly.
+pub fn parse_resolve(out: &str) -> Option<Resolution> {
+    let reply: ResolveReply = out
+        .lines()
+        .rev()
+        .find(|l| l.starts_with('{'))
+        .and_then(|l| serde_json::from_str(l).ok())?;
+    (reply.ok && reply.resolution.sane()).then_some(reply.resolution)
+}
+
+/// Asks the helper what has to change for `emerge --update --deep --newuse
+/// @world` (plus `names`, which emerge would otherwise skip quietly) to
+/// work. `None` when it can't say (no python3, an old helper).
+pub fn resolve(
+    runner: &mut dyn Runner,
+    compile: &[String],
+    names: &[String],
+) -> Option<Resolution> {
+    let mut args = vec!["resolve".to_string()];
+    args.extend(exclude_arg(compile));
+    if !names.is_empty() {
+        args.extend(names.iter().cloned());
+        args.push("@world".into());
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = runner.output(&command(&args)).ok()??;
+    parse_resolve(&out)
 }
 
 /// A package `emerge --depclean` would remove.
@@ -237,6 +351,42 @@ pub fn depclean(runner: &mut dyn Runner) -> Option<Vec<Removal>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_resolution() {
+        let out = r#"{"ok": true, "resolved": true, "use": {"dev-qt/qtbase": {"opengl": true, "wayland": true}, "xfce-base/libxfce4ui": {"wayland": true}}, "keywords": {"dev-cpp/cpptrace": "~amd64"}, "compile": ["dev-util/shader-slang"], "why": {"xfce-base/libxfce4ui": "needs one of wayland X"}, "rounds": 4, "helper": 4}"#;
+        let r = parse_resolve(&format!("bunny-resolve: round 1\n{out}\n")).unwrap();
+        assert!(r.resolved);
+        assert!(r.use_flags["dev-qt/qtbase"]["opengl"]);
+        assert_eq!(r.keywords["dev-cpp/cpptrace"], "~amd64");
+        assert_eq!(r.compile, ["dev-util/shader-slang"]);
+        assert_eq!(r.why["xfce-base/libxfce4ui"], "needs one of wayland X");
+        assert!(!r.is_empty());
+        assert!(r.licenses.is_empty(), "an older helper doesn't say");
+
+        let out = r#"{"ok": true, "resolved": true, "use": {}, "keywords": {}, "licenses": {"media-sound/spotify": ["Spotify"]}, "compile": [], "why": {}, "rounds": 2, "helper": 5}"#;
+        let r = parse_resolve(out).unwrap();
+        assert_eq!(r.licenses["media-sound/spotify"], ["Spotify"]);
+        assert!(!r.is_empty(), "a licence alone is something to ask about");
+    }
+
+    #[test]
+    fn odd_resolutions_are_not_trusted() {
+        // A flag with a space or a made-up package name must never reach
+        // bunny.toml.
+        for bad in [
+            r#"{"ok": true, "resolved": true, "use": {"dev-qt/qtbase": {"open gl": true}}}"#,
+            r#"{"ok": true, "resolved": true, "use": {"not a package": {"x": true}}}"#,
+            r#"{"ok": true, "resolved": true, "keywords": {"dev-cpp/cpptrace": "amd64; rm"}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"media-sound/spotify": ["Spotify\nfoo"]}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"spotify": ["Spotify"]}}"#,
+            r#"{"ok": true, "resolved": true, "licenses": {"media-sound/spotify": []}}"#,
+            r#"{"ok": false, "reason": "no"}"#,
+            "not json",
+        ] {
+            assert_eq!(parse_resolve(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn reads_a_plan() {
@@ -507,6 +657,289 @@ print(json.dumps(problems(Graph(), settings, trees)))
         // a/half has an unmasked version; a/missing has none at all: both
         // are left to emerge's text.
         assert_eq!(found.len(), 4, "{found:#?}");
+    }
+
+    /// emerge's message when a licence isn't accepted, shaped like the one
+    /// from the Saturday evening test (`bunny add media-sound/spotify`; see
+    /// the fixtures' README).
+    const LICENSE_MESSAGE: &str = include_str!("../tests/fixtures/license-spotify.txt");
+
+    #[test]
+    fn reads_the_licences_emerge_wants() {
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!(
+            "{script}\nimport sys\nprint(json.dumps(_license_changes(sys.stdin.read())))\n"
+        );
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(LICENSE_MESSAGE.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let found: serde_json::Value = serde_json::from_str(text.trim()).expect(&text);
+        assert_eq!(
+            found,
+            serde_json::json!([
+                ["media-sound/spotify", ["Spotify"], null],
+                ["media-libs/widevine", ["widevine"], "media-sound/spotify"]
+            ])
+        );
+    }
+
+    /// The whole `resolve` round trip, against a stand-in for emerge that
+    /// refuses until the licence is in the scratch copy's package.license.
+    #[test]
+    fn the_resolver_accepts_licences_and_tries_again() {
+        if std::process::Command::new("python3")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("python3 not available; skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let bin = dir.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let message = dir.path().join("message.txt");
+        std::fs::write(&message, LICENSE_MESSAGE).unwrap();
+        let emerge = bin.join("emerge");
+        std::fs::write(
+            &emerge,
+            format!(
+                "#!/bin/sh\n\
+                 f=\"$PORTAGE_CONFIGROOT/etc/portage/package.license/zzz-bunny-resolve\"\n\
+                 if grep -qx 'media-sound/spotify Spotify' \"$f\" && grep -qx 'media-libs/widevine widevine' \"$f\"; then\n\
+                 \x20 echo 'Total: 2 packages'; exit 0\n\
+                 fi\n\
+                 cat '{}'; exit 1\n",
+                message.display()
+            ),
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&emerge, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The system's own settings: a package.license that's a single file.
+        let root = dir.path().join("root");
+        std::fs::create_dir_all(root.join("etc/portage")).unwrap();
+        std::fs::write(
+            root.join("etc/portage/package.license"),
+            "x11-misc/mine MIT\n",
+        )
+        .unwrap();
+
+        let path = format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let out = std::process::Command::new("python3")
+            .args(["-c", SCRIPT, "resolve", "media-sound/spotify", "@world"])
+            .env("PATH", path)
+            .env("PORTAGE_CONFIGROOT", &root)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let r = parse_resolve(&text)
+            .unwrap_or_else(|| panic!("{text}{}", String::from_utf8_lossy(&out.stderr)));
+        assert!(r.resolved, "{r:?}");
+        assert_eq!(r.licenses["media-sound/spotify"], ["Spotify"]);
+        assert_eq!(r.licenses["media-libs/widevine"], ["widevine"]);
+        assert_eq!(
+            r.why["media-sound/spotify"],
+            "licence not accepted by default, needed by what you asked for"
+        );
+        assert_eq!(
+            r.why["media-libs/widevine"],
+            "licence not accepted by default, needed by media-sound/spotify"
+        );
+        assert!(r.use_flags.is_empty() && r.keywords.is_empty());
+        // Nothing on the system changed.
+        assert_eq!(
+            std::fs::read_to_string(root.join("etc/portage/package.license")).unwrap(),
+            "x11-misc/mine MIT\n"
+        );
+    }
+
+    #[test]
+    fn resolver_reads_a_single_required_flag() {
+        // From the lab on the test machine (November 28): nwg-displays
+        // supports only Python 3.13, which isn't the default.
+        const OUT: &str = r#"!!! The ebuild selected to satisfy "gui-apps/nwg-displays" has unmet requirements.
+- gui-apps/nwg-displays-0.3.28::guru USE="" ABI_X86="(64)" PYTHON_TARGETS="-python3_13"
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    python_targets_python3_13
+
+  The above constraints are a subset of the following complete expression:
+    any-of ( python_targets_python3_13 )
+
+!!! The ebuild selected to satisfy "x/both" has unmet requirements.
+- x/both-1::gentoo USE=""
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    any-of ( wayland X )
+
+!!! The ebuild selected to satisfy "media-gfx/swayimg" has unmet requirements.
+- media-gfx/swayimg-5.7::guru USE="X wayland" ABI_X86="(64)" LUA_SINGLE_TARGET="-lua5-3 -lua5-4 -luajit"
+
+  The following REQUIRED_USE flag constraints are unsatisfied:
+    exactly-one-of ( lua_single_target_luajit lua_single_target_lua5-3 lua_single_target_lua5-4 )
+
+"#;
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!(
+            "{script}\nimport json, sys\nprint(json.dumps(_required_use(sys.stdin.read())))\n\
+             print(json.dumps(_plain_flags(['X', 'PYTHON_TARGETS:', 'python3_13', '-python3_14'])))\n"
+        );
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(OUT.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap_or(""),
+            r#"[["gui-apps/nwg-displays", ["python_targets_python3_13"]], ["x/both", ["wayland", "X"]], ["media-gfx/swayimg", ["lua_single_target_luajit", "lua_single_target_lua5-3", "lua_single_target_lua5-4"]]]"#
+        );
+        // How emerge writes group flags in its USE changes.
+        assert_eq!(
+            lines.next().unwrap_or(""),
+            r#"["X", "python_targets_python3_13", "-python_targets_python3_14"]"#
+        );
+    }
+
+    #[test]
+    fn stuck_message_is_the_problem_not_the_ignored_list() {
+        // The G16 (November 28): the end of emerge's message was only the
+        // list of ignored prebuilt packages and the news note.
+        const OUT: &str = r#"These are the packages that would be merged, in order:
+
+Calculating dependencies ... done!
+
+!!! Multiple package instances within a single package slot have been pulled
+!!! into the dependency graph, resulting in a slot conflict:
+
+media-video/ffmpeg:0
+
+  (media-video/ffmpeg-8.1.3-r1:0/60::gentoo, ebuild scheduled for merge) USE="opus" pulled in by
+    media-video/ffmpeg required by (media-video/mpv-0.40:0/2::gentoo, binary scheduled for merge)
+
+!!! The following binary packages have been ignored due to non matching USE:
+
+    =media-video/pipewire-1.6.9 -elogind systemd
+    =net-misc/freerdp-3.32.1 gstreamer server
+
+NOTE: The --binpkg-respect-use=n option will prevent emerge
+      from ignoring these binary packages if possible.
+      Using --binpkg-respect-use=y will silence this warning.
+
+The following license changes are necessary to proceed:
+ (see "package.license" in the portage(5) man page for more details)
+>=media-sound/spotify-1.3.4 Spotify
+
+ * IMPORTANT: 1 news items need reading for repository 'gentoo'.
+ * Use eselect news read to view new items.
+"#;
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!("{script}\nimport sys\nprint(_problem_part(sys.stdin.read()))\n");
+        let Ok(mut child) = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+        else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(OUT.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.starts_with("!!! Multiple package instances"), "{text}");
+        assert!(text.contains("pulled in by"), "{text}");
+        assert!(
+            text.contains(">=media-sound/spotify-1.3.4 Spotify"),
+            "{text}"
+        );
+        assert!(!text.contains("=media-video/pipewire"), "{text}");
+        assert!(!text.contains("--binpkg-respect-use"), "{text}");
+        assert!(!text.contains("news items"), "{text}");
+    }
+
+    /// Runs the helper's `_problem_part` on `out`; None without python3.
+    fn problem_part(out: &str) -> Option<String> {
+        let script = SCRIPT.replace("if __name__ == \"__main__\":", "if False:");
+        let code = format!("{script}\nimport sys\nprint(_problem_part(sys.stdin.read()))\n");
+        let mut child = std::process::Command::new("python3")
+            .args(["-c", &code])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()?;
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(out.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    #[test]
+    fn a_skipped_update_is_not_the_stuck_message() {
+        // The G16 install: a skipped libclc update came before the real
+        // problem, and was shown as why emerge stopped.
+        const OUT: &str = r#"WARNING: One or more updates/rebuilds have been skipped due to a dependency conflict:
+
+llvm-runtimes/libclc:0
+
+  (llvm-runtimes/libclc-23.1.6:0/0::gentoo, ebuild scheduled for merge) USE="spirv" conflicts with
+    =llvm-runtimes/libclc-22* required by (dev-util/mesa_clc-26.2.7-1:0/0::gentoo, binary scheduled for merge)
+    ^                     ^^^
+
+The following license changes are necessary to proceed:
+ (see "package.license" in the portage(5) man page for more details)
+>=media-sound/spotify-1.3.4 Spotify
+"#;
+        let Some(text) = problem_part(OUT) else {
+            eprintln!("python3 not available; skipped");
+            return;
+        };
+        assert!(text.starts_with("The following license changes"), "{text}");
+        assert!(!text.contains("libclc"), "{text}");
     }
 
     #[test]

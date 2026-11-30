@@ -13,6 +13,181 @@ a minor version can change how things work).
 - Fixed: reports sent under `sudo bunny …` or `doas bunny …` said "gh
   isn't signed in", because they used root's GitHub sign-in. They now use
   the sign-in of whoever ran sudo or doas, like `bunny publish`.
+- The starter and imported configs mention that sudo-rs (sudo rewritten in
+  Rust) is coming as a `privilege` choice once Gentoo marks it stable.
+- With `privilege = "doas"` and `persist = true` (the default), doas now
+  really remembers your password: bunny turns on doas's `persist` USE flag,
+  which Gentoo's prebuilt doas is built without, so doas asked every time.
+  sudo kept in `packages` next to doas keeps its `-sendmail` default.
+- When NetworkManager is added while iwd, dhcpcd or another network
+  service runs, the switch no longer starts it right away: it starts at
+  the next restart. Starting it took Wi-Fi away from iwd and cut the SSH
+  session running the switch. The plan says so, with the `nmcli` command
+  to join Wi-Fi afterwards. New guide page: "Move the network to
+  NetworkManager".
+- When a switch removes a package, its services stop starting at boot
+  too. Before, removing dhcpcd and iwd left them listed as starting at
+  boot. The plan says so ("Stops starting at boot (its package is
+  removed)"); services you wrote yourself are never touched.
+- `bunny diff` lists Bunny Linux's repository under its old address (from
+  before the move to bunny-linux on GitHub), as `bunny status` and the
+  plan already did. Before, it printed only "Comparing … with this system."
+- `bunny check` and the plan warn about USE flags a package doesn't have
+  (like Firefox's `lto`, which its ebuild dropped). emerge ignores them
+  without a word; bunny lists them under "USE flags that do nothing",
+  with the closest real flag when there is one.
+- When a package fails to build or install, bunny reads the end of its
+  log to say why. emerge's short output only says "Failed to emerge" and
+  where the log is, so a failed download used to be explained as nothing
+  more than the news line. A download that the server answers with 404
+  now says the file is gone (not your connection) and what to do. `bunny
+  explain` reads the logs too, on the machine where emerge failed.
+- A skipped update ("One or more updates/rebuilds have been skipped") is no
+  longer shown as the reason a switch stopped, and bunny no longer suggests
+  compiling a package to get it: it's a note that emerge carried on without
+  that update. When emerge does stop, its other notes are listed apart,
+  under "emerge also mentioned (not why it stopped)".
+- The Guide's VM page says which build of bunny to use on real hardware
+  (`cargo build --release`, or the CI-built binary), and why a `+crt-static`
+  build from a Gentoo machine can stop with "Illegal instruction" elsewhere.
+- bunny can accept licences. `[pkg."media-sound/spotify"] license =
+  ["Spotify"]` allows one package's licence, and `[system] licenses` (like
+  `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, or `["*"]`) sets what every package
+  may have. When emerge needs a licence accepted (Spotify, say), bunny lists
+  it with the other settings it worked out and asks before adding it;
+  `bunny plan` shows licence changes, `bunny import` reads package.license
+  and make.conf's ACCEPT_LICENSE, and `bunny explain` explains emerge's
+  "license changes" message.
+- A package listed with its slot (`net-misc/freerdp:3`) no longer stops a
+  switch as "left out" when emerge is installing it.
+- When emerge still can't work out a plan after bunny's settings, bunny shows
+  the part of its message that says what's wrong (not the list of ignored
+  prebuilt packages at the end), and keeps the whole message in
+  /var/log/bunny for `bunny explain`.
+- When emerge needs settings, bunny now also works out a single flag a
+  package needs (like a program that only supports Python 3.13) and "exactly
+  one of" choices (like which Lua a program uses).
+- `bunny plan` marks flags for a package that isn't installed with "(not
+  installed; applies when it is)", so a switch with nothing to build for it
+  makes sense.
+- Messages from installed packages no longer tell you to enable a service
+  bunny just enabled (elogind's "not started from any runlevel" after
+  `[desktop]`). They're still in the log.
+- The project moved on GitHub: it's now
+  [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux), and
+  the overlay is bunny-linux/bunny-overlay. Old GitHub links redirect. The
+  Guide moved to https://bunny-linux.github.io/bunny-linux/ (the old address
+  doesn't redirect). `bunny switch` updates the bunny overlay's old address
+  in repos.conf for you, and shows it in the plan first.
+- The Lab workflow can try any branch's bunny on the test machine
+  (experiment `bunny`): it builds bunny and runs its read-only commands there.
+- `bunny check` catches package names that don't exist and suggests close
+  ones (`www-client/firefx` → firefox), instead of saying the config looks good.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny search` suggests close names when nothing matches a word
+  (`firefx` → firefox), like `bunny add` does.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- `bunny import` now lists the system's package repositories (bunny's own
+  and any you added), so `bunny plan` on an imported config no longer offers
+  to stop using them.
+- bunny's other long messages, errors included, now wrap between words on an
+  80-column console too (like developer mode's "Couldn't send a report… the
+  GitHub CLI isn't installed", which split `dev-util/github-cli`). Commands to
+  copy get a line of their own.
+- `bunny status`: the Kernel lines after an undo from the boot menu fit an
+  80-column console, and `bunny finish-undo` is on a line of its own.
+- The tidied boot menu stays tidy when GRUB is reinstalled (an update, or a
+  rebuild after a profile change): it no longer says "Gentoo" again.
+- `tools/bunny-vm.sh` remembers each VM's user once `VM_USER` is given (ssh,
+  put and stop use it), `put` copies several files and says which it copied,
+  and `stop` asks you to power off from the VM window when it can't log in.
+- "Did you mean" puts the same name in another category first:
+  `bunny add app-misc/tree` suggests app-text/tree.
+- After a switch, bunny says how many packages went into or out of bunny.lock
+  (`+ 140 packages, - 2`) instead of listing every one; `--verbose` lists
+  them, and `bunny update` still shows each new version.
+- The unread-news tip shows once per switch, with the latest count, and says
+  "1 announcement" (not "1 announcements").
+- `bunny status`: "N changes not applied yet" counts the changes it lists
+  (it said "2 changes" next to three).
+- `bunny import -o /etc/bunny/bunny.toml` works on a system without
+  `/etc/bunny` yet (it creates the folder), as `bunny status` suggests.
+- `[hardware]` in bunny.toml (or, better, this computer's host file):
+  `video_cards = ["intel", "nvidia"]` and `cpu_flags = [...]` set Gentoo's
+  VIDEO_CARDS and CPU_FLAGS_X86 for every package. `bunny hardware` suggests
+  them for this computer, and `bunny import` reads existing `*/* VIDEO_CARDS:`
+  lines into it. New Guide page: "Graphics cards and CPU features".
+- `[system] profile = "minimal"` or `"desktop"`: switch between Gentoo's plain
+  and desktop profiles from bunny.toml. New installs say `"minimal"`;
+  `bunny import` records which one a system uses.
+- An install over Wi-Fi comes up online: iwd starts at boot on computers that
+  have Wi-Fi (from the host file, so a shared config still works on a
+  desktop), and the network you joined on the USB is copied over.
+- SSH from kitty works on a fresh install (kitty's terminal type is in the
+  base system).
+- After turning on `[desktop]`, bunny says to restart once (logging out
+  wasn't enough for a desktop to take over the screen and keyboard).
+- When emerge crashes (a Python error inside Portage), bunny says so in plain
+  words and shows Portage's one-line error, instead of the last 20 lines of
+  the trace.
+- Slot conflicts are explained one by one, with which version each program
+  wants and whether it's prebuilt; a prebuilt package built against an older
+  version gets the right advice (update, or `prebuilt = false`).
+- When emerge needs settings changed before it can install something (USE
+  flags, testing versions), bunny now works them all out in one go, the way
+  you would by hand round after round, and asks once: "Add these to
+  bunny.toml and continue?" It never flips a flag you set; it gives the
+  package that pins it the same flag instead, so a matching prebuilt copy is
+  used. This is what makes a desktop installable from a minimal system.
+- `[pkg."…"] prebuilt = false`: always compile a package instead of
+  downloading Gentoo's prebuilt copy.
+- `bunny add` no longer stops with "emerge's plan leaves out …" for a package
+  that's already installed (like `sys-apps/dbus` after turning on `[desktop]`).
+- `bunny add mangowm` (or another package from a known repository) asks to add
+  the repository again when an earlier, stopped `bunny add` had downloaded it
+  but never put it in bunny.toml. Before, emerge said there's no such package.
+- After the kernel is put back following an undo from the boot menu, `bunny
+  status`'s "(it had … from the version you went back from)" now names only
+  the kernels that were taken out, not one that stayed.
+- `bunny status` run as yourself on an encrypted install (where only root can
+  read `/boot`) no longer skips the kernel check without a word: it says the
+  kernel wasn't checked and to run it with sudo or doas.
+- When the USB stick is the only disk `bunny install` finds, it now says the
+  stick is left out on purpose and no other disk was found, and what to
+  check: that the disk is fitted and turned on in the firmware (the NVMe/RAID
+  storage mode on many laptops), then `lsblk` to look.
+  The disk list also calls the stick "the USB stick you started from"
+  instead of "in use (mounted at /run/initramfs/live)".
+- Long notes after a switch or undo (like "If this change stops the system
+  from starting…") now wrap between words on an 80-column console, instead of
+  breaking a word in two at the screen's edge.
+- The bunny.toml a new install writes has a few commented-out examples (a
+  package, a service, a package's USE flags and keywords), each pointing to
+  its Guide page. Remove the # to use one.
+- The live USB no longer shows dracut's warning about a renamed boot option
+  (`rd.overlay` replaces `rd.live.overlay.overlayfs`), or an `insmod …`
+  line, when it starts. "Show start-up messages" still shows everything.
+- New Guide page, "Finding and using USE flags" (Everyday tasks): how to read a
+  package's flags on packages.gentoo.org and the Gentoo wiki, check them with
+  emerge or equery, write them in bunny.toml and see what they change, with
+  Firefox as the example.
+- `bunny status` says "Updates: package list from 18 hours ago" instead of
+  "last checked 18 hours ago": it counts from when Gentoo made the list, which
+  read oddly on a system installed minutes before.
+- A switch that turns on services or the console font no longer shows OpenRC's
+  raw lines ("service consolefont added to runlevel boot", "WARNING: you are
+  stopping a boot service"). bunny says what it did in a line, and keeps
+  OpenRC's output in /var/log/bunny/<time>-services.log. `--verbose` still
+  shows it.
+- On a preview USB, an install from the graphical installer is now recorded
+  and its recording kept in the new system, like an install from the
+  terminal ("Keeping the recording of this install"), so `bunny report`
+  can send it after restarting.
+- A rolling **Preview** pre-release on GitHub with the newest live USB image,
+  rebuilt whenever a change on main touches it. The Guide points there until
+  the first release.
 - After an undo from the boot menu on an encrypted disk (where `/boot` is its
   own partition), bunny now puts `/boot`'s kernel back to the one that version
   used, early in the first start afterwards, and rebuilds the boot menu.

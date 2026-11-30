@@ -105,11 +105,14 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     add(Kind::Use, use_changes(&lines));
     add(Kind::Keywords, keyword_changes(&lines));
     add(Kind::Masked, masked(&lines));
+    add(Kind::Other, license_changes(&lines));
     add(Kind::Other, no_such_package(&lines));
     add(Kind::Other, skipped_world_entries(&lines));
     add(Kind::Other, slot_conflicts(&lines));
     add(Kind::Other, blockers(&lines));
     add(Kind::Other, fetch_failures(&lines));
+    add(Kind::Other, failed_packages(&lines));
+    add(Kind::Other, portage_crash(&lines));
     add(Kind::Other, config_updates(&lines));
     add(Kind::Other, notices(&lines));
     found
@@ -619,6 +622,54 @@ fn keyword_changes(lines: &[&str]) -> Vec<Explanation> {
     found
 }
 
+/// emerge's "The following license changes are necessary": a licence that
+/// isn't accepted by default (Spotify's, say). bunny never accepts one
+/// without asking, so the fix is a line in bunny.toml.
+fn license_changes(lines: &[&str]) -> Vec<Explanation> {
+    let mut found = Vec::new();
+    for block in blocks_after(lines, "The following license changes are necessary") {
+        for line in block
+            .iter()
+            .filter(|l| !l.starts_with('#') && !l.trim_start().starts_with('('))
+        {
+            let mut words = line.split_whitespace();
+            let Some(atom) = words.next().filter(|a| a.contains('/')) else {
+                continue;
+            };
+            let names: Vec<&str> = words
+                .filter(|n| crate::config::is_licence_name(n))
+                .collect();
+            if names.is_empty() {
+                continue;
+            }
+            let package = base_name(atom);
+            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+            found.push(
+                Explanation::new(
+                    Severity::Problem,
+                    format!(
+                        "{} has a licence that isn't accepted by default ({}).",
+                        short(&package),
+                        names.join(" ")
+                    ),
+                )
+                .detail("Usually that means it isn't free software, or it can't be shared freely.")
+                .detail(format!(
+                    "The terms are in /var/db/repos/gentoo/licenses/{} (or the same folder in its repository).",
+                    names[0]
+                ))
+                .fix(format!(
+                    "if you agree to them, add this to bunny.toml, then run the command again:\n\
+                     [pkg.\"{package}\"]\n\
+                     license = [{}]",
+                    quoted.join(", ")
+                )),
+            );
+        }
+    }
+    found
+}
+
 /// "It's needed because of: a → b."
 fn because(chain: &[String]) -> Option<String> {
     (!chain.is_empty()).then(|| format!("It's needed because of: {}.", chain.join(" → ")))
@@ -825,48 +876,221 @@ fn skipped_world_entries(lines: &[&str]) -> Vec<Explanation> {
     .fix("check the name at https://packages.gentoo.org and fix it in your bunny.toml.")]
 }
 
+/// One package in a slot conflict: a version emerge has in mind, what kind
+/// it is, and who wants it.
+struct Contender {
+    version: String,
+    kind: &'static str,
+    wanted_by: Vec<(String, String, &'static str)>,
+}
+
+/// `(cat/pkg-1.0-1:0/0::gentoo, binary scheduled for merge)` → the
+/// package, its version (without a prebuilt package's build number) and
+/// what kind it is.
+fn read_entry(text: &str) -> Option<(String, String, &'static str)> {
+    let inside = text.trim().trim_start_matches('(');
+    let (cpv, rest) = inside.split_once(", ")?;
+    let kind = if rest.starts_with("binary") {
+        "prebuilt"
+    } else if rest.starts_with("installed") {
+        "installed"
+    } else {
+        "to compile"
+    };
+    let cpv = cpv.split("::").next().unwrap_or(cpv);
+    let cpv = cpv.split(':').next().unwrap_or(cpv);
+    // A prebuilt package's build number: `-1` after the version.
+    let cpv = if kind == "prebuilt" {
+        match cpv.rsplit_once('-') {
+            Some((head, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => head,
+            _ => cpv,
+        }
+    } else {
+        cpv
+    };
+    let name = base_name(cpv);
+    let version = cpv
+        .strip_prefix(&name)
+        .map(|v| v.trim_start_matches('-'))
+        .filter(|v| !v.is_empty())
+        .unwrap_or(cpv)
+        .to_string();
+    Some((name, version, kind))
+}
+
+/// Slot conflicts: emerge wants two versions of one package at once
+/// ("Multiple package instances within a single package slot", or a
+/// "skipped due to a dependency conflict" warning). Each package's block
+/// is its own explanation: which versions, of what kind, and who wants
+/// each. When a prebuilt package wants an older version than another
+/// prebuilt one brings, that's Gentoo's prebuilt packages being built at
+/// different times, and it says so.
 fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
     let mut found = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        if !line.contains("Multiple package instances within a single package slot") {
+    let Some(start) = lines.iter().position(|l| {
+        l.contains("Multiple package instances within a single package slot")
+            || l.contains("have been skipped due to a dependency conflict")
+    }) else {
+        return found;
+    };
+    let skipped = lines[start].contains("skipped");
+    // Blocks: `cat/pkg:slot` at the start of a line, then its entries.
+    let mut i = start + 1;
+    while i < lines.len() {
+        let line = lines[i];
+        if line.starts_with("!!!") && i > start + 2
+            || line.starts_with("It may be possible")
+            || line.starts_with("NOTE:")
+        {
+            break;
+        }
+        let is_block = !line.starts_with(' ')
+            && line.contains('/')
+            && line.contains(':')
+            && !line.contains(' ');
+        if !is_block {
+            i += 1;
             continue;
         }
-        let following = &lines[i + 1..];
-        let package = following
-            .iter()
-            .map(|l| l.trim())
-            .find(|l| l.contains('/') && !l.starts_with("!!!") && !l.starts_with('('))
-            .map(base_name)
-            .unwrap_or_else(|| "a package".into());
-        let mut e = Explanation::new(
-            Severity::Problem,
+        let package = base_name(line);
+        let mut contenders: Vec<Contender> = Vec::new();
+        // "pulled in by": the lines below want this version. "conflicts
+        // with": they want another one.
+        let mut against = false;
+        i += 1;
+        while i < lines.len() && (lines[i].is_empty() || lines[i].starts_with(' ')) {
+            let l = lines[i].trim();
+            if l.starts_with('(') {
+                against = l.ends_with("conflicts with");
+                if let Some((_, version, kind)) = read_entry(l) {
+                    contenders.push(Contender {
+                        version,
+                        kind,
+                        wanted_by: Vec::new(),
+                    });
+                }
+            } else if let Some((wanted, rest)) = l.split_once(" required by (") {
+                if let Some((who, version, kind)) = read_entry(rest) {
+                    // `conflicts with` lists who wants another version than
+                    // the one above: that's a contender of its own.
+                    let asked = wanted
+                        .trim_start_matches(|c: char| !c.is_ascii_alphanumeric())
+                        .split('[')
+                        .next()
+                        .unwrap_or(wanted);
+                    let asked = asked
+                        .split(':')
+                        .next()
+                        .unwrap_or(asked)
+                        .strip_prefix(&package)
+                        .map(|v| v.trim_start_matches('-').trim_end_matches('*').to_string())
+                        .unwrap_or_default();
+                    let pinned = against
+                        && !matches!(contenders.last(),
+                            Some(c) if asked.is_empty() || c.version.starts_with(&asked));
+                    if pinned {
+                        contenders.push(Contender {
+                            version: if asked.is_empty() {
+                                "another version".into()
+                            } else {
+                                asked
+                            },
+                            kind: "",
+                            wanted_by: Vec::new(),
+                        });
+                    }
+                    if let Some(c) = contenders.last_mut() {
+                        c.wanted_by.push((who, version, kind));
+                    }
+                }
+            }
+            i += 1;
+        }
+        if contenders.len() < 2 {
+            continue;
+        }
+        let title = if skipped {
+            format!(
+                "emerge left out an update of {} for now (two versions are wanted).",
+                short(&package)
+            )
+        } else {
             format!(
                 "Two packages need different, incompatible versions of {}.",
                 short(&package)
-            ),
+            )
+        };
+        let mut e = Explanation::new(
+            // A skipped update is only a note: emerge carries on without it.
+            if skipped {
+                Severity::Info
+            } else {
+                Severity::Problem
+            },
+            title,
         );
-        let mut requesters = Vec::new();
-        for l in following.iter().take(40) {
-            let Some((wanted, rest)) = l.trim().split_once(" required by (") else {
-                continue;
+        for c in &contenders {
+            let kind = if c.kind.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", c.kind)
             };
-            let who = base_name(rest.split_whitespace().next().unwrap_or(rest));
-            let version = wanted
-                .trim_start_matches(|c: char| {
-                    !c.is_ascii_alphanumeric() && c != '<' && c != '>' && c != '='
-                })
-                .split(':')
-                .next()
-                .unwrap_or(wanted);
-            e = e.detail(format!("• {} needs {version}", short(&who)));
-            requesters.push(short(&who).to_string());
+            let who: Vec<String> = c
+                .wanted_by
+                .iter()
+                .map(|(w, v, k)| format!("{} {v} ({k})", short(w)))
+                .collect();
+            if who.is_empty() {
+                e = e.detail(format!("• {} {}{kind}", short(&package), c.version));
+            } else {
+                e = e.detail(format!(
+                    "• {} {}{kind}, wanted by {}",
+                    short(&package),
+                    c.version,
+                    who.join(", ")
+                ));
+            }
         }
-        let fix = match requesters.as_slice() {
-            [a, b, ..] => format!(
-                "one of them is usually outdated. Update or remove {b} (or {a}),\n\
-                 then run `bunny switch` again."
-            ),
-            _ => "update or remove whichever of them is outdated, then try again.".into(),
+        // A prebuilt package pinned to an older version: Gentoo's prebuilt
+        // packages were built at different times.
+        let stale: Option<&(String, String, &str)> = contenders
+            .iter()
+            .skip(1)
+            .flat_map(|c| &c.wanted_by)
+            .find(|(_, _, k)| *k == "prebuilt");
+        let fix = if skipped {
+            // Never suggest compiling something just to get a skipped
+            // update: that can pull in a lot (mesa_clc needs a whole LLVM).
+            "nothing to do. emerge carries on without this update, and it\n\
+             usually comes in by itself with a later `bunny update`, once\n\
+             Gentoo's prebuilt packages catch up. Don't compile anything to\n\
+             get it sooner."
+                .to_string()
+        } else if let Some((who, _, _)) = stale {
+            format!(
+                "Gentoo's prebuilt packages were built at slightly different\n\
+                 times, so the prebuilt {} still expects the other {}.\n\
+                 Usually `bunny update` fixes it within a few days. To fix it now,\n\
+                 compile {} instead of downloading it:\n\
+                 [pkg.\"{who}\"]\n\
+                 prebuilt = false",
+                short(who),
+                short(&package),
+                short(who),
+            )
+        } else {
+            let names: Vec<String> = contenders
+                .iter()
+                .flat_map(|c| &c.wanted_by)
+                .map(|(w, _, _)| short(w).to_string())
+                .collect();
+            match names.as_slice() {
+                [a, b, ..] => format!(
+                    "one of them is usually outdated. Update or remove {b} (or {a}),\n\
+                     then run `bunny switch` again."
+                ),
+                _ => "update or remove whichever of them is outdated, then try again.".into(),
+            }
         };
         found.push(e.fix(fix));
     }
@@ -906,20 +1130,265 @@ fn blockers(lines: &[&str]) -> Vec<Explanation> {
     found
 }
 
-fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
-    lines
+/// The packages whose download failed: the ones emerge says "Fetch failed
+/// for", and failed packages ("Failed to emerge") whose file is in a
+/// "Couldn't download" line. emerge's quiet output sometimes shows only
+/// the download part of the log, without the "Fetch failed" line (the G16).
+fn download_failed_packages(lines: &[&str]) -> Vec<String> {
+    let files = download_failed_files(lines);
+    let mut found: Vec<String> = Vec::new();
+    let named = lines
         .iter()
         .filter_map(|l| l.split("Fetch failed for '").nth(1))
-        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)))
+        .map(|rest| base_name(rest.split('\'').next().unwrap_or(rest)));
+    let failed = failure_logs(&lines.join("\n"))
+        .into_iter()
+        .map(|f| base_name(&f.package))
+        .filter(|p| {
+            files
+                .iter()
+                .any(|f| f.starts_with(&format!("{}-", short(p))))
+        });
+    for package in named.chain(failed) {
+        if !found.contains(&package) {
+            found.push(package);
+        }
+    }
+    found
+}
+
+/// The files that couldn't be downloaded ("!!! Couldn't download 'x'").
+fn download_failed_files<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    let mut files: Vec<&str> = Vec::new();
+    for file in lines
+        .iter()
+        .filter_map(|l| l.split("Couldn't download '").nth(1))
+        .filter_map(|rest| rest.split('\'').next())
+    {
+        if !files.contains(&file) {
+            files.push(file);
+        }
+    }
+    files
+}
+
+fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
+    let files = download_failed_files(lines);
+    // Whether a server said the file isn't there (404).
+    let not_found = lines
+        .iter()
+        .any(|l| l.contains("ERROR 404") || l.contains("404 Not Found"));
+    let mut packages: Vec<Option<String>> = download_failed_packages(lines)
+        .into_iter()
+        .map(Some)
+        .collect();
+    if packages.is_empty() && !files.is_empty() {
+        // A download failed, but nothing says for which package.
+        packages.push(None);
+    }
+    packages
+        .into_iter()
         .map(|package| {
-            Explanation::new(
-                Severity::Problem,
-                format!("Couldn't download the source code for {}.", short(&package)),
-            )
-            .detail("Either the internet connection dropped or the download server is down.")
-            .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
+            let (title, name) = match &package {
+                Some(p) => (
+                    format!("Couldn't download the source code for {}.", short(p)),
+                    short(p).to_string(),
+                ),
+                None => ("Couldn't download a package's source code.".to_string(), "it".to_string()),
+            };
+            let mut e = Explanation::new(Severity::Problem, title);
+            let own: Vec<&&str> = files
+                .iter()
+                .filter(|f| package.as_ref().is_none_or(|p| f.starts_with(&format!("{}-", short(p)))))
+                .collect();
+            for file in if own.is_empty() { files.iter().collect() } else { own } {
+                e = e.detail(format!("The file: {file}"));
+            }
+            if not_found {
+                e.detail("The server said the file isn't there (404): it was moved or removed,")
+                    .detail("so the package's recipe points at an old address.")
+                    .fix(format!(
+                        "this isn't your connection. Remove {name} from your\n\
+                         config for now, and add it back in a few days, once its\n\
+                         repository is fixed."
+                    ))
+            } else {
+                e.detail("Either the internet connection dropped or the download server is down.")
+                    .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
+            }
         })
         .collect()
+}
+
+/// A package emerge couldn't build or install: "Failed to emerge
+/// cat/pkg-1.0, Log file:" and the log's path on the next line. With
+/// emerge's quiet output that's all the screen shows; the reason is in
+/// the log (see `failure_logs`). Packages whose download failure is
+/// already explained are left out.
+fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
+    let fetch_failed = download_failed_packages(lines);
+    let phase = |package: &str| {
+        lines.iter().find_map(|l| {
+            let rest = l.split("ERROR: ").nth(1)?;
+            (base_name(rest.split_whitespace().next()?) == package)
+                .then(|| rest.split(" failed (").nth(1)?.split(' ').next())
+                .flatten()
+        })
+    };
+    let mut found = Vec::new();
+    let mut seen = Vec::new();
+    for log in failure_logs(&lines.join("\n")) {
+        let package = base_name(&log.package);
+        if fetch_failed.contains(&package) || seen.contains(&package) {
+            continue;
+        }
+        seen.push(package.clone());
+        let what = match phase(&package) {
+            Some("compile") => "compiling it went wrong".to_string(),
+            Some("configure") => "getting it ready to compile went wrong".to_string(),
+            Some("install") | Some("preinst") | Some("postinst") => {
+                "installing it went wrong".to_string()
+            }
+            Some(p) => format!("its {p} step went wrong"),
+            None => "the reason is in its log".to_string(),
+        };
+        let mut e = Explanation::new(
+            Severity::Problem,
+            format!("{} couldn't be installed ({what}).", short(&package)),
+        );
+        if let Some(path) = &log.path {
+            e = e.detail(format!("Its log: {path}"));
+        }
+        let fix = match &log.path {
+            Some(path) => format!(
+                "the last lines of the log usually say why:\n    tail -n 40 {path}\n\
+                 Often a newer version fixes it: try again after `bunny update`\n\
+                 in a few days, or remove {} from your config for now.",
+                short(&package)
+            ),
+            None => format!(
+                "run the same command with --verbose to see why. Often a newer\n\
+                 version fixes it, or remove {} from your config for now.",
+                short(&package)
+            ),
+        };
+        found.push(e.fix(fix));
+    }
+    found
+}
+
+/// Explains a failed emerge, with the end of each failed package's log
+/// (under `root`). With emerge's quiet output the screen only says "Failed
+/// to emerge …, Log file: …"; why (a download that failed, the step that
+/// broke) is in the log.
+pub fn explain_with_logs(root: &std::path::Path, output: &str) -> Vec<Explanation> {
+    let mut text = output.to_string();
+    for log in failure_logs(output) {
+        let Some(path) = log.path else { continue };
+        let Ok(bytes) = std::fs::read(root.join(path.trim_start_matches('/'))) else {
+            continue;
+        };
+        let log_text = String::from_utf8_lossy(&bytes);
+        let lines: Vec<&str> = log_text.lines().collect();
+        text.push('\n');
+        text.push_str(&lines[lines.len().saturating_sub(200)..].join("\n"));
+    }
+    explain(&text)
+}
+
+/// A package emerge says it failed on, with its log file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FailureLog {
+    /// `category/name-version`
+    pub package: String,
+    pub path: Option<String>,
+}
+
+/// The packages emerge failed on ("Failed to emerge …" or "Failed to
+/// install …"), and their logs. bunny reads the end of each log to
+/// explain what emerge's quiet output leaves out.
+pub fn failure_logs(output: &str) -> Vec<FailureLog> {
+    let output = strip_ansi(output);
+    let lines: Vec<&str> = output.lines().map(str::trim_end).collect();
+    let mut found: Vec<FailureLog> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some(rest) = line
+            .split("Failed to emerge ")
+            .nth(1)
+            .or_else(|| line.split("Failed to install ").nth(1))
+        else {
+            continue;
+        };
+        let package = rest
+            .split([',', ' '])
+            .next()
+            .unwrap_or(rest)
+            .trim()
+            .to_string();
+        if !package.contains('/') {
+            continue;
+        }
+        // The path is on the next line, or a few lines on: emerge's
+        // "Jobs: …" status line can come in between.
+        let path = line
+            .ends_with("Log file:")
+            .then(|| {
+                lines[i + 1..].iter().take(4).find_map(|l| {
+                    let p = l.trim().trim_start_matches(">>>").trim();
+                    p.starts_with("'/")
+                        .then(|| p.trim_matches('\'').to_string())
+                })
+            })
+            .flatten();
+        if !found.iter().any(|f| f.package == package) {
+            found.push(FailureLog { package, path });
+        }
+    }
+    found
+}
+
+/// emerge (Portage, which is written in Python) crashed with a Python
+/// error: a "Traceback" and an error line. That's a problem inside
+/// Portage, not in the config, and usually goes away when run again
+/// (most often a download that went wrong). The error line that matters
+/// is the last one, after the last traceback.
+fn portage_crash(lines: &[&str]) -> Vec<Explanation> {
+    let Some(last_tb) = lines
+        .iter()
+        .rposition(|l| l.starts_with("Traceback (most recent call last):"))
+    else {
+        return Vec::new();
+    };
+    // The error: the first line after the traceback that isn't part of it
+    // (its lines are indented: `  File "…"` and the code below each).
+    let error = lines[last_tb + 1..]
+        .iter()
+        .find(|l| !l.is_empty() && !l.starts_with(' '))
+        .map(|l| l.trim().to_string());
+    let downloading = lines.iter().any(|l| {
+        l.contains("Fetching ")
+            || l.contains("BinpkgFetcher")
+            || l.contains("urlopen")
+            || l.contains("URLError")
+            || l.contains("Connection")
+    });
+    let mut e = Explanation::new(
+        Severity::Problem,
+        "emerge itself crashed: an error inside Portage, not in your config.",
+    );
+    if downloading {
+        e = e
+            .detail("It happened while downloading packages, so it's most likely the connection")
+            .detail("or Gentoo's download server having a moment.");
+    }
+    if let Some(error) = error {
+        e = e.detail(format!("Portage's error: {error}"));
+    }
+    vec![e.fix(
+        "run the same bunny command again: it usually works the second time,\n\
+         and anything already installed stays installed. If it keeps happening,\n\
+         please report it with emerge's full message.",
+    )]
 }
 
 fn config_updates(lines: &[&str]) -> Vec<Explanation> {
@@ -959,14 +1428,22 @@ fn notices(lines: &[&str]) -> Vec<Explanation> {
         if let Some(rest) = line.split("IMPORTANT: ").nth(1) {
             if rest.contains("news items need reading") {
                 let n = rest.split_whitespace().next().unwrap_or("Some");
-                found.push(
+                let explanation = if n == "1" {
+                    Explanation::new(
+                        Severity::Info,
+                        "Gentoo has 1 announcement you haven't read.".to_string(),
+                    )
+                    .detail("It's about a change that might need your attention. It may not apply to you.")
+                    .fix("run `eselect news read` to read it.")
+                } else {
                     Explanation::new(
                         Severity::Info,
                         format!("Gentoo has {n} announcements you haven't read."),
                     )
                     .detail("They're about changes that might need your attention. Most won't apply to you.")
-                    .fix("run `eselect news read` to read them."),
-                );
+                    .fix("run `eselect news read` to read them.")
+                };
+                found.push(explanation);
             }
         }
         if line.contains("it is important to remove obsolete packages with") {
@@ -1022,6 +1499,21 @@ mod tests {
         let colored =
             fixture("use-change-swtpm.txt").replace("emerge:", "\u{1b}[31;01memerge:\u{1b}[0m");
         assert_eq!(explain(&strip_ansi(&colored)).len(), 1);
+    }
+
+    #[test]
+    fn licence_changes_from_the_spotify_switch() {
+        let found = explain(&fixture("license-spotify.txt"));
+        let text: String = found.iter().map(Explanation::render).collect();
+        assert!(
+            text.contains("spotify has a licence that isn't accepted by default (Spotify)."),
+            "{text}"
+        );
+        assert!(
+            text.contains("[pkg.\"media-sound/spotify\"]\n       license = [\"Spotify\"]"),
+            "{text}"
+        );
+        assert!(text.contains("[pkg.\"media-libs/widevine\"]"), "{text}");
     }
 
     #[test]
@@ -1153,8 +1645,8 @@ mod tests {
         assert_eq!(
             e.details,
             [
-                "• curl needs >=dev-libs/openssl-3.0",
-                "• old-app needs =dev-libs/openssl-1.1*"
+                "• openssl 3.3.2 (to compile), wanted by curl 8.10.1 (installed)",
+                "• openssl 1.1.1w (installed), wanted by old-app 2.0 (installed)"
             ]
         );
         assert!(e.fix.as_deref().unwrap().contains("old-app"));
@@ -1171,6 +1663,166 @@ mod tests {
     }
 
     #[test]
+    fn portage_crash_is_said_plainly() {
+        let found = explain(&fixture("portage-crash-fetch.txt"));
+        assert_eq!(found.len(), 1, "{found:#?}");
+        let shown = found[0].render();
+        assert!(shown.contains("emerge itself crashed"), "{shown}");
+        assert!(shown.contains("not in your config"), "{shown}");
+        assert!(shown.contains("while downloading packages"), "{shown}");
+        // The error that matters: after the last traceback, not the first.
+        assert!(
+            shown.contains("Portage's error: urllib.error.URLError"),
+            "{shown}"
+        );
+        assert!(!shown.contains("AssertionError"), "{shown}");
+        assert!(
+            shown.contains("run the same bunny command again"),
+            "{shown}"
+        );
+        // Not a wall of Python.
+        assert!(!shown.contains("File \""), "{shown}");
+        // Every line indented under the item, none past 80 columns.
+        for line in shown.lines().skip(1) {
+            assert!(line.starts_with("  "), "{shown}");
+        }
+        // Portage's own error is quoted as it is; everything bunny writes fits.
+        assert!(
+            shown
+                .lines()
+                .filter(|l| !l.contains("Portage's error"))
+                .all(|l| l.chars().count() <= 80),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn each_slot_conflict_is_its_own_explanation() {
+        // Captured on the test machine: two separate conflicts, both from
+        // prebuilt packages built at different times. They used to be
+        // mixed into one list.
+        let found = explain(&fixture("slot-conflict-prebuilt.txt"));
+        assert_eq!(found.len(), 2, "{found:#?}");
+        let libclc = found[0].render();
+        assert!(libclc.contains("an update of libclc"), "{libclc}");
+        assert!(libclc.contains("libclc 23.1.6 (to compile)"), "{libclc}");
+        assert!(
+            libclc.contains("libclc 22, wanted by mesa_clc 26.2.7 (prebuilt)"),
+            "{libclc}"
+        );
+        // Only a note, and it never says to compile something for it.
+        assert!(libclc.contains("Tip: nothing to do"), "{libclc}");
+        assert!(!libclc.contains("prebuilt = false"), "{libclc}");
+        assert!(found.iter().all(|e| e.severity == Severity::Info));
+        let spirv = found[1].render();
+        assert!(spirv.contains("an update of spirv-tools"), "{spirv}");
+        assert!(
+            spirv.contains("spirv-tools 1.4.363.0 (prebuilt)"),
+            "{spirv}"
+        );
+        assert!(
+            spirv.contains("spirv-tools 1.4.357.0, wanted by glslang 1.4.357.0 (prebuilt)"),
+            "{spirv}"
+        );
+        assert!(!spirv.contains("prebuilt = false"), "{spirv}");
+        assert!(!spirv.contains("libclc"), "{spirv}");
+        for shown in [&libclc, &spirv] {
+            assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+        }
+    }
+
+    #[test]
+    fn a_failed_package_is_explained_not_only_the_news() {
+        // With quiet output the screen only says "Failed to emerge"; on
+        // the G16 the only thing bunny explained was the news line.
+        let found = explain(&fixture("failed-quiet.txt"));
+        let first = found[0].render();
+        assert!(
+            first.contains("✗ foo couldn't be installed (the reason is in its log)."),
+            "{first}"
+        );
+        assert!(
+            first.contains("tail -n 40 /var/tmp/portage/app-misc/foo-6.1.2/temp/build.log"),
+            "{first}"
+        );
+        assert_eq!(
+            failure_logs(&fixture("failed-quiet.txt")),
+            [FailureLog {
+                package: "app-misc/foo-6.1.2".into(),
+                path: Some("/var/tmp/portage/app-misc/foo-6.1.2/temp/build.log".into()),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_404_says_the_file_is_gone_not_your_connection() {
+        let text = format!(
+            "{}\n{}",
+            fixture("failed-quiet.txt"),
+            fixture("build-log-404.txt")
+        );
+        let found = explain(&text);
+        let problems: Vec<&Explanation> = found
+            .iter()
+            .filter(|e| e.severity == Severity::Problem)
+            .collect();
+        assert_eq!(problems.len(), 1, "{found:#?}");
+        let shown = problems[0].render();
+        assert!(
+            shown.contains("Couldn't download the source code for foo."),
+            "{shown}"
+        );
+        assert!(shown.contains("The file: foo-6.1.2.tar.gz"), "{shown}");
+        assert!(shown.contains("isn't there (404)"), "{shown}");
+        assert!(shown.contains("this isn't your connection"), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn the_g16s_404_is_a_download_problem() {
+        // The real output: emerge's status line between "Log file:" and the
+        // path, and the download part of the log without "Fetch failed".
+        let text = fixture("fetch-404-g16.txt");
+        assert_eq!(
+            failure_logs(&text)[0].path.as_deref(),
+            Some("/var/tmp/portage/media-video/linux-enable-ir-emitter-7.0.0_beta/temp/build.log")
+        );
+        let found = explain(&text);
+        let problems: Vec<String> = found
+            .iter()
+            .filter(|e| e.severity == Severity::Problem)
+            .map(Explanation::render)
+            .collect();
+        assert_eq!(problems.len(), 1, "{problems:#?}");
+        let shown = &problems[0];
+        assert!(
+            shown.contains("Couldn't download the source code for linux-enable-ir-emitter."),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("The file: linux-enable-ir-emitter-7.0.0_beta.tar.gz\n"),
+            "{shown}"
+        );
+        assert!(shown.contains("isn't there (404)"), "{shown}");
+        assert!(shown.contains("Remove linux-enable-ir-emitter"), "{shown}");
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn the_step_that_failed_is_named() {
+        let text = format!(
+            "{}\n{}",
+            fixture("failed-quiet.txt"),
+            fixture("build-log-compile.txt")
+        );
+        let found = explain(&text);
+        assert!(
+            found[0].title == "foo couldn't be installed (compiling it went wrong).",
+            "{found:#?}"
+        );
+    }
+
+    #[test]
     fn fetch_failure() {
         let found = explain(&fixture("fetch-failed.txt"));
         assert_eq!(found.len(), 1);
@@ -1183,6 +1835,21 @@ mod tests {
         assert_eq!(found.len(), 2);
         assert!(found.iter().all(|e| e.severity == Severity::Info));
         assert!(found[0].title.contains("26 announcements"));
+    }
+
+    #[test]
+    fn one_announcement_is_singular() {
+        let found = notices(&[" * IMPORTANT: 1 news items need reading for repository 'gentoo'."]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].title,
+            "Gentoo has 1 announcement you haven't read."
+        );
+        assert!(
+            found[0].render().contains("read it"),
+            "{}",
+            found[0].render()
+        );
     }
 
     #[test]

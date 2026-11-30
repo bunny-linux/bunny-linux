@@ -1,0 +1,9 @@
+# Written by bunny, for sys-boot/grub only (Portage reads it for GRUB's
+# slot 2). Keeps the boot menu tidy when GRUB is reinstalled: bunny's
+# /etc/grub.d/10_bunny runs GRUB's own 10_linux and tidies its titles, so
+# 10_linux has to stay installed but not executable (or the menu lists
+# everything twice). Without this, reinstalling GRUB makes it executable
+# again. Undoing the switch that wrote this removes it.
+if [[ ${EBUILD_PHASE} == preinst && -f ${ED%/}/etc/grub.d/10_linux ]]; then
+	chmod 0644 "${ED%/}/etc/grub.d/10_linux"
+fi

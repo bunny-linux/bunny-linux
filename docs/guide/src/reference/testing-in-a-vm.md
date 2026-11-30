@@ -23,7 +23,7 @@ Log out and back in. Check `ls -l /dev/kvm` exists.
 ## Trying the Bunny Linux live USB
 
 To try the installer the way a new user would, boot the live USB image
-(from a [release](https://github.com/bunnyos-dev/bunnyos/releases/latest), or
+(from a [release](https://github.com/bunny-linux/bunny-linux/releases/latest), or
 built with `tools/build-iso.sh`) in a fresh VM:
 
 ```sh
@@ -43,14 +43,14 @@ Download the amd64 **Minimal Installation CD** from
 [gentoo.org/downloads](https://www.gentoo.org/downloads/), then:
 
 ```sh
-cd bunnyos
+cd bunny-linux
 tools/bunny-vm.sh run ~/Downloads/install-amd64-minimal-*.iso
 ```
 
 In a **second terminal**, share the repository with the VM:
 
 ```sh
-cd bunnyos && python3 -m http.server 8000
+cd bunny-linux && python3 -m http.server 8000
 ```
 
 In the **VM window**, once it shows `livecd ~ #`:
@@ -82,16 +82,18 @@ tools/bunny-vm.sh snap clean-install
 | Command | What it does |
 |---|---|
 | `tools/bunny-vm.sh run` | Start the VM |
-| `tools/bunny-vm.sh stop` | Shut the VM down (asks for your password in the VM) |
+| `tools/bunny-vm.sh stop` | Shut the VM down (asks for the VM user's password). If it can't log in over SSH, it asks you to run `sudo poweroff` in the VM window and waits. |
 | `tools/bunny-vm.sh ssh` | Log in from your terminal (copy and paste work here) |
-| `tools/bunny-vm.sh put <file>` | Copy a file into the VM's home folder |
+| `tools/bunny-vm.sh put <file>…` | Copy files into the VM's home folder, one after another, saying each one it copied |
 | `tools/bunny-vm.sh restore clean-install` | Go back to the clean install (VM off) |
 | `tools/bunny-vm.sh snap <name>` / `snaps` | Save / list VM snapshots (VM off) |
 | `tools/bunny-vm.sh reset-keys` | Wipe the VM's Secure Boot keys |
 | `tools/bunny-vm.sh forget-key` | Forget the VM's SSH key, after you reinstall it |
 
-The VM's user is `you` unless you say otherwise: `VM_USER=bunny tools/bunny-vm.sh ssh`
-(also for `put` and `stop`).
+The VM's user is `you` unless you say otherwise: `VM_USER=test tools/bunny-vm.sh ssh`
+(also for `put` and `stop`). Each VM remembers the user it was given (in its
+folder, as `user`), so after `VM=monday VM_USER=test tools/bunny-vm.sh put …`
+once, `VM=monday tools/bunny-vm.sh ssh` and `stop` log in as `test` too.
 
 To test `/home` on a second disk, start the VM with `HOME_DISK=24G` (any
 size of 20 GB or more): it attaches a second disk, made the first time and
@@ -99,6 +101,24 @@ kept in the VM's folder.
 
 To test a build of bunny: `cargo build --release`,
 `tools/bunny-vm.sh put target/release/bunny`, then run `./bunny …` in the VM.
+
+### Which build to use
+
+- **In the VM, and on another computer** (a laptop, a test machine): plain
+  `cargo build --release`. It uses the system's own C library when it runs,
+  so it works on any x86-64 CPU.
+- **A build you didn't make yourself, or a computer without Rust:** the
+  binary CI builds. It's a fully static build for any x86-64 Linux: the
+  release page's `bunny-x86_64-linux`, or the `bunny-release-preview`
+  download from a Release workflow run started by hand (Actions → Release
+  → Run workflow, on your branch).
+- **Not `RUSTFLAGS="-C target-feature=+crt-static"`** on a Gentoo machine.
+  That copies glibc's static library into bunny, and on a system built
+  with `-march=native` that library was compiled for your CPU. The binary
+  then works on your computer and stops with "Illegal instruction" on a
+  computer with a different CPU. The VM won't show it, because it uses your
+  computer's CPU (`-cpu host`). For the same reason, leave out
+  `-C target-cpu=native`.
 
 ## A second VM shaped like a hand-made install
 
@@ -165,6 +185,10 @@ new port, then remembers it.
 - **Black window?** Start with `GL=0 tools/bunny-vm.sh run`.
 - **"Connection refused" from ssh:** the VM isn't running or hasn't finished
   booting yet.
+- **"Couldn't connect to the VM"**: the line under it says why: the VM isn't
+  running (`tools/bunny-vm.sh run`), SSH isn't started in it yet (log in in
+  the VM window and run `sudo rc-service sshd start`), the password or the
+  user is wrong (`VM_USER=<name>`), or its key changed (below).
 - **"REMOTE HOST IDENTIFICATION HAS CHANGED" or "Host key verification
   failed":** each VM remembers its own SSH key (in `~/bunny-vm-<name>/known_hosts`,
   or `~/bunny-vm/known_hosts` for the main one), so two VMs never mix up

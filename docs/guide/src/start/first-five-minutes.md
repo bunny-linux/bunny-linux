@@ -6,12 +6,12 @@ bunny manages, **without changing anything** until the last step.
 ## 1. Write down your current system
 
 ```sh
-sudo mkdir -p /etc/bunny
 sudo bunny import -o /etc/bunny/bunny.toml
 ```
 
 bunny looks at what's installed, which services start at boot and your USE
-flags, and writes them into `/etc/bunny/bunny.toml`. `/etc/bunny/bunny.toml` is
+flags, and writes them into `/etc/bunny/bunny.toml` (creating the
+`/etc/bunny` folder first, and saying so). `/etc/bunny/bunny.toml` is
 where every bunny command looks by default, so you won't need to type the path.
 
 It tells you if it found anything it couldn't bring over (they're listed at
@@ -32,7 +32,14 @@ flags per package. Delete things you don't recognise later, not now.
 bunny check
 ```
 
-This catches mistakes in the file and tells you how to fix each one.
+This catches mistakes in the file and tells you how to fix each one,
+including package names that don't exist (with close names to pick from):
+
+```
+✗ 1 package in the config doesn't exist in your package repositories:
+  • www-client/firefx: did you mean www-client/firefox, www-client/firefox-bin?
+  Fix the names in your config, or find them with: bunny search <name>
+```
 
 ## 4. See what bunny would do
 
@@ -78,7 +85,7 @@ bunny status
 · Last change   a switch, Nov 17, 9:15 AM (3 hours ago)
 ✓ Undo          1 generation saved, newest Nov 17, 9:15 AM
                 `bunny rollback list` shows them.
-✓ Updates       last checked 2 days ago
+✓ Updates       package list from 2 days ago
 
 Everything is in order.
 ```

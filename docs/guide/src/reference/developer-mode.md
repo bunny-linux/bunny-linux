@@ -23,7 +23,7 @@ name = "laptop"     # what to call this computer in reports
 |---|---|---|---|
 | `report` | `false` / `true` / `"auto"` | `false` | `true` records every command; you send them with `bunny report`. `"auto"` also sends a command by itself when it fails or shows a ⚠ or ✗. Notes marked `·` (like the reminder to only add repositories you trust) don't count, and neither do your own slips: a package name that doesn't exist, a config mistake, or no password at sudo's question (exit code 4; see [exit codes](commands.md#exit-codes)). Those are still recorded, and `bunny report` sends them if you ask. |
 | `name` | any text | `"this computer"` | Shown in reports, so you can tell your computers apart. |
-| `reports` | `"owner/name"` | `"bunnyos-dev/bunny-reports"` | The GitHub repository reports are filed in. It should be private. |
+| `reports` | `"owner/name"` | `"bunny-linux/bunny-reports"` | The GitHub repository reports are filed in. It should be private. |
 
 Sending uses the GitHub CLI with your own account, so install it and sign in
 once, as yourself (not with sudo or doas):
@@ -98,7 +98,8 @@ welcome says so. Nothing is sent from the USB.
 
 When `bunny install` finishes, it copies its recording (up to just before it
 unmounts the new system, so the last few lines are missing) into your new
-home folder, `~/.local/state/bunny/sessions/`. After restarting, sign in to
+home folder, `~/.local/state/bunny/sessions/`. This works the same from
+the terminal and from the graphical installer. After restarting, sign in to
 GitHub and run `bunny report`: the install is one of the recordings waiting,
 and it shows what it sends and asks first. It's sent like any other
 recording, with personal details swapped out. If the install fails, the
@@ -116,3 +117,11 @@ terminal exactly as it appears without changing how the command behaves.
 Only commands typed in a terminal are recorded; `bunny report` itself and
 commands run from scripts aren't. When bunny re-runs itself through sudo or
 doas, the same recording continues.
+
+One exception: `bunny install` run without a terminal (the graphical
+installer runs it with its output going to the installer, not a terminal)
+is recorded too. `script` needs a terminal, so bunny runs the install again
+with its output passing through bunny, which hands every byte on unchanged
+and keeps a copy. The password the installer sends on standard input goes
+straight to the install and is never in the recording. `bunny install
+--list-disks`, which the installer asks for often, isn't recorded.

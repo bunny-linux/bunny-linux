@@ -10,7 +10,7 @@ mod report;
 mod switch;
 mod undo;
 
-pub(crate) use inspect::{diff_cmd, explain_cmd, lock_cmd};
+pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
 pub(crate) use packages::{add_cmd, remove_cmd, search_cmd};
 pub(crate) use publish::publish;
@@ -213,8 +213,11 @@ pub(crate) fn confirm(question: &str, default: Default) -> anyhow::Result<bool> 
         match parse_answer(&answer, default) {
             Some(false) if default == Default::No && answer.trim().is_empty() => {
                 println!(
-                    "(Enter means no here, because this can't be undone. \
+                    "{}",
+                    crate::progress::say(
+                        "(Enter means no here, because this can't be undone. \
                      To go ahead, run it again and type y.)"
+                    )
                 );
                 return Ok(false);
             }
@@ -317,6 +320,64 @@ pub(crate) fn report_problems(cfg: &Config, path: &std::path::Path) -> ExitCode 
     ExitCode::FAILURE
 }
 
+/// Packages in the config that no package repository has, each with close
+/// names, for `bunny check`. None when every name exists, or when it can't be
+/// told yet (no package tree, or a listed repository isn't downloaded).
+pub(crate) fn unknown_packages_note(cfg: &Config, root: &Path) -> Option<String> {
+    if cfg
+        .repositories
+        .iter()
+        .any(|r| !root.join("var/db/repos").join(r).is_dir())
+    {
+        return None;
+    }
+    let wanted: Vec<String> = crate::portage::wanted_world(cfg, root)
+        .into_iter()
+        .collect();
+    let unknown = crate::plan::unknown_packages(root, &wanted);
+    if unknown.is_empty() {
+        return None;
+    }
+    let packages = crate::repo::all(root);
+    let mut out = format!(
+        "✗ {} in the config {} exist in your package repositories:\n",
+        if unknown.len() == 1 {
+            "1 package".to_string()
+        } else {
+            format!("{} packages", unknown.len())
+        },
+        if unknown.len() == 1 {
+            "doesn't"
+        } else {
+            "don't"
+        }
+    );
+    for name in &unknown {
+        let similar = crate::repo::suggest(&packages, name);
+        if similar.is_empty() {
+            out.push_str(&format!("  • {name}\n"));
+        } else {
+            let line = format!("  • {name}: did you mean {}?", similar.join(", "));
+            if line.chars().count() <= 80 {
+                out.push_str(&line);
+                out.push('\n');
+            } else {
+                // Too wide for one line: the names go underneath.
+                out.push_str(&format!("  • {name}: did you mean\n"));
+                out.push_str(&crate::progress::wrap(
+                    &format!("{}?", similar.join(", ")),
+                    "      ",
+                    "      ",
+                    80,
+                ));
+                out.push('\n');
+            }
+        }
+    }
+    out.push_str("  Fix the names in your config, or find them with: bunny search <name>\n");
+    Some(out)
+}
+
 pub(crate) fn runner_for(real_system: bool) -> Box<dyn apply::Runner> {
     if real_system {
         Box::new(apply::SystemRunner)
@@ -342,6 +403,39 @@ mod tests {
         Default, ELEVATED_FAILURE, YOUR_INPUT,
     };
     use std::process::ExitCode;
+
+    #[test]
+    fn check_names_packages_that_dont_exist_with_close_names() {
+        let repos = crate::repo::tests::fake_repos();
+        let cfg = crate::config::Config::parse(
+            "packages = [\"www-client/firefx\", \"app-misc/tree\", \"app-misc/tmux\", \"www-client/firefox-bin-nightly-x\"]\n",
+        )
+        .unwrap();
+        let note = super::unknown_packages_note(&cfg, repos.path()).expect("two unknown names");
+        assert!(
+            note.starts_with("✗ 3 packages in the config don't exist"),
+            "{note}"
+        );
+        assert!(
+            note.contains("• www-client/firefx: did you mean www-client/firefox"),
+            "{note}"
+        );
+        assert!(
+            note.contains("• app-misc/tree: did you mean app-text/tree"),
+            "{note}"
+        );
+        assert!(!note.contains("tmux"), "{note}");
+        assert!(note.lines().all(|l| l.chars().count() <= 80), "{note}");
+
+        let fine = crate::config::Config::parse("packages = [\"app-misc/tmux\"]\n").unwrap();
+        assert!(super::unknown_packages_note(&fine, repos.path()).is_none());
+        // A listed repository that isn't downloaded yet: can't tell, so quiet.
+        let later = crate::config::Config::parse(
+            "packages = [\"www-client/firefx\"]\nrepositories = [\"steam-overlay\"]\n",
+        )
+        .unwrap();
+        assert!(super::unknown_packages_note(&later, repos.path()).is_none());
+    }
 
     #[test]
     fn says_when_this_computers_host_file_is_left_out() {

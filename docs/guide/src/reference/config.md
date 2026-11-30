@@ -67,6 +67,20 @@ Services already started in the `boot` or `sysinit` runlevels (like
 the list. `bunny plan` shows them as "Also starting at boot, but not in your
 config".
 
+One exception: when a switch removes a package, the services that package
+installed stop starting at boot too (the package took their start script
+away). The plan lists them under "Stops starting at boot (its package is
+removed)", and bunny only does it after the package is really gone, so
+saying no to the cleanup changes nothing. Services you wrote yourself in
+`/etc/init.d/` (no package installed them) are never touched.
+
+When `NetworkManager` is added while another network service starts at
+boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
+one), it's only enabled at boot, not started during the switch: starting it
+would take the network over at once and cut the connection in use. The plan
+says "Network: NetworkManager takes over from …"; restart afterwards. See
+[Move the network to NetworkManager](../tasks/networkmanager.md).
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's
@@ -108,11 +122,19 @@ With `--verbose`, the full output is shown as it comes instead.
 - Repositories must be downloadable with git (`dev-vcs/git`, which the
   installed system has).
 - **`"bunny"`** is Bunny Linux's own repository
-  ([bunny-overlay](https://github.com/bunnyos-dev/bunny-overlay)). It isn't
+  ([bunny-overlay](https://github.com/bunny-linux/bunny-overlay)). It isn't
   in Gentoo's list, so bunny knows its address itself, and doesn't show the
   warning above for it. It has `sys-apps/bunny-release`, which makes the
   system say Bunny Linux (`/etc/os-release`, and the logo in `fastfetch`),
   and bunny itself. A config from `bunny install` has it already.
+- The project moved on GitHub (from `bunnyos-dev` to `bunny-linux`). If a
+  repos.conf file still gets the `bunny` repository from the old address,
+  even one set up with `eselect repository`, `bunny switch` changes just its
+  `sync-uri` line to the new one. The plan shows "Bunny Linux's repository
+  moved on GitHub; its address will be updated", the old file is kept in the
+  switch's backup, and Portage points `/var/db/repos/bunny` at the new
+  address on its next sync. An address you changed yourself (a fork, say) is
+  left alone.
 
 Like `packages`, put `repositories` above the first `[section]`.
 
@@ -122,6 +144,8 @@ Like `packages`, put `repositories` above the first `[section]`.
 |---|---|---|---|
 | `init` | `"openrc"` | `"openrc"` | The init system. Only OpenRC for now. |
 | `multilib` | `true` / `false` | `true` | 32-bit support (needed for Steam). Decided when Gentoo is installed. Changing it later needs a reinstall. |
+| `profile` | `"minimal"` / `"desktop"` | not set (left as it is) | Gentoo's defaults. `"minimal"` is Gentoo's plain profile: only what a system needs is on. `"desktop"` is Gentoo's desktop profile: what most desktops need (Wayland, X, sound, D-Bus, …) is on by default, so installing a desktop needs fewer settings. Gentoo prebuilds packages for both. Changing it shows `Profile: minimal → desktop` in the plan; packages whose features change are downloaded again or rebuilt, and undo puts the old profile back. A system on another profile (hardened, plasma, systemd, …) is left alone, with a note. |
+| `licenses` | `["@FREE", "@BINARY-REDISTRIBUTABLE"]`, `["*"]` | not set (what make.conf says) | The licences every package may have (Gentoo's `ACCEPT_LICENSE`). Licence names as Gentoo writes them (`Spotify`, `MIT`) and groups (`@FREE`: free software; `@BINARY-REDISTRIBUTABLE`: may be shared, like most firmware). `["*"]` accepts every licence. Not set, the system keeps what `bunny install` wrote in make.conf: `-* @FREE @BINARY-REDISTRIBUTABLE`. To allow one package more, use [`[pkg] license`](#pkgcategoryname) instead. |
 
 ## `[pkg."category/name"]`
 
@@ -129,17 +153,43 @@ Settings for one package.
 
 | Setting | Example | Meaning |
 |---|---|---|
-| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). |
+| `use` | `["pgo", "-telemetry"]` | USE flags: turn features on (`pgo`) or off (`-telemetry`). `bunny check` and the plan warn about a flag the package doesn't have (from the repository's metadata cache; repositories without one aren't checked). |
 | `keywords` | `["~amd64"]` | Versions to accept beyond stable ones. `"~amd64"` allows testing versions (most work fine; Gentoo just hasn't declared them stable yet). `"**"` allows any version, including unreleased ones from git: avoid it unless you mean it. |
+| `license` | `["Spotify"]` | Licences to accept for this package, on top of [`[system] licenses`](#system). Needed for programs that aren't free software, like Spotify. Accepting one means you agree to its terms: Gentoo keeps the text in `/var/db/repos/gentoo/licenses/<name>`. |
+| `prebuilt` | `false` | Always compile this package instead of downloading Gentoo's prebuilt copy. Leave it out normally: bunny downloads a prebuilt copy whenever one was built with your flags. bunny sets it itself only when every prebuilt copy gets in the way (see [When emerge needs settings changed](../tasks/install.md#when-emerge-needs-settings-changed)). |
 
 Group flags (Gentoo's `PYTHON_TARGETS: python3_12` style) are written as one
 word: `python_targets_python3_12`.
+
+A `[pkg]` block can be for a package that isn't installed (yet): its flags are
+written now and apply when something installs it. `bunny plan` marks it
+`(not installed; applies when it is)`, and the switch then has nothing to
+build for it.
 
 `keywords` go in bunny's own `/etc/portage/package.accept_keywords/zz-bunny`.
 Other files in that folder are left alone (and a `package.accept_keywords`
 that's a single file is moved into the folder as `00-yours`, unchanged).
 When emerge says a package is only available as a testing version, bunny's
 explanation shows the exact lines to add.
+
+`license` and [`[system] licenses`](#system) go in bunny's own
+`/etc/portage/package.license/zz-bunny`, the same way: other files there are
+left alone, and a single-file `package.license` becomes `00-yours`.
+`[system] licenses` is written as a `*/* -* …` line (Portage applies it
+before the lines for single packages, in any file), so make.conf is never
+changed. `bunny plan` shows both under "Licences to accept":
+
+```text
+Licences to accept ([pkg] license, [system] licenses):
+  ~ every package ([system] licenses): as make.conf says → @FREE
+  ~ media-sound/spotify: (none) → Spotify
+```
+
+When emerge needs a licence accepted, bunny lists it and asks before writing
+it into bunny.toml (see [When emerge needs settings changed](../tasks/install.md#when-emerge-needs-settings-changed));
+it never accepts one by itself. `bunny import` reads `package.license` into
+`license`, and an `ACCEPT_LICENSE` in make.conf other than the default into
+`[system] licenses`.
 
 ## `[boot]`
 
@@ -194,8 +244,9 @@ Set this up by hand before (the `[pkg]` lines and services above)? Those
 lines can stay, or you can replace them with the section: `bunny plan` then
 says there's nothing to do.
 
-After the switch that turns it on, **log out and back in**: logins from before
-don't go through elogind. bunny reminds you.
+After the switch that turns it on, **restart the computer once**: the seats
+a desktop takes over (screen, keyboard) are set up at startup, and logins
+from before don't go through elogind. bunny reminds you.
 
 It doesn't install a desktop itself; add the one you want with `bunny add`.
 Choosing a whole desktop in this section (`name = "mango"`, Bunny Desktop,
@@ -207,6 +258,46 @@ profile also turns on about 70 other flags, like `pulseaudio`, `cups` and
 `qt6`), which isn't what a minimal system wants. Some programs you add later
 have an `elogind` flag of their own; if one needs it, turn it on in that
 program's `[pkg]` entry.
+
+## `[hardware]`
+
+This computer's graphics cards and CPU features: Gentoo's `VIDEO_CARDS` and
+`CPU_FLAGS_X86`. Usually in the [host file](#host-files); `bunny hardware`
+suggests both. A task-by-task walk-through is in
+[Graphics cards and CPU features](../tasks/hardware.md).
+
+```toml
+[hardware]
+video_cards = ["intel", "nvidia"]
+cpu_flags = ["aes", "avx", "avx2", "sse4_2"]
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `video_cards` | not managed | Gentoo's `VIDEO_CARDS` values (`intel`, `nvidia`, `amdgpu`, `radeonsi`, `nouveau`, `virgl`…), the **whole list**: bunny writes `*/* VIDEO_CARDS: -* intel nvidia`, so Gentoo's defaults don't apply. `[]` means no graphics drivers (`-*` alone). |
+| `cpu_flags` | not managed | Gentoo's `CPU_FLAGS_X86` values, as `cpuid2cpuflags` prints them, **added to** Gentoo's defaults: `*/* CPU_FLAGS_X86: aes avx …`. `[]` writes nothing. |
+
+- Values are lowercase letters, digits and `_`; `bunny check` finds typos in
+  that shape and names listed twice, not values Gentoo doesn't know.
+- The lines go first in bunny's package.use file
+  (`/etc/portage/package.use/zz-bunny`), so a package's own `[pkg]` flags
+  (`video_cards_nvidia`, say) still win. make.conf isn't changed.
+- A setting that's left out isn't managed: bunny writes no line for it, and
+  lines of your own in package.use keep working (they're kept word for word
+  in `00-bunny-kept`). Once `[hardware]` sets it, your line moves to the
+  backup and bunny's replaces it. Taking a setting out of `[hardware]` again
+  removes bunny's line, so Gentoo's defaults apply.
+- In the host file, each setting wins over the main config's on its own:
+  a host file with only `video_cards` keeps the main config's `cpu_flags`.
+- `bunny plan` shows a change as
+  `~ graphics cards (VIDEO_CARDS): nvidia → intel nvidia`; a list that adds
+  to Gentoo's defaults reads `Gentoo's defaults + …`. `bunny diff` and
+  `bunny status` count it too. The switch rebuilds what uses them
+  (`emerge --newuse`), which can mean compiling packages that would otherwise
+  be downloaded prebuilt.
+- `bunny import` reads `*/* VIDEO_CARDS:` and `*/* CPU_FLAGS_X86:` lines into
+  `[hardware]`, and suggests make.conf's `VIDEO_CARDS="…"` and
+  `CPU_FLAGS_X86="…"` as comments.
 
 ## `[dev]`
 
@@ -236,8 +327,8 @@ admins = ["you"]     # users who get admin rights
 
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
-| `privilege` | `"sudo"` / `"doas"` | `"sudo"` | The admin tool. bunny installs it. |
-| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. |
+| `privilege` | `"sudo"` / `"doas"` | `"sudo"` | The admin tool. bunny installs it. `"sudo-rs"` (sudo rewritten in Rust) is planned once Gentoo marks it stable; it's only a testing version there today. |
+| `persist` | `true` / `false` | `true` | Remember your password for a few minutes after typing it. With doas this also turns on doas's `persist` USE flag (Gentoo's prebuilt doas is built without it, so doas is compiled; it takes under a minute). |
 | `admins` | user names | none | Added to the `wheel` group, which is what gets admin rights. |
 
 On a switch, bunny:
@@ -318,6 +409,7 @@ A host file can have:
 | `packages` | Added to the main list. A package in both is fine. |
 | `services` | Added to the main list. |
 | `[pkg."category/name"]` | USE flags for this computer. For a package in both files, the host file's entry wins. |
+| `[hardware]` | Graphics cards and CPU features (see [`[hardware]`](#hardware)). Each setting here wins over the main config's. |
 | `[machine]` | A record of how `bunny install` set up the disk: `disk`, `encrypted`, `efi_uuid`, `root_uuid`, `luks_uuid`, `home_disk`, `swap`, `hibernate`, `timezone`, `keymap`. bunny reads it but never changes disks from it. |
 
 `bunny install` writes one with what the computer needs to start (the kernel,

@@ -45,8 +45,8 @@ section for it, the release stops before publishing anything and says which.
 ## Installing a release
 
 ```sh
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux
-curl -LO https://github.com/bunnyos-dev/bunnyos/releases/latest/download/bunny-x86_64-linux.sha256
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
 sha256sum -c bunny-x86_64-linux.sha256
 sudo install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```
@@ -70,3 +70,13 @@ tools/bunny-vm.sh run bunny-linux-live.iso
 The release workflow also runs on pull requests that change it, and from
 **Actions → Release → Run workflow**: it builds the binary and the notes and
 keeps them as a workflow artifact, without publishing anything.
+
+## The rolling preview
+
+Between releases, testers get the **Preview** pre-release (tag `preview`):
+the ISO workflow rebuilds the live USB image whenever a push to `main`
+changes something in it (the image's scripts, bunny or the installer), checks
+that it starts, and replaces the Preview with it (deleted and made again, so
+its tag moves to that commit). Preview images record installs (developer
+mode), which its release notes say. Tagged releases (`v0.1.0`, …) are
+separate and never touched by this.

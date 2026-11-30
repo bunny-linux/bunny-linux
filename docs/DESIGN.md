@@ -8,9 +8,16 @@
 **Bunny Linux** (decided November 2026; it was called BunnyOS before). It
 says what it is, and "BunnyOS" was already used by an unrelated AI and
 crypto-token site that ranks first in search results, plus several hobby
-projects. The command stays `bunny`, the shell is **Bunny Desktop**, and the
-GitHub organisation and repositories keep their `bunnyos` names for now, so
-links and the overlay's sync address don't break.
+projects. The command stays `bunny` and the shell is **Bunny Desktop**.
+
+On GitHub the project moved from `bunnyos-dev/bunnyos` to
+`bunny-linux/bunny-linux` (the organisation and the main repository were
+renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
+redirects old repository and git links, so existing installs keep syncing;
+`bunny switch` also rewrites the bunny overlay's old sync address in
+`repos.conf` to the new one. The Guide moved to
+<https://bunny-linux.github.io/bunny-linux/> and its old address does not
+redirect.
 
 ## The idea
 
@@ -214,7 +221,9 @@ isolated = false       # compile inside a clean container
   any problem). `bunny status` shows that as a ✓ Kernel line while the undo
   is the last action, or a ⚠ with the reason (the note is then kept, so the
   next start tries again). `bunny status` still warns about kernels in
-  `/boot` with no `/lib/modules` in the running system (older generations).
+  `/boot` with no `/lib/modules` in the running system (older generations);
+  when `/boot` can only be read as root and status runs as a user, it says
+  the kernel wasn't checked and to run it with sudo or doas.
   `clean` drops lists of deleted generations and unused copies.
 - **Nested subvolumes** (subvolumes inside `@`, e.g. `/srv` when tmpfiles
   creates it as a subvolume on btrfs) aren't part of snapshots. Rollback moves
@@ -273,20 +282,49 @@ isolated = false       # compile inside a clean container
   sed. Chosen over writing the entries from scratch because `10_linux`'s
   kernel discovery, microcode, recovery entries and settings keep working
   and keep up with GRUB; and over editing `10_linux` or `grub.cfg` because
-  GRUB updates and every kernel update's `grub-mkconfig` would undo it. A
-  GRUB update can make `10_linux` executable again (Portage restores the
-  mode of an unedited file); `10_bunny` then prints nothing, so nothing is
-  listed twice, and the next switch tidies it again. Everything changed is
-  in `/etc`, so undo puts it back.
+  GRUB updates and every kernel update's `grub-mkconfig` would undo it.
+  Reinstalling GRUB puts Gentoo's files back as they were (Portage replaces
+  an unedited config file, mode included), so bunny tells Portage to keep
+  the tidy-up, for `sys-boot/grub` only: `INSTALL_MASK` for
+  `31_efi_bootnext` (in `/etc/portage/env/bunny-grub.conf`, given to GRUB
+  by `/etc/portage/package.env/bunny-grub`; portage(5), "package.env":
+  INSTALL_MASK doesn't work from a bashrc), and a package bashrc
+  (`/etc/portage/env/sys-boot/grub:2`; portage(5), "/etc/portage/env/")
+  that makes `10_linux` non-executable in the `preinst` phase, before the
+  files are merged (so binary packages are covered too). `10_linux` can't
+  be masked: `10_bunny` runs it. A bashrc already there that bunny didn't
+  write is left alone. As a backstop the end of every switch checks the
+  tidy-up again (not only the plan made before emerge) and redoes it, with
+  one `grub-mkconfig`, if the switch's emerge undid it. If `10_linux` is
+  executable anyway, `10_bunny` prints nothing, so nothing is listed twice.
+  Everything changed is in `/etc`, so undo puts it back.
 
 ### Explaining and fixing errors
 
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
   or keyworded packages, required USE changes, circular dependencies, fetch
   failures) and explains each in plain English with a suggested fix.
+- Only problems and warnings count as why emerge stopped. Notes (a skipped
+  update, news, the cleanup reminder) are listed apart, as "not why it
+  stopped". A skipped update is a note: emerge carries on without it, and
+  bunny never suggests compiling something to get it.
+- Mistakes emerge stays quiet about are caught before it runs: package names
+  no repository has (`bunny check` fails), and `[pkg] use` flags the package
+  doesn't have (a warning in `check` and the plan; flags come from each
+  repository's metadata cache, so repositories without one aren't checked).
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
+- When a package fails, emerge's quiet output only names its log, so bunny
+  reads the end of each failed package's log (the last 200 lines) to explain
+  it: a failed download (and a 404), or the step that broke.
+- bunny's own messages fit an 80-column console (the Linux console, where a
+  long line breaks mid-word): notes go through `progress::note`, and other
+  long messages, errors included, through `progress::say`, which wraps only
+  the lines that are too wide, at word breaks, lined up under their indent
+  and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
+  output, commands to copy) are never wrapped, so a command to copy goes on
+  a line of its own.
 - Auto-fix levels:
 
 ```toml
@@ -324,7 +362,11 @@ mode = "auto-safe"     # "ask" | "auto-safe" | "off"
   a full copy taken before the takeover, so the system is untouched. The real
   run has no `--ask`; one progress line is drawn from `>>> Emerging (n of m)`
   lines, and the full output is saved to `/var/log/bunny/<time>-emerge.log`.
-  Package messages (elog) are shown at the end, a few lines each. Removal
+  Package messages (elog) are shown at the end, a few lines each, without
+  what only says to enable a service the same switch just enabled (a
+  sentence with `rc-update add <service>`, one naming the service and
+  "runlevel", and a lead-in ending in `:` before one of those; never a
+  paragraph that also says `rc-update del`); the log keeps them. Removal
   asks the Portage helper what depclean would remove (or reads `emerge
   --depclean --pretend`'s "All selected packages" line, falling back to
   emerge's own `--ask` if the count doesn't match), and asks. Exception,
@@ -344,6 +386,53 @@ mode = "auto-safe"     # "ask" | "auto-safe" | "off"
 - **Bunny Linux default USE flags:** packages bunny installs itself can get
   default flags (applied unless the config has its own `[pkg]` entry):
   sudo is built with `-sendmail`, so it doesn't pull in a mail server.
+
+### The resolver: settings worked out in one go (current behaviour)
+
+Decided November 28, 2026, after the first real-hardware desktop install
+took eight rounds of hand-written USE flags. **Anything that works on plain
+Gentoo must work on Bunny, from a minimal profile too**, without hand edits.
+
+What the lab on the test machine showed (real Portage, Gentoo's binhost):
+
+- Gentoo's binhost has **several prebuilt flavours of most big packages**
+  (built for the base, desktop, plasma and gnome profiles): qtbase,
+  qtdeclarative, gtk, mesa each exist with and without
+  `wayland opengl vulkan X`. Portage takes the flavour whose flags match.
+- The G16 "flip-flop" (qtbase opengl on, then off, then on) came from
+  setting flags on one package but not on the packages tied to it:
+  prebuilt qtdeclarative (plain flavour) pins `qtbase[opengl=]` off. Giving
+  qtdeclarative the same flags makes Portage take its desktop flavour:
+  nothing compiles.
+- From a minimal profile, emerge's own fix-up never gets past "any-of (
+  wayland X )" or "One of the following … (Change USE: …)": it doesn't
+  choose. The desktop profile hits fewer of those, but can still hit
+  prebuilt packages built at different times (slot conflicts).
+
+So when emerge refuses (or quietly leaves a package out), bunny runs the
+helper's `resolve`: on a scratch copy of `/etc/portage`, it asks emerge
+(`--pretend --autounmask`) round after round and applies what stops it:
+needed USE changes; testing keywords; licences emerge says aren't accepted
+(listed like the rest and always asked about, never accepted silently); a
+single flag a package's REQUIRED_USE needs; a choice for any-of,
+exactly-one-of and either/or
+(Wayland first, then turning on rather than off); and **never flipping a
+flag already chosen** (by the config or an earlier round): the package
+that pins it the other way gets the same flag, and only if that's already
+been tried is it compiled (`prebuilt = false`, emerge's
+`--usepkg-exclude`). Up to 30 rounds. The minimal-profile desktop test
+(elogind, dbus, Mango, Quickshell, kitty, Thunar) resolves in 11 rounds:
+197 prebuilt, 25 compiled (mostly GURU packages, which have no prebuilt
+copies).
+
+bunny shows the whole list once, grouped, with a reason per package, and
+asks "Add these to bunny.toml and continue?". Yes writes them into the
+config (merged into existing `[pkg]` sections, never a second table) and
+runs the switch again, keeping the packages being added. At most two
+rounds of that; if emerge still can't plan, bunny shows the end of its
+message and changes nothing. Profiles (`minimal` / `desktop`) are a
+separate, later choice that makes the list shorter; the resolver is what
+makes either one work.
 
 ### Commands (planned)
 
@@ -401,7 +490,20 @@ when nothing is set and both are installed).
 6. Runs `emerge --update --deep --newuse @world` (with `--ask` unless `--yes`).
 7. Runs `emerge --depclean` if packages were removed. **Asks**, unless you
    said yes to a plan that showed exactly those packages.
+   Services not in the config whose start script came from a package
+   (`/var/db/pkg/*/*/CONTENTS`) are noted before, and checked again after:
+   if the package is gone, `rc-update del` takes them out of every runlevel
+   (`apply::stop_removed_services`; the plan predicts it for packages taken
+   out of the world set). Hand-written scripts are never touched.
 8. Enables services with `rc-update` and starts them, checking again after install.
+   Exception: NetworkManager taking over from another network service
+   (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
+   at the next restart, so the connection running the switch isn't cut.
+   OpenRC's own output (`rc-update`, `rc-service`, also for the console
+   font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
+   (`apply::services`); bunny prints `✓ Started <name>; it starts at every
+   boot too.`, and a failure's note points to the log. `--verbose` shows it
+   live.
 
 With `--root` pointing anywhere but `/`, files are written to that root and
 commands are only printed.
@@ -442,8 +544,12 @@ commands are only printed.
     `202501-03 [N] Title ( cat/pkg )`; `[A]`/`[U]` are skipped. Not
     installed: a neutral suggestion to add gentoolkit. Only on the real
     system.
-  - **Updates:** when the Gentoo tree was last synced (newest of
-    `metadata/timestamp.chk` and `.git/FETCH_HEAD`); older than 7 days is a ⚠.
+  - **Updates:** how old the Gentoo tree is (newest of
+    `metadata/timestamp.chk` and `.git/FETCH_HEAD`), shown as "package list
+    from 18 hours ago"; older than 7 days is a ⚠. Worded as the list's age,
+    not "last checked": emerge-webrsync keeps the snapshot's date on
+    `timestamp.chk`, so a brand-new install's list is already hours old, and
+    that age (not the download time) is what matters for security fixes.
     It doesn't run emerge to count pending updates, to stay instant.
 
 ### Config files (`/etc`)
@@ -490,6 +596,10 @@ admins = ["you"]
 
 - Steam's Linux client went 64-bit in October 2026, but Valve still requires
   32-bit libraries. bunny enables 32-bit only for the packages Steam needs.
+- USE defaults (`Privilege::default_use`, unless the config has its own
+  `[pkg]` entry): sudo gets `-sendmail`, also when it's kept in `packages`
+  next to doas; doas gets `persist` when `[security] persist` is on, since
+  `permit persist` does nothing without it (the prebuilt doas lacks it).
 - **sudo is the default** (decided November 2026): most scripts, guides and
   answers online assume it, so it's the least surprising for new users. doas
   is a one-word choice. sudo-rs is planned once Gentoo marks it stable (it's
@@ -507,6 +617,55 @@ admins = ["you"]
   use the configured tool if installed, otherwise whichever of sudo/doas is.
 - On doas systems an optional `sudo` shim covers scripts that hardcode `sudo`.
 - GUI permission prompts use polkit with a Bunny Linux-styled agent.
+
+### Hardware: graphics cards and CPU features (current behaviour)
+
+```toml
+# hosts/laptop.toml
+[hardware]
+video_cards = ["intel", "nvidia"]   # Gentoo's VIDEO_CARDS
+cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
+```
+
+- Decided November 2026 (for the G16): a small slice of "make.conf in
+  bunny.toml", pulled forward. bunny still never writes make.conf; it writes
+  `*/* VIDEO_CARDS: -* …` and `*/* CPU_FLAGS_X86: …` lines (Gentoo's
+  package.use USE_EXPAND syntax) at the top of its own `zz-bunny`, so a
+  package's own `[pkg]` flags still win.
+- `video_cards` is the whole list (`-*` first, like Gentoo's NVIDIA guide);
+  `cpu_flags` adds to the profile's defaults, like `cpuid2cpuflags` output.
+  Either one left out isn't managed. It belongs in the host file (it differs
+  per computer); the host file's value wins per setting.
+- The plan compares with what every package.use file's `*/*` lines add up
+  to; a change is a "hardware change" (shown, counted by `status` and
+  `diff`, and it makes the switch run emerge with `--newuse` and depclean).
+  Lines of the user's own stay in `00-bunny-kept` unless `[hardware]` sets
+  everything they set. The resolver ignores `*/*` lines (they aren't one
+  package's flags).
+- `bunny hardware` (read only) suggests values: graphics from `lspci -nn`
+  (falling back to `/sys/class/drm/card*/device/vendor`), CPU features from
+  `cpuid2cpuflags` if installed. `bunny import` reads the package.use lines
+  into `[hardware]` and suggests make.conf's as comments.
+- Cost, said in the plan and the Guide: these are USE flags, so values that
+  differ from what Gentoo's binary packages were built with make those
+  packages compile.
+- Later: `cpu_flags = "auto"`, and recording effective USE flags in the lock.
+
+### Profiles (current behaviour)
+
+`[system] profile = "minimal" | "desktop"` (decided November 26–28, 2026):
+Gentoo's plain profile (`default/linux/<arch>/<release>`) or its desktop
+profile (`…/desktop`), switched by pointing `/etc/portage/make.profile` at
+the other one, keeping the architecture, release and the link's style.
+Gentoo's binhost prebuilds for both. The switch changes the link after the
+snapshot and before the package files (so emerge plans with the new
+defaults), keeps the old target in the backup folder, and a cancelled
+switch puts it back. Not set: the profile is left as it is. Any other
+profile (hardened, plasma, systemd, no-multilib, …) is left alone with a
+note: bunny only switches between these two, for now. New installs write
+`profile = "minimal"`; `bunny import` records the current one when it's
+one of the two. A desktop works from either (the resolver); "desktop"
+just needs fewer settings. Bunny's own profiles are fork step 3.
 
 ### Init systems
 
@@ -540,7 +699,10 @@ lookup and gets no trust warning. The starter config from `bunny install`
 lists it and `sys-apps/bunny-release` (Bunny Linux's `/etc/os-release` and
 fastfetch logo); the first switch inside the new system installs it, since
 the install script's own emerge only sees Gentoo's tree. `[pkg] keywords` go in
-`package.accept_keywords/zz-bunny`. `bunny add` has a short list of
+`package.accept_keywords/zz-bunny`. `[pkg] license` and `[system] licenses`
+go in `package.license/zz-bunny` (the system-wide list as a `*/* -* …` line,
+so make.conf, where `bunny install` writes `-* @FREE @BINARY-REDISTRIBUTABLE`,
+is never changed). `bunny add` has a short list of
 well-known packages outside `::gentoo` (Mango in GURU, Hyprland in
 hyproverlay) and offers their repository and keywords. Custom repository
 addresses (not in Gentoo's list) are later work.
@@ -823,7 +985,11 @@ GPT
      subvolumes: offers to add them). Allowed and checked, not every layout
      tested.
 - **The config is written for you, but it's yours.** Every mode writes a
-  starter `bunny.toml` (like `nixos-generate-config`). `--edit` stops to edit
+  starter `bunny.toml` (like `nixos-generate-config`), with commented-out
+  examples of how each thing is written (a package, a service with its
+  package, a `[pkg]` entry with USE flags and keywords), each pointing to
+  its Guide page; only structural examples, so they don't go stale, and a
+  test uncomments them and runs the config check. `--edit` stops to edit
   it before installing; `--config <file or repo>` installs from your own.
   Disk details go in the host file (`hosts/<host>.toml`), like NixOS's
   `hardware-configuration.nix`, so the main config works on any machine.
@@ -937,7 +1103,9 @@ Needs the Baseline image (phases 6 and 7).
   builds it from Gentoo's stage3 with prebuilt packages: gentoo-kernel-bin,
   linux-firmware, the disk tools, dhcpcd + iwd, chrony, git and bunny.
   dracut's `dmsquash-live` boots a squashfs root (`root=live:CDLABEL=BUNNY`,
-  overlayfs for changes); `grub-mkrescue` makes a hybrid ISO that's also a
+  overlayfs for changes, `rd.overlay`: dracut 110 renamed
+  `rd.live.overlay.overlayfs=1`, and the CI boot check fails on a
+  deprecated option); `grub-mkrescue` makes a hybrid ISO that's also a
   USB image. It logs in as root on tty1 and shows a welcome (`welcome`).
   **Quiet start-up:** the normal menu entries have `quiet` on the kernel
   line; `/etc/inittab` runs every runlevel through
@@ -948,7 +1116,16 @@ Needs the Baseline image (phases 6 and 7).
   `rc_verbose` (it only adds detail), over sending OpenRC's output to a
   log (errors would disappear too) and over a different inittab per entry
   (one squashfs serves every entry). The CI boot check boots without
-  `quiet`, so it still sees "Starting local".
+  `quiet`, so it still sees "Starting local". One line got past
+  `EINFO_QUIET`: OpenRC's `modules` service loads what
+  `/usr/lib/modules-load.d` lists (iwd's `pkcs8_key_parser`) with `modprobe
+  --verbose`, which prints `insmod …` itself. The USB's
+  `/etc/conf.d/modules` (read by the service first) defines a `modprobe`
+  function that drops `--verbose` when `EINFO_QUIET=YES`; chosen over
+  editing the package's init script and over sending OpenRC's whole output
+  to a log (the console font and keymap services write to the console).
+  sysvinit's own `INIT: version … booting` and `INIT: Entering runlevel`
+  lines still show (later, with the boot screen).
   **Console font** (also set by `bunny install`, and by a switch on
   systems that don't have it yet: `console_font.rs`, shown in the plan,
   `/etc/conf.d/consolefont` backed up, the rest in `/` so undo removes it;
@@ -1054,7 +1231,7 @@ testing and decisions.
   cleans them (colour codes, redrawn progress lines),
   swaps user names, home folders, the hostname, emails and `*.ts.net` names
   for placeholders, and files one issue in the private
-  `bunnyos-dev/bunny-reports` with the user's own `gh` login (REST API).
+  `bunny-linux/bunny-reports` with the user's own `gh` login (REST API).
   As root with `SUDO_USER`/`DOAS_USER` set (`sudo bunny …`), `gh` runs as
   that user through `config_repo::Person::run_as`, the same code
   `bunny publish` uses, since root has no sign-in.
@@ -1075,7 +1252,16 @@ testing and decisions.
   filesystem has no creation times), to
   `/home/<user>/.local/state/bunny/sessions/` in the new system (owned by the
   user), so `bunny report` there sends it. A failed install leaves it on the
-  USB. Release images record nothing.
+  USB. Release images record nothing. The graphical installer runs `bunny
+  install` with pipes, not a terminal, and `script` needs one, so a `bunny
+  install` without a terminal (except `--list-disks`) is recorded by bunny
+  itself: it runs again with its output piped through the first bunny,
+  which passes it on unchanged and appends it to the recording; standard
+  input (the password) goes straight to the child and isn't recorded.
+  Chosen over running `script` from the installer (the pty would echo the
+  password into the recording) and over the installer writing the
+  recording (bunny would then depend on the installer to be recorded).
+  Other commands run without a terminal stay unrecorded.
 
 ## Testing
 

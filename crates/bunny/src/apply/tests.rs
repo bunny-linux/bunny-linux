@@ -369,6 +369,15 @@ fn desktop_section_sets_up_elogind() {
         outcome
             .notes
             .iter()
+            .any(|n| n.contains("Restart the computer once before starting a desktop")),
+        "{:#?}",
+        outcome.notes
+    );
+    // One note about it, not "log out" as well.
+    assert!(
+        !outcome
+            .notes
+            .iter()
             .any(|n| n.contains("Log out and back in")),
         "{:#?}",
         outcome.notes
@@ -575,6 +584,69 @@ fn quiet_install_asks_emerge_first_then_installs_without_its_questions() {
         .contains(">>> Emerging binary (2 of 2)"));
 }
 
+#[test]
+fn a_message_to_enable_a_service_the_switch_enabled_is_left_out() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.enable_services, ["elogind"]);
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * elogind is currently not started from any runlevel.\n\
+         * You may add it to the boot runlevel by:\n\
+         * # rc-update add elogind boot\n * \n\
+         * Alternatively, you can leave elogind out of any\n\
+         * runlevel. It will then be started automatically\n\
+         * when the first service calls it via dbus, or\n\
+         * the first user logs into the system.\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(
+        outcome.messages,
+        [(
+            "app-misc/tmux".to_string(),
+            vec!["Read the manual.".to_string()]
+        )]
+    );
+    // emerge's log still has it.
+    let log = std::fs::read_to_string(outcome.log.expect("log saved")).unwrap();
+    assert!(log.contains("not started from any runlevel"));
+}
+
+#[test]
+fn a_message_stays_when_enabling_the_service_failed() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/elogind", "");
+    let config =
+        Config::parse("packages = [\"app-misc/tmux\"]\nservices = [\"elogind\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let install = format!(
+        "{INSTALL}\n * Messages for package sys-auth/elogind-255.17:\n\n\
+         * # rc-update add elogind boot\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, install),
+            ("rc-update add elogind", false, "no".into()),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert_eq!(outcome.messages.len(), 2, "{:?}", outcome.messages);
+}
+
 /// emerge's answer for a package that only has a testing version, asked
 /// about by name.
 const MASKED: &str = "!!! All ebuilds that could satisfy \"app-shells/zsh\" have been masked.\n\
@@ -727,6 +799,151 @@ fn a_refusal_is_explained_from_the_helpers_data() {
         assert!(err.contains(&e.title), "{err}");
     }
     assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
+}
+
+#[test]
+fn the_profile_changes_before_emerge_and_comes_back_when_cancelled() {
+    const PLAIN: &str = "../../var/db/repos/gentoo/profiles/default/linux/amd64/23.0";
+    let link = |root: &std::path::Path| {
+        std::fs::read_link(root.join(crate::profile::LINK))
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let config = Config::parse(&format!("{CONFIG}\n[system]\nprofile = \"desktop\"\n")).unwrap();
+
+    // Said no at emerge's list: the profile goes back.
+    let root = fake_system();
+    std::os::unix::fs::symlink(PLAIN, root.path().join(crate::profile::LINK)).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    assert!(
+        plan.render().contains("Profile: minimal → desktop"),
+        "{}",
+        plan.render()
+    );
+    assert!(
+        plan.summary().contains("desktop profile"),
+        "{}",
+        plan.summary()
+    );
+    // A new profile changes features, so emerge rebuilds more than the plan
+    // listed: that's what makes it ask.
+    let list = "[binary  N    ] app-shells/zsh-5.9::gentoo\n\
+                [binary   R    ] dev-libs/glib-2.86.3::gentoo  USE=\"dbus*\"\n";
+    let mut runner = Scripted {
+        replies: vec![("--pretend", true, list.into())],
+        ..Scripted::default()
+    };
+    let result = switch(
+        &config,
+        root.path(),
+        &plan,
+        &mut runner,
+        &quiet(false, false),
+    );
+    assert!(result.unwrap_err().is::<super::Cancelled>());
+    assert_eq!(link(root.path()), PLAIN);
+
+    // Said yes: emerge plans with the desktop profile already in place.
+    let root = fake_system();
+    std::os::unix::fs::symlink(PLAIN, root.path().join(crate::profile::LINK)).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![("--pretend", true, list.into())],
+        ..Scripted::default()
+    };
+    switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap();
+    assert_eq!(link(root.path()), format!("{PLAIN}/desktop"));
+    // Nothing left to do for it afterwards.
+    assert!(matches!(
+        plan::make(&config, root.path()).unwrap().profile,
+        crate::profile::Wanted::Nothing
+    ));
+}
+
+#[test]
+fn a_new_profile_alone_runs_emerge() {
+    // Nothing else changes, but the profile's defaults do: emerge has to
+    // bring the packages in line, or the system only says "desktop".
+    let plan = Plan {
+        profile: crate::profile::Wanted::Change(crate::profile::Change {
+            from: crate::profile::Profile::Minimal,
+            to: crate::profile::Profile::Desktop,
+            target: "../../var/db/repos/gentoo/profiles/default/linux/amd64/23.0/desktop".into(),
+        }),
+        ..Plan::default()
+    };
+    assert!(super::needs_emerge(&plan, &opts()));
+    assert!(!super::needs_emerge(&Plan::default(), &opts()));
+}
+
+#[test]
+fn a_refusal_the_resolver_can_fix_asks_for_its_settings() {
+    let root = fake_system();
+    let world = portage::world_path(root.path());
+    let world_before = std::fs::read_to_string(&world).unwrap();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", false, fixture("keyword-testing.txt"))],
+        helper: vec![
+            (
+                "plan",
+                r#"{"ok": false, "reason": "portage couldn't work out a plan", "problems": [], "helper": 4}"#
+                    .into(),
+            ),
+            (
+                "resolve",
+                r#"{"ok": true, "resolved": true, "use": {"dev-qt/qtbase": {"wayland": true}}, "keywords": {"dev-qt/qtbase": "~amd64"}, "compile": [], "why": {}, "rounds": 2, "helper": 4}"#
+                    .into(),
+            ),
+        ],
+        ..Scripted::default()
+    };
+    let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap_err();
+    assert!(runner.commands.iter().any(|c| c == "(helper) resolve"));
+    let resolution = &err
+        .downcast_ref::<super::NeedsChanges>()
+        .expect("NeedsChanges")
+        .0;
+    assert!(resolution.use_flags["dev-qt/qtbase"]["wayland"]);
+    assert!(super::changed_nothing(&err));
+    // Nothing was installed, and the files were put back.
+    assert!(!runner
+        .commands
+        .iter()
+        .any(|c| c.starts_with("emerge --update") && !c.contains("--pretend")));
+    assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
+}
+
+#[test]
+fn packages_to_compile_are_never_taken_prebuilt() {
+    let root = fake_system();
+    let config = Config::parse(&format!(
+        "{CONFIG}\n[pkg.\"dev-util/shader-slang\"]\nprebuilt = false\n"
+    ))
+    .unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    assert_eq!(plan.compile_from_source, ["dev-util/shader-slang"]);
+    let mut runner = Scripted::default();
+    let _ = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true));
+    let c = &runner.commands;
+    assert!(
+        c.iter()
+            .any(|l| l == "(helper) plan --usepkg-exclude=dev-util/shader-slang"),
+        "{c:#?}"
+    );
+    let emerges: Vec<&String> = c
+        .iter()
+        .filter(|l| l.starts_with("emerge ") && l.contains("--update"))
+        .collect();
+    assert!(!emerges.is_empty(), "{c:#?}");
+    assert!(
+        emerges
+            .iter()
+            .all(|l| l.contains("--usepkg-exclude=dev-util/shader-slang")),
+        "{c:#?}"
+    );
 }
 
 #[test]
@@ -1178,7 +1395,12 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     let plan = plan::make(&config, r).unwrap();
     assert_eq!(
         plan.boot.tidy,
-        vec![Tidy::Theme, Tidy::Titles, Tidy::BootNext]
+        vec![
+            Tidy::Theme,
+            Tidy::Titles,
+            Tidy::BootNext,
+            Tidy::KeepOnReinstall
+        ]
     );
     let shown = plan.render();
     assert!(shown.contains("Boot menu, tidied:"), "{shown}");
@@ -1228,6 +1450,90 @@ fn a_switch_tidies_the_boot_menu_of_an_existing_system() {
     assert!(snap < rebuilt);
 
     assert!(plan::make(&config, r).unwrap().boot.tidy.is_empty());
+}
+
+#[test]
+fn a_switch_that_reinstalled_grub_tidies_the_menu_again() {
+    use crate::boot::tidy;
+    use std::os::unix::fs::PermissionsExt;
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    tidy::apply(r, &tidy::needed(r), &r.join("var/lib/bunny/backups/1")).unwrap();
+    // Tidy when the plan was made...
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.boot.tidy.is_empty());
+    assert!(!plan.render().contains("Boot menu, tidied"));
+    // ...then the switch's emerge reinstalled GRUB, without bunny's Portage
+    // settings (a GRUB from before them): its files are back as Gentoo had them.
+    std::fs::set_permissions(
+        r.join(tidy::LINUX_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    std::fs::set_permissions(
+        r.join(tidy::BOOTNEXT_SCRIPT),
+        std::fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(!is_executable(&r.join(tidy::LINUX_SCRIPT)));
+    assert!(!is_executable(&r.join(tidy::BOOTNEXT_SCRIPT)));
+    assert!(tidy::needed(r).is_empty());
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.starts_with("GRUB was reinstalled in this switch")),
+        "{:?}",
+        outcome.notes
+    );
+    // grub.cfg is written again, once, so the menu shows it.
+    let mkconfig = runner
+        .commands
+        .iter()
+        .filter(|c| c.starts_with("grub-mkconfig -o "))
+        .count();
+    assert_eq!(mkconfig, 1, "{:?}", runner.commands);
+    // Backed up as GRUB put them back, so undo has them too.
+    assert!(is_executable(&outcome.backup_dir.join(tidy::LINUX_SCRIPT)));
+}
+
+#[test]
+fn a_tidy_menu_after_a_switch_rebuilds_nothing_extra() {
+    let root = bootable_system();
+    let r = root.path();
+    add_gentoo_grub(r);
+    write(r, crate::boot::GRUBD_SCRIPT, crate::boot::GRUBD_TEXT);
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    crate::boot::tidy::apply(
+        r,
+        &crate::boot::tidy::needed(r),
+        &r.join("var/lib/bunny/backups/1"),
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("boot menu files")),
+        "{:?}",
+        outcome.notes
+    );
 }
 
 #[test]
@@ -1548,6 +1854,40 @@ fn a_misspelled_package_is_caught_after_the_new_repository_arrives() {
 }
 
 #[test]
+fn a_switch_moves_the_bunny_repository_to_its_new_address() {
+    let root = fake_system();
+    let r = root.path();
+    let old = "[bunny]\nlocation = /var/db/repos/bunny\n\
+               sync-uri = https://github.com/bunnyos-dev/bunny-overlay.git\n";
+    write(r, "etc/portage/repos.conf/eselect-repo.conf", old);
+    std::fs::create_dir_all(r.join("var/db/repos/bunny")).unwrap();
+    let config = Config::parse("packages = [\"app-editors/neovim\", \"app-misc/old\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(!plan.is_empty());
+    let shown = plan.render();
+    assert!(shown.contains("repository moved on GitHub"), "{shown}");
+    assert!(shown.contains("in eselect-repo.conf"), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let conf = std::fs::read_to_string(r.join("etc/portage/repos.conf/eselect-repo.conf")).unwrap();
+    assert!(
+        conf.contains("sync-uri = https://github.com/bunny-linux/bunny-overlay.git"),
+        "{conf}"
+    );
+    assert!(conf.contains("location = /var/db/repos/bunny"));
+    let backup = r.join("var/lib/bunny/backups/20261116-120000/repos.conf/eselect-repo.conf");
+    assert_eq!(std::fs::read_to_string(backup).unwrap(), old);
+    assert!(outcome.notes.iter().any(|n| n.contains("moved on GitHub")));
+    // Nothing is downloaded for it, and the next plan has nothing to move.
+    assert!(!runner.commands.iter().any(|c| c.starts_with("emaint")));
+    assert!(plan::make(&config, r)
+        .unwrap()
+        .move_own_repository
+        .is_empty());
+}
+
+#[test]
 fn bunny_linuxs_own_repository_needs_no_list_and_no_warning() {
     let root = fake_system();
     let r = root.path();
@@ -1577,7 +1917,7 @@ fn bunny_linuxs_own_repository_needs_no_list_and_no_warning() {
         .any(|c| c == "emaint sync --repo bunny"));
     let conf = std::fs::read_to_string(portage::repo_conf_path(r, "bunny")).unwrap();
     assert!(
-        conf.contains("sync-uri = https://github.com/bunnyos-dev/bunny-overlay.git"),
+        conf.contains("sync-uri = https://github.com/bunny-linux/bunny-overlay.git"),
         "{conf}"
     );
 
@@ -1654,4 +1994,436 @@ fn a_failed_snapshot_counts_as_nothing_changed() {
     };
     let err = switch(&config, root.path(), &plan, &mut runner, &opts()).unwrap_err();
     assert!(changed_nothing(&err), "{err:#}");
+}
+
+#[test]
+fn a_quiet_switch_keeps_openrcs_lines_in_the_services_log() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/share/consolefonts/eurlatgr.psfu.gz", "font");
+    write(r, "etc/init.d/consolefont", "");
+    write(r, "etc/conf.d/consolefont", "consolefont=\"default8x16\"\n");
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", true, INSTALL.into()),
+            (
+                "rc-update add",
+                true,
+                " * service sshd added to runlevel default\n".into(),
+            ),
+            (
+                "rc-service consolefont",
+                true,
+                " * WARNING: you are stopping a boot service\n \
+                 * Caching service dependencies ... [ ok ]\n"
+                    .into(),
+            ),
+            // sshd doesn't start: its note points to the log.
+            (
+                "rc-service sshd",
+                false,
+                " * ERROR: sshd failed to start\n".into(),
+            ),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &quiet(true, true)).unwrap();
+    let c = &runner.commands;
+    for wanted in [
+        "rc-update add sshd default",
+        "rc-service sshd start",
+        "rc-update add consolefont boot",
+        "rc-service consolefont restart",
+    ] {
+        assert!(c.iter().any(|l| l == wanted), "{wanted}: {c:#?}");
+    }
+    let log = r.join("var/log/bunny/20261116-120000-services.log");
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.contains("$ rc-update add sshd default\n * service sshd added"));
+    assert!(text.contains("WARNING: you are stopping a boot service"));
+    assert!(text.contains("$ rc-service sshd start\n * ERROR: sshd failed to start\n(failed)"));
+    let notes = outcome.notes.join("\n");
+    assert!(
+        notes.contains("\"sshd\" will start at boot, but didn't start now"),
+        "{notes}"
+    );
+    assert!(
+        notes.contains("What OpenRC printed is in /var/log/bunny/20261116-120000-services.log."),
+        "{notes}"
+    );
+}
+
+#[test]
+fn hardware_goes_into_bunnys_package_use_file() {
+    let root = fake_system();
+    let r = root.path();
+    // The Gentoo wiki's way, in a file of your own; and cpuid2cpuflags'.
+    write(
+        r,
+        "etc/portage/package.use/00video_cards",
+        "*/* VIDEO_CARDS: -* nvidia\n",
+    );
+    write(
+        r,
+        "etc/portage/package.use/00cpuflags",
+        "*/* CPU_FLAGS_X86: aes avx\n",
+    );
+    // [hardware] in the host file sets the graphics cards only.
+    let dir = tempfile::tempdir().unwrap();
+    let config_path = dir.path().join("bunny.toml");
+    std::fs::write(&config_path, CONFIG).unwrap();
+    write(
+        dir.path(),
+        "hosts/laptop.toml",
+        "[hardware]\nvideo_cards = [\"intel\", \"nvidia\"]\n",
+    );
+    let config = Config::load_for_host(&config_path, Some("laptop")).unwrap();
+
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.hardware_changes.len(),
+        1,
+        "{:#?}",
+        plan.hardware_changes
+    );
+    let text = plan.render();
+    assert!(
+        text.contains("~ graphics cards (VIDEO_CARDS): nvidia → intel nvidia"),
+        "{text}"
+    );
+    assert!(
+        plan.summary().contains("graphics cards"),
+        "{}",
+        plan.summary()
+    );
+
+    let mut runner = Recorder::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("emerge --update --deep --newuse")),
+        "{:#?}",
+        runner.commands
+    );
+    let use_dir = r.join(portage::PACKAGE_USE_DIR);
+    let ours = std::fs::read_to_string(use_dir.join(portage::BUNNY_USE_FILE)).unwrap();
+    assert!(
+        ours.starts_with(
+            "# Managed by bunny. Edit bunny.toml instead of this file.\n\
+             */* VIDEO_CARDS: -* intel nvidia\n"
+        ),
+        "{ours}"
+    );
+    assert!(!ours.contains("CPU_FLAGS_X86"), "{ours}");
+    // The CPU flags line isn't [hardware]'s, so it's kept word for word;
+    // the old graphics line is replaced by bunny's.
+    let kept = std::fs::read_to_string(use_dir.join(portage::KEPT_USE_FILE)).unwrap();
+    assert!(kept.contains("*/* CPU_FLAGS_X86: aes avx"), "{kept}");
+    assert!(!kept.contains("VIDEO_CARDS"), "{kept}");
+    assert!(!use_dir.join("00video_cards").exists());
+
+    // Nothing left to do afterwards.
+    let after = plan::make(&config, r).unwrap();
+    assert!(
+        after.hardware_changes.is_empty(),
+        "{:#?}",
+        after.hardware_changes
+    );
+
+    // Taken out of [hardware] again: bunny's line goes.
+    let plain = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&plain, r).unwrap();
+    assert_eq!(plan.hardware_changes.len(), 1);
+    assert!(
+        plan.render()
+            .contains("intel nvidia → not managed by bunny any more"),
+        "{}",
+        plan.render()
+    );
+    switch(&plain, r, &plan, &mut Recorder::default(), &opts()).unwrap();
+    let ours = std::fs::read_to_string(use_dir.join(portage::BUNNY_USE_FILE)).unwrap();
+    assert!(!ours.contains("VIDEO_CARDS"), "{ours}");
+    assert!(plan::make(&plain, r).unwrap().hardware_changes.is_empty());
+}
+
+#[test]
+fn writes_licences_and_puts_them_back_when_cancelled() {
+    let root = fake_system();
+    let r = root.path();
+    // The workaround from the Saturday evening test: a package.license
+    // that's a single file of your own.
+    write(r, portage::LICENSE_DIR, "media-sound/spotify Spotify\n");
+    let config = Config::parse(
+        "packages = [\"app-editors/neovim\", \"media-sound/spotify\"]\n\
+         [system]\nlicenses = [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]\n\
+         [pkg.\"media-sound/spotify\"]\nlicense = [\"Spotify\"]\n",
+    )
+    .unwrap();
+    let with_spotify = format!("{PRETEND}[ebuild  N     ] media-sound/spotify-1.3.4.479::gentoo\n");
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.license_changes.len(), 2, "{:?}", plan.license_changes);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Licences to accept ([pkg] license, [system] licenses):\n  \
+             ~ every package ([system] licenses): as make.conf says → @FREE @BINARY-REDISTRIBUTABLE\n  \
+             ~ media-sound/spotify: (none) → Spotify\n"
+        ),
+        "{shown}"
+    );
+    assert!(
+        plan.summary()
+            .contains("licences for every package, spotify"),
+        "{}",
+        plan.summary()
+    );
+
+    // Cancelled at the question: everything as it was.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    let err = switch(&config, r, &plan, &mut runner, &quiet(false, false)).unwrap_err();
+    assert!(err.is::<Cancelled>(), "{err:#}");
+    assert_eq!(
+        std::fs::read_to_string(r.join(portage::LICENSE_DIR)).unwrap(),
+        "media-sound/spotify Spotify\n",
+        "your file is back where it was"
+    );
+
+    // Applied: bunny's file next to yours, which moved into the folder.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", true, with_spotify.clone())],
+        ..Scripted::default()
+    };
+    switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    let dir = r.join(portage::LICENSE_DIR);
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::BUNNY_LICENSE_FILE)).unwrap(),
+        "# Managed by bunny. Edit bunny.toml ([pkg] license, [system] licenses) instead.\n\
+         */* -* @FREE @BINARY-REDISTRIBUTABLE\n\
+         media-sound/spotify Spotify\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join(portage::KEPT_LICENSE_FILE)).unwrap(),
+        "media-sound/spotify Spotify\n"
+    );
+    assert!(plan::make(&config, r).unwrap().license_changes.is_empty());
+
+    // Taken out of the config: bunny's file goes, yours stays.
+    let without = Config::parse("packages = [\"app-editors/neovim\"]").unwrap();
+    let plan = plan::make(&without, r).unwrap();
+    assert_eq!(plan.license_changes[1].from, ["Spotify"]);
+    assert!(plan.render().contains(
+        "~ every package ([system] licenses): @FREE @BINARY-REDISTRIBUTABLE → as make.conf says"
+    ));
+    let mut runner = Scripted::default();
+    switch(&without, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert!(!dir.join(portage::BUNNY_LICENSE_FILE).exists());
+    assert!(dir.join(portage::KEPT_LICENSE_FILE).exists());
+}
+
+/// Records commands, and "removes" the packages under `var/db/pkg/<gone>`
+/// when emerge's cleanup runs (unless it fails, like a no to its question).
+struct Depclean<'a> {
+    root: &'a Path,
+    gone: &'a str,
+    removes: bool,
+    commands: Vec<String>,
+}
+
+impl Runner for Depclean<'_> {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        let line = cmd.join(" ");
+        if line.contains("--depclean") {
+            self.commands.push(line);
+            if self.removes {
+                std::fs::remove_dir_all(self.root.join("var/db/pkg").join(self.gone)).unwrap();
+            }
+            return Ok(self.removes);
+        }
+        self.commands.push(line);
+        Ok(true)
+    }
+
+    fn run_captured(&mut self, cmd: &[String]) -> Result<(bool, String)> {
+        Ok((self.run(cmd)?, String::new()))
+    }
+}
+
+/// The G16: iwd and dhcpcd were taken out of the config, removed, and
+/// still listed as starting at boot. A greetd service written by hand
+/// (no package has it) stays.
+fn network_moved_to_networkmanager() -> (tempfile::TempDir, Config) {
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        portage::WORLD_FILE,
+        "app-editors/neovim\nnet-misc/dhcpcd\n",
+    );
+    write(
+        r,
+        "var/db/pkg/net-misc/dhcpcd-10.2.4/CONTENTS",
+        "dir /etc/init.d\nobj /etc/init.d/dhcpcd 0123abcd 1700000000\n",
+    );
+    for service in ["dhcpcd", "greetd"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+        std::os::unix::fs::symlink(format!("/etc/init.d/{service}"), {
+            std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+            r.join("etc/runlevels/default").join(service)
+        })
+        .unwrap();
+    }
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    (root, config)
+}
+
+#[test]
+fn a_removed_package_stops_its_service_at_boot() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.stop_services,
+        [("dhcpcd".to_string(), "net-misc/dhcpcd".to_string())]
+    );
+    assert_eq!(plan.extra_services, ["greetd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Stops starting at boot (its package is removed):\n  - dhcpcd (from net-misc/dhcpcd)\n"
+        ),
+        "{shown}"
+    );
+
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: true,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let removed = runner
+        .commands
+        .iter()
+        .position(|c| c.contains("--depclean"))
+        .unwrap();
+    let stopped = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-update del dhcpcd default")
+        .expect("dhcpcd taken out of the runlevel");
+    assert!(removed < stopped, "{:#?}", runner.commands);
+    assert!(!runner.commands.iter().any(|c| c.contains("del greetd")));
+}
+
+#[test]
+fn a_cleanup_you_said_no_to_keeps_the_service() {
+    let (root, config) = network_moved_to_networkmanager();
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Depclean {
+        root: r,
+        gone: "net-misc",
+        removes: false,
+        commands: Vec::new(),
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("rc-update del")),
+        "{:#?}",
+        runner.commands
+    );
+}
+
+#[test]
+fn networkmanager_taking_over_waits_for_a_restart() {
+    // The G16: NetworkManager started during the switch, took Wi-Fi from
+    // iwd, and cut the SSH session running the switch.
+    let root = fake_system();
+    let r = root.path();
+    std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+    for service in ["iwd", "dhcpcd", "NetworkManager"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+    }
+    for service in ["iwd", "dhcpcd"] {
+        std::os::unix::fs::symlink(
+            format!("/etc/init.d/{service}"),
+            r.join("etc/runlevels/default").join(service),
+        )
+        .unwrap();
+    }
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_takes_over_from, ["dhcpcd", "iwd"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains("Network: NetworkManager takes over from dhcpcd, iwd.\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+    assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-update add NetworkManager default"));
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c == "rc-service NetworkManager start"),
+        "{:#?}",
+        runner.commands
+    );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("starts at the next restart"))
+        .expect("a note about the restart");
+    // The command stays on one line, so it can be copied.
+    let shown = crate::progress::note(note);
+    assert!(
+        shown.contains("\n        nmcli device wifi connect \"<network name>\" --ask"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn networkmanager_on_its_own_starts_right_away() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/NetworkManager", "");
+    let config = Config::parse(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = ["NetworkManager"]"#,
+    )
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.network_takes_over_from.is_empty());
+    assert!(!plan.render().contains("takes over"));
+    let mut runner = Recorder::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c == "rc-service NetworkManager start"));
 }

@@ -69,8 +69,11 @@ pub(crate) fn generations(root: &Path) -> anyhow::Result<ExitCode> {
         }
     }
     println!(
-        "\nTo go back to one: bunny rollback <number>   (for example: bunny rollback {})",
-        gens.len()
+        "{}",
+        crate::progress::say(&format!(
+            "\nTo go back to one: bunny rollback <number>   (for example: bunny rollback {})",
+            gens.len()
+        ))
     );
     Ok(ExitCode::SUCCESS)
 }
@@ -153,8 +156,11 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
         }
         if plan.is_empty() {
             println!(
+                "{}",
+                crate::progress::say(&format!(
                 "✓ Nothing to clean. You have {} generation(s), and bunny keeps the newest {keep}.",
                 gens.len()
+            ))
             );
             return Ok(ExitCode::SUCCESS);
         }
@@ -192,11 +198,21 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
         // Kernel copies on /boot that no remaining generation uses.
         if real_system {
             if let Err(e) = kernels::tidy(root) {
-                println!("Note: couldn't remove old kernel copies from /boot ({e:#}).");
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "Note: couldn't remove old kernel copies from /boot ({e:#})."
+                    ))
+                );
             }
             // The boot menu's Earlier versions shouldn't list removed ones.
             if let Err(e) = crate::apply::refresh_earlier(root) {
-                println!("Note: couldn't update the boot menu's Earlier versions ({e:#}).");
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "Note: couldn't update the boot menu's Earlier versions ({e:#})."
+                    ))
+                );
             }
         }
         if failed.is_empty() {
@@ -332,12 +348,15 @@ pub(crate) fn rollback_cmd(
         }
     }
     if let Some(note) = &outcome.kernel_note {
-        println!("  Note: {note}");
+        println!("{}", crate::progress::note(note));
     }
     if outcome.undo_entry_dropped {
         println!(
-            "  The boot menu's \"Undo the last change\" entry is gone until your next change,\n  \
-             so picking it can't take you further back by accident."
+            "{}",
+            crate::progress::say(
+                "  The boot menu's \"Undo the last change\" entry is gone until your next \
+             change, so picking it can't take you further back by accident."
+            )
         );
     }
     if !outcome.carried.is_empty() {
@@ -348,14 +367,20 @@ pub(crate) fn rollback_cmd(
     }
     if !outcome.left_behind.is_empty() {
         println!(
+            "{}",
+            crate::progress::say(&format!(
             "  Note: couldn't bring over {}. Their contents are still in {} until you remove it.",
             outcome.left_behind.join(", "),
             outcome.replaced
+        ))
         );
     }
     println!(
-        "  The replaced system is kept as the subvolume {} until you remove it (bunny clean).",
-        outcome.replaced
+        "{}",
+        crate::progress::say(&format!(
+            "  The replaced system is kept as the subvolume {} until you remove it (bunny clean).",
+            outcome.replaced
+        ))
     );
     Ok(ExitCode::SUCCESS)
 }
