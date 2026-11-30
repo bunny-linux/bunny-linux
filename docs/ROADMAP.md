@@ -1080,6 +1080,16 @@ From the maintainer on Monday (November 30):
       the minimal install: the disk password already proves who you are,
       and the lock screen still uses the user password. (Needs the desktop's
       greeter; for later, with Bunny Desktop.)
+  - [ ] **Several users:** with more than one user, auto-login switches
+        itself off and the login screen asks who you are. Later, like macOS:
+        each user's own password unlocks the disk (one LUKS key slot each),
+        and bunny logs in whoever unlocked it.
+  - [ ] **Changeable after installing:** `[login] after_unlock = "auto"`
+        or `"ask"` in bunny.toml. Disk passwords: `bunny disk password`,
+        `add-password`, `remove-password` (never removes the last one).
+  - [ ] **A pretty unlock screen** with Plymouth: a centred password field
+        on black, the bunny logo (later the user's picture), "Unlocking…"
+        flowing into the boot animation. Esc shows the text underneath.
 - [ ] **A plan run as yourself skips the doas/sudo check silently.** It
       can't read /etc/doas.conf, so "Admin rights" only shows under doas.
       Say "not checked; run with doas to check it", as the boot menu does.
