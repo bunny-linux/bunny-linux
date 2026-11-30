@@ -711,8 +711,35 @@ to-do list. Appearance work comes last and a little at a time.
       noted in testing November 23, 2026)
 - [ ] **Graphical installer: next parts** (decided with the maintainer,
       November 30, 2026; after the "Stability first" gate, **mockups first**):
-  - [ ] **Mockups** of everything below, for the maintainer to choose from
-        before any of it is built.
+  - [~] **Mockups** of everything below, for the maintainer to choose from
+        before any of it is built. **Near done** (November 30, 2026; the
+        maintainer may still move things around, then we revisit): a Design
+        canvas in the maintainer's Claude artifacts, "Bunny Linux installer:
+        choose your desktop". Decided in it:
+    - Welcome: a title with a slow sheen of light (also on "Installing");
+      **Install Bunny Linux** and **Terminal** buttons, "I'll do it myself ·
+      install by hand, with the guide" under the Terminal one. No "try it"
+      mode (the USB has no desktop).
+    - Disk: an OS tag on each disk ("Windows 11", or any Linux); **Erase the
+      disk** or **Install next to <OS>** (less important); the button turns
+      red, "Erase and continue"; zram and Undo lines with an (i) that
+      explains them in plain words; **Advanced…** opens a sheet of normal
+      menus, each showing the bunny.toml line it writes.
+    - Account: one password also unlocks the disk (said on screen); user and
+      computer names fill in from your name; time zone stays here; profile
+      picture and more users after installing. Auto-login only appears when
+      Bunny Desktop is chosen; others set it in bunny.toml.
+    - Desktop: Bunny Desktop (In progress) · A desktop of your choice ·
+      Server (a recommended server setup: SSH, firewall, daily advisory
+      checks, time sync, logs, Undo, optional Tailscale). Each desktop comes
+      with its own suite to tick (Hyprland: hyprpaper, hyprlock, hypridle,
+      hyprshot, hyprpolkitagent, hyprsunset, …; Sway its sway tools; KDE its
+      apps).
+    - Ready to install: a plain list with **Change** links to each step,
+      bunny.toml folded behind "Show bunny.toml", one-click Install.
+    - Still to draw: the "All done" screen (restart, take the USB out).
+  - [ ] **Save bunny.toml…** on the summary screen (an idea): keep the
+        config to install an identical second computer.
   - [ ] **"I'll do it myself"** replaces "Use the terminal instead", with a
         plain subtitle ("Opens a terminal, for manual installs"). Fallback
         names if it reads too cute: "Advanced install", "Manual install",
