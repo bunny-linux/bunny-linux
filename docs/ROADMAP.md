@@ -709,9 +709,38 @@ to-do list. Appearance work comes last and a little at a time.
       `bunny.toml` panel, the desktop choice, Wi-Fi, a searchable time
       zone/city and keyboard-layout dropdown (plain text fields for now,
       noted in testing November 23, 2026)
-- [ ] Installer terminal mode: a console with a welcome, how to get back to
-      the graphical installer, the install guide's URL, and the commands to
-      start from the Baseline or your own config
+- [ ] **Graphical installer: next parts** (decided with the maintainer,
+      November 30, 2026; after the "Stability first" gate, **mockups first**):
+  - [ ] **Mockups** of everything below, for the maintainer to choose from
+        before any of it is built.
+  - [ ] **"I'll do it myself"** replaces "Use the terminal instead", with a
+        plain subtitle ("Opens a terminal, for manual installs"). Fallback
+        names if it reads too cute: "Advanced install", "Manual install",
+        "Terminal". A quiet link at the bottom of the welcome screen, plus a
+        **Tools** menu in the top bar (Terminal, Disks, Wi-Fi, Installer log,
+        SSH) like macOS Recovery's Utilities.
+  - [ ] **The installer stays open**: the terminal opens beside it and you
+        can go back where you left off (Ctrl+Alt+F1 on the console, or a tab;
+        choices so far are kept, maybe written to bunny.toml). A short sheet
+        the first time says how to come back. Shortcut: Ctrl+Alt+T / F2.
+  - [ ] **Terminal welcome** in the installer's tone: `bunny install`,
+        `bunny wifi`, the guide's "Installing by hand", how to get back, and
+        how to start from the Baseline or your own config.
+  - [ ] **Three tabs: Installer · Terminal · Guide.** The guide is on the
+        USB (works offline; offers the newest version when online), with
+        Copy and **Run in terminal** buttons on commands. Copy and paste
+        between them needs a small graphical session on the USB (a tiny
+        compositor with the installer, a terminal app and a docs viewer)
+        instead of drawing straight to the screen: decide with the mockups,
+        watching the USB's size.
+  - [ ] **Tools → Allow access from another computer**: turns on SSH and
+        shows the address and a one-time password (QR code later). Off by
+        default.
+  - [ ] **Network dropdown in the top bar**: Wi-Fi networks with signal and
+        lock icons, password, "Other…" for hidden ones; Ethernet detected by
+        itself ("Connected by cable"). NetworkManager underneath, and the
+        network you join is copied to the installed system so it's online
+        after the first restart.
 - [ ] Guide: "Installing by hand" chapter (what terminal mode points to)
 - [ ] **Reset:** `bunny reset` (keep files; undoable, saves the system first)
       and "Erase everything" from the USB
