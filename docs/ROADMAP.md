@@ -1042,6 +1042,51 @@ From the Saturday evening test session (November 28; #163–#170 and
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
+From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
+- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+      download, twelve "emerge left out an update" notes followed, each with
+      the same four-line tip, and after a successful switch it was five.
+      Collapse them into one line ("emerge also left out 12 updates for now;
+      nothing to do. `bunny explain <log>` lists them"); show them in full
+      only with --verbose or in `bunny explain`.
+- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+      continue at the left edge, so they read like new items; one (libglvnd)
+      wasn't wrapped at all. Wrap under the text, not the bullet.
+- [ ] **A DNS failure is explained as "the connection dropped or the server
+      is down".** "Temporary failure in name resolution" on every address
+      means this computer couldn't look the servers up. Say that, and what to
+      check (another big download, the DNS server, Tailscale's MagicDNS).
+- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+      that emerge only unpacks, but the plan says "compile" and "Compiling can
+      take a while". Say "ready-made (from its own download)" for them.
+- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+      showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
+      Leave USE changes out for packages the plan removes.
+- [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
+      doas or sudo: show the plan as yourself, then run the changes through
+      the tool `[security]` names (like paru on Arch), asking for the
+      password only then.
+- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** The G16
+      needed media-libs/libva-intel-media-driver and `vaapi` on ffmpeg and
+      dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
+      tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
+      AMD: mesa's VA-API) should get these with the video card.
+- [ ] **The desktop's Qt pieces come one error at a time.** The island
+      needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
+      found from its log. A desktop set (`[desktop] shell = "island"` or a
+      package set in the overlay) should bring them together.
+- [ ] **Dark by default.** Firefox, Signal and Flatpak apps follow the
+      portal's `color-scheme`, which nothing sets on a new system; nwg-look
+      only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
+      gtk-theme, icon-theme; the Flatpak theme) would cover them all.
+- [ ] **Things to redo after a package update.** Spicetify has to be applied
+      again after every Spotify update (and its folder made writable). A
+      small "after updating <package>, run …" setting in bunny.toml would
+      cover it, and similar cases.
+- [ ] **A big download starves everything else** (Steam, then emerge's
+      downloads failed DNS). Not bunny's bug; the guide should mention a
+      download limit in Steam and SQM on the router.
+
 From the G16's desktop setup and the Sunday VM session (November 29;
 #171, #178–#183, #186 and #187 passed and merged):
 - [ ] **`bunny add` doesn't find packages in repositories you haven't
