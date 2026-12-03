@@ -3,9 +3,10 @@
 //!
 //! The Linux console's usual font has no ✓ or ✗ (they show as `v` and `x`).
 //! kbd's `eurlatgr` (on every Gentoo system) has ✓ ✗ · but no ⚠, so bunny
-//! copies it to `/usr/local/share/consolefonts/bunny.psfu` with ⚠ drawn by
-//! its `!`, sets it in `/etc/conf.d/consolefont` and adds the `consolefont`
-//! service to the boot runlevel. The same font file and settings as
+//! copies it to `/usr/local/share/consolefonts/bunny.psfu` with a ⚠ drawn in
+//! the smiley's place (see `psf.rs`; the first copy pointed ⚠ at `!`, which
+//! a switch now replaces), sets it in `/etc/conf.d/consolefont` and adds the
+//! `consolefont` service to the boot runlevel. The same font file and settings as
 //! `bunny install` and the live USB (`install/inside.sh`,
 //! `tools/iso/inside.sh`).
 //!
@@ -71,7 +72,12 @@ pub fn needed(root: &Path) -> Vec<Step> {
     if !root.join(SERVICE).is_file() {
         return Vec::new();
     }
-    let have_font = root.join(FONT).is_file();
+    // bunny's first copy drew ⚠ as `!`: that one is made again.
+    let have_font = root.join(FONT).is_file()
+        && std::fs::read(root.join(FONT))
+            .ok()
+            .and_then(|f| crate::psf::draws_warning(&f))
+            != Some(false);
     if !have_font && source(root).is_none() {
         return Vec::new();
     }
@@ -125,20 +131,38 @@ pub fn with_setting(text: &str, font: &str) -> String {
     out
 }
 
-/// The command that makes bunny's copy of the font from kbd's.
+/// The command that makes bunny's copy of the font from kbd's: bunny
+/// itself (`bunny make-console-font`), so a dry run shows it.
 fn make_font_command(src: &Path, font: &Path) -> Vec<String> {
-    const SCRIPT: &str = "set -e; mkdir -p \"${2%/*}\"; t=$(mktemp -d); \
-        zcat -f \"$1\" > \"$t/f.psfu\"; psfgettable \"$t/f.psfu\" \"$t/f.txt\"; \
-        printf '0x021\\tU+26A0\\n' >> \"$t/f.txt\"; \
-        psfaddtable \"$t/f.psfu\" \"$t/f.txt\" \"$2\"; rm -rf \"$t\"";
+    let me = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| "bunny".into());
     vec![
-        "sh".into(),
-        "-c".into(),
-        SCRIPT.into(),
-        "sh".into(),
+        me,
+        "make-console-font".into(),
         src.to_string_lossy().into_owned(),
         font.to_string_lossy().into_owned(),
     ]
+}
+
+/// `bunny make-console-font`: reads kbd's font (gzip'd or not, through
+/// `zcat -f`), draws ⚠ into it and writes bunny's copy.
+pub fn make(from: &Path, to: &Path) -> Result<()> {
+    let out = std::process::Command::new("zcat")
+        .arg("-f")
+        .arg(from)
+        .output()
+        .with_context(|| format!("Couldn't read {} (zcat)", from.display()))?;
+    if !out.status.success() {
+        anyhow::bail!("Couldn't read {}", from.display());
+    }
+    let font = crate::psf::with_warning(&out.stdout)
+        .with_context(|| format!("Couldn't add ⚠ to {}", from.display()))?;
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir)
+            .with_context(|| format!("Couldn't create {}", dir.display()))?;
+    }
+    std::fs::write(to, font).with_context(|| format!("Couldn't write {}", to.display()))
 }
 
 /// Sets the font up as `steps` says, backing up the settings file into
@@ -271,11 +295,9 @@ mod tests {
         )
         .unwrap();
         assert!(notes.is_empty(), "{notes:?}");
-        // The font, made with kbd's tools from eurlatgr, ⚠ added.
+        // The font, made by bunny itself from eurlatgr, ⚠ added.
         let make = &runner.0[0];
-        assert!(make.starts_with("sh -c set -e;"), "{make}");
-        assert!(make.contains("psfaddtable"), "{make}");
-        assert!(make.contains("U+26A0"), "{make}");
+        assert!(make.contains(" make-console-font "), "{make}");
         assert!(make.ends_with(&format!(
             "{} {}",
             r.join(SOURCES[0]).display(),
@@ -301,6 +323,39 @@ mod tests {
         std::fs::write(r.join(FONT), "font").unwrap();
         std::os::unix::fs::symlink("/etc/init.d/consolefont", r.join(IN_BOOT)).unwrap();
         assert!(needed(r).is_empty());
+    }
+
+    #[test]
+    fn the_first_copy_with_a_bang_for_warning_is_made_again() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join(FONT).parent().unwrap()).unwrap();
+        std::fs::write(r.join(FONT), crate::psf::tests::sample(true)).unwrap();
+        std::fs::write(r.join(SETTINGS), format!("consolefont=\"/{FONT}\"\n")).unwrap();
+        std::os::unix::fs::symlink("/etc/init.d/consolefont", r.join(IN_BOOT)).unwrap();
+        assert_eq!(needed(r), [Step::Font]);
+        let fixed = crate::psf::with_warning(&crate::psf::tests::sample(true)).unwrap();
+        std::fs::write(r.join(FONT), fixed).unwrap();
+        assert!(needed(r).is_empty());
+    }
+
+    #[test]
+    fn makes_the_font_from_a_compressed_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("eurlatgr.psfu");
+        std::fs::write(&src, crate::psf::tests::sample(false)).unwrap();
+        let ok = std::process::Command::new("gzip").arg(&src).status();
+        let src = if ok.is_ok_and(|s| s.success()) {
+            dir.path().join("eurlatgr.psfu.gz")
+        } else {
+            src
+        };
+        let to = dir.path().join("out/bunny.psfu");
+        make(&src, &to).unwrap();
+        assert_eq!(
+            crate::psf::draws_warning(&std::fs::read(&to).unwrap()),
+            Some(true)
+        );
     }
 
     #[test]
