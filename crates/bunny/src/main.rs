@@ -416,7 +416,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
             let plan = plan::make(&cfg, &root)?;
-            print!("{}", plan.render());
+            print!("{}", progress::say(&plan.render()));
             let lock_path = lock::path_for(&config);
             if lock_path.exists() {
                 let locked = lock::load(&lock_path)?;
