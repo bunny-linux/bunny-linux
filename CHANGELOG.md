@@ -63,6 +63,9 @@ a minor version can change how things work).
   "Gentoo" although the plan said it would say "Bunny Linux". bunny now
   sets the menu's name when `/etc/os-release` says Bunny Linux, and the
   plan describes the title change accurately.
+- New installs no longer say "ERROR: user.you failed to start" at every
+  console login: OpenRC's per-user services (which need elogind) are turned
+  off. The Guide says how to do the same on an older install.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

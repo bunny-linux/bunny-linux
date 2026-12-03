@@ -729,6 +729,13 @@ mod tests {
 
     /// The console font that can draw ✓ ✗ ⚠ is set up and started at boot.
     #[test]
+    fn inside_script_turns_off_per_user_services_at_login() {
+        // Every console login said "user.<name> failed to start": OpenRC's
+        // per-user services need elogind's XDG_RUNTIME_DIR.
+        assert!(INSIDE.contains("rc_autostart_user=\"NO\""));
+    }
+
+    #[test]
     fn inside_script_sets_a_console_font_with_bunnys_marks() {
         assert!(INSIDE.contains("/usr/share/consolefonts/eurlatgr.psfu.gz"));
         // bunny makes it, with a real ⚠ (psf.rs).
