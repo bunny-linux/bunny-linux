@@ -86,7 +86,7 @@ portal read:
   `/etc/gtk-4.0/settings.ini` with `gtk-application-prefer-dark-theme=1`.
 - **Packages:** `gnome-base/dconf`, `sys-apps/xdg-desktop-portal-gtk` (and
   `xdg-desktop-portal`), marked "(from [desktop])" in the plan, like elogind.
-- **Qt apps:** Qt 6 follows the portal's color-scheme by itself on Wayland
+- **Qt apps:** Qt 6 should follow the portal's color-scheme on Wayland
   (with the portal running). Nothing extra unless testing shows otherwise.
 
 **Choices:**
