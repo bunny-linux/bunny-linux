@@ -24,7 +24,9 @@ global Look {
     out property <color> line: #2a2a30;
     out property <color> card: #111114;
     out property <color> chosen: #1d1d24;
-    out property <color> accent: #c9b8ff;
+    // Light enough for black text, deep enough not to look white on a
+    // washed-out laptop screen.
+    out property <color> accent: #b49cff;
     out property <color> danger: #ff8a80;
     out property <color> success: #8fd19e;
     out property <length> width: 560px;
@@ -55,12 +57,14 @@ component Primary inherits Rectangle {
     height: 44px;
     min-width: 180px;
     border-radius: 22px;
-    background: !root.enabled ? Look.line : root.danger ? Look.danger : touch.pressed ? #e4dcff : Look.accent;
+    background: !root.enabled ? Look.line : root.danger ? Look.danger : touch.pressed ? #d2c6ff : Look.accent;
+    // Bold and a little bigger: on one laptop's screen (Intel UHD 620) the
+    // label looked faint on the light button.
     Text {
         text: root.label;
         color: root.enabled ? #000000 : Look.faint;
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 700;
     }
     touch := TouchArea {
         enabled: root.enabled;
@@ -231,6 +235,8 @@ export component Installer inherits Window {
     in property <string> log;
     in-out property <bool> show-log;
     in property <string> spinner-frame: "⠋";
+    // The live USB noticed its stick was pulled out (tools/iso/usb-watch.sh).
+    in property <bool> usb-gone: false;
 
     callback quit-to-terminal();
     callback check-answers();
@@ -642,6 +648,34 @@ export component Installer inherits Window {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // The USB stick was pulled out: nothing here can work any more, so say
+    // so over everything else.
+    if root.usb-gone: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        background: #000000;
+        TouchArea {}
+        Screen {
+            width: root.width;
+            height: root.height;
+            title: "The USB stick was removed";
+            body: root.page == 6
+                ? "The install stopped, and nothing was finished. Put the stick back, then restart the computer and start the install again."
+                : "Bunny Linux runs from the stick, so it can't carry on without it. Put it back, then restart the computer.";
+            Buttons {
+                show-back: false;
+                next: "Restart";
+                go-next => { root.restart(); }
+            }
+            Body {
+                text: "If restarting doesn't work, hold the power button.";
+                color: Look.faint;
             }
         }
     }

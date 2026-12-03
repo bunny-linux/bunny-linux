@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB says "The USB stick was removed" (on the console and as a
+  full screen in the graphical installer) when the stick is pulled out,
+  instead of quietly failing; during an install it says the install
+  stopped.
+- The live USB has `lspci` and `lsusb`, and no longer shows hwclock's
+  "select() … timed out" line on a quiet start.
+- The graphical installer's buttons are a little bolder and deeper in
+  colour, easier to read on washed-out laptop screens.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

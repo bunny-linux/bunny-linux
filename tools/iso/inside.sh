@@ -42,7 +42,9 @@ emerge -q --noreplace --usepkg --getbinpkg \
     dev-libs/libinput \
     x11-libs/libxkbcommon \
     media-libs/fontconfig \
-    media-fonts/dejavu
+    media-fonts/dejavu \
+    sys-apps/pciutils \
+    sys-apps/usbutils
 
 say "Start-up: log in as root on the screen, with the welcome"
 # A live USB has no password: the person at the keyboard owns it.
@@ -65,6 +67,8 @@ echo "UTC" > /etc/timezone
 emerge -q --config sys-libs/timezone-data
 rc-update add dhcpcd default
 rc-update add iwd default
+# Says so when the USB stick is pulled out (tools/iso/usb-watch.sh).
+rc-update add bunny-usb-watch default
 # Quiet start-up: only warnings and errors.
 sed -i 's/^#\?rc_verbose=.*/rc_verbose=NO/' /etc/rc.conf
 # And none of OpenRC's "Starting …" lines when the kernel line says quiet
@@ -99,6 +103,28 @@ modprobe() {
 }
 MODULES
 grep -q '^modprobe()' /etc/conf.d/modules || { echo "Couldn't quiet the modules service." >&2; exit 1; }
+
+# The same for the hwclock service: in a VM (and on some computers) hwclock
+# says "select() to /dev/rtc to wait for clock tick timed out" and then
+# reads the clock another way, which works. OpenRC's hwclock service passes
+# whatever hwclock says on as a problem, so on a quiet start that one line
+# is left out (anything else it says still shows).
+cat >> /etc/conf.d/hwclock <<'HWCLOCK'
+
+# Added for the Bunny Linux live USB: no "select() … timed out" line on a
+# quiet start (EINFO_QUIET, set by bunny-openrc when the kernel line says
+# quiet). hwclock carries on without the clock tick, so it isn't a problem.
+hwclock() {
+	if [ "${EINFO_QUIET:-NO}" = "YES" ]; then
+		_bunny_err=$(command hwclock "$@" 2>&1 >/dev/null)
+		_bunny_rc=$?
+		printf '%s\n' "$_bunny_err" | grep -v 'to wait for clock tick timed out' | grep . >&2
+		return $_bunny_rc
+	fi
+	command hwclock "$@"
+}
+HWCLOCK
+grep -q '^hwclock()' /etc/conf.d/hwclock || { echo "Couldn't quiet the hwclock service." >&2; exit 1; }
 
 say "A console font that can draw ✓ ✗ ⚠"
 # The console's usual font has no ✓ or ✗ (bunny's ✓ showed as "v"). kbd's
