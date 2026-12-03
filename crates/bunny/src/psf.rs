@@ -62,9 +62,9 @@ impl Font {
             bail!("the font is cut short");
         }
         let glyphs = data[4..start].chunks(height).map(<[u8]>::to_vec).collect();
-        let words: Vec<u16> = data[start..]
-            .chunks_exact(2)
-            .map(|w| u16::from_le_bytes([w[0], w[1]]))
+        let table_bytes = &data[start..];
+        let words: Vec<u16> = (0..table_bytes.len() / 2)
+            .map(|i| u16::from_le_bytes([table_bytes[2 * i], table_bytes[2 * i + 1]]))
             .collect();
         let mut table = Vec::with_capacity(count);
         let mut entry = Vec::new();
