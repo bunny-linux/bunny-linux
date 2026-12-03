@@ -1193,12 +1193,12 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
 
 From the G16's desktop setup and the Sunday VM session (November 29;
 #171, #178–#183, #186 and #187 passed and merged):
-- [ ] **`bunny add` doesn't find packages in repositories you haven't
+- [~] **`bunny add` doesn't find packages in repositories you haven't
       added**: sys-auth/howdy is in kcning and hyprshot in hyproverlay, but
       bunny only says it can't find them. Look them up in Gentoo's list of
       known repositories and offer: "howdy is in the kcning repository. Add
       it? [y/N]".
-- [ ] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
+- [~] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
       although GURU was in the config; the second try found it. Probably
       GURU's copy wasn't downloaded yet. Download a new repository before
       looking packages up in it.
