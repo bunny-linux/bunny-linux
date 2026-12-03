@@ -1113,6 +1113,19 @@ From the Saturday evening test session (November 28; #163–#170 and
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
+From the G16 (December 3, 2026):
+- [ ] **Waiting config files (dispatch-conf) are left to the user.** After a
+      switch, emerge said "config file '/etc/default/grub' needs updating"; the
+      explainer only knows the plural wording ("N config files in /etc"), and
+      nothing helps merge them. Plan: (1) recognise both wordings; (2) files
+      bunny manages (doas.conf, package.use, its GRUB lines): keep bunny's
+      version and drop the new copy, with a note; (3) files the user never
+      changed: take the new version; (4) files the user changed: after the
+      switch, show the difference in plain words and ask Keep mine / Use the
+      new one / Show me both; never overwrite silently. Undo covers a wrong
+      pick. Later: /etc files listed in bunny.toml ("Files you manage
+      yourself").
+
 From the maintainer on Monday (November 30):
 - [ ] **Installer: a separate disk password.** Using the same password for
       the disk and the user stays the default, with an option to set a
