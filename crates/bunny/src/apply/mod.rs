@@ -504,6 +504,22 @@ fn enable_services(
     outcome: &mut Outcome,
 ) -> Result<()> {
     let init = init::for_config(config.system.init, root);
+    // Rules first, so turning ufw on doesn't cut off SSH (this session,
+    // maybe) or KDE Connect. ufw takes rules while it's off.
+    for rule in &plan.firewall_rules {
+        let mut command = cmd(&["ufw"]);
+        command.extend(rule.args.iter().map(|a| a.to_string()));
+        if !services.run(runner, &command)? {
+            outcome.notes.push(format!(
+                "Couldn't add the firewall rule for {}. Add it with: {} ufw {}",
+                rule.what,
+                crate::security::admin(),
+                rule.args.join(" ")
+            ));
+        } else if !services.verbose && !runner.dry() {
+            println!("  ✓ The firewall allows {}.", rule.what);
+        }
+    }
     for service in &plan.enable_services {
         if !init.service_exists(service) {
             outcome.notes.push(format!(
