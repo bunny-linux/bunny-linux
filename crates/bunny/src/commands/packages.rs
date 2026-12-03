@@ -107,6 +107,14 @@ pub(crate) fn resolve_all(
             security::admin()
         );
     }
+    // Repositories in the config that haven't been downloaded yet (added by
+    // hand, or by a switch that stopped): their packages can't be looked up
+    // until the switch downloads them.
+    let pending: Vec<&str> = repositories
+        .iter()
+        .filter(|r| !root.join("var/db/repos").join(r).is_dir())
+        .map(String::as_str)
+        .collect();
     let mut resolved = Resolved::default();
     let mut ok = true;
     for name in names {
@@ -168,6 +176,24 @@ pub(crate) fn resolve_all(
                     ok = false;
                 }
             }
+            repo::Resolved::NotFound(_)
+                if !pending.is_empty() && crate::config::is_package_name(name) =>
+            {
+                // Maybe it's in one of those: the switch downloads them
+                // first, then checks the name before installing anything.
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "· {name} isn't in the repositories downloaded so far. {} {} in your \
+                         config but not downloaded yet; the switch downloads {} first and checks \
+                         the name before installing anything.",
+                        pending.join(", "),
+                        if pending.len() == 1 { "is" } else { "are" },
+                        if pending.len() == 1 { "it" } else { "them" },
+                    ))
+                );
+                resolved.names.push(name.clone());
+            }
             repo::Resolved::NotFound(similar) => {
                 ok = false;
                 eprintln!("✗ There's no package called \"{name}\".");
@@ -175,6 +201,18 @@ pub(crate) fn resolve_all(
                     eprintln!("  Did you mean: {}?", similar.join(", "));
                 }
                 eprintln!("  Search for it with: bunny search {name}");
+                if !pending.is_empty() {
+                    eprintln!(
+                        "{}",
+                        crate::progress::say(&format!(
+                            "  {} isn't downloaded yet, so its packages can't be looked up by \
+                             short name. Use the full name (category/name), or run `{} bunny \
+                             switch` first to download it.",
+                            pending.join(", "),
+                            security::admin()
+                        ))
+                    );
+                }
             }
         }
     }
@@ -386,6 +424,52 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(found.names, ["gui-wm/mangowm"]);
+    }
+
+    #[test]
+    fn a_full_name_waits_for_a_repository_not_downloaded_yet() {
+        // nwg-displays on the G16: GURU was in the config but not on disk
+        // yet, so the first `bunny add` said the package doesn't exist.
+        let root = fake_repo();
+        let mut never = |_: &str| -> anyhow::Result<bool> { panic!("asked") };
+        let found = resolve_all(
+            root.path(),
+            &["gui-apps/nwg-displays".into()],
+            &["guru".into()],
+            &mut never,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(found.names, ["gui-apps/nwg-displays"]);
+        // A short name can't be looked up until it's there.
+        assert!(resolve_all(
+            root.path(),
+            &["nwg-displays".into()],
+            &["guru".into()],
+            &mut never
+        )
+        .unwrap()
+        .is_none());
+        // Without a pending repository, a full name that isn't there is
+        // still refused.
+        assert!(resolve_all(
+            root.path(),
+            &["gui-apps/nwg-displays".into()],
+            &[],
+            &mut never
+        )
+        .unwrap()
+        .is_none());
+    }
+
+    #[test]
+    fn a_package_missing_from_the_cache_is_still_found() {
+        let root = fake_repo();
+        std::fs::create_dir_all(root.path().join("var/db/repos/gentoo/app-misc/jq")).unwrap();
+        let packages = repo::all(root.path());
+        assert!(packages.iter().any(|p| p.name == "app-misc/jq"));
+        let tmux = packages.iter().find(|p| p.name == "app-misc/tmux").unwrap();
+        assert_eq!(tmux.description.as_deref(), Some("Terminal multiplexer"));
     }
 
     #[test]
