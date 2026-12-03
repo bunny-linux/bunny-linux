@@ -204,7 +204,6 @@ answer, press Ctrl+Alt+F2 for a fresh login.
 | `/etc/localtime`, `/etc/timezone`, `/etc/conf.d/keymaps` | Your time zone (the link in `/etc/localtime` is what's used) and keyboard layout. |
 | `/usr/local/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont` | A console font that can draw bunny's marks (✓ ✗ ⚠), set by OpenRC's `consolefont` service at boot. It's kbd's `eurlatgr`, with a ⚠ drawn in place of its smiley ☺ (Linux console fonts hold 512 characters, and eurlatgr uses them all). Only the text console uses it; desktops have their own fonts. |
 | `/etc/rc.conf` | `rc_autostart_user="NO"`: OpenRC doesn't start per-user services ("user.you") at login. They need `XDG_RUNTIME_DIR`, which only elogind sets, so on the minimal system every console login said "user.you failed to start". Set it back to `YES` to use them (with `[desktop]`'s elogind). |
-| `/usr/local/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont` | A console font that can draw bunny's marks (✓ ✗ ⚠), set by OpenRC's `consolefont` service at boot. It's kbd's `eurlatgr`, with ⚠ drawn as `!` (no console font has a ⚠). Only the text console uses it; desktops have their own fonts. |
 
 Passwords are never written to a file: they're passed straight to
 `cryptsetup` and `chpasswd`.

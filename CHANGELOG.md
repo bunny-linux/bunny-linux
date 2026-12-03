@@ -66,6 +66,11 @@ a minor version can change how things work).
 - New installs no longer say "ERROR: user.you failed to start" at every
   console login: OpenRC's per-user services (which need elogind) are turned
   off. The Guide says how to do the same on an older install.
+- When emerge stops over "circular dependencies" (packages that need each
+  other to be built, like glib → docutils → pillow → harfbuzz → glib on a
+  fresh system), bunny offers to install Gentoo's prebuilt copies of them
+  first, then asks emerge again. If it's still stuck, it explains the
+  circle and what to do.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

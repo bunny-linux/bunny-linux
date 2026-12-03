@@ -39,7 +39,7 @@ pub(super) fn install_quietly(
         ));
     }
     let update: Vec<&str> = update.iter().map(String::as_str).collect();
-    let (list, dry_run_log) = ask_portage(root, plan, runner, opts, outcome, &update)?;
+    let (list, dry_run_log) = ask_portage(root, plan, runner, opts, outcome, &update, false)?;
     let left_out = left_out(root, plan, &list);
     if !left_out.is_empty() {
         // Usually only a testing version, or a USE flag it needs: the
@@ -78,6 +78,7 @@ fn ask_portage(
     opts: &Options,
     outcome: &mut Outcome,
     update: &[&str],
+    retried: bool,
 ) -> Result<(Vec<Merge>, String)> {
     println!("\nAsking Portage what it needs to do…");
     let mut pretend = cmd(update);
@@ -113,6 +114,17 @@ fn ask_portage(
             "emerge",
             &format!("$ {}\n{raw}", pretend.join(" ")),
         );
+        // A circle of packages that need each other to be built: the
+        // prebuilt copies of them break it (asked first), then emerge is
+        // asked again, once.
+        let circle = super::cycle::compiled_in_cycle(&output);
+        if !circle.is_empty()
+            && !retried
+            && !runner.dry()
+            && super::cycle::break_cycle(&circle, runner, opts)?
+        {
+            return ask_portage(root, plan, runner, opts, outcome, update, true);
+        }
         // Before giving up: work out what a Gentoo user would change by
         // hand (USE flags, testing versions, which prebuilt copies fit),
         // all at once, on a copy of the settings. The files bunny just
