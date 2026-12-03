@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Fixed: on a Gentoo install moved to Bunny Linux, the boot menu still said
+  "Gentoo" although the plan said it would say "Bunny Linux". bunny now
+  sets the menu's name when `/etc/os-release` says Bunny Linux, and the
+  plan describes the title change accurately.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

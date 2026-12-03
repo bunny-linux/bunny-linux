@@ -1288,7 +1288,7 @@ From the test machine (November 24):
       Watch for it; if it happens again, keep the console output.
 
 From the laptop VM test of #74 (November 24):
-- [ ] The boot menu's main entry still said **"Gentoo"** after a switch that
+- [~] The boot menu's main entry still said **"Gentoo"** after a switch that
       said it renamed it to "Bunny Linux" (theme off and BootNext gone did
       work). Find why the rename didn't reach `grub.cfg`.
 - [~] `bunny status` run as you on an encrypted install (where `/boot` is
