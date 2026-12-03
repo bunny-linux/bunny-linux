@@ -124,6 +124,12 @@ With `[boot] undo_entry = true`:
     `grub-mkconfig` doesn't list everything twice. If something makes it
     executable again, `10_bunny` prints nothing (the menu says "GNU/Linux"
     again, but nothing is listed twice) and the next switch tidies it.
+  - **"Gentoo" on a Bunny Linux system:** when `/etc/os-release` says
+    Bunny Linux (`ID=bunny`, from `sys-apps/bunny-release`) but the menu's
+    name (`GRUB_DISTRIBUTOR` in `/etc/default/grub`) is still Gentoo's, as on
+    a Gentoo install moved to Bunny Linux, bunny adds
+    `GRUB_DISTRIBUTOR="Bunny Linux"` at the end of that file. On plain
+    Gentoo with bunny, the menu keeps saying Gentoo.
   - **"(EFI BootNext)" entries:** `/etc/grub.d/31_efi_bootnext` is made
     non-executable. "UEFI Firmware Settings" (`30_uefi-firmware`) and other
     systems (`30_os-prober`) stay.
