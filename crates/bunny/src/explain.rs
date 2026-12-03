@@ -110,6 +110,7 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     add(Kind::Other, skipped_world_entries(&lines));
     add(Kind::Other, slot_conflicts(&lines));
     add(Kind::Other, blockers(&lines));
+    add(Kind::Other, circular(&lines));
     add(Kind::Other, fetch_failures(&lines));
     add(Kind::Other, failed_packages(&lines));
     add(Kind::Other, portage_crash(&lines));
@@ -1095,6 +1096,35 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
         found.push(e.fix(fix));
     }
     found
+}
+
+/// "circular dependencies": packages emerge would compile that need each
+/// other to be built. (A switch first offers to install their prebuilt
+/// copies, which usually breaks it; this is what's left when that didn't.)
+fn circular(lines: &[&str]) -> Vec<Explanation> {
+    let names = crate::apply::cycle_names(&lines.join("\n"));
+    if names.is_empty() {
+        return Vec::new();
+    }
+    let short: Vec<&str> = names.iter().map(|n| short(n)).collect();
+    let mut circle = short.join(" → ");
+    if let Some(first) = short.first() {
+        circle.push_str(&format!(" → {first}"));
+    }
+    vec![Explanation::new(
+        Severity::Problem,
+        "Some packages need each other to be built, so emerge can't pick an order.",
+    )
+    .detail(format!("The circle: {circle}"))
+    .fix(
+        "it usually comes from adding several big things at once (a desktop and\n\
+         Steam's 32-bit libraries). Add them in two steps: take the newest ones\n\
+         out of your config, switch, then add them back and switch again.\n\
+         Or install the prebuilt copy of one of them first, e.g.\n\
+             emerge --oneshot --usepkgonly "
+            .to_string()
+            + names.first().map(String::as_str).unwrap_or(""),
+    )]
 }
 
 fn blockers(lines: &[&str]) -> Vec<Explanation> {
@@ -2158,5 +2188,23 @@ mod tests {
             }],
         );
         assert_eq!(found, explain(&text));
+    }
+
+    #[test]
+    fn a_circle_of_packages_is_explained() {
+        let text = "\
+ * Error: circular dependencies:
+
+(dev-libs/glib-2.84.4:2/2::gentoo, ebuild scheduled for merge) depends on
+ (dev-python/docutils-0.22:0/0::gentoo, ebuild scheduled for merge) (buildtime)
+  (dev-libs/glib-2.84.4:2/2::gentoo, ebuild scheduled for merge) (buildtime_slot_op)
+
+ * Note that circular dependencies can often be avoided by temporarily
+";
+        let found = explain(text);
+        let shown: String = found.iter().map(Explanation::render).collect();
+        assert!(shown.contains("need each other to be built"), "{shown}");
+        assert!(shown.contains("glib → docutils → glib"), "{shown}");
+        assert!(shown.contains("--usepkgonly dev-libs/glib"), "{shown}");
     }
 }
