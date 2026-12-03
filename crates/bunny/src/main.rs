@@ -30,6 +30,7 @@ mod plan;
 mod portage;
 mod profile;
 mod progress;
+mod psf;
 mod repo;
 mod rollback;
 mod security;
@@ -146,6 +147,15 @@ enum Command {
         /// System root (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
+    },
+    /// Make bunny's console font: kbd's eurlatgr with a real ⚠ (used by the
+    /// live USB, `bunny install` and a switch)
+    #[command(hide = true)]
+    MakeConsoleFont {
+        /// kbd's font (`.psfu`, or `.psfu.gz`)
+        from: PathBuf,
+        /// Where to write bunny's copy
+        to: PathBuf,
     },
     /// Finish an undo from the boot menu: put /boot's kernel back (run at start-up)
     #[command(hide = true)]
@@ -463,6 +473,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
+        Command::MakeConsoleFont { from, to } => {
+            console_font::make(&from, &to)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Clean { keep, yes, root } => clean_cmd(keep, yes, &root),
         Command::Lock { config, root } => lock_cmd(&config, &root),
         Command::Explain { file } => explain_cmd(file.as_deref()),
