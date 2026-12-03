@@ -81,9 +81,10 @@ would take the network over at once and cut the connection in use. The plan
 says "Network: NetworkManager takes over from …"; restart afterwards. See
 [Move the network to NetworkManager](../tasks/networkmanager.md).
 
-When `ufw` (the firewall) is added to `services`, it starts blocking at once,
-so bunny first adds the rules something else in your config needs, under
-"Firewall (ufw), before it's turned on" in the plan:
+When `ufw` (the firewall) is added to `services`, bunny first adds the rules
+something else in your config needs, so that once the firewall is on (when
+the service starts, or after `ufw enable`), it doesn't block them. The plan
+lists them under "Firewall (ufw), before it's turned on":
 
 - **SSH** (`ufw allow ssh`), when `sshd` starts at boot. Otherwise turning
   ufw on over SSH would cut off the session you're running the switch from.
