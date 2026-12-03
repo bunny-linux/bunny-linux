@@ -141,10 +141,7 @@ fn resolve_settings(
     if runner.dry() {
         return None;
     }
-    println!(
-        "emerge needs some settings changed first. Working out which ones\n\
-         (the way you would by hand, but all at once; this can take a minute or two)…"
-    );
+    println!("A few settings have to change first. Finding them (a minute or two)…");
     crate::helper::resolve(runner, &plan.compile_from_source, names).filter(|r| !r.is_empty())
 }
 
