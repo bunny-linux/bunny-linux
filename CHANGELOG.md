@@ -71,6 +71,11 @@ a minor version can change how things work).
   fresh system), bunny offers to install Gentoo's prebuilt copies of them
   first, then asks emerge again. If it's still stuck, it explains the
   circle and what to do.
+- `bunny import` is easier to read: packages whose flags emerge wrote
+  (`--autounmask-write`) come last under their own heading, Python/Lua
+  version pins say they go stale, `LUA_SINGLE_TARGET: -* lua5-4` is
+  imported instead of skipped, and make.conf's `L10N`/`LINGUAS` are named
+  (they stay in make.conf).
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

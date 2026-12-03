@@ -38,8 +38,21 @@ from `bunny.toml` instead. Since `bunny import` copies your flags into the
 config, nothing is lost:
 
 - Lines tied to a version (`>=media-libs/foo-1.2 flag`, what
-  `emerge --autounmask-write` writes) are imported for all versions.
+  `emerge --autounmask-write` writes) are imported for all versions. In
+  `bunny import`'s file, packages whose flags all came from emerge (a
+  version like that, or a `# required by` comment above the line) come
+  last, under "From emerge (--autounmask-write)", so the ones you wrote
+  are easy to find. You can delete any of them that no longer matter;
+  bunny works out what's needed by itself when you install something.
+  Packages whose flags only choose Python or Lua versions get a note:
+  those pins go stale as Gentoo moves on.
+- `GROUP: -* value` (like `LUA_SINGLE_TARGET: -* lua5-4`) is spelled out
+  from Gentoo's list of the group's values, since a config can't say `-*`
+  for one package.
 - Lines bunny can't express yet go to `00-bunny-kept`, unchanged.
+- Settings in make.conf for every package (`L10N`, `LINGUAS`, Python and
+  Lua targets) stay in make.conf; `bunny import` names them, since bunny
+  doesn't manage make.conf yet.
 
 **From then on, change USE flags in `bunny.toml`**, not in
 `/etc/portage/package.use`.
