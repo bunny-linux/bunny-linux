@@ -511,6 +511,10 @@ use = ["pgo"]
             e.text
         );
         let none = add_services("packages = []\n", &["iwd".into()]).unwrap();
-        assert!(none.text.contains("services = [\n    \"iwd\",\n]"), "{}", none.text);
+        assert!(
+            none.text.contains("services = [\n    \"iwd\",\n]"),
+            "{}",
+            none.text
+        );
     }
 }
