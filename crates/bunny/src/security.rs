@@ -168,6 +168,9 @@ pub struct Changes {
     pub add_to_wheel: Vec<String>,
     /// Reasons the switch must not go ahead (it could lock everyone out).
     pub problems: Vec<String>,
+    /// The file couldn't be read (only root can), so whether it changes
+    /// wasn't checked: the path, to say so.
+    pub not_checked: Option<PathBuf>,
 }
 
 impl Changes {
@@ -189,7 +192,9 @@ pub fn changes(sec: &Security, root: &Path) -> Changes {
         // sudo's file is readable by root only, so read-only commands run
         // as a normal user can't tell. Don't report a change that may not
         // exist; `bunny switch` runs as root and sees the real file.
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {}
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            out.not_checked = Some(PathBuf::from("/").join(sec.privilege.file()));
+        }
         _ => out.file = Some((path, wanted)),
     }
 
