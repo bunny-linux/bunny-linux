@@ -79,7 +79,7 @@ pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     }
     println!("✓ Connected to {}.", network.name);
     if manager == Manager::Iwd && real_system {
-        offer_iwd_at_boot(config, root)?;
+        return offer_iwd_at_boot(config, root);
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -233,16 +233,18 @@ fn connect_nm(
 
 /// On an installed system whose config doesn't start iwd at boot, offers
 /// to add it, so Wi-Fi comes back after a restart. Not on the live USB.
-fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<()> {
+/// Returns the switch's exit code (success when nothing was offered or the
+/// answer was no: the Wi-Fi is connected either way).
+fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     if root.join("run/initramfs/live").exists() || !config.exists() {
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     let text = read_config_text(config)?;
     let Ok(parsed) = crate::config::Config::parse(&text) else {
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     };
     if parsed.wanted_services().iter().any(|s| s == "iwd") {
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     println!(
         "{}",
@@ -254,12 +256,11 @@ fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<()> {
     );
     if !confirm("Add iwd to your config and start it at boot?", Default::Yes)? {
         println!("Left as it is. iwd remembers the network for next time it runs.");
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     let mut new = crate::edit::add_services(&text, &["iwd".to_string()])?.text;
     if !parsed.packages.iter().any(|p| p == "net-wireless/iwd") {
         new = crate::edit::add_packages(&new, &["net-wireless/iwd".to_string()])?.text;
     }
-    super::packages::edit_then_switch(config, &text, &new, false, root, false)?;
-    Ok(())
+    super::packages::edit_then_switch(config, &text, &new, false, root, false)
 }
