@@ -1147,7 +1147,7 @@ From the maintainer on Monday (November 30):
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
-- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+- [~] **Notes drown the real problem.** When emerge stopped over one failed
       download, twelve "emerge left out an update" notes followed, each with
       the same four-line tip, and after a successful switch it was five.
       Collapse them into one line ("emerge also left out 12 updates for now;
