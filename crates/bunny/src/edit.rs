@@ -31,13 +31,18 @@ fn is_multiline(array: &Array) -> bool {
 }
 
 fn packages_array(doc: &mut DocumentMut) -> Result<&mut Array> {
-    if !doc.contains_key("packages") {
-        doc.insert("packages", Item::Value(Value::Array(Array::new())));
+    list_array(doc, "packages", "app-misc/tmux")
+}
+
+/// A top-level list (`packages`, `services`), made if it isn't there.
+fn list_array<'a>(doc: &'a mut DocumentMut, key: &str, example: &str) -> Result<&'a mut Array> {
+    if !doc.contains_key(key) {
+        doc.insert(key, Item::Value(Value::Array(Array::new())));
     }
-    match doc["packages"].as_array_mut() {
+    match doc[key].as_array_mut() {
         Some(array) => Ok(array),
         None => {
-            bail!("`packages` in bunny.toml should be a list, like packages = [\"app-misc/tmux\"].")
+            bail!("`{key}` in bunny.toml should be a list, like {key} = [\"{example}\"].")
         }
     }
 }
@@ -207,8 +212,17 @@ pub fn apply_resolution(text: &str, r: &crate::helper::Resolution) -> Result<Str
 /// item (or after the last one), so inserting moves it along: a new item
 /// takes over the text before the item it's inserted in front of.
 pub fn add_packages(text: &str, names: &[String]) -> Result<Edited> {
+    add_to_list(text, "packages", "app-misc/tmux", names)
+}
+
+/// Adds services to `services`, the same way as [`add_packages`].
+pub fn add_services(text: &str, names: &[String]) -> Result<Edited> {
+    add_to_list(text, "services", "sshd", names)
+}
+
+fn add_to_list(text: &str, key: &str, example: &str, names: &[String]) -> Result<Edited> {
     let mut doc = parse(text)?;
-    let array = packages_array(&mut doc)?;
+    let array = list_array(&mut doc, key, example)?;
     let multiline = is_multiline(array);
     let mut changed = Vec::new();
     let mut unchanged = Vec::new();
@@ -484,5 +498,19 @@ use = ["pgo"]
             .unwrap_err()
             .to_string();
         assert!(err.contains("bunny check"));
+    }
+
+    #[test]
+    fn adds_a_service() {
+        let text = "packages = [\"app-misc/tmux\"]\nservices = [\"sshd\"]\n";
+        let e = add_services(text, &["iwd".into()]).unwrap();
+        assert_eq!(e.changed, ["iwd"]);
+        assert!(
+            e.text.contains("services = [\"iwd\", \"sshd\"]"),
+            "{}",
+            e.text
+        );
+        let none = add_services("packages = []\n", &["iwd".into()]).unwrap();
+        assert!(none.text.contains("services = [\n    \"iwd\",\n]"), "{}", none.text);
     }
 }
