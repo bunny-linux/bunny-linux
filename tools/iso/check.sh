@@ -26,7 +26,7 @@ echo "Checking the commands the USB uses"
 for cmd in bunny bash sh chronyd wget sha512sum tar xz sfdisk wipefs lsblk \
     blkid findmnt mkfs.vfat mkfs.btrfs btrfs cryptsetup mount umount chroot \
     udevadm cp git nano dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
-    openrc rc-service modprobe; do
+    openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch; do
     command -v "$cmd" >/dev/null 2>&1 \
         || [ -x "/usr/libexec/$cmd" ] || [ -x "/usr/libexec/iwd/$cmd" ] \
         || problem "$cmd is missing."
@@ -37,6 +37,14 @@ for cmd in "bunny --version" "cryptsetup --version" "mkfs.btrfs --version" \
     "chronyd -v" "nano --version"; do
     $cmd >/dev/null 2>&1 || problem "\"$cmd\" doesn't run."
 done
+
+# lspci and lsusb name devices from these lists; without them they only
+# show numbers.
+for ids in /usr/share/hwdata/pci.ids /usr/share/hwdata/usb.ids; do
+    [ -s "$ids" ] || problem "$ids is missing (lspci/lsusb would show only numbers)."
+done
+lspci >/dev/null 2>&1 || problem "\"lspci\" doesn't run."
+[ -L /etc/runlevels/default/bunny-usb-watch ] || problem "The USB-removed watcher doesn't start."
 
 echo "Checking the kernel's modules and firmware"
 kver="$(find /lib/modules -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"
