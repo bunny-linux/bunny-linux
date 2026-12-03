@@ -23,6 +23,13 @@ a minor version can change how things work).
   installed yet" note; and long lines wrap under their text.
 - A download that failed because the computer couldn't look up the server
   (DNS) now says so, instead of blaming the connection or the server.
+- `bunny plan` run without doas or sudo now says the admin-rights file
+  wasn't checked (only root can read it), like the boot menu, instead of
+  leaving it out silently.
+- Developer mode no longer sends a report for a plan that only *mentions*
+  ✗ or ⚠ (the console-font step lists the marks it draws).
+- `bunny report` no longer says "Adding `bunny status` to the report…" a
+  second time after you answer "Send it?".
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
