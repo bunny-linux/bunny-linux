@@ -40,6 +40,8 @@ a minor version can change how things work).
   and sshd starts at boot, bunny runs `ufw allow ssh` first. With
   `kde-misc/kdeconnect` in the config, it also opens KDE Connect's ports.
   The plan lists these under "Firewall (ufw), before it's turned on".
+- Undoing the very first switch made by `bunny add` or `bunny remove` now
+  puts `bunny.toml` back as it was, instead of leaving the edit in place.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

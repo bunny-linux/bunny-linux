@@ -1255,7 +1255,7 @@ and merged):
       exist**, though `bunny status` suggests exactly that. Create the folder.
 - [x] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
-- [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
+- [~] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
 - [x] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
