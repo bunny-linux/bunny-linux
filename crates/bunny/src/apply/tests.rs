@@ -2432,6 +2432,70 @@ fn networkmanager_on_its_own_starts_right_away() {
 }
 
 #[test]
+fn allows_ssh_before_turning_the_firewall_on() {
+    let root = fake_system();
+    std::fs::write(root.path().join("etc/init.d/ufw"), "").unwrap();
+    let mut plan = plan::make(&Config::parse(CONFIG).unwrap(), root.path()).unwrap();
+    plan.enable_services = vec!["ufw".into()];
+    plan.firewall_rules = vec![crate::firewall::Rule {
+        args: &["allow", "ssh"],
+        port: "22",
+        what: "SSH",
+        why: "test",
+    }];
+    let config = Config::parse(CONFIG).unwrap();
+    let mut runner = Recorder::default();
+    switch(&config, root.path(), &plan, &mut runner, &opts()).unwrap();
+    let allow = runner
+        .commands
+        .iter()
+        .position(|c| c == "ufw allow ssh")
+        .expect("ufw allow ssh");
+    let start = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-service ufw start")
+        .expect("ufw started");
+    assert!(allow < start, "{:#?}", runner.commands);
+}
+
+#[test]
+fn a_firewall_rule_ufw_saved_but_couldnt_apply_yet_is_not_a_failure() {
+    // In the VM: `ufw allow ssh` before ufw's service had started printed
+    // "ERROR: problem running" and failed, but saved the rule.
+    let ssh = crate::firewall::Rule {
+        args: &["allow", "ssh"],
+        port: "22",
+        what: "SSH",
+        why: "test",
+    };
+    let switch_with = |saved: bool| {
+        let root = fake_system();
+        std::fs::write(root.path().join("etc/init.d/ufw"), "").unwrap();
+        if saved {
+            std::fs::create_dir_all(root.path().join("etc/ufw")).unwrap();
+            std::fs::write(
+                root.path().join("etc/ufw/user.rules"),
+                "### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n",
+            )
+            .unwrap();
+        }
+        let config = Config::parse(CONFIG).unwrap();
+        let mut plan = plan::make(&config, root.path()).unwrap();
+        plan.enable_services = vec!["ufw".into()];
+        plan.firewall_rules = vec![ssh];
+        let mut runner = Scripted {
+            replies: vec![("ufw allow ssh", false, "ERROR: problem running".into())],
+            ..Default::default()
+        };
+        switch(&config, root.path(), &plan, &mut runner, &opts()).unwrap()
+    };
+    let rule_note = |o: &Outcome| o.notes.iter().any(|n| n.contains("firewall rule"));
+    assert!(!rule_note(&switch_with(true)));
+    assert!(rule_note(&switch_with(false)));
+}
+
+#[test]
 fn a_circle_is_broken_with_prebuilt_copies_then_emerge_is_asked_again() {
     let root = fake_system();
     let config = Config::parse(CONFIG).unwrap();

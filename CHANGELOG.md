@@ -18,6 +18,12 @@ a minor version can change how things work).
   "select() … timed out" line on a quiet start.
 - The graphical installer's buttons are a little bolder and deeper in
   colour, easier to read on washed-out laptop screens.
+- Turning on ufw no longer cuts off SSH: when `ufw` comes into `services`
+  and sshd starts at boot, bunny runs `ufw allow ssh` first. With
+  `kde-misc/kdeconnect` in the config, it also opens KDE Connect's ports.
+  The plan lists these under "Firewall (ufw), before it's turned on".
+  A rule ufw saved but couldn't apply yet (before its service starts) isn't
+  reported as a failure.
 - `bunny import` is easier to read: packages whose flags emerge wrote
   (`--autounmask-write`) come last under their own heading, Python/Lua
   version pins say they go stale, `LUA_SINGLE_TARGET: -* lua5-4` is
