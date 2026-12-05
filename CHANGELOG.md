@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny add` with a full name (`gui-apps/nwg-displays`) no longer says the
+  package doesn't exist when a repository in your config isn't downloaded
+  yet: the switch downloads it first and checks the name then. Packages are
+  also found when a repository's cache is behind its packages.
+- `bunny add howdy` and `bunny add hyprshot` say which repository has them
+  (kcning, hyproverlay) and offer to add it.
 - `bunny plan` run without doas or sudo now says the admin-rights file
   wasn't checked (only root can read it), like the boot menu, instead of
   leaving it out silently.
