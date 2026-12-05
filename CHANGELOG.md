@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The text console now draws ⚠ as a warning sign instead of `!` (on the
+  live USB, new installs, and existing systems at their next switch). It
+  takes the place of the console font's smiley ☺, the one character it's
+  least likely to need.
 - Undoing the very first switch made by `bunny add` or `bunny remove` now
   puts `bunny.toml` back as it was, instead of leaving the edit in place.
 - `bunny add` with a full name (`gui-apps/nwg-displays`) no longer says the

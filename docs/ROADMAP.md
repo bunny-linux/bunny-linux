@@ -504,7 +504,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
 
 - [~] **The live USB's normal entry shows OpenRC's start-up lines**
       ("Starting dbus … [ ok ]"). Only "show start-up messages" should.
-- [ ] **⚠ shows as `!` on the console.** The new console font has ✓ and ✗
+- [~] **⚠ shows as `!` on the console.** The new console font has ✓ and ✗
       but not ⚠: add the glyph, or use a mark the font has.
 - [~] **`bunny install` prints raw tool output**: wipefs (in red),
       mkfs.fat, btrfs's whole table. One quiet line per step, like the
