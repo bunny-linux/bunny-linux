@@ -23,6 +23,11 @@ const PATH_FILE: &str = "config-path";
 /// This computer's host file as applied, and where it lives.
 const HOST: &str = "host.toml";
 const HOST_PATH_FILE: &str = "host-path";
+/// Before the very first switch there's no applied copy yet, so undoing that
+/// switch had nothing to put back. `bunny add` and `remove` keep the config
+/// as it was before their edit here, and a rollback uses it when there's no
+/// applied copy. Never read as "applied" (`bunny status` doesn't look at it).
+const BEFORE_FIRST: &str = "before-first.toml";
 
 /// What a rollback put back.
 #[derive(Debug, PartialEq)]
@@ -75,6 +80,26 @@ pub fn save(root: &Path, config: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Keeps `text`, the config as it was before `bunny add`/`remove` edited
+/// it, for undoing the very first switch. Only when no switch has kept an
+/// applied copy yet (after that, each switch's copy is the one to go back to).
+pub fn save_before_first(root: &Path, config: &Path, text: &str) -> Result<()> {
+    let dir = root.join(DIR);
+    if dir.join(CONFIG).exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&dir).with_context(|| format!("Couldn't create {}", dir.display()))?;
+    std::fs::write(dir.join(BEFORE_FIRST), text)
+        .with_context(|| format!("Couldn't keep a copy of {}", config.display()))?;
+    let absolute = if config.is_absolute() {
+        config.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(config)
+    };
+    std::fs::write(dir.join(PATH_FILE), format!("{}\n", absolute.display()))?;
+    Ok(())
+}
+
 /// Puts the saved config back in a restored system (mounted at `system`).
 /// Only for a config inside the system itself (under /etc): one in /home is
 /// on its own subvolume and isn't rolled back, so it's left alone. The host
@@ -88,7 +113,16 @@ pub fn restore_into(system: &Path) -> Result<Option<Restored>> {
     let Ok(inside) = config.strip_prefix("/etc") else {
         return Ok(None);
     };
-    if !dir.join(CONFIG).is_file() || inside.as_os_str().is_empty() {
+    // The applied copy, or (going back to before the very first switch)
+    // the config as it was before `bunny add`/`remove` edited it.
+    let (source, first) = if dir.join(CONFIG).is_file() {
+        (dir.join(CONFIG), false)
+    } else if dir.join(BEFORE_FIRST).is_file() {
+        (dir.join(BEFORE_FIRST), true)
+    } else {
+        return Ok(None);
+    };
+    if inside.as_os_str().is_empty() {
         return Ok(None);
     }
     let target = system.join("etc").join(inside);
@@ -102,10 +136,12 @@ pub fn restore_into(system: &Path) -> Result<Option<Restored>> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::copy(dir.join(CONFIG), &target)
+    std::fs::copy(&source, &target)
         .with_context(|| format!("Couldn't put back {}", config.display()))?;
     let lock_target = crate::lock::path_for(&target);
-    if dir.join(LOCK).is_file() {
+    if first {
+        // No lock was kept from before the first switch: leave it.
+    } else if dir.join(LOCK).is_file() {
         std::fs::copy(dir.join(LOCK), &lock_target)?;
     } else {
         let _ = std::fs::remove_file(&lock_target);
@@ -230,6 +266,49 @@ mod tests {
         std::fs::write(s.join(DIR).join(CONFIG), "x").unwrap();
         std::fs::write(s.join(DIR).join(PATH_FILE), "/home/you/bunny.toml\n").unwrap();
         assert_eq!(restore_into(s).unwrap(), None);
+    }
+
+    #[test]
+    fn undoing_the_first_switch_puts_back_the_config_from_before_it() {
+        // `bunny add tmux` on a system no switch has run on: the snapshot
+        // has only the copy from before the edit.
+        let system = tempfile::tempdir().unwrap();
+        let s = system.path();
+        let config = PathBuf::from("/etc/bunny/bunny.toml");
+        save_before_first(s, &config, "packages = []\n").unwrap();
+        std::fs::create_dir_all(s.join("etc/bunny")).unwrap();
+        std::fs::write(
+            s.join("etc/bunny/bunny.toml"),
+            "packages = [\"app-misc/tmux\"]\n",
+        )
+        .unwrap();
+        std::fs::write(s.join("etc/bunny/bunny.lock"), "version = 1\n").unwrap();
+        let restored = restore_into(s).unwrap().unwrap();
+        assert_eq!(restored.config, config);
+        assert_eq!(
+            std::fs::read_to_string(s.join("etc/bunny/bunny.toml")).unwrap(),
+            "packages = []\n"
+        );
+        // No lock was kept from before, so the lock is left as it is.
+        assert!(s.join("etc/bunny/bunny.lock").exists());
+    }
+
+    #[test]
+    fn the_copy_from_before_is_only_kept_before_the_first_switch() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join(DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(CONFIG), "applied").unwrap();
+        save_before_first(root.path(), Path::new("/etc/bunny/bunny.toml"), "old").unwrap();
+        assert!(!dir.join(BEFORE_FIRST).exists());
+        // And the applied copy wins when both are there.
+        std::fs::write(dir.join(BEFORE_FIRST), "old").unwrap();
+        std::fs::write(dir.join(PATH_FILE), "/etc/bunny/bunny.toml\n").unwrap();
+        restore_into(root.path()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("etc/bunny/bunny.toml")).unwrap(),
+            "applied"
+        );
     }
 
     #[test]

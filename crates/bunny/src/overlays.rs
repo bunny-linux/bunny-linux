@@ -172,6 +172,19 @@ const KNOWN_HOMES: &[Home] = &[
         official: true,
         testing: &["gui-libs/scenefx"],
     },
+    // Face unlock (the G16's IR camera); only kcning has it.
+    Home {
+        package: "sys-auth/howdy",
+        repository: "kcning",
+        official: false,
+        testing: &["sys-auth/howdy"],
+    },
+    Home {
+        package: "gui-apps/hyprshot",
+        repository: "hyproverlay",
+        official: false,
+        testing: &["gui-apps/hyprshot"],
+    },
 ];
 
 /// Where a package bunny couldn't find lives, if it's a well-known one.

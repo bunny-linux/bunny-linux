@@ -738,8 +738,8 @@ mod tests {
     #[test]
     fn inside_script_sets_a_console_font_with_bunnys_marks() {
         assert!(INSIDE.contains("/usr/share/consolefonts/eurlatgr.psfu.gz"));
-        // ⚠ is added to the "!" glyph (position 0x21).
-        assert!(INSIDE.contains("printf '0x021\\tU+26A0\\n'"));
+        // bunny makes it, with a real ⚠ (psf.rs).
+        assert!(INSIDE.contains("/usr/local/bin/bunny make-console-font \"$font_src\" \"$font\""));
         assert!(INSIDE.contains("/etc/conf.d/consolefont"));
         assert!(INSIDE.contains("rc-update add consolefont boot"));
         // It only needs kbd, which the stage3 already has.

@@ -228,27 +228,35 @@ pub fn note(text: &str) -> String {
 
 /// One of bunny's own messages, ready to print: each line wider than an
 /// 80-column console is wrapped at word breaks, its following lines lined up
-/// under its text (after its indent and a mark like `✓ `, `✗ `, `⚠ `,
-/// `Note: `). Lines that fit are left exactly as they are, and so are lines
+/// under its text (after its indent and a mark like `✓ `, `✗ `, `⚠ `, `• `,
+/// `Note: `, `Fix: `). Lines that fit are left exactly as they are, and so are lines
 /// indented four spaces or more: those are quoted output or commands to
 /// copy, which shouldn't be broken up.
 pub fn say(text: &str) -> String {
+    say_within(text, MESSAGE_WIDTH)
+}
+
+/// `say` for text that will be indented afterwards: wraps at `width`.
+pub fn say_within(text: &str, width: usize) -> String {
     let mut out = Vec::new();
     for line in text.split('\n') {
         let indent = line.len() - line.trim_start_matches(' ').len();
-        if line.chars().count() <= MESSAGE_WIDTH || indent >= 4 {
+        if line.chars().count() <= width || indent >= 4 {
             out.push(line.to_string());
             continue;
         }
         let body = &line[indent..];
-        let mark = ["✓ ", "✗ ", "⚠ ", "· ", "+ ", "- ", "~ ", "==> ", "Note: "]
-            .iter()
-            .find(|m| body.starts_with(**m))
-            .map_or(0, |m| m.chars().count());
+        let mark = [
+            "✓ ", "✗ ", "⚠ ", "ℹ ", "· ", "• ", "+ ", "- ", "~ ", "? ", "==> ", "Note: ", "Fix: ",
+            "Tip: ",
+        ]
+        .iter()
+        .find(|m| body.starts_with(**m))
+        .map_or(0, |m| m.chars().count());
         let rest = " ".repeat(indent + mark);
         let first: String = line.chars().take(indent + mark).collect();
         let words: String = line.chars().skip(indent + mark).collect();
-        out.push(wrap(&words, &first, &rest, MESSAGE_WIDTH));
+        out.push(wrap(&words, &first, &rest, width));
     }
     out.join("\n")
 }
@@ -305,6 +313,25 @@ mod tests {
             assert!(line.starts_with("        ") && !line.starts_with("         "));
         }
         assert!(wrapped.lines().count() >= 2);
+    }
+
+    #[test]
+    fn a_bullet_wraps_under_its_text() {
+        let line = format!(
+            "  • libglvnd 1.7.0 (prebuilt), wanted by {}",
+            "mesa 25.2 (installed), ".repeat(3)
+        );
+        let said = say(&line);
+        let lines: Vec<&str> = said.lines().collect();
+        assert!(lines.len() > 1, "{said}");
+        assert!(
+            lines[1].starts_with("    ") && !lines[1].starts_with("     "),
+            "{said}"
+        );
+        assert!(
+            lines.iter().all(|l| l.chars().count() <= MESSAGE_WIDTH),
+            "{said}"
+        );
     }
 
     #[test]
