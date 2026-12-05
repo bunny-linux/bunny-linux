@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When emerge stops over "circular dependencies" (packages that need each
+  other to be built, like glib → docutils → pillow → harfbuzz → glib on a
+  fresh system), bunny offers to install Gentoo's prebuilt copies of them
+  first, then asks emerge again. If it's still stuck, it explains the
+  circle and what to do.
 - New installs no longer say "ERROR: user.you failed to start" at every
   console login: OpenRC's per-user services (which need elogind) are turned
   off. The Guide says how to do the same on an older install.
