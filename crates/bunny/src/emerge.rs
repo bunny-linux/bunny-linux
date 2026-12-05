@@ -186,20 +186,32 @@ const SHOWN_NEEDED: usize = 15;
 /// wrap in a narrow terminal.
 pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
     let mut out = String::new();
-    let build = list.iter().filter(|m| !m.binary).count();
+    let build = list.iter().filter(|m| compiles(m)).count();
+    let ready = list.iter().filter(|m| is_ready_made(m)).count();
     let _ = write!(
         out,
         "emerge will install {} package{}",
         list.len(),
         if list.len() == 1 { "" } else { "s" }
     );
-    match (build, list.len() - build) {
-        (0, _) => out.push_str(", all prebuilt:\n"),
-        (b, 0) => {
-            let _ = writeln!(out, ", {b} to compile:");
+    let prebuilt = list.len() - build - ready;
+    let mut parts = Vec::new();
+    if prebuilt > 0 {
+        parts.push(format!("{prebuilt} prebuilt"));
+    }
+    if ready > 0 {
+        parts.push(format!("{ready} ready-made"));
+    }
+    if build > 0 {
+        parts.push(format!("{build} to compile"));
+    }
+    match parts.as_slice() {
+        [] | [_] if build == 0 && ready == 0 => out.push_str(", all prebuilt:\n"),
+        [one] => {
+            let _ = writeln!(out, ", {one}:");
         }
-        (b, p) => {
-            let _ = writeln!(out, " ({p} prebuilt, {b} to compile):");
+        _ => {
+            let _ = writeln!(out, " ({}):", parts.join(", "));
         }
     }
     let needed = |m: &Merge| m.action == Action::New && !asked.iter().any(|a| a == &m.name);
@@ -237,7 +249,13 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
         };
         let w = what(m);
         let pad = what_width - w.chars().count();
-        let how = if m.binary { "" } else { "compile" };
+        let how = if is_ready_made(m) {
+            "ready-made"
+        } else if compiles(m) {
+            "compile"
+        } else {
+            ""
+        };
         let line = format!(
             "  {mark} {:<width$}  {w}{}{how}",
             m.name,
@@ -250,7 +268,7 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
     }
     if !deps.is_empty() {
         if !main.is_empty() {
-            let dep_build = deps.iter().filter(|m| !m.binary).count();
+            let dep_build = deps.iter().filter(|m| compiles(m)).count();
             let _ = writeln!(
                 out,
                 "\n  And {} package{} {} need{}{}:",
@@ -279,7 +297,29 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
     if build > 0 {
         out.push_str("  Compiling can take a while for big packages.\n");
     }
+    if ready > 0 {
+        out.push_str(
+            "  Ready-made: the program's own download, unpacked as it is (nothing to compile).\n",
+        );
+    }
     out
+}
+
+/// A `-bin` package (heroic-bin, firefox-bin): the program's own ready-made
+/// download, which emerge only unpacks. emerge counts it as an ebuild, not
+/// a prebuilt package, but nothing is compiled.
+pub fn is_ready_made(m: &Merge) -> bool {
+    !m.binary && is_bin_name(&m.name)
+}
+
+/// Whether `category/name` is a `-bin` package.
+pub fn is_bin_name(name: &str) -> bool {
+    name.ends_with("-bin")
+}
+
+/// Whether emerge compiles this one on this computer.
+fn compiles(m: &Merge) -> bool {
+    !m.binary && !is_ready_made(m)
 }
 
 /// Asked-for packages that would be compiled although the repositories have
@@ -645,6 +685,22 @@ Dependency resolution took 2.31 s (backtrack: 0/20).
 [binary   N     ] app-admin/sudo-1.9.17_p2::gentoo
 [blocks B      ] app-admin/doas (\"app-admin/doas\" is soft blocking app-admin/sudo-1.9.17_p2)
 ";
+
+    #[test]
+    fn a_bin_package_is_ready_made_not_compiled() {
+        let list = parse_merge_list(
+            "[ebuild  N      ] games-util/heroic-bin-2.18.1::gentoo\n\
+             [binary   N     ] app-misc/jq-1.7.1::gentoo\n",
+        );
+        let text = render_merge_list(&list, &["games-util/heroic-bin".into()]);
+        assert!(
+            text.starts_with("emerge will install 2 packages (1 prebuilt, 1 ready-made):\n"),
+            "{text}"
+        );
+        assert!(text.contains("2.18.1   ready-made\n"), "{text}");
+        assert!(!text.contains("   compile\n"), "{text}");
+        assert!(!text.contains("Compiling can take"), "{text}");
+    }
 
     #[test]
     fn reads_the_merge_list() {

@@ -1166,17 +1166,17 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       Collapse them into one line ("emerge also left out 12 updates for now;
       nothing to do. `bunny explain <log>` lists them"); show them in full
       only with --verbose or in `bunny explain`.
-- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+- [~] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
       continue at the left edge, so they read like new items; one (libglvnd)
       wasn't wrapped at all. Wrap under the text, not the bullet.
-- [ ] **A DNS failure is explained as "the connection dropped or the server
+- [~] **A DNS failure is explained as "the connection dropped or the server
       is down".** "Temporary failure in name resolution" on every address
       means this computer couldn't look the servers up. Say that, and what to
       check (another big download, the DNS server, Tailscale's MagicDNS).
-- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+- [~] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
       that emerge only unpacks, but the plan says "compile" and "Compiling can
       take a while". Say "ready-made (from its own download)" for them.
-- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+- [~] **A USE line for a package being removed.** Moving from sudo to doas
       showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
       Leave USE changes out for packages the plan removes.
 - [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
