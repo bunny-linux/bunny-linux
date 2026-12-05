@@ -72,7 +72,7 @@ echo "UTC" > /etc/timezone
 ln -sf ../usr/share/zoneinfo/UTC /etc/localtime
 rc-update add dhcpcd default
 rc-update add iwd default
-# Says so when the USB stick is pulled out (tools/iso/usb-watch.sh).
+# Says so when the USB drive is pulled out (tools/iso/usb-watch.sh).
 rc-update add bunny-usb-watch default
 # Quiet start-up: only warnings and errors.
 sed -i 's/^#\?rc_verbose=.*/rc_verbose=NO/' /etc/rc.conf

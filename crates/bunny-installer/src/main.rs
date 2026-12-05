@@ -27,7 +27,7 @@ slint::include_modules!();
 /// looks alive here too, not frozen.
 const SPINNER_FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-/// Left by the live USB's watcher when its stick is pulled out.
+/// Left by the live USB's watcher when its USB drive is pulled out.
 const USB_GONE: &str = "/run/bunny-usb-gone";
 
 /// Two pretend disks for `--demo` (lsblk's JSON, read by bunny itself).
@@ -127,7 +127,7 @@ fn main() -> Result<()> {
         );
     }
 
-    // The live USB's watcher leaves this file when the stick is pulled out
+    // The live USB's watcher leaves this file when the USB drive is pulled out
     // (tools/iso/usb-watch.sh); then say so instead of failing oddly.
     let usb_timer = Timer::default();
     if !opts.demo {

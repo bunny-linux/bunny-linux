@@ -664,7 +664,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         }
         println!("Next:");
         println!("  1. Restart: reboot");
-        println!("  2. Take out the USB stick when the screen goes dark.");
+        println!("  2. Take out the USB drive when the screen goes dark.");
         if choices.encrypt {
             println!(
                 "  3. Type your password to unlock the disk, then log in as {}.",
@@ -761,7 +761,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_usb_stick_says_where_to_look() {
+    fn only_the_usb_drive_says_where_to_look() {
         // lsblk on a computer whose own disk isn't seen: only the live USB.
         let usb = include_str!("../../tests/fixtures/lsblk-only-usb.json");
         let disks = disks::parse(usb).unwrap();

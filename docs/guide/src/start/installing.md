@@ -12,7 +12,7 @@ terminal, your account, encryption, and undo. A desktop is the
 
 - A 64-bit (x86-64) computer that starts in **UEFI** mode. Almost every
   computer from the last ten years does.
-- A USB stick of 1 GB or more (the image is about 850 MB). It's erased.
+- A USB drive of 1 GB or more (the image is about 850 MB). It's erased.
 - A disk of at least 20 GB for Bunny Linux. **The whole disk is erased**
   (to keep another system on it, see
   [installing onto your own partitions](../reference/install.md#installing-onto-your-own-partitions)).
@@ -42,10 +42,10 @@ sha256sum -c bunny-linux-live-*.iso.sha256
 
 It should say `OK`.
 
-## 2. Write it to the USB stick
+## 2. Write it to the USB drive
 
-**On Linux:** find the stick's name with `lsblk` (it's the one the size of
-your stick, like `sdb`). Then, with your stick's name instead of `sdX`:
+**On Linux:** find the USB drive's name with `lsblk` (it's the one the size of
+your USB drive, like `sdb`). Then, with your USB drive's name instead of `sdX`:
 
 ```sh
 doas dd if=bunny-linux-live-<version>.iso of=/dev/sdX bs=4M status=progress oflag=sync
@@ -55,10 +55,10 @@ Use `sudo` instead of `doas` if that's what you have. Double-check the name:
 `dd` erases whatever disk you give it.
 
 **On Windows or macOS:** use [Fedora Media Writer](https://github.com/FedoraQt/MediaWriter/releases)
-or [balenaEtcher](https://etcher.balena.io): pick the `.iso` and the stick,
+or [balenaEtcher](https://etcher.balena.io): pick the `.iso` and the USB drive,
 then write. (With Rufus, choose **DD image mode** when it asks.)
 
-## 3. Start the computer from the stick
+## 3. Start the computer from the USB drive
 
 1. **Turn off Secure Boot** in the computer's firmware settings (often under
    "Security" or "Boot"). The USB isn't signed by Microsoft yet, so it won't
@@ -70,7 +70,7 @@ then write. (With Rufus, choose **DD image mode** when it asks.)
    extra layer that makes it slow, or doesn't find it at all. Windows on the
    same disk may need its storage driver changed first; look that up before
    switching it off on a computer you dual-boot.
-3. Plug in the stick, start the computer and open its **boot menu**. The key
+3. Plug in the USB drive, start the computer and open its **boot menu**. The key
    is often F12, F11, F8 or Esc, shown briefly at start-up.
 4. Pick the USB entry that starts with **UEFI**.
 
@@ -83,8 +83,8 @@ A minute later the **graphical installer** opens: one question per screen
 will happen, and the install itself. It asks the same things as
 `bunny install` below, which does the work behind it.
 
-Keep the stick plugged in until the install is done: Bunny Linux runs from
-it. If it comes out, the installer and the console say "The USB stick was
+Keep the USB drive plugged in until the install is done: Bunny Linux runs from
+it. If it comes out, the installer and the console say "The USB drive was
 removed": put it back and restart the computer. The live USB also has
 `lspci` and `lsusb`, to see what hardware Linux finds.
 
@@ -97,7 +97,7 @@ terminal with a welcome:
 ```
   Bunny Linux  ·  live USB
 
-  This is a small Bunny Linux system running from the USB stick. Nothing on
+  This is a small Bunny Linux system running from the USB drive. Nothing on
   this computer has been changed.
   …
 ```
@@ -187,14 +187,14 @@ bunny install
 bunny asks a few things, one at a time:
 
 1. **Which disk.** It lists the disks with their size and model, and leaves
-   out ones it can't use (the USB stick, for one) with the reason. With only
+   out ones it can't use (the USB drive, for one) with the reason. With only
    one disk, it picks that one.
 
-   If the USB stick is the only disk it finds, it stops and says so:
+   If the USB drive is the only disk it finds, it stops and says so:
 
    ```text
    ✗ There's no disk Bunny Linux can be installed on.
-     The USB stick you started from is left out on purpose, and no other
+     The USB drive you started from is left out on purpose, and no other
      disk was found. Check that the computer's disk is fitted, and that it's
      turned on in the firmware settings (BIOS/UEFI). On many laptops an NVMe
      disk only shows up when the storage mode ("SATA Operation") is AHCI,
@@ -277,7 +277,7 @@ them are in [bunny install, in detail](../reference/install.md)):
 reboot
 ```
 
-Take out the USB stick when the screen goes dark. Then:
+Take out the USB drive when the screen goes dark. Then:
 
 1. A short boot menu ("Bunny Linux"), which starts by itself.
 2. **Type your password** to unlock the disk.

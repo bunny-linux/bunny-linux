@@ -105,10 +105,10 @@ fn example(ui: &Installer) {
         },
         DiskItem {
             name: "sdb".into(),
-            describe: "sdb  16 GB  USB stick".into(),
+            describe: "sdb  16 GB  USB drive".into(),
             contents: "".into(),
             usable: false,
-            why: "it's the USB stick you started from".into(),
+            why: "it's the USB drive you started from".into(),
         },
     ])));
     ui.set_user("you".into());

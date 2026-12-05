@@ -161,12 +161,12 @@ mod tests {
         let json = r#"[{"name":"sda","path":"/dev/sda","describe":"sda  2.0 TB","size":2,
             "contents":["nothing (it's empty)"],"unusable":null},
             {"name":"sdb","path":"/dev/sdb","describe":"sdb  16 GB","size":1,
-            "contents":[],"unusable":"it's the USB stick you started from"}]"#;
+            "contents":[],"unusable":"it's the USB drive you started from"}]"#;
         let disks = parse_disks(json).unwrap();
         assert_eq!(disks.len(), 2);
         assert_eq!(
             disks[1].unusable.as_deref(),
-            Some("it's the USB stick you started from")
+            Some("it's the USB drive you started from")
         );
     }
 

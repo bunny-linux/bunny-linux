@@ -235,7 +235,7 @@ export component Installer inherits Window {
     in property <string> log;
     in-out property <bool> show-log;
     in property <string> spinner-frame: "⠋";
-    // The live USB noticed its stick was pulled out (tools/iso/usb-watch.sh).
+    // The live USB noticed its USB drive was pulled out (tools/iso/usb-watch.sh).
     in property <bool> usb-gone: false;
 
     callback quit-to-terminal();
@@ -518,7 +518,7 @@ export component Installer inherits Window {
 
     if root.page == 6 || root.page == 7 || root.page == 8: Screen {
         title: root.page == 6 ? "Installing Bunny Linux" : root.page == 7 ? "Bunny Linux is installed" : "The install stopped";
-        body: root.page == 6 ? "This takes 15 to 30 minutes, depending on your internet." : root.page == 7 ? (root.encrypt ? "Restart, take out the USB stick when the screen goes dark, then type your password to unlock the disk." : "Restart, and take out the USB stick when the screen goes dark.") : "Nothing more will change. What happened is below; you can go back and try again.";
+        body: root.page == 6 ? "This takes 15 to 30 minutes, depending on your internet." : root.page == 7 ? (root.encrypt ? "Restart, take out the USB drive when the screen goes dark, then type your password to unlock the disk." : "Restart, and take out the USB drive when the screen goes dark.") : "Nothing more will change. What happened is below; you can go back and try again.";
         HorizontalLayout {
             alignment: center;
             VerticalLayout {
@@ -668,7 +668,7 @@ export component Installer inherits Window {
         }
     }
 
-    // The USB stick was pulled out: nothing here can work any more, so say
+    // The USB drive was pulled out: nothing here can work any more, so say
     // so over everything else.
     if root.usb-gone: Rectangle {
         x: 0px;
@@ -680,10 +680,10 @@ export component Installer inherits Window {
         Screen {
             width: root.width;
             height: root.height;
-            title: "The USB stick was removed";
+            title: "The USB drive was removed";
             body: root.page == 6
                 ? "The install stopped, and nothing was finished. Put the USB drive back, then restart the computer and start the install again."
-                : "Bunny Linux runs from the stick, so it can't carry on without it. Put it back, then restart the computer.";
+                : "Bunny Linux runs from the USB drive, so it can't carry on without it. Put it back, then restart the computer.";
             Buttons {
                 show-back: false;
                 next: "Restart";

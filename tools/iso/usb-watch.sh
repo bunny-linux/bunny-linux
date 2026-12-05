@@ -1,16 +1,16 @@
 #!/bin/bash
-# Bunny Linux live USB: notices the USB stick being pulled out.
+# Bunny Linux live USB: notices the USB drive being pulled out.
 #
-# The live system runs from the stick, so once it's gone, programs start to
+# The live system runs from the USB drive, so once it's gone, programs start to
 # fail in odd ways and nothing says why. This watches the disk the live
 # image came from and, when it disappears (or a CD-style device loses its
 # medium), says so on the console and leaves /run/bunny-usb-gone for the
 # graphical installer, which then shows a full-screen message.
 #
-# It only uses bash's own commands in its loop (no programs from the stick,
+# It only uses bash's own commands in its loop (no programs from the USB drive,
 # which may not be readable any more): `read` from sysfs, `printf`, and a
 # timed `read` on a pipe as its sleep. Started by the bunny-usb-watch
-# service. With rd.live.ram=1 (the "copy to memory" entry) the stick isn't
+# service. With rd.live.ram=1 (the "copy to memory" entry) the USB drive isn't
 # needed after start-up, so there's nothing to watch.
 
 flag=/run/bunny-usb-gone
@@ -44,7 +44,7 @@ exec 3<>"$fifo"
 
 gone() {
     local size
-    # A USB stick: its sysfs folder goes away.
+    # A USB drive: its sysfs folder goes away.
     read -r size < "/sys/block/$disk/size" 2>/dev/null || return 0
     [ "$size" = 0 ] && return 0
     # A CD-style drive (sr0, also the VM's): the kernel only notices the
@@ -61,9 +61,9 @@ while :; do
     if gone; then
         : > "$flag"
         message="
-  ✗ The USB stick was removed.
+  ✗ The USB drive was removed.
 
-    Bunny Linux runs from the stick, so it can't carry on without it.
+    Bunny Linux runs from the USB drive, so it can't carry on without it.
     If an install was running, it stopped, and nothing was finished.
 
     Put the USB drive back, then restart the computer.

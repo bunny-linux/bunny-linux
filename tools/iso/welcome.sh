@@ -38,7 +38,7 @@ cat <<'EOF'
 
   Bunny Linux  ·  live USB
 
-  This is a small Bunny Linux system running from the USB stick. Nothing on
+  This is a small Bunny Linux system running from the USB drive. Nothing on
   this computer has been changed.
 
   To install Bunny Linux:     bunny install
