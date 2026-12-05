@@ -533,12 +533,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       keyboard mode, e.g. let Slint shut down cleanly instead of exiting
       the process, and reset with `kbd_mode`/`setfont` in
       tools/iso/bash_profile as a fallback). Workaround until then: Ctrl+Alt+F2.
-- [~] **Pulling the USB stick out says nothing.** The live system just stops
+- [x] **Pulling the USB stick out says nothing.** The live system just stops
       working. Notice the live image disappearing (dracut's live device, or
       a read error) and show "The USB stick was removed. Put it back and
       restart the computer." in the installer and on the console; during an
       install, say the install stopped and nothing was finished.
-- [~] **The graphical installer's "Install Bunny Linux" button is hard to
+- [x] **The graphical installer's "Install Bunny Linux" button is hard to
       read on real hardware** (faint text on the white button, an Intel UHD
       620 laptop screen). Check the button's text colour and contrast; it
       looked fine in the VM.
@@ -555,7 +555,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       Plug in a cable, or run `bunny wifi`." instead of the iwctl lines,
       and the Guide's install page uses it too. Later: the graphical
       installer can use the same code for its Wi-Fi screen.
-- [~] **`lspci` isn't on the live USB** ("command not found"). Add
+- [x] **`lspci` isn't on the live USB** ("command not found"). Add
       `sys-apps/pciutils` and `sys-apps/usbutils` (`lsusb`): they're the
       first thing anyone checks hardware with, and small. Make sure the
       image-shrinking step keeps them (and the PCI ID list they read).
@@ -1155,7 +1155,7 @@ From the maintainer on Monday (November 30):
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
       minute a Steam download passed on the G16, cutting the laptop off). A
       small local cache would make lookups faster and gentler.
-- [~] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
+- [x] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
@@ -1223,7 +1223,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       "1 news item". Recognise "Couldn't download" / fetch failures and say
       which file, from where, and that the package may be broken upstream
       (try again later, or remove it). (#191)
-- [~] **A firewall without an SSH rule cuts off the machine you're working
+- [x] **A firewall without an SSH rule cuts off the machine you're working
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
       and offer to allow SSH.
@@ -1285,7 +1285,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
       sends for commands that fail or show ⚠/✗, and that a read-only plan
       with only `+` lines isn't one.
-- [~] **The live USB shows `hwclock: select() to /dev/rtc to wait for clock
+- [x] **The live USB shows `hwclock: select() to /dev/rtc to wait for clock
       tick timed out`** before the welcome (seen in QEMU). Quiet it on the
       normal entries, like the insmod line.
 
