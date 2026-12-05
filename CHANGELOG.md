@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny import` is easier to read: packages whose flags emerge wrote
+  (`--autounmask-write`) come last under their own heading, Python/Lua
+  version pins say they go stale, `LUA_SINGLE_TARGET: -* lua5-4` is
+  imported instead of skipped, and make.conf's `L10N`/`LINGUAS` are named
+  (they stay in make.conf).
 - When emerge stops over "circular dependencies" (packages that need each
   other to be built, like glib → docutils → pillow → harfbuzz → glib on a
   fresh system), bunny offers to install Gentoo's prebuilt copies of them
