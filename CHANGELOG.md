@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Undoing the very first switch made by `bunny add` or `bunny remove` now
+  puts `bunny.toml` back as it was, instead of leaving the edit in place.
 - `bunny add` with a full name (`gui-apps/nwg-displays`) no longer says the
   package doesn't exist when a repository in your config isn't downloaded
   yet: the switch downloads it first and checks the name then. Packages are
