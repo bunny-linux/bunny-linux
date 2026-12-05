@@ -35,6 +35,12 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
    installs, a clean install pair, then a week of daily use on the
    maintainer's new laptop (the G16; see its section)
 6. The rest of the Portage helper
+7. **KDE Plasma as the default desktop** (decided December 5, 2026; see
+   DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
+   (recommended) / No desktop", and `[desktop] name = "plasma"` installs
+   Plasma from prebuilt packages with a login screen (SDDM) that starts it.
+   Then the **boot animation** (Plymouth). Bunny Desktop, Binky and the
+   login screen's own look come after alpha.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.

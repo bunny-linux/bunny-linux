@@ -778,6 +778,14 @@ Decided November 2026. The installer offers, in this order:
 5. **MangoWM, set it up yourself.**
 6. **No desktop**: terminal only.
 
+**For now, KDE Plasma is the default (decided December 5, 2026).** Bunny
+Desktop and its island (Binky) come after 0.1 alpha, together with the login
+screen; until then the installer recommends KDE Plasma, and "No desktop"
+stays available. Plasma comes from Gentoo's prebuilt packages over the
+network during the install, so the live USB doesn't grow. The boot
+animation (Plymouth) stays a priority: it's the first thing everyone sees,
+whatever desktop they pick.
+
 GNOME leans heavily on systemd, so it isn't offered while OpenRC is the only
 init system. Bunny Desktop is the one that gets the polish and testing;
 the others are packaged and supported, the "set it up yourself" ones on
