@@ -258,7 +258,10 @@ fn a_switch_sets_up_the_console_font_on_an_existing_system() {
     let mut runner = Recorder::default();
     let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
     let c = &runner.commands;
-    assert!(c.iter().any(|l| l.starts_with("sh -c set -e;")), "{c:#?}");
+    assert!(
+        c.iter().any(|l| l.contains(" make-console-font ")),
+        "{c:#?}"
+    );
     assert!(
         c.iter().any(|l| l == "rc-update add consolefont boot"),
         "{c:#?}"

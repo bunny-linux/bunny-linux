@@ -32,9 +32,11 @@ pub fn all(root: &Path) -> Vec<Package> {
         let repo = repo.path();
         if repo.join("metadata/md5-cache").is_dir() {
             from_cache(&repo.join("metadata/md5-cache"), &mut found);
-        } else {
-            from_layout(&repo, &mut found);
         }
+        // The folders too: a repository's cache can be missing or behind its
+        // packages (a newly downloaded GURU didn't know nwg-displays until
+        // the second try), and a package that's there is there.
+        from_layout(&repo, &mut found);
     }
     found
         .into_iter()
@@ -69,8 +71,8 @@ fn from_cache(cache: &Path, found: &mut BTreeMap<String, Option<String>>) {
     }
 }
 
-/// Without a cache: `<category>/<name>/` folders (categories contain a dash
-/// or are `virtual`).
+/// The `<category>/<name>/` folders (categories contain a dash or are
+/// `virtual`). Packages already found keep their description.
 fn from_layout(repo: &Path, found: &mut BTreeMap<String, Option<String>>) {
     for category in std::fs::read_dir(repo).into_iter().flatten().flatten() {
         let cat = category.file_name().to_string_lossy().into_owned();
