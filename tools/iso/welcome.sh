@@ -94,10 +94,7 @@ else
     fi
     cat <<'EOF'
       Ethernet:  plug in the cable; it connects by itself in a few seconds.
-      Wi-Fi:     iwctl station wlan0 scan
-                 iwctl station wlan0 get-networks
-                 iwctl station wlan0 connect "Network name"
-                 (iwctl device list shows the name if it isn't wlan0)
+      Wi-Fi:     bunny wifi   (pick the network, type its password)
 EOF
     again="check again"
 fi

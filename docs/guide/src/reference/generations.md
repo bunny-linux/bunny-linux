@@ -54,6 +54,13 @@ computer's host file (`hosts/<computer name>.toml`, if there is one) it just
 applied in `/var/lib/bunny/applied/`. That folder is part of the system, so every later
 generation carries the config that matches it.
 
+The very first switch has no copy from before it. So `bunny add` and `bunny
+remove` keep the config as it was before their edit
+(`/var/lib/bunny/applied/before-first.toml`), and undoing that first switch
+puts that back. A first switch after editing `bunny.toml` by hand has
+nothing to go back to: the system is restored, and the config stays as you
+edited it (`bunny status` then says it isn't applied).
+
 When you roll back (with `bunny rollback` or from the boot menu), that copy is
 put back where your config lives, as long as that's under `/etc`. A config in
 `/home` is on its own subvolume and is left alone. `bunny rollback` says what

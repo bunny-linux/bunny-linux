@@ -9,6 +9,7 @@ mod publish;
 mod report;
 mod switch;
 mod undo;
+mod wifi;
 
 pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
@@ -17,6 +18,7 @@ pub(crate) use publish::publish;
 pub(crate) use report::report;
 pub(crate) use switch::{switch, update_cmd};
 pub(crate) use undo::{clean_cmd, finish_undo_cmd, generations, rollback_cmd};
+pub(crate) use wifi::wifi_cmd;
 
 use std::path::Path;
 use std::process::ExitCode;
