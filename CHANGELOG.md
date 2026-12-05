@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- New installs no longer say "ERROR: user.you failed to start" at every
+  console login: OpenRC's per-user services (which need elogind) are turned
+  off. The Guide says how to do the same on an older install.
 - Fixed: on a Gentoo install moved to Bunny Linux, the boot menu still said
   "Gentoo" although the plan said it would say "Bunny Linux". bunny now
   sets the menu's name when `/etc/os-release` says Bunny Linux, and the

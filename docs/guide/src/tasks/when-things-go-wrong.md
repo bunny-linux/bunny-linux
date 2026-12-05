@@ -89,6 +89,18 @@ changing anything:
   ? app-misc/tmuxx
 ```
 
+## "user.you failed to start" when you log in
+
+OpenRC starts your per-user services at every login, and they need
+`XDG_RUNTIME_DIR`, which only elogind sets. On a system without it (Bunny
+Linux's minimal install) that fails with "ERROR: user.you failed to start".
+Nothing is broken, and new installs turn it off. On an older install, turn it
+off yourself: in `/etc/rc.conf`, set
+
+```
+rc_autostart_user="NO"
+```
+
 ## If emerge suggests something risky
 
 emerge sometimes offers to "fix" a problem by writing changes to
