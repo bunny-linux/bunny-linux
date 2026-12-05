@@ -118,7 +118,12 @@ With `--verbose`, the full output is shown as it comes instead.
 - Repositories set up another way (like `eselect repository`) are left
   alone. `bunny plan` lists them as "not in your config".
 - `bunny add` knows where a few well-known packages went (Hyprland,
-  Mango), and offers to add their repository and testing versions for you.
+  Mango, Howdy, Hyprshot), and offers to add their repository and testing
+  versions for you.
+- `bunny add category/name` for a package in a repository that's in your
+  list but not downloaded yet adds it anyway: the switch downloads the
+  repository first and checks the name before installing anything. A short
+  name (`nwg-displays`) can't be looked up until the repository is there.
 - Repositories must be downloadable with git (`dev-vcs/git`, which the
   installed system has).
 - **`"bunny"`** is Bunny Linux's own repository
@@ -343,6 +348,10 @@ On a switch, bunny:
    The old file is also saved in the backup folder.
 3. adds `admins` to the `wheel` group
 
+Only root can read those files, so `bunny plan` run as yourself says "Admin
+rights: not checked" and suggests running it with doas or sudo to check them
+too.
+
 Safety:
 
 - bunny **never removes anyone** from `wheel`.
@@ -437,7 +446,8 @@ mistake and tells you how to fix it.
 ## What bunny.toml doesn't cover yet
 
 - Global USE flags and other settings in `/etc/portage/make.conf` (left as
-  they are)
+  they are; graphics cards and CPU features are the exception, in
+  [`[hardware]`](#hardware))
 - Config files in `/etc`
 - Flatpaks
 

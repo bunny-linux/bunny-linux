@@ -87,7 +87,11 @@ bunny_rollback() {
     # system agree. Only a config under /etc (one in /home isn't rolled back).
     # The same goes for this computer's host file.
     bunny_applied="$bunny_top/@/var/lib/bunny/applied"
-    if [ -f "$bunny_applied/config-path" ] && [ -f "$bunny_applied/bunny.toml" ]; then
+    # Before the very first switch there's no applied copy, only the config
+    # as it was before `bunny add`/`remove` edited it (and no lock).
+    bunny_source="$bunny_applied/bunny.toml"
+    [ -f "$bunny_source" ] || bunny_source="$bunny_applied/before-first.toml"
+    if [ -f "$bunny_applied/config-path" ] && [ -f "$bunny_source" ]; then
         read -r bunny_config < "$bunny_applied/config-path"
         case "$bunny_config" in
             *..*) ;;
@@ -95,7 +99,7 @@ bunny_rollback() {
                 # A config that's a link lives outside the system (like one
                 # in /home): writing through it would change the real file.
                 if [ ! -L "$bunny_top/@$bunny_config" ] && [ ! -L "$bunny_top/@${bunny_config%.toml}.lock" ]; then
-                    cp "$bunny_applied/bunny.toml" "$bunny_top/@$bunny_config" || \
+                    cp "$bunny_source" "$bunny_top/@$bunny_config" || \
                         warn "bunny: couldn't put $bunny_config back as it was"
                     if [ -f "$bunny_applied/bunny.lock" ]; then
                         cp "$bunny_applied/bunny.lock" "$bunny_top/@${bunny_config%.toml}.lock" || true

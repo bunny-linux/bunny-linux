@@ -63,8 +63,13 @@ echo 'hostname="bunny-live"' > /etc/conf.d/hostname
 # The live system's root is in memory; an fstab with something in it keeps
 # OpenRC from warning about an empty one at start-up.
 echo 'tmpfs  /tmp  tmpfs  defaults,nosuid,nodev  0 0' >> /etc/fstab
+# The clock is in UTC. Current Gentoo reads the zone from the
+# /etc/localtime link (like bunny install's inside.sh); `emerge --config
+# sys-libs/timezone-data` no longer sets it, so the USB kept the stage3's
+# placeholder zone ("-00" in `date`).
+[ -e /usr/share/zoneinfo/UTC ] || { echo "The UTC time zone file is missing." >&2; exit 1; }
 echo "UTC" > /etc/timezone
-emerge -q --config sys-libs/timezone-data
+ln -sf ../usr/share/zoneinfo/UTC /etc/localtime
 rc-update add dhcpcd default
 rc-update add iwd default
 # Says so when the USB stick is pulled out (tools/iso/usb-watch.sh).
@@ -128,18 +133,18 @@ grep -q '^hwclock()' /etc/conf.d/hwclock || { echo "Couldn't quiet the hwclock s
 
 say "A console font that can draw ✓ ✗ ⚠"
 # The console's usual font has no ✓ or ✗ (bunny's ✓ showed as "v"). kbd's
-# eurlatgr has both (sharing the √ and × shapes) and ·, but no ⚠, so the
-# copy made here also draws ⚠ with its "!".
+# eurlatgr has both (sharing the √ and × shapes) and ·, but no ⚠, so bunny
+# makes a copy with a ⚠ drawn in place of the smiley ☺ (bunny's psf.rs).
 font_src=/usr/share/consolefonts/eurlatgr.psfu.gz
 font=/usr/local/share/consolefonts/bunny.psfu
 [ -f "$font_src" ] || font_src="${font_src%.gz}"
 [ -f "$font_src" ] || { echo "kbd's eurlatgr console font is missing." >&2; exit 1; }
-mkdir -p "${font%/*}"
-zcat -f "$font_src" > /tmp/bunny-font.psfu
-psfgettable /tmp/bunny-font.psfu /tmp/bunny-font.txt
-printf '0x021\tU+26A0\n' >> /tmp/bunny-font.txt
-psfaddtable /tmp/bunny-font.psfu /tmp/bunny-font.txt "$font"
-rm -f /tmp/bunny-font.psfu /tmp/bunny-font.txt
+/usr/local/bin/bunny make-console-font "$font_src" "$font" \
+    || { echo "Couldn't make the console font." >&2; exit 1; }
+# ⚠ must have a glyph of its own, not "!"'s.
+if psfgettable "$font" - | grep -i 'U+0021' | grep -qi 'U+26a0'; then
+    echo "The console font draws ⚠ as \"!\"." >&2; exit 1
+fi
 for mark in 2713 2717 26a0 00b7; do
     psfgettable "$font" - | grep -qi "U+$mark" \
         || { echo "The console font can't draw U+$mark." >&2; exit 1; }
