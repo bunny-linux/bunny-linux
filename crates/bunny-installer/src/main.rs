@@ -27,6 +27,9 @@ slint::include_modules!();
 /// looks alive here too, not frozen.
 const SPINNER_FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
+/// Left by the live USB's watcher when its stick is pulled out.
+const USB_GONE: &str = "/run/bunny-usb-gone";
+
 /// Two pretend disks for `--demo` (lsblk's JSON, read by bunny itself).
 const DEMO_DISKS: &str = r#"{"blockdevices":[
  {"name":"nvme0n1","path":"/dev/nvme0n1","size":"1000204886016","type":"disk","rm":"0","ro":"0","model":"Samsung 990","tran":"nvme","mountpoint":null,"fstype":null,
@@ -119,6 +122,24 @@ fn main() -> Result<()> {
                 if let Some(ui) = weak.upgrade() {
                     frame = (frame + 1) % SPINNER_FRAMES.len();
                     ui.set_spinner_frame(SPINNER_FRAMES[frame].to_string().into());
+                }
+            },
+        );
+    }
+
+    // The live USB's watcher leaves this file when the stick is pulled out
+    // (tools/iso/usb-watch.sh); then say so instead of failing oddly.
+    let usb_timer = Timer::default();
+    if !opts.demo {
+        let weak = ui.as_weak();
+        usb_timer.start(
+            TimerMode::Repeated,
+            std::time::Duration::from_secs(1),
+            move || {
+                if std::path::Path::new(USB_GONE).exists() {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_usb_gone(true);
+                    }
                 }
             },
         );

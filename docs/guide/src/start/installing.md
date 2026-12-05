@@ -76,6 +76,11 @@ A minute later the **graphical installer** opens: one question per screen
 will happen, and the install itself. It asks the same things as
 `bunny install` below, which does the work behind it.
 
+Keep the stick plugged in until the install is done: Bunny Linux runs from
+it. If it comes out, the installer and the console say "The USB stick was
+removed": put it back and restart the computer. The live USB also has
+`lspci` and `lsusb`, to see what hardware Linux finds.
+
 The graphical installer is new and being tested, and it can't connect to
 Wi-Fi yet: on Wi-Fi, or if you'd rather type, pick **Use the terminal
 instead** on its first screen (or **Bunny Linux live USB (terminal)** in
