@@ -10,10 +10,11 @@ polished, quiet experience from power button to desktop.
 - **Errors in plain English:** with suggested fixes instead of raw emerge output.
 
 > **Status:** pre-alpha. It installs from its own USB (a graphical installer
-> or the terminal), in a VM and on a first real laptop, which now runs
-> nightly checks as a test machine. It isn't ready for everyday use yet: try
-> it in a VM (see `tools/bunny-vm.sh`). It becomes 0.1
-> alpha when the "Stability first" checklist in the roadmap is met.
+> or the terminal), in a VM and on real laptops: a test machine that runs
+> nightly checks, and the maintainer's new laptop. It isn't ready for
+> everyday use yet: try it in a VM first (see "Testing in a VM" below). It
+> becomes 0.1 alpha when the "Stability first" checklist in the roadmap is
+> met.
 
 ## Progress
 
@@ -67,7 +68,9 @@ tools/bunny-vm.sh run path/to/gentoo-install.iso
 ```
 
 The VM has UEFI, Secure Boot (in Setup Mode), a TPM 2.0 chip and 3D graphics.
-See the comments at the top of the script for snapshots and other commands.
+The Guide's [Testing in a virtual machine](https://bunny-linux.github.io/bunny-linux/reference/testing-in-a-vm.html)
+page has the whole setup: installing Gentoo in it, snapshots, trying the
+live USB, and testing a build of bunny.
 
 ## How it's made
 

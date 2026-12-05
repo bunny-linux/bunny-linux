@@ -29,11 +29,13 @@ mod plan;
 mod portage;
 mod profile;
 mod progress;
+mod psf;
 mod repo;
 mod rollback;
 mod security;
 mod status;
 mod use_check;
+mod wifi;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -146,6 +148,15 @@ enum Command {
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
+    /// Make bunny's console font: kbd's eurlatgr with a real ⚠ (used by the
+    /// live USB, `bunny install` and a switch)
+    #[command(hide = true)]
+    MakeConsoleFont {
+        /// kbd's font (`.psfu`, or `.psfu.gz`)
+        from: PathBuf,
+        /// Where to write bunny's copy
+        to: PathBuf,
+    },
     /// Finish an undo from the boot menu: put /boot's kernel back (run at start-up)
     #[command(hide = true)]
     FinishUndo {
@@ -188,6 +199,15 @@ enum Command {
         #[arg(short, long)]
         yes: bool,
         /// System root (for testing on a fake system; commands are only printed)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Join a Wi-Fi network: pick it from a list, type the password
+    Wifi {
+        /// Path to the config (to offer starting iwd at boot)
+        #[arg(long, default_value = DEFAULT_CONFIG)]
+        config: PathBuf,
+        /// System root (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -416,7 +436,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
             let plan = plan::make(&cfg, &root)?;
-            print!("{}", plan.render());
+            print!("{}", progress::say(&plan.render()));
             let lock_path = lock::path_for(&config);
             if lock_path.exists() {
                 let locked = lock::load(&lock_path)?;
@@ -462,10 +482,15 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
+        Command::MakeConsoleFont { from, to } => {
+            console_font::make(&from, &to)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Clean { keep, yes, root } => clean_cmd(keep, yes, &root),
         Command::Lock { config, root } => lock_cmd(&config, &root),
         Command::Explain { file } => explain_cmd(file.as_deref()),
         Command::Search { query, root } => search_cmd(&query.join(" "), &root),
+        Command::Wifi { config, root } => commands::wifi_cmd(&config, &root),
         Command::Add {
             names,
             config,

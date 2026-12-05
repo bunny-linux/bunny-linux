@@ -143,7 +143,7 @@ pub(crate) fn explain_cmd(file: Option<&Path>) -> anyhow::Result<ExitCode> {
         if i > 0 {
             println!();
         }
-        print!("{}", e.render());
+        print!("{}", crate::progress::say(&e.render()));
     }
     Ok(ExitCode::SUCCESS)
 }

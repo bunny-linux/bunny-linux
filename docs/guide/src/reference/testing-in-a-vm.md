@@ -101,6 +101,15 @@ kept in the VM's folder.
 
 To test a build of bunny: `cargo build --release`,
 `tools/bunny-vm.sh put target/release/bunny`, then run `./bunny …` in the VM.
+The clean install is plain Gentoo with no `bunny.toml` yet, so start by
+writing one from the system as it is, then give its path to each command:
+
+```sh
+./bunny import -o bunny.toml
+```
+```sh
+doas ./bunny plan bunny.toml
+```
 
 ### Which build to use
 

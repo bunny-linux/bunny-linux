@@ -48,10 +48,13 @@ section for it, the release stops before publishing anything and says which.
 curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
 curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
 sha256sum -c bunny-x86_64-linux.sha256
-sudo install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
+doas install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```
 
-(Later, the `bunny-overlay` ebuild installs releases with `emerge`.)
+With the Bunny Linux overlay, `app-admin/bunny-bin` installs a release with
+`emerge` instead (the Guide's "Getting bunny" page). Its ebuild names the
+version (`bunny-bin-0.1.0.ebuild`), so a new release needs a new ebuild in
+`bunny-overlay`.
 
 ## Trying the live USB image without releasing
 
