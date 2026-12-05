@@ -44,10 +44,16 @@ exec 3<>"$fifo"
 
 gone() {
     local size
-    # A USB stick: its sysfs folder goes away. A CD drive (sr0, also in a
-    # VM): its size drops to 0 when the medium is taken out.
+    # A USB stick: its sysfs folder goes away.
     read -r size < "/sys/block/$disk/size" 2>/dev/null || return 0
-    [ "$size" = 0 ]
+    [ "$size" = 0 ] && return 0
+    # A CD-style drive (sr0, also the VM's): the kernel only notices the
+    # medium is gone when the drive is opened (the size stayed as it was
+    # in the VM test), so open it: that fails once there's no medium.
+    case "$disk" in
+        sr*) { : < "/dev/$disk"; } 2>/dev/null || return 0 ;;
+    esac
+    return 1
 }
 
 while :; do
