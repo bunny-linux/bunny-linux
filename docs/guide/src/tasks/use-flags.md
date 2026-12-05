@@ -178,6 +178,7 @@ sudo bunny rollback
 - Gentoo's explanation of USE flags: <https://wiki.gentoo.org/wiki/USE_flag>
 - Every global flag in one list: <https://www.gentoo.org/support/use-flags/>
 
+A flag you wrote that the package doesn't have does nothing, so `bunny
+check` and `bunny plan` warn about it (⚠) and suggest the closest real flag.
 Not yet in bunny: USE flags for every package at once (Gentoo's `make.conf`
-`USE=` line) is planned, and so is a check that warns when a flag you wrote
-doesn't exist for that package.
+`USE=` line) is planned.
