@@ -82,7 +82,7 @@ tools/bunny-vm.sh snap clean-install
 | Command | What it does |
 |---|---|
 | `tools/bunny-vm.sh run` | Start the VM |
-| `tools/bunny-vm.sh stop` | Shut the VM down (asks for the VM user's password). If it can't log in over SSH, it asks you to run `sudo poweroff` in the VM window and waits. |
+| `tools/bunny-vm.sh stop` | Shut the VM down (asks for the VM user's password). If it can't log in over SSH, it asks you to run `doas poweroff` (or `sudo poweroff`) in the VM window and waits. |
 | `tools/bunny-vm.sh ssh` | Log in from your terminal (copy and paste work here) |
 | `tools/bunny-vm.sh put <file>…` | Copy files into the VM's home folder, one after another, saying each one it copied |
 | `tools/bunny-vm.sh restore clean-install` | Go back to the clean install (VM off) |
@@ -196,7 +196,8 @@ new port, then remembers it.
   booting yet.
 - **"Couldn't connect to the VM"**: the line under it says why: the VM isn't
   running (`tools/bunny-vm.sh run`), SSH isn't started in it yet (log in in
-  the VM window and run `sudo rc-service sshd start`), the password or the
+  the VM window and run `doas rc-service sshd start`, or `sudo` on a VM
+  installed from the live USB), the password or the
   user is wrong (`VM_USER=<name>`), or its key changed (below).
 - **"REMOTE HOST IDENTIFICATION HAS CHANGED" or "Host key verification
   failed":** each VM remembers its own SSH key (in `~/bunny-vm-<name>/known_hosts`,
