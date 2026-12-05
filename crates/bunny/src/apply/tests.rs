@@ -2430,3 +2430,30 @@ fn networkmanager_on_its_own_starts_right_away() {
         .iter()
         .any(|c| c == "rc-service NetworkManager start"));
 }
+
+#[test]
+fn allows_ssh_before_turning_the_firewall_on() {
+    let root = fake_system();
+    std::fs::write(root.path().join("etc/init.d/ufw"), "").unwrap();
+    let mut plan = plan::make(&Config::parse(CONFIG).unwrap(), root.path()).unwrap();
+    plan.enable_services = vec!["ufw".into()];
+    plan.firewall_rules = vec![crate::firewall::Rule {
+        args: &["allow", "ssh"],
+        what: "SSH",
+        why: "test",
+    }];
+    let config = Config::parse(CONFIG).unwrap();
+    let mut runner = Recorder::default();
+    switch(&config, root.path(), &plan, &mut runner, &opts()).unwrap();
+    let allow = runner
+        .commands
+        .iter()
+        .position(|c| c == "ufw allow ssh")
+        .expect("ufw allow ssh");
+    let start = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-service ufw start")
+        .expect("ufw started");
+    assert!(allow < start, "{:#?}", runner.commands);
+}

@@ -64,6 +64,10 @@ a minor version can change how things work).
   ✗ or ⚠ (the console-font step lists the marks it draws).
 - `bunny report` no longer says "Adding `bunny status` to the report…" a
   second time after you answer "Send it?".
+- Turning on ufw no longer cuts off SSH: when `ufw` comes into `services`
+  and sshd starts at boot, bunny runs `ufw allow ssh` first. With
+  `kde-misc/kdeconnect` in the config, it also opens KDE Connect's ports.
+  The plan lists these under "Firewall (ufw), before it's turned on".
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

@@ -14,6 +14,7 @@ mod edit;
 mod emerge;
 mod explain;
 mod finish_undo;
+mod firewall;
 mod glsa;
 mod hardware;
 mod helper;
