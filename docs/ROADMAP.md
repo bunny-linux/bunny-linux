@@ -1060,7 +1060,7 @@ From the Saturday evening test session (November 28; #163–#170 and
       `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
       "nothing to install". Say "not installed; applies when it is" instead.
       (#179)
-- [ ] **A circular dependency when Steam comes in the same switch as the
+- [~] **A circular dependency when Steam comes in the same switch as the
       desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
       pillow → harfbuzz → glib. With glib already installed it's fine. Split
       it: install the prebuilt packages in the cycle first, then the rest

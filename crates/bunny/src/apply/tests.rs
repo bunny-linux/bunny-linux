@@ -2427,3 +2427,76 @@ fn networkmanager_on_its_own_starts_right_away() {
         .iter()
         .any(|c| c == "rc-service NetworkManager start"));
 }
+
+#[test]
+fn a_circle_is_broken_with_prebuilt_copies_then_emerge_is_asked_again() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let cycle = "\
+ * Error: circular dependencies:
+
+(dev-libs/glib-2.84.4:2/2::gentoo, ebuild scheduled for merge) depends on
+ (dev-python/docutils-0.22:0/0::gentoo, ebuild scheduled for merge) (buildtime)
+  (dev-libs/glib-2.84.4:2/2::gentoo, ebuild scheduled for merge) (buildtime_slot_op)
+
+ * Note that circular dependencies can often be avoided by temporarily
+";
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", false, cycle.into()),
+            (
+                "--usepkgonly --color=n --ask=n --quiet dev-python/docutils",
+                false,
+                String::new(),
+            ),
+            ("--usepkgonly", true, String::new()),
+        ],
+        ..Scripted::default()
+    };
+    let err = switch(
+        &config,
+        root.path(),
+        &plan,
+        &mut runner,
+        &quiet(false, true),
+    )
+    .unwrap_err();
+    let c = &runner.commands;
+    assert!(
+        c.iter()
+            .any(|l| l == "emerge --oneshot --usepkgonly --color=n --ask=n --quiet dev-libs/glib"),
+        "{c:#?}"
+    );
+    assert!(
+        c.iter().any(|l| l.ends_with("--quiet dev-python/docutils")),
+        "{c:#?}"
+    );
+    // Asked again once, not in a loop.
+    assert_eq!(
+        c.iter()
+            .filter(|l| l.contains("--pretend --update"))
+            .count(),
+        2,
+        "{c:#?}"
+    );
+    // Still a circle: explained, with what to do.
+    assert!(
+        format!("{err:#}").contains("need each other to be built"),
+        "{err:#}"
+    );
+
+    // Saying no installs nothing.
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", false, cycle.into())],
+        ..Scripted::default()
+    };
+    let _ = switch(
+        &config,
+        root.path(),
+        &plan,
+        &mut runner,
+        &quiet(false, false),
+    );
+    assert!(!runner.commands.iter().any(|l| l.contains("--usepkgonly")));
+}
