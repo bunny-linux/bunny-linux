@@ -93,7 +93,11 @@ lists them under "Firewall (ufw), before it's turned on":
   computer. Also when KDE Connect is added later, with ufw already on.
 
 Only rules ufw doesn't have yet are added (bunny reads
-`/etc/ufw/user.rules`). bunny never removes a ufw rule and doesn't manage
+`/etc/ufw/user.rules`). Before ufw's service has started, `ufw allow` can
+print "ERROR: problem running" although it saved the rule; bunny checks
+`user.rules` afterwards, so that isn't reported as a failure. If a rule
+really wasn't saved, the switch says so and names the log with ufw's
+words. bunny never removes a ufw rule and doesn't manage
 any others: add your own with `ufw allow …` as usual.
 
 ## `repositories`

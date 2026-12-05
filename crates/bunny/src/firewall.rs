@@ -19,6 +19,8 @@ pub const KDECONNECT: &str = "kde-misc/kdeconnect";
 pub struct Rule {
     /// The arguments after `ufw`.
     pub args: &'static [&'static str],
+    /// The port as ufw saves it in `user.rules` (`22`, `1714:1764`).
+    pub port: &'static str,
     /// What it allows, in a few words.
     pub what: &'static str,
     /// Why, for the plan.
@@ -27,6 +29,7 @@ pub struct Rule {
 
 const SSH: Rule = Rule {
     args: &["allow", "ssh"],
+    port: "22",
     what: "SSH",
     why: "sshd starts at boot here, and without this ufw would block it (and the \
           connection you may be using right now)",
@@ -35,11 +38,13 @@ const SSH: Rule = Rule {
 const KDE_CONNECT: &[Rule] = &[
     Rule {
         args: &["allow", "1714:1764/udp"],
+        port: "1714:1764",
         what: "KDE Connect (UDP 1714–1764)",
         why: "so your phone can find this computer",
     },
     Rule {
         args: &["allow", "1714:1764/tcp"],
+        port: "1714:1764",
         what: "KDE Connect (TCP 1714–1764)",
         why: "so your phone can connect to it",
     },
@@ -77,6 +82,15 @@ pub fn needed(root: &Path, w: &Wanted) -> Vec<Rule> {
         rules.extend_from_slice(KDE_CONNECT);
     }
     rules
+}
+
+/// Whether ufw has saved this rule. `ufw allow` saves the rule first, then
+/// applies it; before the ufw service has started (its kernel parts aren't
+/// loaded yet), applying fails with "ERROR: problem running" although the
+/// rule is saved and applies when ufw starts. So the switch checks the
+/// saved rules rather than ufw's exit status.
+pub fn saved(root: &Path, rule: &Rule) -> bool {
+    has_port(root, rule.port)
 }
 
 /// Whether ufw already allows (or rate-limits) this port. ufw keeps the
@@ -128,6 +142,20 @@ mod tests {
         )
         .unwrap();
         assert!(needed(root.path(), &w).is_empty());
+    }
+
+    #[test]
+    fn a_rule_ufw_saved_counts_even_if_applying_it_failed() {
+        let root = tempfile::tempdir().unwrap();
+        assert!(!saved(root.path(), &SSH));
+        std::fs::create_dir_all(root.path().join("etc/ufw")).unwrap();
+        std::fs::write(
+            root.path().join("etc/ufw/user.rules"),
+            "### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in\n",
+        )
+        .unwrap();
+        assert!(saved(root.path(), &SSH));
+        assert!(!saved(root.path(), &KDE_CONNECT[0]));
     }
 
     #[test]

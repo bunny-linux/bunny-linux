@@ -1108,6 +1108,7 @@ mod tests {
             enable_services: vec!["ufw".into()],
             firewall_rules: vec![crate::firewall::Rule {
                 args: &["allow", "ssh"],
+                port: "22",
                 what: "SSH",
                 why: "sshd starts at boot here",
             }],

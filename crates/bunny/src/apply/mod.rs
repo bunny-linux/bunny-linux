@@ -511,9 +511,13 @@ fn enable_services(
     for rule in &plan.firewall_rules {
         let mut command = cmd(&["ufw"]);
         command.extend(rule.args.iter().map(|a| a.to_string()));
-        if !services.run(runner, &command)? {
+        // ufw can save the rule and still fail to apply it before its
+        // service has started: what counts is whether it's saved.
+        let ran = services.run(runner, &command)?;
+        if !ran && (runner.dry() || !crate::firewall::saved(root, rule)) {
             outcome.notes.push(format!(
-                "Couldn't add the firewall rule for {}. Add it with: {} ufw {}",
+                "Couldn't add the firewall rule for {}; what ufw said is in the \
+                 services log below. Add it with: {} ufw {}",
                 rule.what,
                 crate::security::admin(),
                 rule.args.join(" ")
