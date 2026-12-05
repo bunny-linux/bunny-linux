@@ -47,7 +47,7 @@ pub(crate) fn report(config: &Path, dry_run: bool, yes: bool) -> anyhow::Result<
         println!("Nothing sent.");
         return Ok(ExitCode::SUCCESS);
     }
-    let url = dev::send_sessions(&dev, &unsent, false)?;
+    let url = dev::send_prepared(&dev, &unsent, &title, &body)?;
     println!("✓ Sent: {url}");
     Ok(ExitCode::SUCCESS)
 }

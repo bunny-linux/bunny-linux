@@ -64,9 +64,10 @@ Paste the message, then press **Ctrl+D**. Or save it to a file and run
 | keyword changes with `9999` or `**` | ⚠ emerge wants **unreleased development code**. Don't accept it; bunny tells you how to find the real problem. |
 | "have been masked" | Gentoo **blocked it on purpose**; bunny shows Gentoo's reason. |
 | "slot conflict" | Two programs need **different versions** of the same thing. Each conflict is shown on its own, with which version each program wants. When it's a prebuilt package wanting an older version, that's Gentoo's prebuilt packages being built at different times: `bunny update` usually fixes it within days, or compile that one package (`prebuilt = false`). |
-| "skipped due to a dependency conflict" | ℹ emerge **left out one update for now** and carried on without it. Nothing to do: it usually comes in with a later `bunny update`. bunny never shows this as the reason a switch stopped, and never suggests compiling something to get it. |
+| "circular dependencies" | **Packages that need each other to be built** (on a fresh system: glib → docutils → pillow → harfbuzz → glib, when the prebuilt glib is a revision behind). bunny first offers to install Gentoo's prebuilt copies of them, which usually breaks the circle, and asks emerge again. If that doesn't do it, add the newest things in two steps (switch without them first). |
+| "skipped due to a dependency conflict" | ℹ emerge **left out one update for now** and carried on without it. Nothing to do: it usually comes in with a later `bunny update`. bunny never shows this as the reason a switch stopped, and never suggests compiling something to get it. When there are several, bunny shows them as one line ("emerge left out 12 updates for now (…)") with the command that lists each one; `--verbose` shows them all. |
 | `[blocks B]` | Two programs **can't be installed together**. |
-| "Fetch failed" | A **download failed**: check your connection, try later. When the server answered 404 (the file isn't there any more), bunny says so: it's not your connection, the package's recipe points at an old address. Remove the package for now and add it back once its repository is fixed. |
+| "Fetch failed" | A **download failed**: check your connection, try later. When the server answered 404 (the file isn't there any more), bunny says so: it's not your connection, the package's recipe points at an old address. Remove the package for now and add it back once its repository is fixed. When the computer couldn't look the server up at all ("Temporary failure in name resolution"), bunny says that instead: the server is fine, so check DNS (another big download such as a Steam update, a Pi-hole's lookup limit, Tailscale's MagicDNS). |
 | "Failed to emerge" / "Failed to install" | A package **couldn't be built or installed**. emerge's short output only names its log, so bunny reads the end of that log to say why: a failed download, or which step broke (compiling, installing). Otherwise it tells you the `tail` command to read the log yourself. |
 | `Traceback (most recent call last)` | **emerge itself crashed** (an error inside Portage, not your config), usually while downloading. Run the same command again; bunny shows Portage's one-line error, not the whole Python trace. |
 | "no ebuilds to satisfy" / "don't exist" | **No package by that name**, usually a typo. |
@@ -105,6 +106,18 @@ while. This isn't bunny's doing, but two settings help:
   everything else, on every computer at once.
 
 Then run the bunny command again.
+
+## "user.you failed to start" when you log in
+
+OpenRC starts your per-user services at every login, and they need
+`XDG_RUNTIME_DIR`, which only elogind sets. On a system without it (Bunny
+Linux's minimal install) that fails with "ERROR: user.you failed to start".
+Nothing is broken, and new installs turn it off. On an older install, turn it
+off yourself: in `/etc/rc.conf`, set
+
+```
+rc_autostart_user="NO"
+```
 
 ## If emerge suggests something risky
 

@@ -39,7 +39,7 @@ pub(super) fn install_quietly(
         ));
     }
     let update: Vec<&str> = update.iter().map(String::as_str).collect();
-    let (list, dry_run_log) = ask_portage(root, plan, runner, opts, outcome, &update)?;
+    let (list, dry_run_log) = ask_portage(root, plan, runner, opts, outcome, &update, false)?;
     let left_out = left_out(root, plan, &list);
     if !left_out.is_empty() {
         // Usually only a testing version, or a USE flag it needs: the
@@ -78,6 +78,7 @@ fn ask_portage(
     opts: &Options,
     outcome: &mut Outcome,
     update: &[&str],
+    retried: bool,
 ) -> Result<(Vec<Merge>, String)> {
     println!("\nAsking Portage what it needs to do…");
     let mut pretend = cmd(update);
@@ -113,6 +114,17 @@ fn ask_portage(
             "emerge",
             &format!("$ {}\n{raw}", pretend.join(" ")),
         );
+        // A circle of packages that need each other to be built: the
+        // prebuilt copies of them break it (asked first), then emerge is
+        // asked again, once.
+        let circle = super::cycle::compiled_in_cycle(&output);
+        if !circle.is_empty()
+            && !retried
+            && !runner.dry()
+            && super::cycle::break_cycle(&circle, runner, opts)?
+        {
+            return ask_portage(root, plan, runner, opts, outcome, update, true);
+        }
         // Before giving up: work out what a Gentoo user would change by
         // hand (USE flags, testing versions, which prebuilt copies fit),
         // all at once, on a copy of the settings. The files bunny just
@@ -141,10 +153,7 @@ fn resolve_settings(
     if runner.dry() {
         return None;
     }
-    println!(
-        "emerge needs some settings changed first. Working out which ones\n\
-         (the way you would by hand, but all at once; this can take a minute or two)…"
-    );
+    println!("A few settings have to change first. Finding them (a minute or two)…");
     crate::helper::resolve(runner, &plan.compile_from_source, names).filter(|r| !r.is_empty())
 }
 
@@ -215,7 +224,10 @@ fn refusal_message(
     problems: &[crate::helper::Problem],
     log: Option<PathBuf>,
 ) -> String {
-    let explained = explain::explain_with_problems(output, problems);
+    let explained = explain::fold_skipped(
+        explain::explain_with_problems(output, problems),
+        log.as_deref(),
+    );
     let mut text = String::from(
         "emerge found a problem before installing anything, so nothing was changed.\n",
     );
@@ -304,12 +316,14 @@ fn run_install(
     let mut on_line = |line: &str| {
         if let Some((n, total, name, version, binary)) = crate::emerge::parse_progress(line) {
             reached = Some((n, total, name.clone()));
-            let verb = if binary { "Installing" } else { "Compiling" };
-            let build_log = (!binary).then(|| crate::progress::build_log(root, &name, &version));
+            // A `-bin` package is unpacked, not compiled.
+            let built = !binary && !crate::emerge::is_bin_name(&name);
+            let verb = if built { "Compiling" } else { "Installing" };
+            let build_log = built.then(|| crate::progress::build_log(root, &name, &version));
             progress.step(
                 &format!("[{n}/{total}] {verb} {name} {version}"),
                 build_log,
-                (!binary).then(|| usually.get(&name).copied()).flatten(),
+                built.then(|| usually.get(&name).copied()).flatten(),
             );
         }
     };
@@ -350,6 +364,9 @@ fn run_install(
     } else {
         explain::explain_with_logs(root, &install_output)
     };
+    // Quiet output: one line for all the skipped updates (`--verbose` and
+    // `bunny explain` show each).
+    let explained = explain::fold_skipped(explained, outcome.log.as_deref());
     if !ok {
         let mut text = emerge_failed(&explained, outcome);
         if !has_cause(&explained) {
@@ -703,6 +720,24 @@ mod tests {
         );
         assert!(!text.contains("prebuilt = false"), "{text}");
         assert!(!has_cause(&explain::explain(&skipped_libclc())));
+    }
+
+    #[test]
+    fn several_skipped_updates_are_one_line_pointing_at_the_log() {
+        let text = refusal_message(
+            &skipped_libclc(),
+            &[],
+            Some(PathBuf::from("/var/log/bunny/1-emerge.log")),
+        );
+        assert!(
+            text.contains("emerge left out 2 updates for now (libclc and spirv-tools)."),
+            "{text}"
+        );
+        assert!(
+            text.contains("bunny explain /var/log/bunny/1-emerge.log"),
+            "{text}"
+        );
+        assert!(!text.contains("Don't compile anything"), "{text}");
     }
 
     #[test]

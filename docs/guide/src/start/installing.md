@@ -116,17 +116,30 @@ again.
 
 **Cable:** plug it in. It connects by itself in a few seconds.
 
-**Wi-Fi:** with your network's name:
+**Wi-Fi:**
 
 ```sh
-iwctl station wlan0 scan
-iwctl station wlan0 get-networks
-iwctl station wlan0 connect "Network name"
+bunny wifi
 ```
 
-It asks for the Wi-Fi password. (If `wlan0` isn't found, `iwctl device list`
-shows your Wi-Fi's name.) The installed system remembers this network and
-connects to it by itself at its first start.
+It lists the networks it can see, strongest first:
+
+```text
+Looking for Wi-Fi networks on wlan0…
+
+   1. Home-5G     ▂▄▆█  secured
+   2. Café Wi-Fi  ▂▄    open
+
+Which one? [1]
+Password for Home-5G:
+Connecting to Home-5G…
+✓ Connected to Home-5G.
+```
+
+Type the number (Enter picks the first), then the password; it isn't shown
+as you type. The installed system remembers this network and connects to it
+by itself at its first start. (Prefer iwd's own tool? `iwctl station wlan0
+connect "Network name"` still works.)
 
 Check:
 
