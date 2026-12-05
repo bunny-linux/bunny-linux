@@ -164,6 +164,15 @@ tools/bunny-vm.sh put target/release/bunny     # in a second terminal
 tools/bunny-vm.sh ssh
 ```
 
+The clean install is plain Gentoo with doas and the user `you`, and no
+`bunny.toml` yet, so in the VM write one from the system first and give its
+path to each command:
+
+```sh
+./bunny import -o bunny.toml
+doas ./bunny plan bunny.toml
+```
+
 `VM=laptop` gives a second VM shaped like an encrypted laptop (LUKS2, `/boot`
 on the EFI partition).
 

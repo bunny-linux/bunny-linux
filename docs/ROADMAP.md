@@ -17,7 +17,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 4. Same system everywhere | lockfile, `update` | ✅ Done, tested in the VM |
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
-| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (826 MB) with graphical and terminal installers; installed on real hardware November 23 |
+| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (826 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16) |
 | 8. Security + gaming | Secure Boot, gaming kernel | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
@@ -242,7 +242,7 @@ review before the installer adds a lot more of it.
       files, how to run the tests and the VM, and the rules from
       `CLAUDE.md` that apply to everyone. Comments on each Portage call in
       `bunny-portage.py` explaining what it asks Portage and why.
-- [~] **Independent review:** (done; #47's fixes passed the VM test November 24) a separate agent that hasn't seen the code
+- [x] **Independent review:** (done; #47's fixes passed the VM test November 24) a separate agent that hasn't seen the code
       being written reads the whole repo (Rust, the Portage helper and the
       shell scripts, especially the ones that touch disks) and files each
       finding as an issue. Real bugs get fixed before the ISO work.
@@ -462,7 +462,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       ownership"): `/etc/bunny` belongs to root. `bunny install` (and
       `bunny publish`) add `/etc/bunny` to git's system-wide
       `safe.directory`.
-- [~] **Install asks about encryption and swap** (/home on a second disk:
+- [x] **Install asks about encryption and swap** (#95) (/home on a second disk:
       on hold, decided Saturday; `--home-disk` still works) (agreed with the
       maintainer): a few questions after the disk, each with a recommended
       answer and one line of why: encrypt? [Y/n], swap (Enter for none, a
@@ -479,41 +479,41 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
 - [x] **`bunny plan` without sudo says the undo entry can't be set up**
       (it can't read `/boot`). Say "run with sudo to check the boot menu"
       instead of guessing.
-- [~] **`bunny plan <copy>` silently drops the host file.** A copy of
+- [x] **`bunny plan <copy>` silently drops the host file.** (#102) A copy of
       `bunny.toml` elsewhere has no `hosts/` next to it, so this computer's
       packages (GRUB, the kernel…) show as "would be removed". Use this
       computer's host file, or say clearly that it isn't included.
 - [x] **Developer mode reports your own mistakes.** Pressing Ctrl+C at
       sudo's password and a package name that doesn't exist each sent a
       report. Only bunny's own problems should.
-- [~] **`bunny remove` asks twice** ("Apply these changes?" then "Remove
+- [x] **`bunny remove` asks twice** (#101) ("Apply these changes?" then "Remove
       them?"). One question for a plain remove.
-- [~] **`bunny status` shows times in UTC**; the boot menu now uses local
+- [x] **`bunny status` shows times in UTC** (#100); the boot menu now uses local
       time. Use local time everywhere (and "as installed" for the first).
-- [~] **"before − tree" in Earlier versions reads oddly.** Find clearer
+- [x] **"before − tree" in Earlier versions reads oddly.** (#104) Find clearer
       wording for "the version before this change".
-- [~] **The install's recording says "0 s"**, and the first
+- [x] **The install's recording says "0 s"** (#105), and the first
       `bunny report --dry-run` seemed to hang (Ctrl+C) before working the
       second time.
-- [~] **Two test VMs can't run at once**: both use port 2223. Give each
+- [x] **Two test VMs can't run at once** (#107): both use port 2223. Give each
       named VM its own port (with its own known_hosts).
 
 ### Fixes from the Saturday test
 
 (Found while testing #78–#93 together on `test/saturday`, issue #91.)
 
-- [~] **The live USB's normal entry shows OpenRC's start-up lines**
+- [x] **The live USB's normal entry shows OpenRC's start-up lines** (#106)
       ("Starting dbus … [ ok ]"). Only "show start-up messages" should.
 - [ ] **⚠ shows as `!` on the console.** The new console font has ✓ and ✗
       but not ⚠: add the glyph, or use a mark the font has.
-- [~] **`bunny install` prints raw tool output**: wipefs (in red),
+- [x] **`bunny install` prints raw tool output** (#108): wipefs (in red),
       mkfs.fat, btrfs's whole table. One quiet line per step, like the
       emerge part, with the full output in the log.
-- [~] **The first switch on a fresh install rebuilds packages** (curl,
+- [x] **The first switch on a fresh install rebuilds packages** (#109) (curl,
       gettext, iputils, libb2, portage-utils) for USE changes. Find why the
       starter config and Gentoo's prebuilt packages disagree, so a fresh
       install rebuilds nothing.
-- [~] **Existing systems don't get the console font**; only `bunny install`
+- [x] **Existing systems don't get the console font** (#103); only `bunny install`
       sets it. A switch should set it up too.
 - [x] **Reports under `sudo bunny` use root's GitHub sign-in** (#99) ("gh isn't
       signed in"). Use the sign-in of whoever ran sudo or doas, like
@@ -624,11 +624,10 @@ Portage for structured answers instead.
       in the terminal; `bunny report` files them as an issue in a private
       repo (personal details swapped out); `"auto"` sends problems by
       themselves. Daily sessions read the reports and turn bugs into PRs.
-- [~] **Portage helper:** (part 1, the install list, done in #18; part 3, problems as data, in #80; part 2,
-      depclean, PR #66 open; part 3, error explanations from data:
-      keywords, masks and USE changes, PR open; next: slot conflicts and
-      blockers) a small Python script shipped with bunny that uses
-      depclean, PR open; next: error explanations) a small Python script shipped with bunny that uses
+- [~] **Portage helper:** (merged: part 1, the install list, #18; part 2,
+      depclean, #66; part 3, problems as data, with error explanations for
+      keywords, masks and USE changes, #80. Still to do, no PR yet: slot
+      conflicts and blockers) a small Python script shipped with bunny that uses
       Portage's own library (the code emerge uses) and prints JSON: what a
       switch would install or remove (with versions, prebuilt or compile),
       and, when it can't, the structured reason (needed USE changes, rules
@@ -703,7 +702,7 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] Baseline system image built on the server
 - [~] Slint installer (straight to the installer, no desktop): centered, one
       decision per screen, Utilities menu. Working and plainly styled first;
-      the mockups' finished look comes in phase 9. Part 1 (PR): the screens
+      the mockups' finished look comes in phase 9. Part 1 (merged, #96): the screens
       over `bunny install`, `--demo` and `--screenshots`, on the live USB.
       Still to do: step counter and top bar, Utilities, the map, the
       `bunny.toml` panel, the desktop choice, Wi-Fi, a searchable time
@@ -1006,7 +1005,7 @@ switch); Wi-Fi checked on its own now and then.
 - [x] **Install Bunny Linux on it** (whole disk, not encrypted so it can restart
       unattended), developer mode on. Done November 23 with the terminal
       installer from the USB through Ventoy, over Wi-Fi.
-- [x] **Make it a GitHub Actions self-hosted runner** for bunnyos-dev/bunnyos
+- [x] **Make it a GitHub Actions self-hosted runner** for bunny-linux/bunny-linux
       (online November 23 as `dell-bunny`, label `bunny-hw`; the first job,
       .github/workflows/test-box.yml, passed). Set up by hand: a `runner`
       user with no sudo, `dev-libs/icu`, the runner in
@@ -1259,7 +1258,7 @@ and merged):
       (INSTALL_MASK for sys-boot/grub).
 - [x] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
-- [~] **Package messages bunny already took care of**: elogind says "not
+- [x] **Package messages bunny already took care of** (#171): elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
 - [x] **The news tip shows twice** ("1 announcements", then "2
@@ -1304,11 +1303,11 @@ From the laptop VM test of #74 (November 24):
 - [ ] The boot menu's main entry still said **"Gentoo"** after a switch that
       said it renamed it to "Bunny Linux" (theme off and BootNext gone did
       work). Find why the rename didn't reach `grub.cfg`.
-- [~] `bunny status` run as you on an encrypted install (where `/boot` is
+- [x] `bunny status` run as you on an encrypted install (#150) (where `/boot` is
       root-only) silently skips the kernel check, so a kernel without drivers
       went unmentioned. Say "run with doas to check the kernel too", the way
       `bunny plan` does for the boot menu.
-- [~] After the kernel is put back, status says "(it had 6.18.63…, 9.9.9-test
+- [x] After the kernel is put back (#151), status says "(it had 6.18.63…, 9.9.9-test
       from …)", listing the kernel that stayed too. Name only the kernels
       that were removed.
 
@@ -1326,7 +1325,6 @@ From the Saturday evening test session:
 - [x] When sudo didn't give bunny admin rights (no password typed), bunny
       stopped with only sudo's "a password is required" and no word of its
       own. Now it says nothing was changed and to run it again.
-- Undo restores `bunny.toml` and `bunny.lock` but not `hosts/<name>.toml`.
 
 
 - The boot menu's main entry says "Gentoo GNU/Linux", not Bunny Linux (set
