@@ -15,6 +15,55 @@ a minor version can change how things work).
   version pins say they go stale, `LUA_SINGLE_TARGET: -* lua5-4` is
   imported instead of skipped, and make.conf's `L10N`/`LINGUAS` are named
   (they stay in make.conf).
+- When emerge stops over "circular dependencies" (packages that need each
+  other to be built, like glib → docutils → pillow → harfbuzz → glib on a
+  fresh system), bunny offers to install Gentoo's prebuilt copies of them
+  first, then asks emerge again. If it's still stuck, it explains the
+  circle and what to do.
+- New installs no longer say "ERROR: user.you failed to start" at every
+  console login: OpenRC's per-user services (which need elogind) are turned
+  off. The Guide says how to do the same on an older install.
+- Fixed: on a Gentoo install moved to Bunny Linux, the boot menu still said
+  "Gentoo" although the plan said it would say "Bunny Linux". bunny now
+  sets the menu's name when `/etc/os-release` says Bunny Linux, and the
+  plan describes the title change accurately.
+- New: `bunny wifi` joins a Wi-Fi network without remembering iwctl or
+  nmcli. It lists the networks by signal, asks which one and the password
+  (not shown), and connects. On the live USB the welcome now points to it.
+  On an installed system it offers to start iwd at boot when the config
+  doesn't.
+- The text console now draws ⚠ as a warning sign instead of `!` (on the
+  live USB, new installs, and existing systems at their next switch). It
+  takes the place of the console font's smiley ☺, the one character it's
+  least likely to need.
+- Undoing the very first switch made by `bunny add` or `bunny remove` now
+  puts `bunny.toml` back as it was, instead of leaving the edit in place.
+- `bunny add` with a full name (`gui-apps/nwg-displays`) no longer says the
+  package doesn't exist when a repository in your config isn't downloaded
+  yet: the switch downloads it first and checks the name then. Packages are
+  also found when a repository's cache is behind its packages.
+- `bunny add howdy` and `bunny add hyprshot` say which repository has them
+  (kcning, hyproverlay) and offer to add it.
+- `bunny plan` run without doas or sudo now says the admin-rights file
+  wasn't checked (only root can read it), like the boot menu, instead of
+  leaving it out silently.
+- Developer mode no longer sends a report for a plan that only *mentions*
+  ✗ or ⚠ (the console-font step lists the marks it draws).
+- `bunny report` no longer says "Adding `bunny status` to the report…" a
+  second time after you answer "Send it?".
+- Clearer plans: `-bin` packages are "ready-made" instead of "compile"; a
+  package being removed no longer gets its own USE line; a service whose
+  package is installed in the same switch says so instead of a "not
+  installed yet" note; and long lines wrap under their text.
+- A download that failed because the computer couldn't look up the server
+  (DNS) now says so, instead of blaming the connection or the server.
+- Clearer wording when emerge needs settings changed: "To install this, these
+  settings need to change:", "what you asked for" instead of Portage's
+  `@selected`, each line gives its own reason (a USE flag no longer says
+  "only a testing version"), and surprising flags say why.
+- When emerge skips several updates for now, bunny says so in one line
+  instead of a note for each (twelve of them could bury the real problem).
+  `bunny explain` with the log it names lists them all.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
