@@ -57,6 +57,10 @@ pub enum Tidy {
     BootNext,
     /// Tell Portage to keep the tidy-up when GRUB is reinstalled.
     KeepOnReinstall,
+    /// On a system that says it's Bunny Linux (`/etc/os-release`, from
+    /// sys-apps/bunny-release), set `GRUB_DISTRIBUTOR="Bunny Linux"` where
+    /// it still says Gentoo (a Gentoo install moved to Bunny Linux).
+    Name,
 }
 
 impl Tidy {
@@ -65,8 +69,8 @@ impl Tidy {
         match self {
             Tidy::Theme => "turn off Gentoo's menu theme (GRUB_THEME in /etc/default/grub)",
             Tidy::Titles => {
-                "call the main entry \"Bunny Linux\", not \"Bunny Linux GNU/Linux\", and its \
-                 submenu \"Advanced options\" (/etc/grub.d/10_bunny instead of 10_linux)"
+                "call the main entry by the system's name alone, without \" GNU/Linux\", and \
+                 its submenu \"Advanced options\" (/etc/grub.d/10_bunny instead of 10_linux)"
             }
             Tidy::BootNext => {
                 "remove the \"(EFI BootNext)\" entries (/etc/grub.d/31_efi_bootnext; \
@@ -75,6 +79,10 @@ impl Tidy {
             Tidy::KeepOnReinstall => {
                 "keep it tidy when GRUB is reinstalled (settings for sys-boot/grub in \
                  /etc/portage/package.env/bunny-grub and /etc/portage/env)"
+            }
+            Tidy::Name => {
+                "call the system \"Bunny Linux\" in the boot menu, as /etc/os-release does \
+                 (GRUB_DISTRIBUTOR in /etc/default/grub)"
             }
         }
     }
@@ -106,6 +114,42 @@ pub fn without_theme(text: &str) -> String {
     out
 }
 
+/// The name the boot menu gives the system: the last `GRUB_DISTRIBUTOR=`
+/// in `/etc/default/grub`, as the shell would read it.
+pub fn distributor(text: &str) -> Option<String> {
+    text.lines()
+        .filter_map(|l| {
+            let l = l.trim_start();
+            let l = l.strip_prefix("export ").unwrap_or(l).trim_start();
+            l.strip_prefix("GRUB_DISTRIBUTOR=")
+        })
+        .map(|v| v.trim().trim_matches('"').trim_matches('\'').to_string())
+        .next_back()
+}
+
+/// Whether `/etc/os-release` says this is Bunny Linux (`ID=bunny`).
+fn says_bunny(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("etc/os-release")).is_ok_and(|t| {
+        t.lines()
+            .any(|l| l.trim().trim_matches('"') == "ID=bunny" || l.trim() == "ID=\"bunny\"")
+    })
+}
+
+/// The name bunny gives a Bunny Linux system in the boot menu.
+pub const NAME: &str = "Bunny Linux";
+
+/// `/etc/default/grub` with Bunny Linux's name set last (so it wins).
+pub fn with_name(text: &str) -> String {
+    let mut out = text.to_string();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&format!(
+        "\n# Added by bunny: the boot menu says what /etc/os-release says.\nGRUB_DISTRIBUTOR=\"{NAME}\"\n"
+    ));
+    out
+}
+
 /// What's left to tidy on the system at `root`.
 pub fn needed(root: &Path) -> Vec<Tidy> {
     let mut out = Vec::new();
@@ -130,6 +174,14 @@ pub fn needed(root: &Path) -> Vec<Tidy> {
     }
     if (linux.is_file() || root.join(BOOTNEXT_SCRIPT).is_file()) && !kept_on_reinstall(root) {
         out.push(Tidy::KeepOnReinstall);
+    }
+    // The laptop VM's menu still said "Gentoo" after the titles were tidied:
+    // GRUB_DISTRIBUTOR was Gentoo's. Only on a system that is Bunny Linux.
+    if says_bunny(root)
+        && std::fs::read_to_string(root.join(DEFAULT_GRUB))
+            .is_ok_and(|t| distributor(&t).as_deref() != Some(NAME))
+    {
+        out.push(Tidy::Name);
     }
     out
 }
@@ -259,6 +311,14 @@ pub fn apply(root: &Path, todo: &[Tidy], backup: &Path) -> Result<()> {
                 set_mode(&root.join(BOOTNEXT_SCRIPT), 0o644)?;
             }
             Tidy::KeepOnReinstall => keep_on_reinstall(root, backup)?,
+            Tidy::Name => {
+                back_up(root, DEFAULT_GRUB, backup)?;
+                let path = root.join(DEFAULT_GRUB);
+                let text = std::fs::read_to_string(&path)
+                    .with_context(|| format!("Couldn't read {}", path.display()))?;
+                std::fs::write(&path, with_name(&text))
+                    .with_context(|| format!("Couldn't write {}", path.display()))?;
+            }
         }
     }
     Ok(())
@@ -305,6 +365,34 @@ pub(crate) mod tests {
                 Tidy::KeepOnReinstall
             ]
         );
+    }
+
+    #[test]
+    fn a_bunny_system_still_called_gentoo_gets_its_name() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::write(r.join(DEFAULT_GRUB), "GRUB_DISTRIBUTOR=\"Gentoo\"\n").unwrap();
+        // Plain Gentoo: its name is right.
+        assert!(!needed(r).contains(&Tidy::Name));
+        std::fs::create_dir_all(r.join("usr/lib/bunny-release")).unwrap();
+        std::fs::write(
+            r.join("usr/lib/bunny-release/os-release"),
+            "NAME=\"Bunny Linux\"\nID=bunny\nID_LIKE=gentoo\n",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(
+            "../usr/lib/bunny-release/os-release",
+            r.join("etc/os-release"),
+        )
+        .unwrap();
+        assert!(needed(r).contains(&Tidy::Name));
+        apply(r, &[Tidy::Name], &r.join("b")).unwrap();
+        let text = std::fs::read_to_string(r.join(DEFAULT_GRUB)).unwrap();
+        assert_eq!(distributor(&text).as_deref(), Some("Bunny Linux"));
+        assert!(text.starts_with("GRUB_DISTRIBUTOR=\"Gentoo\"\n"), "{text}");
+        assert!(!needed(r).contains(&Tidy::Name));
+        // The old file is in the backup.
+        assert!(r.join("b").join(DEFAULT_GRUB).is_file());
     }
 
     #[test]
