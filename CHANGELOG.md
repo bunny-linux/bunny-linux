@@ -10,8 +10,6 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
-- The live USB's clock is set to UTC properly, so `date` there says `UTC`
-  instead of `-00`.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
@@ -458,6 +456,8 @@ a minor version can change how things work).
 - Preview USBs (the test builds, not releases) record `bunny install`, and
   copy the recording into the new system, so `bunny report` can send it
   after the first start. The welcome says so; nothing is sent from the USB.
+- The live USB's clock is set to UTC properly, so `date` there says `UTC`
+  instead of `-00`.
 
 ## [0.1.0] - 2026-11-17
 
