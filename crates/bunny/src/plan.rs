@@ -80,6 +80,8 @@ pub struct Plan {
     pub compile_from_source: Vec<String>,
     /// A change of Gentoo profile (`[system] profile`), or why not.
     pub profile: crate::profile::Wanted,
+    /// ufw rules to add before turning ufw on (SSH, KDE Connect).
+    pub firewall_rules: Vec<crate::firewall::Rule>,
 }
 
 /// The note shown after something `[desktop]` adds.
@@ -120,6 +122,7 @@ impl Plan {
             && self.move_own_repository.is_empty()
             && !self.check_after_sync
             && self.enable_services.is_empty()
+            && self.firewall_rules.is_empty()
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
@@ -202,6 +205,9 @@ impl Plan {
         }
         if !self.console_font.is_empty() {
             parts.push("console font".into());
+        }
+        if !self.firewall_rules.is_empty() {
+            parts.push("firewall rules".into());
         }
         if self.boot.remove_entry {
             parts.push("- boot menu undo".into());
@@ -495,6 +501,20 @@ impl Plan {
                  nmcli device wifi connect \"<network name>\" --ask\n",
                 self.network_takes_over_from.join(", ")
             );
+        }
+
+        if !self.firewall_rules.is_empty() {
+            out.push_str("Firewall (ufw), before it's turned on:\n");
+            for rule in &self.firewall_rules {
+                let _ = writeln!(
+                    out,
+                    "  + allow {} (ufw {}): {}",
+                    rule.what,
+                    rule.args.join(" "),
+                    rule.why
+                );
+            }
+            out.push('\n');
         }
 
         let missing: Vec<&String> = self
@@ -950,6 +970,15 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .filter(|s| !init.service_exists(s))
             .cloned()
             .collect(),
+        firewall_rules: crate::firewall::needed(
+            root,
+            &crate::firewall::Wanted {
+                enabled: &enabled,
+                services: &wanted_services,
+                packages: &wanted_world,
+                adding: &to_add,
+            },
+        ),
     })
 }
 
@@ -1070,6 +1099,27 @@ mod tests {
             ),
             "{text}"
         );
+    }
+
+    #[test]
+    fn shows_firewall_rules_before_ufw_starts() {
+        let plan = Plan {
+            init_name: "OpenRC",
+            enable_services: vec!["ufw".into()],
+            firewall_rules: vec![crate::firewall::Rule {
+                args: &["allow", "ssh"],
+                port: "22",
+                what: "SSH",
+                why: "sshd starts at boot here",
+            }],
+            ..Default::default()
+        };
+        let text = plan.render();
+        assert!(
+            text.contains("Firewall (ufw), before it's turned on:\n  + allow SSH (ufw allow ssh): sshd starts at boot here\n"),
+            "{text}"
+        );
+        assert!(plan.summary().contains("firewall rules"));
     }
 
     fn fake_root() -> tempfile::TempDir {

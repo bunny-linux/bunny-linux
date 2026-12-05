@@ -1155,7 +1155,7 @@ From the maintainer on Monday (November 30):
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
       minute a Steam download passed on the G16, cutting the laptop off). A
       small local cache would make lookups faster and gentler.
-- [ ] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
+- [~] **ufw blocks KDE Connect** (ports 1714–1764). When kdeconnect is in
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
@@ -1223,7 +1223,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       "1 news item". Recognise "Couldn't download" / fetch failures and say
       which file, from where, and that the package may be broken upstream
       (try again later, or remove it). (#191)
-- [ ] **A firewall without an SSH rule cuts off the machine you're working
+- [~] **A firewall without an SSH rule cuts off the machine you're working
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
       and offer to allow SSH.

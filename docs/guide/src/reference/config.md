@@ -81,6 +81,25 @@ would take the network over at once and cut the connection in use. The plan
 says "Network: NetworkManager takes over from …"; restart afterwards. See
 [Move the network to NetworkManager](../tasks/networkmanager.md).
 
+When `ufw` (the firewall) is added to `services`, bunny first adds the rules
+something else in your config needs, so that once the firewall is on (when
+the service starts, or after `ufw enable`), it doesn't block them. The plan
+lists them under "Firewall (ufw), before it's turned on":
+
+- **SSH** (`ufw allow ssh`), when `sshd` starts at boot. Otherwise turning
+  ufw on over SSH would cut off the session you're running the switch from.
+- **KDE Connect** (`ufw allow 1714:1764/udp` and `/tcp`), when
+  `kde-misc/kdeconnect` is in `packages`, so your phone can find the
+  computer. Also when KDE Connect is added later, with ufw already on.
+
+Only rules ufw doesn't have yet are added (bunny reads
+`/etc/ufw/user.rules`). Before ufw's service has started, `ufw allow` can
+print "ERROR: problem running" although it saved the rule; bunny checks
+`user.rules` afterwards, so that isn't reported as a failure. If a rule
+really wasn't saved, the switch says so and names the log with ufw's
+words. bunny never removes a ufw rule and doesn't manage
+any others: add your own with `ufw allow …` as usual.
+
 ## `repositories`
 
 Package repositories (overlays) besides Gentoo's own, by the name Gentoo's
