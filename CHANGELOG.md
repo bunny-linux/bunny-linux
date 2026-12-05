@@ -29,6 +29,8 @@ a minor version can change how things work).
   also found when a repository's cache is behind its packages.
 - `bunny add howdy` and `bunny add hyprshot` say which repository has them
   (kcning, hyproverlay) and offer to add it.
+- Undoing the very first switch made by `bunny add` or `bunny remove` now
+  puts `bunny.toml` back as it was, instead of leaving the edit in place.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
