@@ -141,10 +141,7 @@ fn resolve_settings(
     if runner.dry() {
         return None;
     }
-    println!(
-        "emerge needs some settings changed first. Working out which ones\n\
-         (the way you would by hand, but all at once; this can take a minute or two)…"
-    );
+    println!("A few settings have to change first. Finding them (a minute or two)…");
     crate::helper::resolve(runner, &plan.compile_from_source, names).filter(|r| !r.is_empty())
 }
 
@@ -215,7 +212,10 @@ fn refusal_message(
     problems: &[crate::helper::Problem],
     log: Option<PathBuf>,
 ) -> String {
-    let explained = explain::explain_with_problems(output, problems);
+    let explained = explain::fold_skipped(
+        explain::explain_with_problems(output, problems),
+        log.as_deref(),
+    );
     let mut text = String::from(
         "emerge found a problem before installing anything, so nothing was changed.\n",
     );
@@ -352,6 +352,9 @@ fn run_install(
     } else {
         explain::explain_with_logs(root, &install_output)
     };
+    // Quiet output: one line for all the skipped updates (`--verbose` and
+    // `bunny explain` show each).
+    let explained = explain::fold_skipped(explained, outcome.log.as_deref());
     if !ok {
         let mut text = emerge_failed(&explained, outcome);
         if !has_cause(&explained) {
@@ -705,6 +708,24 @@ mod tests {
         );
         assert!(!text.contains("prebuilt = false"), "{text}");
         assert!(!has_cause(&explain::explain(&skipped_libclc())));
+    }
+
+    #[test]
+    fn several_skipped_updates_are_one_line_pointing_at_the_log() {
+        let text = refusal_message(
+            &skipped_libclc(),
+            &[],
+            Some(PathBuf::from("/var/log/bunny/1-emerge.log")),
+        );
+        assert!(
+            text.contains("emerge left out 2 updates for now (libclc and spirv-tools)."),
+            "{text}"
+        );
+        assert!(
+            text.contains("bunny explain /var/log/bunny/1-emerge.log"),
+            "{text}"
+        );
+        assert!(!text.contains("Don't compile anything"), "{text}");
     }
 
     #[test]

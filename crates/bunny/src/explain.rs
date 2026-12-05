@@ -17,7 +17,7 @@ pub enum Severity {
     Info,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Explanation {
     pub severity: Severity,
     /// One sentence: what happened.
@@ -237,6 +237,65 @@ fn finish(mut found: Vec<Explanation>) -> Vec<Explanation> {
     let mut seen = std::collections::HashSet::new();
     found.retain(|e| seen.insert(e.title.clone()));
     found
+}
+
+/// The start of the note for an update emerge skipped for now.
+pub const SKIPPED_UPDATE: &str = "emerge left out an update of ";
+
+/// Folds two or more "emerge left out an update" notes into one line, so
+/// they don't drown the message that matters (a failed download followed
+/// by twelve of them, each with the same tip). The full list stays in
+/// emerge's log, which `bunny explain` reads; `log` is its path.
+pub fn fold_skipped(found: Vec<Explanation>, log: Option<&std::path::Path>) -> Vec<Explanation> {
+    let is_skipped = |e: &Explanation| e.title.starts_with(SKIPPED_UPDATE);
+    let names: Vec<String> = found
+        .iter()
+        .filter(|e| is_skipped(e))
+        .filter_map(|e| {
+            let rest = e.title.strip_prefix(SKIPPED_UPDATE)?;
+            Some(rest.split(" for now").next()?.to_string())
+        })
+        .collect();
+    if names.len() < 2 {
+        return found;
+    }
+    let shown = match names.len() {
+        2 => format!("{} and {}", names[0], names[1]),
+        3 => format!("{}, {} and {}", names[0], names[1], names[2]),
+        n => format!(
+            "{}, {}, {} and {} more",
+            names[0],
+            names[1],
+            names[2],
+            n - 3
+        ),
+    };
+    let fix = match log {
+        Some(log) => format!(
+            "nothing to do; they usually come in with a later `bunny update`.\n\
+             To see each one: bunny explain {}",
+            log.display()
+        ),
+        None => "nothing to do; they usually come in with a later `bunny update`.".to_string(),
+    };
+    let folded = Explanation::new(
+        Severity::Info,
+        format!("emerge left out {} updates for now ({shown}).", names.len()),
+    )
+    .fix(fix);
+    let mut out = Vec::with_capacity(found.len());
+    let mut placed = false;
+    for e in found {
+        if is_skipped(&e) {
+            if !placed {
+                out.push(folded.clone());
+                placed = true;
+            }
+        } else {
+            out.push(e);
+        }
+    }
+    out
 }
 
 /// Removes terminal color codes (`ESC [ ... letter`) from captured output.
@@ -1011,7 +1070,7 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
         }
         let title = if skipped {
             format!(
-                "emerge left out an update of {} for now (two versions are wanted).",
+                "{SKIPPED_UPDATE}{} for now (two versions are wanted).",
                 short(&package)
             )
         } else {

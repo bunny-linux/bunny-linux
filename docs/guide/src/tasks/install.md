@@ -157,8 +157,9 @@ rounds for you, on a copy of the settings (nothing changes while it works),
 and shows everything at once:
 
 ```text
-emerge needs these settings to install what you asked for. bunny worked them
-out the way you would by hand:
+A few settings have to change first. Finding them (a minute or two)…
+
+To install this, these settings need to change:
 
   USE flags
     dev-qt/qtbase         opengl vulkan wayland  needed by dev-qt/qtwayland
@@ -168,8 +169,13 @@ out the way you would by hand:
   Testing versions
     dev-cpp/cpptrace  ~amd64  needed by gui-apps/quickshell
 
-Add these to /etc/bunny/bunny.toml and continue? [Y/n]
+Add them to /etc/bunny/bunny.toml and continue? [Y/n]
 ```
+
+"What you asked for" means the packages in your config (Portage calls them
+`@selected`). For the odd setting that would surprise anyone, bunny adds why
+in brackets, like Firefox needing `xvfb` on the X server: its optimised build
+trains itself on an invisible screen.
 
 Say yes and they're written into your `bunny.toml` (into each package's
 existing `[pkg]` section, if it has one) and the install carries on. Say no

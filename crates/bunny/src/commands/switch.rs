@@ -231,7 +231,7 @@ fn add_resolution(
     }
     if !yes
         && !confirm(
-            &format!("\nAdd these to {} and continue?", config.display()),
+            &format!("\nAdd them to {} and continue?", config.display()),
             Default::Yes,
         )?
     {
@@ -256,11 +256,9 @@ fn add_resolution(
 
 /// The resolver's settings, grouped, each with why in a few words.
 pub(crate) fn render_resolution(r: &crate::helper::Resolution) -> String {
-    let why = |atom: &str| r.why.get(atom).cloned().unwrap_or_default();
-    let mut out = String::from(
-        "emerge needs these settings to install what you asked for. bunny worked them\n\
-         out the way you would by hand:\n",
-    );
+    use crate::helper::SettingKind;
+    let why = |kind, atom: &str| r.why_for(kind, atom);
+    let mut out = String::from("To install this, these settings need to change:\n");
     let section = |title: &str, items: Vec<(String, String, String)>, out: &mut String| {
         if items.is_empty() {
             return;
@@ -282,14 +280,20 @@ pub(crate) fn render_resolution(r: &crate::helper::Resolution) -> String {
                 .iter()
                 .map(|(f, on)| if *on { f.clone() } else { format!("-{f}") })
                 .collect();
-            (atom.clone(), written.join(" "), why(atom))
+            let mut reason = why(SettingKind::Use, atom);
+            for (flag, on) in flags {
+                if let Some(extra) = surprising_flag(atom, flag, *on) {
+                    reason = format!("{reason} ({extra})");
+                }
+            }
+            (atom.clone(), written.join(" "), reason)
         })
         .collect();
     section("USE flags", flags, &mut out);
     let testing: Vec<_> = r
         .keywords
         .iter()
-        .map(|(atom, k)| (atom.clone(), k.clone(), why(atom)))
+        .map(|(atom, k)| (atom.clone(), k.clone(), why(SettingKind::Keywords, atom)))
         .collect();
     section("Testing versions", testing, &mut out);
     let licences: Vec<_> = r
@@ -297,7 +301,7 @@ pub(crate) fn render_resolution(r: &crate::helper::Resolution) -> String {
         .iter()
         .map(|(atom, names)| {
             // The why is per package, and may be about its USE flags.
-            let reason = why(atom);
+            let reason = why(SettingKind::Licenses, atom);
             let reason = if reason.starts_with("licence") {
                 reason
             } else {
@@ -325,10 +329,29 @@ pub(crate) fn render_resolution(r: &crate::helper::Resolution) -> String {
     let compile: Vec<_> = r
         .compile
         .iter()
-        .map(|atom| (atom.clone(), "prebuilt = false".to_string(), why(atom)))
+        .map(|atom| {
+            (
+                atom.clone(),
+                "prebuilt = false".to_string(),
+                why(SettingKind::Compile, atom),
+            )
+        })
         .collect();
     section("Compiled instead of downloaded", compile, &mut out);
     out
+}
+
+/// Why a flag is needed, for the few that would surprise anyone: a short
+/// reason added after "needed by …".
+fn surprising_flag(atom: &str, flag: &str, on: bool) -> Option<&'static str> {
+    match (atom, flag, on) {
+        // Firefox's optimised (PGO) build runs itself on an invisible X
+        // screen to learn which code is used most.
+        ("x11-base/xorg-server", "xvfb", true) => {
+            Some("Firefox's optimised build trains itself on an invisible screen")
+        }
+        _ => None,
+    }
 }
 
 fn indent(text: &str) -> String {
@@ -600,6 +623,38 @@ mod tests {
         // No licences: no block, no note.
         r.licenses.clear();
         assert!(!render_resolution(&r).contains("Licence"));
+    }
+
+    #[test]
+    fn each_setting_gets_its_own_reason() {
+        // nwg-displays: a Python flag on one line, and "only a testing
+        // version" on another, never both on the USE line.
+        let r: crate::helper::Resolution = serde_json::from_str(
+            r#"{"resolved": true,
+                "use": {"dev-python/foo": {"python_targets_python3_13": true},
+                        "x11-base/xorg-server": {"xvfb": true}},
+                "keywords": {"dev-python/foo": "~amd64"},
+                "why": {"dev-python/foo": "only a testing version, needed by @selected"},
+                "why_by": {"use": {"dev-python/foo": "needed by gui-apps/nwg-displays",
+                                   "x11-base/xorg-server": "needed by www-client/firefox"},
+                           "keywords": {"dev-python/foo": "only a testing version, needed by @selected"}}}"#,
+        )
+        .unwrap();
+        let text = render_resolution(&r);
+        assert!(
+            text.starts_with("To install this, these settings need to change:\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("python_targets_python3_13  needed by gui-apps/nwg-displays\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("~amd64  only a testing version, needed by what you asked for\n"),
+            "{text}"
+        );
+        assert!(!text.contains("@selected"), "{text}");
+        assert!(text.contains("invisible screen"), "{text}");
     }
 
     #[test]

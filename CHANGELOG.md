@@ -16,6 +16,13 @@ a minor version can change how things work).
   installed yet" note; and long lines wrap under their text.
 - A download that failed because the computer couldn't look up the server
   (DNS) now says so, instead of blaming the connection or the server.
+- Clearer wording when emerge needs settings changed: "To install this, these
+  settings need to change:", "what you asked for" instead of Portage's
+  `@selected`, each line gives its own reason (a USE flag no longer says
+  "only a testing version"), and surprising flags say why.
+- When emerge skips several updates for now, bunny says so in one line
+  instead of a note for each (twelve of them could bury the real problem).
+  `bunny explain` with the log it names lists them all.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
