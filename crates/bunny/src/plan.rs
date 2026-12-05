@@ -538,6 +538,16 @@ impl Plan {
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
         }
+        if let Some(path) = &self.security.not_checked {
+            let _ = writeln!(
+                out,
+                "Admin rights: not checked, because {} can only be read as root. To check it\n  \
+                 too, run with {}: {} bunny plan\n",
+                path.display(),
+                crate::security::admin(),
+                crate::security::admin()
+            );
+        }
         if self.boot.needs_root {
             let _ = writeln!(
                 out,
@@ -929,6 +939,25 @@ mod tests {
         );
         assert!(text.contains(" bunny plan"), "{text}");
         assert!(!text.contains("can't be set up"), "{text}");
+    }
+
+    #[test]
+    fn says_when_admin_rights_were_not_checked() {
+        let plan = Plan {
+            init_name: "OpenRC",
+            security: crate::security::Changes {
+                not_checked: Some("/etc/doas.conf".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let text = plan.render();
+        assert!(
+            text.contains(
+                "Admin rights: not checked, because /etc/doas.conf can only be read as root."
+            ),
+            "{text}"
+        );
     }
 
     fn fake_root() -> tempfile::TempDir {

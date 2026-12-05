@@ -436,7 +436,14 @@ pub fn had_problem(meta: &Meta, text: &str) -> bool {
     if meta.exit_code == Some(i32::from(crate::commands::YOUR_INPUT)) {
         return false;
     }
-    meta.exit_code != Some(0) || text.contains('✗') || text.contains('⚠')
+    meta.exit_code != Some(0)
+        || text.lines().any(|line| {
+            // Only a line that starts with the mark: the plan's console-font
+            // step mentions "✓ ✗ ⚠" as characters to draw, which isn't a
+            // problem (a plain `bunny plan` tried to send a report).
+            let line = line.trim_start();
+            line.starts_with('✗') || line.starts_with('⚠')
+        })
 }
 
 /// Turns a raw terminal recording into readable text: no colour codes, a
@@ -845,7 +852,13 @@ fn html_escape(s: &str) -> String {
 /// Sends recordings as one issue. Returns its address, and marks them sent.
 pub fn send_sessions(dev: &Dev, bases: &[PathBuf], automatic: bool) -> Result<String> {
     let (title, body) = prepare(dev, bases, automatic)?;
-    let url = file_issue(dev.repo(), &title, &body)?;
+    send_prepared(dev, bases, &title, &body)
+}
+
+/// Sends a report already built with `prepare` (so `bunny report` doesn't
+/// build it, and run `bunny status`, a second time after "Send it?").
+pub fn send_prepared(dev: &Dev, bases: &[PathBuf], title: &str, body: &str) -> Result<String> {
+    let url = file_issue(dev.repo(), title, body)?;
     for base in bases {
         let path = base.with_extension("toml");
         if let Some(mut meta) = read_meta(&path) {
@@ -1262,6 +1275,13 @@ mod tests {
         };
         assert!(!had_problem(&ok, "✓ all good"));
         assert!(had_problem(&ok, "⚠ Versions  1 difference"));
+        assert!(had_problem(&ok, "Plan:\n  ✗ These packages don't exist"));
+        // The console font step names the marks it draws: not a problem.
+        assert!(!had_problem(
+            &ok,
+            "Console font, so ✓ ✗ ⚠ show on the text console:\n  + make a copy of kbd's \
+             eurlatgr font that also draws ⚠ (/usr/local/share/consolefonts/bunny.psfu)"
+        ));
         assert!(had_problem(&failed, "✓ all good"));
     }
 
