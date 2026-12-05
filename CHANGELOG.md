@@ -57,6 +57,13 @@ a minor version can change how things work).
   version pins say they go stale, `LUA_SINGLE_TARGET: -* lua5-4` is
   imported instead of skipped, and make.conf's `L10N`/`LINGUAS` are named
   (they stay in make.conf).
+- `bunny plan` run without doas or sudo now says the admin-rights file
+  wasn't checked (only root can read it), like the boot menu, instead of
+  leaving it out silently.
+- Developer mode no longer sends a report for a plan that only *mentions*
+  ✗ or ⚠ (the console-font step lists the marks it draws).
+- `bunny report` no longer says "Adding `bunny status` to the report…" a
+  second time after you answer "Send it?".
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

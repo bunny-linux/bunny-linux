@@ -348,6 +348,10 @@ On a switch, bunny:
    The old file is also saved in the backup folder.
 3. adds `admins` to the `wheel` group
 
+Only root can read those files, so `bunny plan` run as yourself says "Admin
+rights: not checked" and suggests running it with doas or sudo to check them
+too.
+
 Safety:
 
 - bunny **never removes anyone** from `wheel`.
