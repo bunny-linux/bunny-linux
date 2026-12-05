@@ -1113,6 +1113,19 @@ From the Saturday evening test session (November 28; #163–#170 and
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
+From the G16 (December 3, 2026):
+- [ ] **Waiting config files (dispatch-conf) are left to the user.** After a
+      switch, emerge said "config file '/etc/default/grub' needs updating"; the
+      explainer only knows the plural wording ("N config files in /etc"), and
+      nothing helps merge them. Plan: (1) recognise both wordings; (2) files
+      bunny manages (doas.conf, package.use, its GRUB lines): keep bunny's
+      version and drop the new copy, with a note; (3) files the user never
+      changed: take the new version; (4) files the user changed: after the
+      switch, show the difference in plain words and ask Keep mine / Use the
+      new one / Show me both; never overwrite silently. Undo covers a wrong
+      pick. Later: /etc files listed in bunny.toml ("Files you manage
+      yourself").
+
 From the maintainer on Monday (November 30):
 - [ ] **Installer: a separate disk password.** Using the same password for
       the disk and the user stays the default, with an option to set a
@@ -1147,23 +1160,23 @@ From the maintainer on Monday (November 30):
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
-- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+- [~] **Notes drown the real problem.** When emerge stopped over one failed
       download, twelve "emerge left out an update" notes followed, each with
       the same four-line tip, and after a successful switch it was five.
       Collapse them into one line ("emerge also left out 12 updates for now;
       nothing to do. `bunny explain <log>` lists them"); show them in full
       only with --verbose or in `bunny explain`.
-- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+- [~] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
       continue at the left edge, so they read like new items; one (libglvnd)
       wasn't wrapped at all. Wrap under the text, not the bullet.
-- [ ] **A DNS failure is explained as "the connection dropped or the server
+- [~] **A DNS failure is explained as "the connection dropped or the server
       is down".** "Temporary failure in name resolution" on every address
       means this computer couldn't look the servers up. Say that, and what to
       check (another big download, the DNS server, Tailscale's MagicDNS).
-- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+- [~] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
       that emerge only unpacks, but the plan says "compile" and "Compiling can
       take a while". Say "ready-made (from its own download)" for them.
-- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+- [~] **A USE line for a package being removed.** Moving from sudo to doas
       showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
       Leave USE changes out for packages the plan removes.
 - [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
