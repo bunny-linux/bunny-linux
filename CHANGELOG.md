@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Clearer wording when emerge needs settings changed: "To install this, these
+  settings need to change:", "what you asked for" instead of Portage's
+  `@selected`, each line gives its own reason (a USE flag no longer says
+  "only a testing version"), and surprising flags say why.
 - When emerge skips several updates for now, bunny says so in one line
   instead of a note for each (twelve of them could bury the real problem).
   `bunny explain` with the log it names lists them all.
