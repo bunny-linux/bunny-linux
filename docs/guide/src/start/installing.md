@@ -26,12 +26,13 @@ terminal, your account, encryption, and undo. A desktop is the
 
 ## 1. Download the USB image
 
-Bunny Linux has no release yet, so for now use the
+No release has a USB image yet (the first release, bunny 0.1.0, came
+before the image), so for now use the
 [Preview](https://github.com/bunny-linux/bunny-linux/releases/tag/preview): the
 newest image, rebuilt whenever a change touches it. It's pre-alpha: for
 testing, not yet for a computer you depend on. Download
-`bunny-linux-live-preview.iso` and the `.sha256` file next to it. (Once
-there are releases, the [newest release](https://github.com/bunny-linux/bunny-linux/releases/latest)
+`bunny-linux-live-preview.iso` and the `.sha256` file next to it. (Once a
+release has one, the [newest release](https://github.com/bunny-linux/bunny-linux/releases/latest)
 has `bunny-linux-live-<version>.iso`.)
 Check that the download is complete:
 

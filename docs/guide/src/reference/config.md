@@ -446,7 +446,8 @@ mistake and tells you how to fix it.
 ## What bunny.toml doesn't cover yet
 
 - Global USE flags and other settings in `/etc/portage/make.conf` (left as
-  they are)
+  they are; graphics cards and CPU features are the exception, in
+  [`[hardware]`](#hardware))
 - Config files in `/etc`
 - Flatpaks
 
