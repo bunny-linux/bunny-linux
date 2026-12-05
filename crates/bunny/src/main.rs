@@ -35,6 +35,7 @@ mod rollback;
 mod security;
 mod status;
 mod use_check;
+mod wifi;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -198,6 +199,15 @@ enum Command {
         #[arg(short, long)]
         yes: bool,
         /// System root (for testing on a fake system; commands are only printed)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Join a Wi-Fi network: pick it from a list, type the password
+    Wifi {
+        /// Path to the config (to offer starting iwd at boot)
+        #[arg(long, default_value = DEFAULT_CONFIG)]
+        config: PathBuf,
+        /// System root (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -480,6 +490,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Lock { config, root } => lock_cmd(&config, &root),
         Command::Explain { file } => explain_cmd(file.as_deref()),
         Command::Search { query, root } => search_cmd(&query.join(" "), &root),
+        Command::Wifi { config, root } => commands::wifi_cmd(&config, &root),
         Command::Add {
             names,
             config,

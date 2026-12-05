@@ -542,7 +542,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       read on real hardware** (faint text on the white button, an Intel UHD
       620 laptop screen). Check the button's text colour and contrast; it
       looked fine in the VM.
-- [ ] **`bunny wifi`: join Wi-Fi without remembering iwctl** (asked for by
+- [~] **`bunny wifi`: join Wi-Fi without remembering iwctl** (asked for by
       the maintainer). On the live USB and on installed systems: finds the
       Wi-Fi device itself, scans, lists networks by signal strength with
       numbers ("1. Home-5G ▂▄▆█ secured"), asks "Which one? [1]", asks the
