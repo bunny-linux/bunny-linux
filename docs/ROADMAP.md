@@ -1342,6 +1342,27 @@ From the Saturday evening test session:
       at a question it could leave the package in `bunny.toml`. Now Ctrl+C
       at a question means no, and during an install bunny explains.
 
+From the G16 on December 5 (**serious: the laptop didn't start**):
+- [ ] **A switch rebuilt the boot menu without the disk-unlock setting.** A
+      GRUB update had replaced `/etc/default/grub` with Gentoo's own copy
+      (probably through dispatch-conf), dropping the lines `bunny install`
+      added (`GRUB_CMDLINE_LINUX` with `rd.luks.uuid=…`, and
+      `GRUB_DISTRIBUTOR`). Nothing noticed until a switch ran
+      `grub-mkconfig`; the main entry then never asked for the password.
+      Fix: (1) keep bunny's boot settings in its own file
+      (`/etc/default/grub.d/bunny.cfg`) that package updates don't replace,
+      and move them there on existing systems; (2) before putting a new
+      `grub.cfg` in place, check that the main entry still has
+      `rd.luks.uuid=` when the root is encrypted, and stop with a plain
+      explanation if not. Test both with a fake root.
+- [ ] **Finishing an undo leaves a rebuilt startup image in place** when
+      the kernel version stayed the same: `bunny finish-undo` only puts
+      `/boot` back when the version changed. Compare the files, not the
+      version.
+- [ ] **A saved version's start-up settings contained a literal `...`**
+      instead of the full line (seen in `/proc/cmdline` after starting an
+      earlier version). Save the whole command line, never a shortened one.
+
 From the VM test of the December 3 PRs (December 5):
 - [ ] **The settings finder stops after one round.** `bunny add
       www-client/firefox-bin` in the clean VM: the first round found
