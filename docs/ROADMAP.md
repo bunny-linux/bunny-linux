@@ -1113,6 +1113,19 @@ From the Saturday evening test session (November 28; #163–#170 and
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
+From the G16 (December 3, 2026):
+- [ ] **Waiting config files (dispatch-conf) are left to the user.** After a
+      switch, emerge said "config file '/etc/default/grub' needs updating"; the
+      explainer only knows the plural wording ("N config files in /etc"), and
+      nothing helps merge them. Plan: (1) recognise both wordings; (2) files
+      bunny manages (doas.conf, package.use, its GRUB lines): keep bunny's
+      version and drop the new copy, with a note; (3) files the user never
+      changed: take the new version; (4) files the user changed: after the
+      switch, show the difference in plain words and ask Keep mine / Use the
+      new one / Show me both; never overwrite silently. Undo covers a wrong
+      pick. Later: /etc files listed in bunny.toml ("Files you manage
+      yourself").
+
 From the maintainer on Monday (November 30):
 - [ ] **Installer: a separate disk password.** Using the same password for
       the disk and the user stays the default, with an option to set a
@@ -1134,10 +1147,10 @@ From the maintainer on Monday (November 30):
   - [ ] **A pretty unlock screen** with Plymouth: a centred password field
         on black, the bunny logo (later the user's picture), "Unlocking…"
         flowing into the boot animation. Esc shows the text underneath.
-- [ ] **A plan run as yourself skips the doas/sudo check silently.** It
+- [~] **A plan run as yourself skips the doas/sudo check silently.** It
       can't read /etc/doas.conf, so "Admin rights" only shows under doas.
       Say "not checked; run with doas to check it", as the boot menu does.
-- [ ] **`bunny report` prints "Adding `bunny status` to the report…" twice**
+- [~] **`bunny report` prints "Adding `bunny status` to the report…" twice**
       (before and after "Send it?").
 - [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
@@ -1147,23 +1160,23 @@ From the maintainer on Monday (November 30):
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
-- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+- [~] **Notes drown the real problem.** When emerge stopped over one failed
       download, twelve "emerge left out an update" notes followed, each with
       the same four-line tip, and after a successful switch it was five.
       Collapse them into one line ("emerge also left out 12 updates for now;
       nothing to do. `bunny explain <log>` lists them"); show them in full
       only with --verbose or in `bunny explain`.
-- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+- [~] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
       continue at the left edge, so they read like new items; one (libglvnd)
       wasn't wrapped at all. Wrap under the text, not the bullet.
-- [ ] **A DNS failure is explained as "the connection dropped or the server
+- [~] **A DNS failure is explained as "the connection dropped or the server
       is down".** "Temporary failure in name resolution" on every address
       means this computer couldn't look the servers up. Say that, and what to
       check (another big download, the DNS server, Tailscale's MagicDNS).
-- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+- [~] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
       that emerge only unpacks, but the plan says "compile" and "Compiling can
       take a while". Say "ready-made (from its own download)" for them.
-- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+- [~] **A USE line for a package being removed.** Moving from sudo to doas
       showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
       Leave USE changes out for packages the plan removes.
 - [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
@@ -1193,12 +1206,12 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
 
 From the G16's desktop setup and the Sunday VM session (November 29;
 #171, #178–#183, #186 and #187 passed and merged):
-- [ ] **`bunny add` doesn't find packages in repositories you haven't
+- [~] **`bunny add` doesn't find packages in repositories you haven't
       added**: sys-auth/howdy is in kcning and hyprshot in hyproverlay, but
       bunny only says it can't find them. Look them up in Gentoo's list of
       known repositories and offer: "howdy is in the kcning repository. Add
       it? [y/N]".
-- [ ] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
+- [~] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
       although GURU was in the config; the second try found it. Probably
       GURU's copy wasn't downloaded yet. Download a new repository before
       looking packages up in it.
@@ -1255,7 +1268,7 @@ and merged):
       exist**, though `bunny status` suggests exactly that. Create the folder.
 - [x] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
-- [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
+- [~] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
 - [x] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
@@ -1269,7 +1282,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       An exact name match in any category should come first.
 - [x] **Developer mode's "couldn't send a report" line wraps mid-word**
       (`dev-util/` | `github-cli`): use the word-break wrapping from #141.
-- [ ] **A plain `bunny plan` tries to send a report** in developer mode
+- [~] **A plain `bunny plan` tries to send a report** in developer mode
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
       sends for commands that fail or show ⚠/✗, and that a read-only plan
       with only `+` lines isn't one.

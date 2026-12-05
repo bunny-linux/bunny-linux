@@ -493,7 +493,10 @@ def _required_by(out, line):
     import re
 
     m = re.search(r"# required by (\S+?)(?:::\S+)?\n(?:#.*\n)*" + re.escape(line), out)
-    return _cp_of(m.group(1)) if m else None
+    if not m or m.group(1).startswith("@"):
+        # A set (@selected, @world) is "what you asked for", not a package.
+        return None
+    return _cp_of(m.group(1))
 
 
 def _license_changes(out):
@@ -710,7 +713,9 @@ def resolve(args):
         given = {cp: dict(fl) for cp, fl in chosen.items()}
         keywords = {}
         licenses = {}
-        why = {}
+        # Why each setting is needed, per kind, so a package with a USE
+        # line and a testing version gets the right reason on each.
+        why = {"use": {}, "keywords": {}, "licenses": {}, "compile": {}}
         status, out, rounds = 1, "", 0
 
         def write():
@@ -728,7 +733,7 @@ def resolve(args):
             if chosen.get(cp, {}).get(name) == on:
                 return False
             chosen.setdefault(cp, {})[name] = on
-            why.setdefault(cp, reason)
+            why["use"].setdefault(cp, reason)
             return True
 
         while rounds < MAX_ROUNDS:
@@ -764,21 +769,21 @@ def resolve(args):
                             changed |= choose(parent, name, have, "to match %s" % cp)
                         elif parent not in exclude:
                             exclude.add(parent)
-                            why.setdefault(parent, "its prebuilt copy pins %s" % cp)
+                            why["compile"].setdefault(parent, "its prebuilt copy pins %s" % cp)
                             changed = True
             for line in _section(out, "The following keyword changes are necessary to proceed:"):
                 parts = line.split()
                 cp = _cp_of(parts[0])
                 if cp not in keywords:
                     keywords[cp] = parts[1] if len(parts) > 1 else "~" + os.environ.get("ARCH", "amd64")
-                    why.setdefault(cp, "only a testing version, needed by %s" % (_required_by(out, line) or "what you asked for"))
+                    why["keywords"].setdefault(cp, "only a testing version, needed by %s" % (_required_by(out, line) or "what you asked for"))
                     changed = True
             for cp, names, parent in _license_changes(out):
                 have = licenses.setdefault(cp, [])
                 new = [n for n in names if n not in have]
                 if new:
                     have.extend(new)
-                    why.setdefault(cp, "licence not accepted by default, needed by %s" % (parent or "what you asked for"))
+                    why["licenses"].setdefault(cp, "licence not accepted by default, needed by %s" % (parent or "what you asked for"))
                     changed = True
             for cp, options in _required_use(out):
                 pick = next((f for f in PREFERRED if f in options), options[0])
@@ -793,12 +798,12 @@ def resolve(args):
                             changed |= choose(parent, n, want, "to match %s" % cp)
                         elif parent not in exclude:
                             exclude.add(parent)
-                            why.setdefault(parent, "its prebuilt copy pins %s" % cp)
+                            why["compile"].setdefault(parent, "its prebuilt copy pins %s" % cp)
                             changed = True
                     continue
                 for n, on in changes:
                     if chosen.get(cp, {}).get(n) is None:
-                        changed |= choose(cp, n, on, "needed by %s" % parent)
+                        changed |= choose(cp, n, on, "needed by %s" % (parent or "what you asked for"))
             if not changed:
                 break
 
@@ -815,7 +820,10 @@ def resolve(args):
             "keywords": keywords,
             "licenses": {cp: names for cp, names in sorted(licenses.items()) if names},
             "compile": sorted(exclude),
-            "why": why,
+            # One reason per package for older readers, and per kind.
+            "why": {cp: r for kind in ("compile", "licenses", "keywords", "use")
+                    for cp, r in why[kind].items()},
+            "why_by": why,
             "rounds": rounds,
         }
         if status != 0:

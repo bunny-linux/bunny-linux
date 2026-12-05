@@ -17,7 +17,7 @@ pub enum Severity {
     Info,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Explanation {
     pub severity: Severity,
     /// One sentence: what happened.
@@ -237,6 +237,65 @@ fn finish(mut found: Vec<Explanation>) -> Vec<Explanation> {
     let mut seen = std::collections::HashSet::new();
     found.retain(|e| seen.insert(e.title.clone()));
     found
+}
+
+/// The start of the note for an update emerge skipped for now.
+pub const SKIPPED_UPDATE: &str = "emerge left out an update of ";
+
+/// Folds two or more "emerge left out an update" notes into one line, so
+/// they don't drown the message that matters (a failed download followed
+/// by twelve of them, each with the same tip). The full list stays in
+/// emerge's log, which `bunny explain` reads; `log` is its path.
+pub fn fold_skipped(found: Vec<Explanation>, log: Option<&std::path::Path>) -> Vec<Explanation> {
+    let is_skipped = |e: &Explanation| e.title.starts_with(SKIPPED_UPDATE);
+    let names: Vec<String> = found
+        .iter()
+        .filter(|e| is_skipped(e))
+        .filter_map(|e| {
+            let rest = e.title.strip_prefix(SKIPPED_UPDATE)?;
+            Some(rest.split(" for now").next()?.to_string())
+        })
+        .collect();
+    if names.len() < 2 {
+        return found;
+    }
+    let shown = match names.len() {
+        2 => format!("{} and {}", names[0], names[1]),
+        3 => format!("{}, {} and {}", names[0], names[1], names[2]),
+        n => format!(
+            "{}, {}, {} and {} more",
+            names[0],
+            names[1],
+            names[2],
+            n - 3
+        ),
+    };
+    let fix = match log {
+        Some(log) => format!(
+            "nothing to do; they usually come in with a later `bunny update`.\n\
+             To see each one: bunny explain {}",
+            log.display()
+        ),
+        None => "nothing to do; they usually come in with a later `bunny update`.".to_string(),
+    };
+    let folded = Explanation::new(
+        Severity::Info,
+        format!("emerge left out {} updates for now ({shown}).", names.len()),
+    )
+    .fix(fix);
+    let mut out = Vec::with_capacity(found.len());
+    let mut placed = false;
+    for e in found {
+        if is_skipped(&e) {
+            if !placed {
+                out.push(folded.clone());
+                placed = true;
+            }
+        } else {
+            out.push(e);
+        }
+    }
+    out
 }
 
 /// Removes terminal color codes (`ESC [ ... letter`) from captured output.
@@ -1011,7 +1070,7 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
         }
         let title = if skipped {
             format!(
-                "emerge left out an update of {} for now (two versions are wanted).",
+                "{SKIPPED_UPDATE}{} for now (two versions are wanted).",
                 short(&package)
             )
         } else {
@@ -1212,6 +1271,10 @@ fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
                          config for now, and add it back in a few days, once its\n\
                          repository is fixed."
                     ))
+            } else if no_dns(lines) {
+                e.detail("This computer couldn't look up the download servers' addresses (DNS),")
+                    .detail("so it never reached them. The servers are probably fine.")
+                    .fix(DNS_FIX)
             } else {
                 e.detail("Either the internet connection dropped or the download server is down.")
                     .fix("check your connection and run the command again. If it keeps failing,\nthe server may be down; try again later.")
@@ -1376,7 +1439,11 @@ fn portage_crash(lines: &[&str]) -> Vec<Explanation> {
         Severity::Problem,
         "emerge itself crashed: an error inside Portage, not in your config.",
     );
-    if downloading {
+    if downloading && no_dns(lines) {
+        e = e
+            .detail("It happened while downloading: this computer couldn't look up the")
+            .detail("server's address (DNS), so it never reached it.");
+    } else if downloading {
         e = e
             .detail("It happened while downloading packages, so it's most likely the connection")
             .detail("or Gentoo's download server having a moment.");
@@ -1384,12 +1451,32 @@ fn portage_crash(lines: &[&str]) -> Vec<Explanation> {
     if let Some(error) = error {
         e = e.detail(format!("Portage's error: {error}"));
     }
+    if downloading && no_dns(lines) {
+        return vec![e.fix(DNS_FIX)];
+    }
     vec![e.fix(
         "run the same bunny command again: it usually works the second time,\n\
          and anything already installed stays installed. If it keeps happening,\n\
          please report it with emerge's full message.",
     )]
 }
+
+/// Whether a download failed because no address could be looked up
+/// ("Temporary failure in name resolution" and its wget/curl wordings),
+/// rather than a server not answering.
+fn no_dns(lines: &[&str]) -> bool {
+    lines.iter().any(|l| {
+        l.contains("Temporary failure in name resolution")
+            || l.contains("unable to resolve host address")
+            || l.contains("Could not resolve host")
+            || l.contains("Name or service not known")
+    })
+}
+
+const DNS_FIX: &str = "check that names work: ping -c 1 gentoo.org\n\
+     If that fails too, the usual causes are another big download (a Steam\n\
+     update) filling the connection or a Pi-hole's lookup limit, the DNS\n\
+     server being down, or Tailscale's MagicDNS. Then run the command again.";
 
 fn config_updates(lines: &[&str]) -> Vec<Explanation> {
     let written = lines
@@ -1669,17 +1756,18 @@ mod tests {
         let shown = found[0].render();
         assert!(shown.contains("emerge itself crashed"), "{shown}");
         assert!(shown.contains("not in your config"), "{shown}");
-        assert!(shown.contains("while downloading packages"), "{shown}");
+        // This one was a DNS failure, so it says that, and what to check.
+        assert!(
+            shown.contains("while downloading: this computer couldn't look up"),
+            "{shown}"
+        );
         // The error that matters: after the last traceback, not the first.
         assert!(
             shown.contains("Portage's error: urllib.error.URLError"),
             "{shown}"
         );
         assert!(!shown.contains("AssertionError"), "{shown}");
-        assert!(
-            shown.contains("run the same bunny command again"),
-            "{shown}"
-        );
+        assert!(shown.contains("run the command again"), "{shown}");
         // Not a wall of Python.
         assert!(!shown.contains("File \""), "{shown}");
         // Every line indented under the item, none past 80 columns.
@@ -2158,5 +2246,25 @@ mod tests {
             }],
         );
         assert_eq!(found, explain(&text));
+    }
+
+    #[test]
+    fn a_dns_failure_is_not_blamed_on_the_server() {
+        let text = "\
+>>> Downloading 'https://distfiles.gentoo.org/distfiles/ab/foo-1.0.tar.gz'
+--2026-11-29 20:01:02--  https://distfiles.gentoo.org/distfiles/ab/foo-1.0.tar.gz
+Resolving distfiles.gentoo.org... failed: Temporary failure in name resolution.
+wget: unable to resolve host address 'distfiles.gentoo.org'
+!!! Couldn't download 'foo-1.0.tar.gz'. Aborting.
+ * Fetch failed for 'app-misc/foo-1.0', Log file:
+";
+        let found = explain(text);
+        let shown: String = found.iter().map(Explanation::render).collect();
+        assert!(shown.contains("couldn't look up"), "{shown}");
+        assert!(!shown.contains("server is down"), "{shown}");
+        assert!(shown.contains("ping -c 1 gentoo.org"), "{shown}");
+        let crash = explain(&fixture("portage-crash-fetch.txt"));
+        let shown: String = crash.iter().map(Explanation::render).collect();
+        assert!(shown.contains("(DNS)"), "{shown}");
     }
 }
