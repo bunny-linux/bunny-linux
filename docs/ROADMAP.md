@@ -1243,8 +1243,8 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       `bunny status` mentions (after the overlay moved to bunny-linux). (#193)
 
 From the G16's import (November 28):
-- [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
-- [ ] **Version-tied lines from `--autounmask-write` clutter the import** (86
+- [~] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
+- [~] **Version-tied lines from `--autounmask-write` clutter the import** (86
       on one desktop), and `python_targets` pins too.
 - [~] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
       installing: with it on, the SSD is slow under Linux.

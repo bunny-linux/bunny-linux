@@ -29,6 +29,11 @@ pub struct Imported {
     pub versioned: usize,
     /// Whether make.conf sets global USE flags (not managed by bunny yet).
     pub global_use: bool,
+    /// Other global settings in make.conf bunny doesn't manage yet
+    /// (`L10N`, `LINGUAS`, …), by name.
+    pub global_settings: Vec<&'static str>,
+    /// Packages whose flags all came from `emerge --autounmask-write`.
+    pub autounmask: std::collections::BTreeSet<String>,
     /// Graphics cards and CPU features from package.use's `*/*` lines.
     pub hardware: crate::hardware::Hardware,
     /// The same settings from make.conf, only suggested (commented out):
@@ -84,6 +89,8 @@ pub fn from_system(root: &Path) -> Result<Imported> {
         multilib: !profile_is_no_multilib(root),
         profile: crate::profile::current(root),
         global_use: make_conf_sets_use(root),
+        global_settings: make_conf_settings(root),
+        autounmask: package_use.autounmask,
         use_flags: package_use.flags,
         skipped: package_use.skipped,
         versioned: package_use.versioned,
@@ -250,6 +257,10 @@ pub struct PackageUse {
     pub skipped: Vec<(PathBuf, String)>,
     /// How many lines had a version number that was dropped.
     pub versioned: usize,
+    /// Packages whose every line looks written by `emerge
+    /// --autounmask-write` (a version like `>=cat/pkg-1.2`, or a `# required
+    /// by` comment above it), to be shown apart in an import.
+    pub autounmask: std::collections::BTreeSet<String>,
     /// `*/* VIDEO_CARDS: …` and `*/* CPU_FLAGS_X86: …` lines (`[hardware]`),
     /// in Portage's order.
     pub hardware: Vec<HardwareLine>,
@@ -305,19 +316,38 @@ pub type HardwareGroups = (
 
 pub fn read_package_use(root: &Path) -> Result<PackageUse> {
     let mut result = PackageUse::default();
+    // Packages with at least one line written by hand: never shown apart.
+    let mut hand_written = std::collections::BTreeSet::new();
     for file in package_use_files(&root.join("etc/portage/package.use"))? {
         let text = std::fs::read_to_string(&file)
             .with_context(|| format!("Couldn't read {}", file.display()))?;
         let shown = Path::new("/").join(file.strip_prefix(root).unwrap_or(&file));
-        for line in text.lines() {
-            let line = line.split('#').next().unwrap_or("").trim();
-            if line.is_empty() {
+        let mut required_by = false;
+        for raw in text.lines() {
+            if raw.trim_start().starts_with("# required by") {
+                required_by = true;
                 continue;
             }
-            match parse_use_line(line) {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                if raw.trim().is_empty() {
+                    required_by = false;
+                }
+                continue;
+            }
+            let from_autounmask = std::mem::take(&mut required_by);
+            match parse_use_line(line, root) {
                 Some((atom, flags, versioned)) => {
                     if versioned {
                         result.versioned += 1;
+                    }
+                    if versioned || from_autounmask {
+                        if !hand_written.contains(&atom) {
+                            result.autounmask.insert(atom.clone());
+                        }
+                    } else {
+                        hand_written.insert(atom.clone());
+                        result.autounmask.remove(&atom);
                     }
                     let entry = result.flags.entry(atom).or_default();
                     for flag in flags {
@@ -366,12 +396,21 @@ fn package_use_files(path: &Path) -> Result<Vec<PathBuf>> {
 /// Returns the atom, its flags, and whether a version number was dropped from
 /// the atom. Returns `None` for lines bunny can't represent yet (version
 /// ranges like `<`, package wildcards, flag wildcards like `-*`).
-fn parse_use_line(line: &str) -> Option<(String, Vec<String>, bool)> {
+fn parse_use_line(line: &str, root: &Path) -> Option<(String, Vec<String>, bool)> {
     let mut words = line.split_whitespace();
     let (atom, versioned) = normalize_atom(words.next()?)?;
     let mut flags = Vec::new();
     let mut group: Option<String> = None;
     for word in words {
+        // `LUA_SINGLE_TARGET: -* lua5-4`: every value of the group off,
+        // then the ones after it on. bunny can't write `-*` per package, so
+        // it's spelled out from Gentoo's list of the group's values.
+        if word == "-*" {
+            let values = group.as_deref().and_then(|g| group_values(root, g))?;
+            let g = group.as_deref().expect("checked");
+            flags.extend(values.iter().map(|v| format!("-{g}_{v}")));
+            continue;
+        }
         if word.contains('*') {
             return None;
         }
@@ -390,6 +429,23 @@ fn parse_use_line(line: &str) -> Option<(String, Vec<String>, bool)> {
         }
     }
     Some((atom, flags, versioned))
+}
+
+/// The values of a USE_EXPAND group (`lua_single_target` → `luajit`,
+/// `lua5-1`, …), from Gentoo's `profiles/desc/<group>.desc`.
+fn group_values(root: &Path, group: &str) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(
+        root.join("var/db/repos/gentoo/profiles/desc")
+            .join(format!("{group}.desc")),
+    )
+    .ok()?;
+    let values: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter_map(|l| l.split_whitespace().next().map(String::from))
+        .collect();
+    (!values.is_empty()).then_some(values)
 }
 
 /// Turns a package.use atom into plain `category/name[:slot]`.
@@ -493,6 +549,43 @@ fn make_conf_sets_use(root: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// make.conf settings that apply to every package, which bunny doesn't
+/// manage yet (besides USE and `[hardware]`'s): languages and the like.
+const GLOBAL_SETTINGS: [&str; 5] = [
+    "L10N",
+    "LINGUAS",
+    "PYTHON_TARGETS",
+    "PYTHON_SINGLE_TARGET",
+    "LUA_SINGLE_TARGET",
+];
+
+fn make_conf_settings(root: &Path) -> Vec<&'static str> {
+    let text = std::fs::read_to_string(root.join("etc/portage/make.conf")).unwrap_or_default();
+    GLOBAL_SETTINGS
+        .into_iter()
+        .filter(|name| {
+            text.lines().any(|l| {
+                let l = l.trim_start();
+                l.strip_prefix(name)
+                    .is_some_and(|rest| rest.trim_start().starts_with('='))
+            })
+        })
+        .collect()
+}
+
+/// Whether a package's flags only choose Python or Lua versions
+/// (`python_targets_python3_12`), pins that go stale as Gentoo moves on.
+fn only_version_pins(flags: &[String]) -> bool {
+    !flags.is_empty()
+        && flags.iter().all(|f| {
+            let f = f.trim_start_matches('-');
+            f.starts_with("python_targets_")
+                || f.starts_with("python_single_target_")
+                || f.starts_with("lua_targets_")
+                || f.starts_with("lua_single_target_")
+        })
+}
+
 fn quote(s: &str) -> String {
     toml::Value::String(s.to_string()).to_string()
 }
@@ -530,13 +623,41 @@ impl Imported {
             .collect();
         atoms.extend(self.licenses.keys());
         let quoted = |list: &[String]| list.iter().map(|f| quote(f)).collect::<Vec<_>>().join(", ");
-        for atom in atoms {
+        // Packages whose flags all came from emerge's --autounmask-write
+        // (86 on one desktop) go last, under a heading, so the ones written
+        // by hand are easy to find.
+        let from_emerge =
+            |atom: &String| self.autounmask.contains(atom) && !self.licenses.contains_key(atom);
+        let (later, first): (Vec<&String>, Vec<&String>) =
+            atoms.into_iter().partition(|a| from_emerge(a));
+        let pkg = |out: &mut String, atom: &String| {
             let _ = write!(out, "\n[pkg.{}]\n", quote(atom));
             if let Some(flags) = self.use_flags.get(atom).filter(|f| !f.is_empty()) {
+                if only_version_pins(flags) {
+                    out.push_str("# Only chooses Python/Lua versions: usually safe to delete once Gentoo's\n# default moves on.\n");
+                }
                 let _ = writeln!(out, "use = [{}]", quoted(flags));
             }
             if let Some(names) = self.licenses.get(atom) {
                 let _ = writeln!(out, "license = [{}]", quoted(names));
+            }
+        };
+        for atom in first {
+            pkg(&mut out, atom);
+        }
+        if !later.is_empty() {
+            let _ = write!(
+                out,
+                "\n# ---- From emerge (--autounmask-write), {} package{} ----\n\
+                 # emerge wrote these because something needed them. They're kept so the\n\
+                 # system stays as it is, but you don't have to keep them: bunny works\n\
+                 # out what's needed by itself when you install something, so you can\n\
+                 # delete any that no longer matter.\n",
+                later.len(),
+                if later.len() == 1 { "" } else { "s" }
+            );
+            for atom in later {
+                pkg(&mut out, atom);
             }
         }
 
@@ -553,6 +674,15 @@ impl Imported {
             out.push_str(
                 "\n# Your make.conf sets global USE flags. bunny doesn't manage make.conf yet,\n\
                  # so those stay where they are for now.\n",
+            );
+        }
+        if !self.global_settings.is_empty() {
+            let _ = write!(
+                out,
+                "\n# Your make.conf also sets {} for every package (languages, Python or\n\
+                 # Lua versions). bunny doesn't manage make.conf yet, so they stay there;\n\
+                 # copy make.conf too when you set up another computer.\n",
+                self.global_settings.join(", ")
             );
         }
 
@@ -808,6 +938,88 @@ mod tests {
             "# required by www-client/firefox\n>=media-libs/widevine-4.10 widevine\n<x/old-2 Foo\n",
         );
         dir
+    }
+
+    #[test]
+    fn spells_out_a_groups_minus_star_from_gentoos_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(
+            root,
+            "var/db/repos/gentoo/profiles/desc/lua_single_target.desc",
+            "# Copyright\n\nluajit - LuaJIT\nlua5-1 - Lua 5.1\nlua5-4 - Lua 5.4\n",
+        );
+        write(
+            root,
+            "etc/portage/package.use/lua",
+            "media-gfx/swayimg LUA_SINGLE_TARGET: -* lua5-4\n",
+        );
+        let found = read_package_use(root).unwrap();
+        assert!(found.skipped.is_empty(), "{:?}", found.skipped);
+        assert_eq!(
+            found.flags["media-gfx/swayimg"],
+            [
+                "-lua_single_target_luajit",
+                "-lua_single_target_lua5-1",
+                "lua_single_target_lua5-4"
+            ]
+        );
+    }
+
+    #[test]
+    fn puts_emerges_own_lines_apart_and_names_make_confs_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(
+            root,
+            "etc/portage/package.use/zz-autounmask",
+            "# required by www-client/firefox-140.0::gentoo\n\
+             # required by @selected\n\
+             >=media-libs/libvpx-1.15 postproc\n\
+             \n\
+             # required by gui-apps/nwg-displays\n\
+             dev-python/pygobject python_targets_python3_13\n\
+             >=app-misc/mine-1.0 foo\n",
+        );
+        write(
+            root,
+            "etc/portage/package.use/mine",
+            "app-misc/mine bar\nwww-client/firefox pgo\n",
+        );
+        write(
+            root,
+            "etc/portage/make.conf",
+            "L10N=\"en-CA fr\"\nLINGUAS=\"en fr\"\nCOMMON_FLAGS=\"-O2\"\n",
+        );
+        write(root, "var/lib/portage/world", "www-client/firefox\n");
+        let imported = from_system(root).unwrap();
+        assert_eq!(
+            imported.autounmask.iter().collect::<Vec<_>>(),
+            ["dev-python/pygobject", "media-libs/libvpx"]
+        );
+        assert_eq!(imported.global_settings, ["L10N", "LINGUAS"]);
+        let text = imported.render();
+        let heading = text
+            .find("---- From emerge (--autounmask-write), 2 packages")
+            .expect(&text);
+        assert!(
+            text.find("[pkg.\"www-client/firefox\"]").unwrap() < heading,
+            "{text}"
+        );
+        // Written by hand too, so it stays with yours.
+        assert!(
+            text.find("[pkg.\"app-misc/mine\"]").unwrap() < heading,
+            "{text}"
+        );
+        assert!(
+            text.find("[pkg.\"media-libs/libvpx\"]").unwrap() > heading,
+            "{text}"
+        );
+        assert!(
+            text.contains("# Only chooses Python/Lua versions"),
+            "{text}"
+        );
+        assert!(text.contains("make.conf also sets L10N, LINGUAS"), "{text}");
     }
 
     #[test]
