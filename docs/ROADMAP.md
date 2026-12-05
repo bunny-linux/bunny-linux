@@ -1147,10 +1147,10 @@ From the maintainer on Monday (November 30):
   - [ ] **A pretty unlock screen** with Plymouth: a centred password field
         on black, the bunny logo (later the user's picture), "Unlocking…"
         flowing into the boot animation. Esc shows the text underneath.
-- [ ] **A plan run as yourself skips the doas/sudo check silently.** It
+- [~] **A plan run as yourself skips the doas/sudo check silently.** It
       can't read /etc/doas.conf, so "Admin rights" only shows under doas.
       Say "not checked; run with doas to check it", as the boot menu does.
-- [ ] **`bunny report` prints "Adding `bunny status` to the report…" twice**
+- [~] **`bunny report` prints "Adding `bunny status` to the report…" twice**
       (before and after "Send it?").
 - [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
@@ -1282,7 +1282,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       An exact name match in any category should come first.
 - [x] **Developer mode's "couldn't send a report" line wraps mid-word**
       (`dev-util/` | `github-cli`): use the word-break wrapping from #141.
-- [ ] **A plain `bunny plan` tries to send a report** in developer mode
+- [~] **A plain `bunny plan` tries to send a report** in developer mode
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
       sends for commands that fail or show ⚠/✗, and that a read-only plan
       with only `+` lines isn't one.

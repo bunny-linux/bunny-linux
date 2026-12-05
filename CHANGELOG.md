@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny plan` run without doas or sudo now says the admin-rights file
+  wasn't checked (only root can read it), like the boot menu, instead of
+  leaving it out silently.
+- Developer mode no longer sends a report for a plan that only *mentions*
+  ✗ or ⚠ (the console-font step lists the marks it draws).
+- `bunny report` no longer says "Adding `bunny status` to the report…" a
+  second time after you answer "Send it?".
 - Clearer plans: `-bin` packages are "ready-made" instead of "compile"; a
   package being removed no longer gets its own USE line; a service whose
   package is installed in the same switch says so instead of a "not
