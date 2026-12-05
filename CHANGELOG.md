@@ -456,6 +456,8 @@ a minor version can change how things work).
 - Preview USBs (the test builds, not releases) record `bunny install`, and
   copy the recording into the new system, so `bunny report` can send it
   after the first start. The welcome says so; nothing is sent from the USB.
+- The live USB's clock is set to UTC properly, so `date` there says `UTC`
+  instead of `-00`.
 
 ## [0.1.0] - 2026-11-17
 
