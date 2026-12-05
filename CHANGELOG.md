@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- New: `bunny wifi` joins a Wi-Fi network without remembering iwctl or
+  nmcli. It lists the networks by signal, asks which one and the password
+  (not shown), and connects. On the live USB the welcome now points to it.
+  On an installed system it offers to start iwd at boot when the config
+  doesn't.
 - The text console now draws ⚠ as a warning sign instead of `!` (on the
   live USB, new installs, and existing systems at their next switch). It
   takes the place of the console font's smiley ☺, the one character it's
