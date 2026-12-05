@@ -1291,7 +1291,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       normal entries, like the insmod line.
 
 From the test machine (November 24):
-- [ ] Logging in on the console prints "Starting user.bunny … failed to start
+- [~] Logging in on the console prints "Starting user.bunny … failed to start
       user.bunny / ERROR: user.bunny failed to start" (OpenRC's per-user
       services, started at login through PAM). Find why it fails on a fresh
       install (missing XDG_RUNTIME_DIR, elogind, or the user runlevel), and

@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- New installs no longer say "ERROR: user.you failed to start" at every
+  console login: OpenRC's per-user services (which need elogind) are turned
+  off. The Guide says how to do the same on an older install.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

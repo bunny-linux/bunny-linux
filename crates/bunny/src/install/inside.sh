@@ -25,6 +25,17 @@ eselect locale set en_US.utf8 >/dev/null
 . /etc/profile
 sed -i "s/^keymap=.*/keymap=\"$KEYMAP\"/" /etc/conf.d/keymaps
 
+# OpenRC starts "user.<name>" (per-user services) at every login through
+# PAM. Those need XDG_RUNTIME_DIR, which only elogind sets, so on Bunny
+# Linux's minimal system every console login said "ERROR: user.<name>
+# failed to start". Bunny Linux doesn't use per-user services, so they're
+# turned off (rc_autostart_user, rc.conf(5)); set it back to YES to use them.
+if grep -q '^#\?rc_autostart_user=' /etc/rc.conf; then
+    sed -i 's/^#\?rc_autostart_user=.*/rc_autostart_user="NO"/' /etc/rc.conf
+else
+    printf '\n# Added by bunny install: no per-user services at login (they need elogind).\nrc_autostart_user="NO"\n' >> /etc/rc.conf
+fi
+
 say "A console font that can draw ✓ ✗ ⚠"
 # The console's usual font has no ✓ or ✗ (bunny's ✓ showed as "v"). kbd's
 # eurlatgr has both (sharing the √ and × shapes) and ·, but no ⚠, so the
