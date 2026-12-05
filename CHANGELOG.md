@@ -31,6 +31,10 @@ a minor version can change how things work).
   (kcning, hyproverlay) and offer to add it.
 - Undoing the very first switch made by `bunny add` or `bunny remove` now
   puts `bunny.toml` back as it was, instead of leaving the edit in place.
+- The text console now draws ⚠ as a warning sign instead of `!` (on the
+  live USB, new installs, and existing systems at their next switch). It
+  takes the place of the console font's smiley ☺, the one character it's
+  least likely to need.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.

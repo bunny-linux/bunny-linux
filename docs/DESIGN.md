@@ -1134,11 +1134,15 @@ Needs the Baseline image (phases 6 and 7).
   font has no ✓ or ✗ (they showed as `v`, `x`), and Terminus's 512-glyph
   console fonts don't have them either (only its full, 1356-glyph BDF
   does). kbd's `eurlatgr` (part of every Gentoo system) has ✓ ✗ · but no
-  ⚠, so both scripts copy it to `/usr/local/share/consolefonts/bunny.psfu`
-  with ⚠ added to its `!` glyph (`psfgettable`/`psfaddtable`), and set it in
+  ⚠, so `bunny make-console-font` (`psf.rs`; both scripts and a switch use
+  it) copies it to `/usr/local/share/consolefonts/bunny.psfu` with a real ⚠
+  glyph: a PSF1 font holds at most 512 glyphs and eurlatgr uses them all,
+  so the smiley ☺ ☻ glyph (the least likely to be needed) is redrawn as a
+  warning triangle as tall as the capitals. (The first copy pointed ⚠ at
+  `!`; a switch makes the font again when it finds that one.) It's set in
   `/etc/conf.d/consolefont` with the `consolefont` service in the boot
-  runlevel. The ISO build checks the font has all four marks. A real ⚠
-  glyph would need our own font (later, with the logo work).
+  runlevel. The ISO build checks the font has all four marks, and that ⚠
+  isn't `!`'s glyph.
   **Size (November 2026):** about 850 MB (it was about 1.45 GB), with a
   1 GB budget for this image. `tools/iso/smaller.sh` removes what the USB
   never needs, since everything `bunny install` builds or installs happens
