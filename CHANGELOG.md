@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Clearer plans: `-bin` packages are "ready-made" instead of "compile"; a
+  package being removed no longer gets its own USE line; a service whose
+  package is installed in the same switch says so instead of a "not
+  installed yet" note; and long lines wrap under their text.
+- A download that failed because the computer couldn't look up the server
+  (DNS) now says so, instead of blaming the connection or the server.
 - Clearer wording when emerge needs settings changed: "To install this, these
   settings need to change:", "what you asked for" instead of Portage's
   `@selected`, each line gives its own reason (a USE flag no longer says

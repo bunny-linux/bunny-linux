@@ -63,7 +63,7 @@ fn switch_with(
     }
     let mut plan = plan::make(&cfg, root).map_err(apply::nothing_changed)?;
     plan.removal_requested = removal_requested;
-    print!("{}", plan.render());
+    print!("{}", crate::progress::say(&plan.render()));
     if !plan.unknown_packages.is_empty() {
         eprintln!(
             "{}",
@@ -412,7 +412,10 @@ pub(crate) fn print_tips(root: &Path, tips: &[String]) {
     }
     println!("\nFrom emerge:");
     for tip in tips {
-        for line in tip.lines() {
+        // Long "• …, wanted by …" lines wrap under their text, two columns
+        // narrower for the indent added here.
+        let said = crate::progress::say_within(&tip, crate::progress::MESSAGE_WIDTH - 2);
+        for line in said.lines() {
             println!("  {line}");
         }
     }

@@ -57,7 +57,9 @@ Install these? [Y/n]
 That question only appears when the list has more than you asked for. A long
 list of dependencies is folded after the first 15 (`--verbose` shows them
 all). `compile` marks packages that are built on your computer instead of
-downloaded ready-made.
+downloaded prebuilt. `ready-made` marks `-bin` packages (like
+`games-util/heroic-bin`): the program's own download, unpacked as it is,
+with nothing to compile.
 
 Sometimes the list also has packages you already have, marked `~` and
 installed again at the same version. bunny says why when emerge does:
