@@ -1200,7 +1200,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       again after every Spotify update (and its folder made writable). A
       small "after updating <package>, run …" setting in bunny.toml would
       cover it, and similar cases.
-- [ ] **A big download starves everything else** (Steam, then emerge's
+- [~] **A big download starves everything else** (Steam, then emerge's
       downloads failed DNS). Not bunny's bug; the guide should mention a
       download limit in Steam and SQM on the router.
 
@@ -1233,7 +1233,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       to list files in bunny.toml so they're copied on every machine, with a
       preview of what changes (see DESIGN.md before starting; Version 1 may
       only need `[files]` with plain copies).
-- [ ] **No OpenRC service for greetd**: Gentoo's package only ships a
+- [~] **No OpenRC service for greetd**: Gentoo's package only ships a
       systemd unit, so the G16 needed a hand-written /etc/init.d/greetd.
       Ship one in the overlay (GPL-2), and say so in the guide's login page.
 - [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
@@ -1246,7 +1246,7 @@ From the G16's import (November 28):
 - [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
 - [ ] **Version-tied lines from `--autounmask-write` clutter the import** (86
       on one desktop), and `python_targets` pins too.
-- [ ] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
+- [~] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
       installing: with it on, the SSD is slow under Linux.
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
