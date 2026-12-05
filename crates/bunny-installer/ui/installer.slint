@@ -569,8 +569,24 @@ export component Installer inherits Window {
                 height: 220px;
                 background: Look.card;
                 border-radius: 14px;
-                ScrollView {
-                    Text {
+                log-view := ScrollView {
+                    // Follow the newest lines while the install runs, the way
+                    // a terminal does, unless you've scrolled up to read.
+                    property <bool> follow: true;
+                    viewport-height: log-text.preferred-height + 24px;
+                    property <length> bottom: min(0px, self.visible-height - self.viewport-height);
+                    init => {
+                        self.viewport-y = self.bottom;
+                    }
+                    changed viewport-height => {
+                        if self.follow {
+                            self.viewport-y = self.bottom;
+                        }
+                    }
+                    scrolled => {
+                        self.follow = self.viewport-y <= self.bottom + 4px;
+                    }
+                    log-text := Text {
                         x: 16px;
                         y: 12px;
                         text: root.log;

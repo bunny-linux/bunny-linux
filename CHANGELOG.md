@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The graphical installer's "Show the details" panel follows the newest
+  lines as the install runs (it stayed at the top), and can be scrolled.
 - The live USB says "The USB stick was removed" (on the console and as a
   full screen in the graphical installer) when the stick is pulled out,
   instead of quietly failing; during an install it says the install

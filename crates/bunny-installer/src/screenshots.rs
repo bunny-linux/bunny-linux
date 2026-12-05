@@ -57,18 +57,27 @@ pub fn draw_all(dir: &str) -> Result<()> {
         (5, "6-review", |_| {}),
         (5, "6b-review-confirm", |ui| ui.set_confirming(true)),
         (6, "7-installing", |_| {}),
-        (7, "8-done", |ui| ui.set_steps(steps(6, 6))),
+        (6, "7b-installing-details", |ui| ui.set_show_log(true)),
+        (7, "8-done", |ui| {
+            ui.set_show_log(false);
+            ui.set_steps(steps(6, 6));
+        }),
         (6, "9-usb-removed", |ui| ui.set_usb_gone(true)),
     ];
     for (page, name, setup) in shots {
         ui.set_page(*page);
         setup(&ui);
-        slint::platform::update_timers_and_animations();
         let mut pixels = vec![PremultipliedRgbaColor::default(); (WIDTH * HEIGHT) as usize];
-        window.request_redraw();
-        window.draw_if_needed(|renderer| {
-            renderer.render(&mut pixels, WIDTH as usize);
-        });
+        // Twice: the first frame lays the screen out, which runs the
+        // `changed` handlers (like the details panel scrolling to the end);
+        // the second draws what they did.
+        for _ in 0..2 {
+            slint::platform::update_timers_and_animations();
+            window.request_redraw();
+            window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, WIDTH as usize);
+            });
+        }
         let path = format!("{dir}/{name}.png");
         save(&path, &pixels).with_context(|| format!("couldn't write {path}"))?;
         println!("{path}");
@@ -116,11 +125,17 @@ fn example(ui: &Installer) {
             .into(),
     );
     ui.set_steps(steps(6, 3));
-    ui.set_log(
+    // Long enough to scroll, so the screenshot shows the panel following
+    // the newest lines.
+    let mut log = String::from(
         "==> Partitioning /dev/nvme0n1\n==> Creating the EFI partition's filesystem\n\
-         ==> Encrypting the disk (LUKS2)\n==> Downloading Gentoo's base system\n"
-            .into(),
+         ==> Encrypting the disk (LUKS2)\n==> Downloading Gentoo's base system\n",
     );
+    for i in 1..=24 {
+        log.push_str(&format!("    downloading part {i} of 24\n"));
+    }
+    log.push_str("==> Checking the download\n");
+    ui.set_log(log.into());
 }
 
 /// The install's first `count` steps, `done` of them finished.
