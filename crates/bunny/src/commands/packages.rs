@@ -288,6 +288,17 @@ pub(crate) fn edit_then_switch(
     root: &Path,
     removing: bool,
 ) -> anyhow::Result<ExitCode> {
+    // Before the very first switch, keep the config as it was, so undoing
+    // that switch can put it back (later switches keep their own copy).
+    if let Err(e) = crate::applied::save_before_first(root, config, old) {
+        eprintln!(
+            "{}",
+            crate::progress::note(&format!(
+                "couldn't keep a copy of the config from before this change ({e:#}). \
+                 Undoing it will restore the system, but not bunny.toml."
+            ))
+        );
+    }
     std::fs::write(config, new).with_context(|| format!("Couldn't write {}", config.display()))?;
     let result = switch_inner(config, yes, root, removing);
     let put_back = || {
