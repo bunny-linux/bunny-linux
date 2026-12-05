@@ -15,7 +15,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/etc/sudoers.d/bunny` or `/etc/doas.conf` | Admin rights for the `wheel` group, from [`[security]`](config.md#security). Only if that section is in your config. |
 | `/etc/group` (`wheel` only) | `admins` from `[security]` are added with `gpasswd`. Nobody is ever removed. |
 | `/etc/runlevels/default/*` | Services from `services` (and `[desktop]`), added with `rc-update`. `elogind` goes in `/etc/runlevels/boot/`. A service whose package a switch removed is taken out with `rc-update del`. |
-| `/usr/local/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont`, `/etc/runlevels/boot/consolefont` | A console font that can draw bunny's marks (✓ ✗ ⚠) on the text console: kbd's `eurlatgr`, with ⚠ drawn as `!`. `bunny install` sets it up; on other systems the first switch does (shown in the plan as "Console font", the settings file backed up). Skipped if you chose your own font in `/etc/conf.d/consolefont`. |
+| `/usr/local/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont`, `/etc/runlevels/boot/consolefont` | A console font that can draw bunny's marks (✓ ✗ ⚠) on the text console: kbd's `eurlatgr`, with a ⚠ drawn in place of its smiley ☺ (systems with bunny's earlier copy, which drew ⚠ as `!`, get the new one on their next switch). `bunny install` sets it up; on other systems the first switch does (shown in the plan as "Console font", the settings file backed up). Skipped if you chose your own font in `/etc/conf.d/consolefont`. |
 | `bunny.lock` (next to the config) | Exact versions. |
 | `/.snapshots/bunny-*` | Generations, plus small `.toml` notes. |
 | `/usr/lib/dracut/modules.d/90bunny-rollback/` | The boot menu's undo step, with [`[boot] undo_entry`](config.md#boot). Added to the startup image (`/boot/initramfs-<version>.img`), which is rebuilt once; the old image goes to the backup folder. |
@@ -38,8 +38,21 @@ from `bunny.toml` instead. Since `bunny import` copies your flags into the
 config, nothing is lost:
 
 - Lines tied to a version (`>=media-libs/foo-1.2 flag`, what
-  `emerge --autounmask-write` writes) are imported for all versions.
+  `emerge --autounmask-write` writes) are imported for all versions. In
+  `bunny import`'s file, packages whose flags all came from emerge (a
+  version like that, or a `# required by` comment above the line) come
+  last, under "From emerge (--autounmask-write)", so the ones you wrote
+  are easy to find. You can delete any of them that no longer matter;
+  bunny works out what's needed by itself when you install something.
+  Packages whose flags only choose Python or Lua versions get a note:
+  those pins go stale as Gentoo moves on.
+- `GROUP: -* value` (like `LUA_SINGLE_TARGET: -* lua5-4`) is spelled out
+  from Gentoo's list of the group's values, since a config can't say `-*`
+  for one package.
 - Lines bunny can't express yet go to `00-bunny-kept`, unchanged.
+- Settings in make.conf for every package (`L10N`, `LINGUAS`, Python and
+  Lua targets) stay in make.conf; `bunny import` names them, since bunny
+  doesn't manage make.conf yet.
 
 **From then on, change USE flags in `bunny.toml`**, not in
 `/etc/portage/package.use`.

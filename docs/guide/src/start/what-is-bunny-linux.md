@@ -38,9 +38,9 @@ that makes it easier and safer to use.
 
 ## Where it is today
 
-Bunny Linux installs from a live USB with `bunny install`, which sets up
-encryption, OpenRC and a btrfs filesystem (btrfs is what makes undo
-possible) and gives you a minimal system with a terminal: see
-[Install Bunny Linux](installing.md). bunny also runs on an existing Gentoo
-install that uses OpenRC and btrfs. A graphical installer and a ready-made
-desktop are planned.
+Bunny Linux installs from a live USB, with a plain graphical installer or
+`bunny install` in the terminal. Either one sets up encryption, OpenRC and a
+btrfs filesystem (btrfs is what makes undo possible) and gives you a minimal
+system with a terminal: see [Install Bunny Linux](installing.md). bunny also
+runs on an existing Gentoo install that uses OpenRC and btrfs. A ready-made
+desktop (Bunny Desktop) and the installer's finished look are planned.

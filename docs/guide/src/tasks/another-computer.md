@@ -54,4 +54,5 @@ you'd committed.
 - **Installing from scratch.** On a new computer, `bunny install --config
   github:you/my-system` installs Bunny Linux straight from your repository
   (see [bunny install, in detail](../reference/install.md)).
-  Per-machine settings are planned.
+  Each computer's own settings (its disks, graphics cards, extra packages)
+  go in its host file, so one repository can serve several computers.
