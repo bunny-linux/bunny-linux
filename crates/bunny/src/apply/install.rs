@@ -304,12 +304,14 @@ fn run_install(
     let mut on_line = |line: &str| {
         if let Some((n, total, name, version, binary)) = crate::emerge::parse_progress(line) {
             reached = Some((n, total, name.clone()));
-            let verb = if binary { "Installing" } else { "Compiling" };
-            let build_log = (!binary).then(|| crate::progress::build_log(root, &name, &version));
+            // A `-bin` package is unpacked, not compiled.
+            let built = !binary && !crate::emerge::is_bin_name(&name);
+            let verb = if built { "Compiling" } else { "Installing" };
+            let build_log = built.then(|| crate::progress::build_log(root, &name, &version));
             progress.step(
                 &format!("[{n}/{total}] {verb} {name} {version}"),
                 build_log,
-                (!binary).then(|| usually.get(&name).copied()).flatten(),
+                built.then(|| usually.get(&name).copied()).flatten(),
             );
         }
     };

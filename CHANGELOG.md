@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Clearer plans: `-bin` packages are "ready-made" instead of "compile"; a
+  package being removed no longer gets its own USE line; a service whose
+  package is installed in the same switch says so instead of a "not
+  installed yet" note; and long lines wrap under their text.
+- A download that failed because the computer couldn't look up the server
+  (DNS) now says so, instead of blaming the connection or the server.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
