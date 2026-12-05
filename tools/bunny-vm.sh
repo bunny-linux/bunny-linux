@@ -262,7 +262,7 @@ explain_ssh_failure() {
         echo "  ${VM:+VM=$VM }$0 forget-key"
     elif grep -q "Connection reset\|kex_exchange_identification\|Connection closed by" "$1"; then
         echo "  SSH isn't running in the VM yet. In the VM window, log in and run:"
-        echo "  sudo rc-service sshd start"
+        echo "  doas rc-service sshd start     (or sudo rc-service sshd start)"
     elif grep -q "Connection refused" "$1"; then
         echo "  The VM is still starting. Wait a few seconds and try again."
     elif grep -q "Permission denied" "$1"; then
@@ -310,7 +310,7 @@ stop() {
     if ! wait_off 15; then
         echo "  Couldn't shut it down over SSH (is sshd running in the VM, and is"
         echo "  $VM_USER its user? VM_USER=<name> sets it). In the VM window, run:"
-        echo "  sudo poweroff     (or doas poweroff)"
+        echo "  doas poweroff     (or sudo poweroff)"
         echo "→ Waiting for the VM to turn off…"
         if ! wait_off 180; then
             echo "✗ The VM is still running. Close its window, or shut it down from inside."

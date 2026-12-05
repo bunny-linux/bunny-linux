@@ -61,8 +61,13 @@ echo 'hostname="bunny-live"' > /etc/conf.d/hostname
 # The live system's root is in memory; an fstab with something in it keeps
 # OpenRC from warning about an empty one at start-up.
 echo 'tmpfs  /tmp  tmpfs  defaults,nosuid,nodev  0 0' >> /etc/fstab
+# The clock is in UTC. Current Gentoo reads the zone from the
+# /etc/localtime link (like bunny install's inside.sh); `emerge --config
+# sys-libs/timezone-data` no longer sets it, so the USB kept the stage3's
+# placeholder zone ("-00" in `date`).
+[ -e /usr/share/zoneinfo/UTC ] || { echo "The UTC time zone file is missing." >&2; exit 1; }
 echo "UTC" > /etc/timezone
-emerge -q --config sys-libs/timezone-data
+ln -sf ../usr/share/zoneinfo/UTC /etc/localtime
 rc-update add dhcpcd default
 rc-update add iwd default
 # Quiet start-up: only warnings and errors.
