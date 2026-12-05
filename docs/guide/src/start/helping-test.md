@@ -45,8 +45,8 @@ bunny check
 
 ## 3. Use Bunny Linux
 
-That's it. Every bunny command is recorded. One that fails, or shows a ⚠ or
-✗, is sent by itself.
+That's it. Every bunny command is recorded. One that fails, or has a line
+starting with ⚠ or ✗, is sent by itself.
 
 To send everything that's been recorded, including things that worked but
 were confusing:

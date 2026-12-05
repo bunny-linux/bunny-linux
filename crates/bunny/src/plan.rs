@@ -154,8 +154,9 @@ impl Plan {
                 .iter()
                 .map(|a| format!("- {}", short(a))),
         );
-        if !self.use_changes.is_empty() {
-            let names: Vec<_> = self.use_changes.iter().map(|c| short(&c.atom)).collect();
+        let shown_use = self.shown_use_changes();
+        if !shown_use.is_empty() {
+            let names: Vec<_> = shown_use.iter().map(|c| short(&c.atom)).collect();
             parts.push(format!("USE flags for {}", names.join(", ")));
         }
         parts.extend(
@@ -231,6 +232,42 @@ impl Plan {
             text.push_str(&format!(" and {extra} more"));
         }
         text
+    }
+
+    /// The USE changes worth showing. A package being removed loses its
+    /// flags too (moving from sudo to doas showed "~ app-admin/sudo:
+    /// -sendmail → (none)" next to "- app-admin/sudo"), which says nothing
+    /// new, so that line is left out. bunny still tidies the flags away.
+    pub fn shown_use_changes(&self) -> Vec<&UseChange> {
+        self.use_changes
+            .iter()
+            .filter(|c| {
+                !(c.to.is_empty()
+                    && self
+                        .remove_packages
+                        .iter()
+                        .any(|r| plain_name(r) == plain_name(&c.atom)))
+            })
+            .collect()
+    }
+
+    /// The package this plan installs that brings service `name`, for a
+    /// service that isn't installed yet. Known pairs first, then a package
+    /// with the service's name (NetworkManager ↔ net-misc/networkmanager).
+    fn provider_in_plan(&self, name: &str) -> Option<&str> {
+        if !self.missing_services.iter().any(|m| m == name) {
+            return None;
+        }
+        let known = KNOWN_SERVICE_PACKAGES
+            .iter()
+            .find(|(service, _)| *service == name)
+            .map(|(_, package)| *package);
+        self.add_packages.iter().map(|p| plain_name(p)).find(|p| {
+            Some(*p) == known
+                || p.rsplit('/')
+                    .next()
+                    .is_some_and(|short| short.eq_ignore_ascii_case(name))
+        })
     }
 
     /// The plan, explained for humans.
@@ -353,9 +390,10 @@ impl Plan {
             out.push('\n');
         }
 
-        if !self.use_changes.is_empty() {
+        let shown_use = self.shown_use_changes();
+        if !shown_use.is_empty() {
             out.push_str("USE flag changes:\n");
-            for change in &self.use_changes {
+            for change in shown_use {
                 let show = |flags: &[String]| {
                     if flags.is_empty() {
                         "(none)".to_string()
@@ -441,7 +479,18 @@ impl Plan {
         }
 
         let heading = format!("Services to start at boot ({})", self.init_name);
-        section(&mut out, &heading, "+", &self.labels(&self.enable_services));
+        let services: Vec<String> = self
+            .enable_services
+            .iter()
+            .map(|name| match self.provider_in_plan(name) {
+                Some(package) => format!(
+                    "{} (comes with {package}, installed in this switch)",
+                    self.label(name)
+                ),
+                None => self.label(name),
+            })
+            .collect();
+        section(&mut out, &heading, "+", &services);
         if !self.network_takes_over_from.is_empty() {
             let _ = writeln!(
                 out,
@@ -468,9 +517,14 @@ impl Plan {
             out.push('\n');
         }
 
-        if !self.missing_services.is_empty() {
+        let missing: Vec<&String> = self
+            .missing_services
+            .iter()
+            .filter(|name| self.provider_in_plan(name).is_none())
+            .collect();
+        if !missing.is_empty() {
             out.push_str("Note: these services aren't installed yet:\n");
-            for name in &self.missing_services {
+            for name in missing {
                 let _ = writeln!(out, "  ? {}", self.label(name));
             }
             out.push_str(
@@ -557,6 +611,16 @@ impl Plan {
         }
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
+        }
+        if let Some(path) = &self.security.not_checked {
+            let _ = writeln!(
+                out,
+                "Admin rights: not checked, because {} can only be read as root. To check it\n  \
+                 too, run with {}: {} bunny plan\n",
+                path.display(),
+                crate::security::admin(),
+                crate::security::admin()
+            );
         }
         if self.boot.needs_root {
             let _ = writeln!(
@@ -749,6 +813,15 @@ fn use_changes(config: &Config, root: &Path) -> Result<Vec<UseChange>> {
         })
         .collect())
 }
+
+/// Services whose package has a different name.
+const KNOWN_SERVICE_PACKAGES: &[(&str, &str)] = &[
+    ("bluetooth", "net-wireless/bluez"),
+    ("sshd", "net-misc/openssh"),
+    ("chronyd", "net-misc/chrony"),
+    ("cupsd", "net-print/cups"),
+    ("tailscale", "net-vpn/tailscale"),
+];
 
 /// `category/name` without a slot (`net-misc/freerdp:3` → `net-misc/freerdp`).
 fn plain_name(atom: &str) -> &str {
@@ -958,6 +1031,74 @@ mod tests {
         );
         assert!(text.contains(" bunny plan"), "{text}");
         assert!(!text.contains("can't be set up"), "{text}");
+    }
+
+    #[test]
+    fn a_removed_package_shows_no_use_line() {
+        let plan = Plan {
+            init_name: "OpenRC",
+            remove_packages: vec!["app-admin/sudo".into()],
+            add_packages: vec!["app-admin/doas".into()],
+            use_changes: vec![
+                UseChange {
+                    atom: "app-admin/sudo".into(),
+                    from: vec!["-sendmail".into()],
+                    to: vec![],
+                },
+                UseChange {
+                    atom: "app-admin/doas".into(),
+                    from: vec![],
+                    to: vec!["persist".into()],
+                },
+            ],
+            ..Default::default()
+        };
+        let text = plan.render();
+        assert!(!text.contains("~ app-admin/sudo"), "{text}");
+        assert!(
+            text.contains("~ app-admin/doas: (none) → persist"),
+            "{text}"
+        );
+        assert!(!plan.summary_parts().iter().any(|p| p.contains("sudo,")));
+    }
+
+    #[test]
+    fn a_service_from_a_package_in_the_plan_is_not_a_note() {
+        let plan = Plan {
+            init_name: "OpenRC",
+            add_packages: vec!["net-misc/networkmanager".into()],
+            enable_services: vec!["NetworkManager".into(), "foo".into()],
+            missing_services: vec!["NetworkManager".into(), "foo".into()],
+            ..Default::default()
+        };
+        let text = plan.render();
+        assert!(
+            text.contains(
+                "+ NetworkManager (comes with net-misc/networkmanager, installed in this switch)"
+            ),
+            "{text}"
+        );
+        assert!(text.contains("aren't installed yet:\n  ? foo\n"), "{text}");
+        assert!(!text.contains("? NetworkManager"), "{text}");
+    }
+
+    #[test]
+    fn says_when_admin_rights_were_not_checked() {
+        let plan = Plan {
+            init_name: "OpenRC",
+            security: crate::security::Changes {
+                not_checked: Some("/etc/doas.conf".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let text = plan.render();
+        assert!(
+            text.contains(
+                "Admin rights: not checked, because /etc/doas.conf can only be read as root."
+            ),
+            "{text}"
+        );
     }
 
     #[test]

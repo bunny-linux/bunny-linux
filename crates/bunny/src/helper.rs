@@ -217,6 +217,10 @@ pub struct Resolution {
     /// Why each package is in the list, in a few words.
     #[serde(default)]
     pub why: std::collections::BTreeMap<String, String>,
+    /// The same, per kind of setting (a package can need a USE flag for one
+    /// reason and a testing version for another). Older helpers leave it out.
+    #[serde(default)]
+    pub why_by: Option<WhyBy>,
     /// The part of emerge's last message that says what's wrong, when it
     /// still has no plan.
     #[serde(default)]
@@ -226,7 +230,52 @@ pub struct Resolution {
     pub log: Option<String>,
 }
 
+/// Why each setting is needed, per kind.
+#[derive(Debug, Default, Clone, PartialEq, serde::Deserialize)]
+pub struct WhyBy {
+    #[serde(default, rename = "use")]
+    pub use_flags: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub keywords: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub licenses: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub compile: std::collections::BTreeMap<String, String>,
+}
+
+/// The kinds of setting the resolver finds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SettingKind {
+    Use,
+    Keywords,
+    Licenses,
+    Compile,
+}
+
 impl Resolution {
+    /// Why `atom` needs this kind of setting, in plain words. Portage's
+    /// names for "what you asked for" (`@selected`, `@world`) are said
+    /// that way.
+    pub fn why_for(&self, kind: SettingKind, atom: &str) -> String {
+        let reason = match &self.why_by {
+            Some(by) => match kind {
+                SettingKind::Use => by.use_flags.get(atom),
+                SettingKind::Keywords => by.keywords.get(atom),
+                SettingKind::Licenses => by.licenses.get(atom),
+                SettingKind::Compile => by.compile.get(atom),
+            },
+            None => self.why.get(atom),
+        };
+        let reason = reason.cloned().unwrap_or_default();
+        let mut words: Vec<&str> = reason.split(' ').collect();
+        for w in words.iter_mut() {
+            if w.starts_with('@') {
+                *w = "what you asked for";
+            }
+        }
+        words.join(" ")
+    }
+
     /// Whether there's anything to change.
     pub fn is_empty(&self) -> bool {
         self.use_flags.is_empty()

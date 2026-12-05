@@ -100,7 +100,7 @@ fn ask_line(question: &str) -> anyhow::Result<String> {
 }
 
 /// Reads a line without showing what's typed.
-fn ask_secret(question: &str) -> anyhow::Result<String> {
+pub(super) fn ask_secret(question: &str) -> anyhow::Result<String> {
     print!("{question}");
     std::io::stdout().flush()?;
     let fd = libc::STDIN_FILENO;

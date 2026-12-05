@@ -17,7 +17,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 4. Same system everywhere | lockfile, `update` | ✅ Done, tested in the VM |
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
-| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (826 MB) with graphical and terminal installers; installed on real hardware November 23 |
+| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (826 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16) |
 | 8. Security + gaming | Secure Boot, gaming kernel | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
@@ -242,7 +242,7 @@ review before the installer adds a lot more of it.
       files, how to run the tests and the VM, and the rules from
       `CLAUDE.md` that apply to everyone. Comments on each Portage call in
       `bunny-portage.py` explaining what it asks Portage and why.
-- [~] **Independent review:** (done; #47's fixes passed the VM test November 24) a separate agent that hasn't seen the code
+- [x] **Independent review:** (done; #47's fixes passed the VM test November 24) a separate agent that hasn't seen the code
       being written reads the whole repo (Rust, the Portage helper and the
       shell scripts, especially the ones that touch disks) and files each
       finding as an issue. Real bugs get fixed before the ISO work.
@@ -462,7 +462,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       ownership"): `/etc/bunny` belongs to root. `bunny install` (and
       `bunny publish`) add `/etc/bunny` to git's system-wide
       `safe.directory`.
-- [~] **Install asks about encryption and swap** (/home on a second disk:
+- [x] **Install asks about encryption and swap** (#95) (/home on a second disk:
       on hold, decided Saturday; `--home-disk` still works) (agreed with the
       maintainer): a few questions after the disk, each with a recommended
       answer and one line of why: encrypt? [Y/n], swap (Enter for none, a
@@ -479,41 +479,41 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
 - [x] **`bunny plan` without sudo says the undo entry can't be set up**
       (it can't read `/boot`). Say "run with sudo to check the boot menu"
       instead of guessing.
-- [~] **`bunny plan <copy>` silently drops the host file.** A copy of
+- [x] **`bunny plan <copy>` silently drops the host file.** (#102) A copy of
       `bunny.toml` elsewhere has no `hosts/` next to it, so this computer's
       packages (GRUB, the kernel…) show as "would be removed". Use this
       computer's host file, or say clearly that it isn't included.
 - [x] **Developer mode reports your own mistakes.** Pressing Ctrl+C at
       sudo's password and a package name that doesn't exist each sent a
       report. Only bunny's own problems should.
-- [~] **`bunny remove` asks twice** ("Apply these changes?" then "Remove
+- [x] **`bunny remove` asks twice** (#101) ("Apply these changes?" then "Remove
       them?"). One question for a plain remove.
-- [~] **`bunny status` shows times in UTC**; the boot menu now uses local
+- [x] **`bunny status` shows times in UTC** (#100); the boot menu now uses local
       time. Use local time everywhere (and "as installed" for the first).
-- [~] **"before − tree" in Earlier versions reads oddly.** Find clearer
+- [x] **"before − tree" in Earlier versions reads oddly.** (#104) Find clearer
       wording for "the version before this change".
-- [~] **The install's recording says "0 s"**, and the first
+- [x] **The install's recording says "0 s"** (#105), and the first
       `bunny report --dry-run` seemed to hang (Ctrl+C) before working the
       second time.
-- [~] **Two test VMs can't run at once**: both use port 2223. Give each
+- [x] **Two test VMs can't run at once** (#107): both use port 2223. Give each
       named VM its own port (with its own known_hosts).
 
 ### Fixes from the Saturday test
 
 (Found while testing #78–#93 together on `test/saturday`, issue #91.)
 
-- [~] **The live USB's normal entry shows OpenRC's start-up lines**
+- [x] **The live USB's normal entry shows OpenRC's start-up lines** (#106)
       ("Starting dbus … [ ok ]"). Only "show start-up messages" should.
-- [ ] **⚠ shows as `!` on the console.** The new console font has ✓ and ✗
+- [~] **⚠ shows as `!` on the console.** The new console font has ✓ and ✗
       but not ⚠: add the glyph, or use a mark the font has.
-- [~] **`bunny install` prints raw tool output**: wipefs (in red),
+- [x] **`bunny install` prints raw tool output** (#108): wipefs (in red),
       mkfs.fat, btrfs's whole table. One quiet line per step, like the
       emerge part, with the full output in the log.
-- [~] **The first switch on a fresh install rebuilds packages** (curl,
+- [x] **The first switch on a fresh install rebuilds packages** (#109) (curl,
       gettext, iputils, libb2, portage-utils) for USE changes. Find why the
       starter config and Gentoo's prebuilt packages disagree, so a fresh
       install rebuilds nothing.
-- [~] **Existing systems don't get the console font**; only `bunny install`
+- [x] **Existing systems don't get the console font** (#103); only `bunny install`
       sets it. A switch should set it up too.
 - [x] **Reports under `sudo bunny` use root's GitHub sign-in** (#99) ("gh isn't
       signed in"). Use the sign-in of whoever ran sudo or doas, like
@@ -542,7 +542,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       read on real hardware** (faint text on the white button, an Intel UHD
       620 laptop screen). Check the button's text colour and contrast; it
       looked fine in the VM.
-- [ ] **`bunny wifi`: join Wi-Fi without remembering iwctl** (asked for by
+- [~] **`bunny wifi`: join Wi-Fi without remembering iwctl** (asked for by
       the maintainer). On the live USB and on installed systems: finds the
       Wi-Fi device itself, scans, lists networks by signal strength with
       numbers ("1. Home-5G ▂▄▆█ secured"), asks "Which one? [1]", asks the
@@ -624,11 +624,10 @@ Portage for structured answers instead.
       in the terminal; `bunny report` files them as an issue in a private
       repo (personal details swapped out); `"auto"` sends problems by
       themselves. Daily sessions read the reports and turn bugs into PRs.
-- [~] **Portage helper:** (part 1, the install list, done in #18; part 3, problems as data, in #80; part 2,
-      depclean, PR #66 open; part 3, error explanations from data:
-      keywords, masks and USE changes, PR open; next: slot conflicts and
-      blockers) a small Python script shipped with bunny that uses
-      depclean, PR open; next: error explanations) a small Python script shipped with bunny that uses
+- [~] **Portage helper:** (merged: part 1, the install list, #18; part 2,
+      depclean, #66; part 3, problems as data, with error explanations for
+      keywords, masks and USE changes, #80. Still to do, no PR yet: slot
+      conflicts and blockers) a small Python script shipped with bunny that uses
       Portage's own library (the code emerge uses) and prints JSON: what a
       switch would install or remove (with versions, prebuilt or compile),
       and, when it can't, the structured reason (needed USE changes, rules
@@ -703,7 +702,7 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] Baseline system image built on the server
 - [~] Slint installer (straight to the installer, no desktop): centered, one
       decision per screen, Utilities menu. Working and plainly styled first;
-      the mockups' finished look comes in phase 9. Part 1 (PR): the screens
+      the mockups' finished look comes in phase 9. Part 1 (merged, #96): the screens
       over `bunny install`, `--demo` and `--screenshots`, on the live USB.
       Still to do: step counter and top bar, Utilities, the map, the
       `bunny.toml` panel, the desktop choice, Wi-Fi, a searchable time
@@ -1006,7 +1005,7 @@ switch); Wi-Fi checked on its own now and then.
 - [x] **Install Bunny Linux on it** (whole disk, not encrypted so it can restart
       unattended), developer mode on. Done November 23 with the terminal
       installer from the USB through Ventoy, over Wi-Fi.
-- [x] **Make it a GitHub Actions self-hosted runner** for bunnyos-dev/bunnyos
+- [x] **Make it a GitHub Actions self-hosted runner** for bunny-linux/bunny-linux
       (online November 23 as `dell-bunny`, label `bunny-hw`; the first job,
       .github/workflows/test-box.yml, passed). Set up by hand: a `runner`
       user with no sudo, `dev-libs/icu`, the runner in
@@ -1060,7 +1059,7 @@ From the Saturday evening test session (November 28; #163–#170 and
       `~ sys-auth/elogind: (none) → doc` on a system without elogind, then
       "nothing to install". Say "not installed; applies when it is" instead.
       (#179)
-- [ ] **A circular dependency when Steam comes in the same switch as the
+- [~] **A circular dependency when Steam comes in the same switch as the
       desktop** (lab, whole G16 config): glib rebuilt 32-bit needs docutils →
       pillow → harfbuzz → glib. With glib already installed it's fine. Split
       it: install the prebuilt packages in the cycle first, then the rest
@@ -1113,6 +1112,19 @@ From the Saturday evening test session (November 28; #163–#170 and
       know the network yet. The plan should say so beforehand, and how to
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
+From the G16 (December 3, 2026):
+- [ ] **Waiting config files (dispatch-conf) are left to the user.** After a
+      switch, emerge said "config file '/etc/default/grub' needs updating"; the
+      explainer only knows the plural wording ("N config files in /etc"), and
+      nothing helps merge them. Plan: (1) recognise both wordings; (2) files
+      bunny manages (doas.conf, package.use, its GRUB lines): keep bunny's
+      version and drop the new copy, with a note; (3) files the user never
+      changed: take the new version; (4) files the user changed: after the
+      switch, show the difference in plain words and ask Keep mine / Use the
+      new one / Show me both; never overwrite silently. Undo covers a wrong
+      pick. Later: /etc files listed in bunny.toml ("Files you manage
+      yourself").
+
 From the maintainer on Monday (November 30):
 - [ ] **Installer: a separate disk password.** Using the same password for
       the disk and the user stays the default, with an option to set a
@@ -1134,12 +1146,12 @@ From the maintainer on Monday (November 30):
   - [ ] **A pretty unlock screen** with Plymouth: a centred password field
         on black, the bunny logo (later the user's picture), "Unlocking…"
         flowing into the boot animation. Esc shows the text underneath.
-- [ ] **A plan run as yourself skips the doas/sudo check silently.** It
+- [~] **A plan run as yourself skips the doas/sudo check silently.** It
       can't read /etc/doas.conf, so "Admin rights" only shows under doas.
       Say "not checked; run with doas to check it", as the boot menu does.
-- [ ] **`bunny report` prints "Adding `bunny status` to the report…" twice**
+- [~] **`bunny report` prints "Adding `bunny status` to the report…" twice**
       (before and after "Send it?").
-- [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
+- [ ] **A DNS cache on desktop installs.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Without one every lookup goes to
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
       minute a Steam download passed on the G16, cutting the laptop off). A
       small local cache would make lookups faster and gentler.
@@ -1147,30 +1159,30 @@ From the maintainer on Monday (November 30):
       the config and ufw is on, the plan should offer to open them.
 
 From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
-- [ ] **Notes drown the real problem.** When emerge stopped over one failed
+- [~] **Notes drown the real problem.** When emerge stopped over one failed
       download, twelve "emerge left out an update" notes followed, each with
       the same four-line tip, and after a successful switch it was five.
       Collapse them into one line ("emerge also left out 12 updates for now;
       nothing to do. `bunny explain <log>` lists them"); show them in full
       only with --verbose or in `bunny explain`.
-- [ ] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
+- [~] **Wrapped lines lose their indent.** Long "• …, wanted by …" lines
       continue at the left edge, so they read like new items; one (libglvnd)
       wasn't wrapped at all. Wrap under the text, not the bullet.
-- [ ] **A DNS failure is explained as "the connection dropped or the server
+- [~] **A DNS failure is explained as "the connection dropped or the server
       is down".** "Temporary failure in name resolution" on every address
       means this computer couldn't look the servers up. Say that, and what to
       check (another big download, the DNS server, Tailscale's MagicDNS).
-- [ ] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
+- [~] **"compile" for `-bin` packages.** heroic-bin is a ready-made program
       that emerge only unpacks, but the plan says "compile" and "Compiling can
       take a while". Say "ready-made (from its own download)" for them.
-- [ ] **A USE line for a package being removed.** Moving from sudo to doas
+- [~] **A USE line for a package being removed.** Moving from sudo to doas
       showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
       Leave USE changes out for packages the plan removes.
 - [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
       doas or sudo: show the plan as yourself, then run the changes through
       the tool `[security]` names (like paru on Arch), asking for the
       password only then.
-- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** The G16
+- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** *(Proposal: docs/proposals/2026-12-four-settings.md)* The G16
       needed media-libs/libva-intel-media-driver and `vaapi` on ffmpeg and
       dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
       tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
@@ -1179,7 +1191,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
       found from its log. A desktop set (`[desktop] shell = "island"` or a
       package set in the overlay) should bring them together.
-- [ ] **Dark by default.** Firefox, Signal and Flatpak apps follow the
+- [ ] **Dark by default.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Firefox, Signal and Flatpak apps follow the
       portal's `color-scheme`, which nothing sets on a new system; nwg-look
       only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
       gtk-theme, icon-theme; the Flatpak theme) would cover them all.
@@ -1187,18 +1199,18 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       again after every Spotify update (and its folder made writable). A
       small "after updating <package>, run …" setting in bunny.toml would
       cover it, and similar cases.
-- [ ] **A big download starves everything else** (Steam, then emerge's
+- [~] **A big download starves everything else** (Steam, then emerge's
       downloads failed DNS). Not bunny's bug; the guide should mention a
       download limit in Steam and SQM on the router.
 
 From the G16's desktop setup and the Sunday VM session (November 29;
 #171, #178–#183, #186 and #187 passed and merged):
-- [ ] **`bunny add` doesn't find packages in repositories you haven't
+- [~] **`bunny add` doesn't find packages in repositories you haven't
       added**: sys-auth/howdy is in kcning and hyprshot in hyproverlay, but
       bunny only says it can't find them. Look them up in Gentoo's list of
       known repositories and offer: "howdy is in the kcning repository. Add
       it? [y/N]".
-- [ ] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
+- [~] **The first `bunny add gui-apps/nwg-displays` said it doesn't exist**
       although GURU was in the config; the second try found it. Probably
       GURU's copy wasn't downloaded yet. Download a new repository before
       looking packages up in it.
@@ -1215,12 +1227,12 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
       and offer to allow SSH.
-- [ ] **Files you manage yourself** (the greetd service and island folder,
+- [ ] **Files you manage yourself** *(Proposal: docs/proposals/2026-12-four-settings.md)* (the greetd service and island folder,
       NetworkManager's Wi-Fi power setting, Firefox's policies.json): a way
       to list files in bunny.toml so they're copied on every machine, with a
       preview of what changes (see DESIGN.md before starting; Version 1 may
       only need `[files]` with plain copies).
-- [ ] **No OpenRC service for greetd**: Gentoo's package only ships a
+- [~] **No OpenRC service for greetd**: Gentoo's package only ships a
       systemd unit, so the G16 needed a hand-written /etc/init.d/greetd.
       Ship one in the overlay (GPL-2), and say so in the guide's login page.
 - [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
@@ -1230,10 +1242,10 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       `bunny status` mentions (after the overlay moved to bunny-linux). (#193)
 
 From the G16's import (November 28):
-- [ ] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
-- [ ] **Version-tied lines from `--autounmask-write` clutter the import** (86
+- [~] **`L10N`/`LINGUAS` and per-package `LUA_SINGLE_TARGET` aren't imported.**
+- [~] **Version-tied lines from `--autounmask-write` clutter the import** (86
       on one desktop), and `python_targets` pins too.
-- [ ] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
+- [~] **Guide: turn off Intel VMD** (Asus and other Intel laptops) before
       installing: with it on, the SSD is slow under Linux.
 
 From the Saturday test session (November 28; #149–#151 and #155–#158 passed
@@ -1246,7 +1258,7 @@ and merged):
       (INSTALL_MASK for sys-boot/grub).
 - [x] **The lock summary lists every package** (140 lines after a desktop
       install): show a count and the path, and the list with `--verbose`.
-- [~] **Package messages bunny already took care of**: elogind says "not
+- [x] **Package messages bunny already took care of** (#171): elogind says "not
       started from any runlevel" right after bunny started it. Leave out
       messages about things the switch just did.
 - [x] **The news tip shows twice** ("1 announcements", then "2
@@ -1255,7 +1267,7 @@ and merged):
       exist**, though `bunny status` suggests exactly that. Create the folder.
 - [x] **"2 changes not applied yet: + tree, tidier boot menu, console font"**:
       the count doesn't match the list.
-- [ ] **Undoing the very first switch leaves bunny.toml as edited** (status
+- [~] **Undoing the very first switch leaves bunny.toml as edited** (status
       says "not applied"): there's no saved config from before the first
       switch. Keep a copy of the config as it was before the first switch.
 - [x] **tools/bunny-vm.sh**: `stop` logs in as `you` on every VM (the monday
@@ -1269,7 +1281,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       An exact name match in any category should come first.
 - [x] **Developer mode's "couldn't send a report" line wraps mid-word**
       (`dev-util/` | `github-cli`): use the word-break wrapping from #141.
-- [ ] **A plain `bunny plan` tries to send a report** in developer mode
+- [~] **A plain `bunny plan` tries to send a report** in developer mode
       ("Couldn't send a report… gh isn't installed"). Check that "auto" only
       sends for commands that fail or show ⚠/✗, and that a read-only plan
       with only `+` lines isn't one.
@@ -1278,7 +1290,7 @@ From the Friday test session (November 28; #141–#148 passed and merged):
       normal entries, like the insmod line.
 
 From the test machine (November 24):
-- [ ] Logging in on the console prints "Starting user.bunny … failed to start
+- [~] Logging in on the console prints "Starting user.bunny … failed to start
       user.bunny / ERROR: user.bunny failed to start" (OpenRC's per-user
       services, started at login through PAM). Find why it fails on a fresh
       install (missing XDG_RUNTIME_DIR, elogind, or the user runlevel), and
@@ -1288,14 +1300,14 @@ From the test machine (November 24):
       Watch for it; if it happens again, keep the console output.
 
 From the laptop VM test of #74 (November 24):
-- [ ] The boot menu's main entry still said **"Gentoo"** after a switch that
+- [~] The boot menu's main entry still said **"Gentoo"** after a switch that
       said it renamed it to "Bunny Linux" (theme off and BootNext gone did
       work). Find why the rename didn't reach `grub.cfg`.
-- [~] `bunny status` run as you on an encrypted install (where `/boot` is
+- [x] `bunny status` run as you on an encrypted install (#150) (where `/boot` is
       root-only) silently skips the kernel check, so a kernel without drivers
       went unmentioned. Say "run with doas to check the kernel too", the way
       `bunny plan` does for the boot menu.
-- [~] After the kernel is put back, status says "(it had 6.18.63…, 9.9.9-test
+- [x] After the kernel is put back (#151), status says "(it had 6.18.63…, 9.9.9-test
       from …)", listing the kernel that stayed too. Name only the kernels
       that were removed.
 
@@ -1313,7 +1325,6 @@ From the Saturday evening test session:
 - [x] When sudo didn't give bunny admin rights (no password typed), bunny
       stopped with only sudo's "a password is required" and no word of its
       own. Now it says nothing was changed and to run it again.
-- Undo restores `bunny.toml` and `bunny.lock` but not `hosts/<name>.toml`.
 
 
 - The boot menu's main entry says "Gentoo GNU/Linux", not Bunny Linux (set

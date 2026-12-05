@@ -18,6 +18,8 @@ use crate::portage;
 
 mod admin;
 mod boot_menu;
+mod cycle;
+pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
 mod package_use;
 mod repositories;

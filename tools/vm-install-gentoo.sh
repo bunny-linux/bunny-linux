@@ -88,7 +88,7 @@ if [ "$LAYOUT" = laptop ]; then
     mount "$EFI_PART" "$MNT/boot"
 else
     FS_DEV="$ROOT_PART"
-    mkfs.btrfs -f -L bunnyos "$FS_DEV" >/dev/null
+    mkfs.btrfs -f -L bunny "$FS_DEV" >/dev/null
 
     say "Creating btrfs subvolumes"
     mount "$FS_DEV" "$MNT"
