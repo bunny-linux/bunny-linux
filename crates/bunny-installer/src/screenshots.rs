@@ -58,6 +58,7 @@ pub fn draw_all(dir: &str) -> Result<()> {
         (5, "6b-review-confirm", |ui| ui.set_confirming(true)),
         (6, "7-installing", |_| {}),
         (7, "8-done", |ui| ui.set_steps(steps(6, 6))),
+        (6, "9-usb-removed", |ui| ui.set_usb_gone(true)),
     ];
     for (page, name, setup) in shots {
         ui.set_page(*page);
