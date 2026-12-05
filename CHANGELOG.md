@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- New: `bunny wifi` joins a Wi-Fi network without remembering iwctl or
+  nmcli. It lists the networks by signal, asks which one and the password
+  (not shown), and connects. On the live USB the welcome now points to it.
+  On an installed system it offers to start iwd at boot when the config
+  doesn't.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
