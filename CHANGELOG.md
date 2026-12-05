@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB says "The USB stick was removed" (on the console and as a
+  full screen in the graphical installer) when the stick is pulled out,
+  instead of quietly failing; during an install it says the install
+  stopped.
+- The live USB has `lspci` and `lsusb`, and no longer shows hwclock's
+  "select() … timed out" line on a quiet start.
+- The graphical installer's buttons are a little bolder and deeper in
+  colour, easier to read on washed-out laptop screens.
 - Turning on ufw no longer cuts off SSH: when `ufw` comes into `services`
   and sshd starts at boot, bunny runs `ufw allow ssh` first. With
   `kde-misc/kdeconnect` in the config, it also opens KDE Connect's ports.
