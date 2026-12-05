@@ -1152,7 +1152,7 @@ From the maintainer on Monday (November 30):
       Say "not checked; run with doas to check it", as the boot menu does.
 - [~] **`bunny report` prints "Adding `bunny status` to the report…" twice**
       (before and after "Send it?").
-- [ ] **A DNS cache on desktop installs.** Without one every lookup goes to
+- [ ] **A DNS cache on desktop installs.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Without one every lookup goes to
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
       minute a Steam download passed on the G16, cutting the laptop off). A
       small local cache would make lookups faster and gentler.
@@ -1183,7 +1183,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       doas or sudo: show the plan as yourself, then run the changes through
       the tool `[security]` names (like paru on Arch), asking for the
       password only then.
-- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** The G16
+- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** *(Proposal: docs/proposals/2026-12-four-settings.md)* The G16
       needed media-libs/libva-intel-media-driver and `vaapi` on ffmpeg and
       dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
       tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
@@ -1192,7 +1192,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
       found from its log. A desktop set (`[desktop] shell = "island"` or a
       package set in the overlay) should bring them together.
-- [ ] **Dark by default.** Firefox, Signal and Flatpak apps follow the
+- [ ] **Dark by default.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Firefox, Signal and Flatpak apps follow the
       portal's `color-scheme`, which nothing sets on a new system; nwg-look
       only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
       gtk-theme, icon-theme; the Flatpak theme) would cover them all.
@@ -1228,7 +1228,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
       and offer to allow SSH.
-- [ ] **Files you manage yourself** (the greetd service and island folder,
+- [ ] **Files you manage yourself** *(Proposal: docs/proposals/2026-12-four-settings.md)* (the greetd service and island folder,
       NetworkManager's Wi-Fi power setting, Firefox's policies.json): a way
       to list files in bunny.toml so they're copied on every machine, with a
       preview of what changes (see DESIGN.md before starting; Version 1 may
