@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny add` with a full name (`gui-apps/nwg-displays`) no longer says the
+  package doesn't exist when a repository in your config isn't downloaded
+  yet: the switch downloads it first and checks the name then. Packages are
+  also found when a repository's cache is behind its packages.
+- `bunny add howdy` and `bunny add hyprshot` say which repository has them
+  (kcning, hyproverlay) and offer to add it.
 - "Use the terminal instead" in the graphical installer now leaves a
   terminal you can type in: the installer gives the screen and keyboard back
   when it closes, and the live USB makes sure of it afterwards.
