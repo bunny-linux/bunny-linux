@@ -90,6 +90,23 @@ changing anything:
   ? app-misc/tmuxx
 ```
 
+## When a big download slows everything down
+
+A big download (a Steam game, a large update) can use the whole connection.
+Then everything else waits, including the lookups that turn server names
+into addresses (DNS), and bunny's downloads fail with "couldn't look up the
+download servers' addresses". With a Pi-hole on the network, one busy
+computer can also pass its limit of lookups a minute and be cut off for a
+while. This isn't bunny's doing, but two settings help:
+
+- **A download limit in Steam**: Steam → Settings → Downloads → "Limit
+  download speed", a bit below your connection's speed.
+- **Smart queue management (SQM) on your router**, if it has it (OpenWrt:
+  the `luci-app-sqm` package). It keeps a big download from crowding out
+  everything else, on every computer at once.
+
+Then run the bunny command again.
+
 ## "user.you failed to start" when you log in
 
 OpenRC starts your per-user services at every login, and they need
