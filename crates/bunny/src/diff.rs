@@ -609,6 +609,7 @@ mod tests {
             file: Some(("/etc/sudoers.d/bunny".into(), String::new())),
             add_to_wheel: vec!["you".into()],
             problems: vec![],
+            not_checked: None,
         };
         let d = Diff {
             config: "bunny.toml",
