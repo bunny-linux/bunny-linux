@@ -64,9 +64,15 @@ then write. (With Rufus, choose **DD image mode** when it asks.)
    "Security" or "Boot"). The USB isn't signed by Microsoft yet, so it won't
    start with Secure Boot on. Keeping Secure Boot on with Bunny Linux is
    planned.
-2. Plug in the stick, start the computer and open its **boot menu**. The key
+2. **On Intel laptops, turn off VMD** if the firmware has it ("VMD
+   Controller", sometimes under "Intel RST" or the storage settings; Asus
+   laptops have it on). With VMD on, Linux reaches the NVMe disk through an
+   extra layer that makes it slow, or doesn't find it at all. Windows on the
+   same disk may need its storage driver changed first; look that up before
+   switching it off on a computer you dual-boot.
+3. Plug in the stick, start the computer and open its **boot menu**. The key
    is often F12, F11, F8 or Esc, shown briefly at start-up.
-3. Pick the USB entry that starts with **UEFI**.
+4. Pick the USB entry that starts with **UEFI**.
 
 A menu appears and starts its first entry, **Install Bunny Linux**, by
 itself after 5 seconds. It starts quietly: only errors are shown on the
@@ -111,17 +117,30 @@ again.
 
 **Cable:** plug it in. It connects by itself in a few seconds.
 
-**Wi-Fi:** with your network's name:
+**Wi-Fi:**
 
 ```sh
-iwctl station wlan0 scan
-iwctl station wlan0 get-networks
-iwctl station wlan0 connect "Network name"
+bunny wifi
 ```
 
-It asks for the Wi-Fi password. (If `wlan0` isn't found, `iwctl device list`
-shows your Wi-Fi's name.) The installed system remembers this network and
-connects to it by itself at its first start.
+It lists the networks it can see, strongest first:
+
+```text
+Looking for Wi-Fi networks on wlan0…
+
+   1. Home-5G     ▂▄▆█  secured
+   2. Café Wi-Fi  ▂▄    open
+
+Which one? [1]
+Password for Home-5G:
+Connecting to Home-5G…
+✓ Connected to Home-5G.
+```
+
+Type the number (Enter picks the first), then the password; it isn't shown
+as you type. The installed system remembers this network and connects to it
+by itself at its first start. (Prefer iwd's own tool? `iwctl station wlan0
+connect "Network name"` still works.)
 
 Check:
 

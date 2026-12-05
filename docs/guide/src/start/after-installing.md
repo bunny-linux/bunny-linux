@@ -166,4 +166,19 @@ elogind yet: check that `[desktop]` has `wayland = true` (`bunny plan` should
 say nothing is left to do) and log in again. "No backend was able to open a
 seat" means the same, or that you started it over SSH.
 
+### A login screen (optional)
+
+To log in to a screen instead of the text console, greetd is a small login
+manager. Gentoo's package only starts it under systemd, so Bunny Linux's
+repository has the OpenRC part (`gui-libs/greetd-openrc`):
+
+```sh
+bunny add gui-libs/greetd gui-libs/greetd-openrc
+```
+
+Set up what it shows in `/etc/greetd/config.toml` (see `man 5 greetd`). Then
+add `greetd` to `services` in `bunny.toml`. greetd takes over the terminal
+named there (tty1 by default), so take `agetty.tty1` out of what starts at
+boot: `sudo rc-update del agetty.tty1 default`.
+
 Next: the rest of [Everyday tasks](../tasks/status.md).
