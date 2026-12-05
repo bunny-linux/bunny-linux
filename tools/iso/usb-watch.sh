@@ -66,11 +66,14 @@ while :; do
     Bunny Linux runs from the stick, so it can't carry on without it.
     If an install was running, it stopped, and nothing was finished.
 
-    Put the stick back, then restart the computer.
+    Put the USB drive back, then restart the computer.
 "
-        for out in /dev/console /dev/tty1 /dev/tty2; do
-            printf '%s\n' "$message" > "$out" 2>/dev/null
-        done
+        # Only the screen being looked at: /dev/console and tty1 are often
+        # the same screen, and writing to both showed it twice.
+        active=""
+        read -r active < /sys/class/tty/tty0/active 2>/dev/null
+        printf '%s\n' "$message" > "/dev/${active:-console}" 2>/dev/null \
+            || printf '%s\n' "$message" > /dev/console 2>/dev/null
         exit 0
     fi
 done
