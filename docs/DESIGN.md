@@ -921,6 +921,15 @@ kernel_args = ["quiet", "splash"]
     then black. After the disk password: **straight to the desktop**
     when auto-login was chosen in the installer, otherwise the login
     screen.
+  - *Chosen from the preview (December 5):* **starting** shows the logo
+    with a thin progress line (140 px wide, 2 px tall, warm white on a
+    dark grey track) and a faint `esc · details` at the bottom;
+    **restarting and shutting down** show the logo with a small spinner
+    and "Restarting…" / "Shutting down…", then fade to black; the **disk
+    password** is a row of dots under the logo, one per character typed,
+    with "Enter your password to unlock" beneath. The logo is a
+    placeholder until the artist's. The running bunny comes later, as an
+    optional touch drawn by Claude.
   - *The running bunny:* a short loop of frames (about 8 to 12), white
     on black, PNG, drawn at two sizes for normal and high-DPI screens.
     Plymouth's two-step theme plays frames and a progress value without
