@@ -220,7 +220,13 @@ isolated = false       # compile inside a clean container
   `/var/lib/bunny/boot-undo-done.toml` (generation, kernels before and after,
   any problem). `bunny status` shows that as a ✓ Kernel line while the undo
   is the last action, or a ⚠ with the reason (the note is then kept, so the
-  next start tries again). `bunny status` still warns about kernels in
+  next start tries again). That record is written as unfinished before
+  anything changes, so a try that failed or was cut short is finished later.
+  The menu is always rebuilt, even if the kernel files already match: it's
+  on `/boot`, so it's still the undone change's, while `/etc/default/grub`
+  went back. When only the menu was rebuilt, the record is removed (no
+  kernel was put back, so `bunny status` has nothing to say). Files are compared by contents, so a
+  startup image rebuilt for the same kernel version goes back too. `bunny status` still warns about kernels in
   `/boot` with no `/lib/modules` in the running system (older generations);
   when `/boot` can only be read as root and status runs as a user, it says
   the kernel wasn't checked and to run it with sudo or doas.

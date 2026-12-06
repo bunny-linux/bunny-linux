@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After an undo from the boot menu on an encrypted disk, bunny always
+  rebuilds the boot menu. Before, it only did when the kernel had changed
+  too, so a menu broken by the undone change stayed broken.
+- It also really tries again when it couldn't rebuild the menu. Before, the next try
+  saw that the kernel files were already back and stopped there, so the menu
+  stayed out of date while `bunny status` kept saying it would try again.
 - When installing something needs more USE flags than the first search
   found, bunny asks again with the rest instead of stopping (up to four
   rounds). Adding `www-client/firefox-bin` to a fresh system used to stop
