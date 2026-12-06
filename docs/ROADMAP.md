@@ -1384,7 +1384,7 @@ From the graphical install test of #230 (December 6):
       the panel).
 
 From the VM test of the December 3 PRs (December 5):
-- [ ] **The settings finder stops after one round.** `bunny add
+- [~] **The settings finder stops after one round.** `bunny add
       www-client/firefox-bin` in the clean VM: the first round found
       alsa-plugins `pulseaudio`; after "Trying again…", Portage wanted four
       more (freetype `harfbuzz`, libglvnd `X`, libpulse `X`, cairo `X`) and
