@@ -1369,10 +1369,26 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       `grub.cfg` in place, check that the main entry still has
       `rd.luks.uuid=` when the root is encrypted, and stop with a plain
       explanation if not. Test both with a fake root.
-- [ ] **Finishing an undo leaves a rebuilt startup image in place** when
-      the kernel version stayed the same: `bunny finish-undo` only puts
-      `/boot` back when the version changed. Compare the files, not the
-      version.
+- [ ] **An undo left a rebuilt startup image in place** when the kernel
+      version stayed the same. **Needs a decision.** The cause first written
+      here was wrong: `bunny finish-undo` already compares the files, not the
+      version (now covered by a test). The likely cause, not confirmed on the
+      laptop: when bunny's undo step changes (as in #212, merged that day),
+      the switch rebuilds the startup image *before* it saves the version, so
+      the saved version holds the rebuilt image and undo has no older one to
+      put back. It's that way on purpose (the undo entry needs an image with
+      the undo step). To decide: also keep the image from before the rebuild
+      on `/boot`, with its own boot menu entry, for when the rebuilt one
+      doesn't start (costs its size on `/boot`).
+- [~] **Finishing an undo didn't really try again** when rebuilding the boot
+      menu failed (found while looking into the item above): the second try
+      saw the kernel files were back, dropped the note and never rebuilt the
+      menu, while `bunny status` kept saying it would try again.
+- [ ] **The newer kernel isn't kept when undoing from the boot menu** with
+      `/boot` on its own partition (found reading the code, not tried):
+      `bunny rollback` saves `/boot`'s kernel files for the "before rollback"
+      version first, but `bunny finish-undo` doesn't, so going forward again
+      has no kernel files to put back. Save them before putting the old ones in place.
 - [ ] **A saved version's start-up settings contained a literal `...`**
       instead of the full line (seen in `/proc/cmdline` after starting an
       earlier version). Save the whole command line, never a shortened one.

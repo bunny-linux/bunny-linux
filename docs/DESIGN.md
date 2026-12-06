@@ -220,7 +220,10 @@ isolated = false       # compile inside a clean container
   `/var/lib/bunny/boot-undo-done.toml` (generation, kernels before and after,
   any problem). `bunny status` shows that as a ✓ Kernel line while the undo
   is the last action, or a ⚠ with the reason (the note is then kept, so the
-  next start tries again). `bunny status` still warns about kernels in
+  next start tries again). That record is written as unfinished before
+  anything changes; while it says so, the next try rebuilds the menu even if
+  the kernel files are already back. Files are compared by contents, so a
+  startup image rebuilt for the same kernel version goes back too. `bunny status` still warns about kernels in
   `/boot` with no `/lib/modules` in the running system (older generations);
   when `/boot` can only be read as root and status runs as a user, it says
   the kernel wasn't checked and to run it with sudo or doas.

@@ -131,29 +131,37 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
             crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
         );
     }
-    let plan = match crate::kernels::restore_plan(root, &generation) {
-        None => {
-            clear_marker(root)?;
-            return Ok(Finished::NoCopies(generation));
-        }
-        Some(plan) if plan.is_empty() => {
-            clear_marker(root)?;
-            return Ok(Finished::AlreadyRight(generation));
-        }
-        Some(plan) => plan,
+    let Some(plan) = crate::kernels::restore_plan(root, &generation) else {
+        clear_marker(root)?;
+        return Ok(Finished::NoCopies(generation));
     };
+    // An earlier try at this same undo that didn't get to the end. Its
+    // kernel files may already be back while the boot menu isn't rebuilt, so
+    // "/boot already has the right files" doesn't mean it's finished.
+    let earlier = read_record(root).filter(|r| r.to == generation && r.problem.is_some());
+    if plan.is_empty() && earlier.is_none() {
+        clear_marker(root)?;
+        return Ok(Finished::AlreadyRight(generation));
+    }
     let mut record = Record {
         to: generation.clone(),
         at: stamp.to_string(),
-        kernels_before: plan.versions_now.clone(),
+        // What /boot had before the first try, not what that try left.
+        kernels_before: earlier
+            .map(|r| r.kernels_before)
+            .unwrap_or_else(|| plan.versions_now.clone()),
         kernels_after: plan.versions_then.clone(),
-        problem: None,
+        problem: Some("it was interrupted".to_string()),
     };
+    // Written before anything changes, so if the computer is turned off
+    // part-way, the next start knows there's still work to do.
+    write_record(root, &record)?;
     if let Err(e) = crate::kernels::restore(root, &generation) {
         record.problem = Some(format!("couldn't copy the kernel files back ({e:#})"));
         write_record(root, &record)?;
         return Ok(Finished::Failed(record));
     }
+    record.problem = None;
     let cfg = root.join("boot/grub/grub.cfg");
     if cfg.is_file() {
         if let Some(why) = crate::boot::rebuild_grub_cfg(root, runner)? {
@@ -438,5 +446,83 @@ mod tests {
         assert!(r.join("boot/vmlinuz-6.12.58").exists());
         assert!(r.join(MARKER).exists());
         assert!(describe(&done).contains("bunny finish-undo"));
+    }
+
+    #[test]
+    fn a_rebuilt_startup_image_for_the_same_kernel_is_put_back() {
+        let dir = undone_system();
+        let r = dir.path();
+        // The kernel stayed 6.12.58; only its startup image was rebuilt (to
+        // the same size, so only the contents tell them apart).
+        std::fs::remove_file(r.join("boot/vmlinuz-6.12.60")).unwrap();
+        std::fs::remove_file(r.join("boot/initramfs-6.12.60.img")).unwrap();
+        write(r, "boot/vmlinuz-6.12.58", "old kernel");
+        write(r, "boot/initramfs-6.12.58.img", "new image");
+        let mut runner = recorder();
+        let done = finish(r, &mut runner, "x").unwrap();
+        assert!(matches!(done, Finished::Restored(_)), "{done:?}");
+        assert_eq!(
+            std::fs::read_to_string(r.join("boot/initramfs-6.12.58.img")).unwrap(),
+            "old image"
+        );
+        assert_eq!(runner.commands.len(), 1, "{:?}", runner.commands);
+        assert!(!r.join(MARKER).exists());
+    }
+
+    #[test]
+    fn the_next_start_rebuilds_a_menu_that_failed() {
+        let dir = undone_system();
+        let r = dir.path();
+        let mut failing = Recorder {
+            commands: vec![],
+            succeed: false,
+        };
+        assert!(matches!(
+            finish(r, &mut failing, "first").unwrap(),
+            Finished::Failed(_)
+        ));
+        // Still failing: the note stays, however often it's tried.
+        assert!(matches!(
+            finish(r, &mut failing, "second").unwrap(),
+            Finished::Failed(_)
+        ));
+        assert!(r.join(MARKER).exists());
+
+        let mut runner = recorder();
+        let done = finish(r, &mut runner, "third").unwrap();
+        let Finished::Restored(record) = &done else {
+            panic!("{done:?}");
+        };
+        assert_eq!(runner.commands.len(), 1, "{:?}", runner.commands);
+        // The kernel files went back the first time, so what /boot had
+        // before comes from that try.
+        assert_eq!(record.kernels_before, ["6.12.60"]);
+        assert_eq!(record.kernels_after, ["6.12.58"]);
+        // `bunny status` stops warning.
+        assert_eq!(read_record(r).unwrap().problem, None);
+        assert!(!r.join(MARKER).exists());
+    }
+
+    #[test]
+    fn a_try_cut_short_is_finished_at_the_next_start() {
+        /// The computer is turned off while grub-mkconfig runs.
+        struct TurnedOff;
+        impl Runner for TurnedOff {
+            fn run(&mut self, _: &[String]) -> Result<bool> {
+                anyhow::bail!("turned off")
+            }
+        }
+        let dir = undone_system();
+        let r = dir.path();
+        assert!(finish(r, &mut TurnedOff, "first").is_err());
+        // The files are back, but the menu isn't rebuilt.
+        assert!(r.join("boot/vmlinuz-6.12.58").exists());
+        assert!(read_record(r).unwrap().problem.is_some());
+
+        let mut runner = recorder();
+        let done = finish(r, &mut runner, "second").unwrap();
+        assert!(matches!(done, Finished::Restored(_)), "{done:?}");
+        assert_eq!(runner.commands.len(), 1, "{:?}", runner.commands);
+        assert_eq!(read_record(r).unwrap().problem, None);
     }
 }

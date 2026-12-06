@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After an undo from the boot menu on an encrypted disk, bunny now really
+  tries again when it couldn't rebuild the boot menu. Before, the next try
+  saw that the kernel files were already back and stopped there, so the menu
+  stayed out of date while `bunny status` kept saying it would try again.
 - On an encrypted disk, the boot menu can no longer lose the password
   question. If a GRUB update dropped the disk-unlock setting from
   /etc/default/grub, `bunny plan` offers to put it back, and bunny never puts
