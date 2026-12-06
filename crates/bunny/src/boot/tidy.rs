@@ -684,7 +684,11 @@ pub(crate) mod tests {
         let own = d.join("10_bunny");
         std::fs::write(&own, OWN_TEXT).unwrap();
         set_mode(&own, 0o755).unwrap();
-        let out = std::process::Command::new(&own)
+        // Through sh, not by running the file: running a file another test
+        // thread has just written can fail with "Text file busy" (that thread
+        // can still hold it open while it forks), which failed CI once.
+        let out = std::process::Command::new("sh")
+            .arg(&own)
             .env("GRUB_DISTRIBUTOR", "Bunny Linux")
             .output()
             .unwrap();
