@@ -221,8 +221,11 @@ isolated = false       # compile inside a clean container
   any problem). `bunny status` shows that as a ✓ Kernel line while the undo
   is the last action, or a ⚠ with the reason (the note is then kept, so the
   next start tries again). That record is written as unfinished before
-  anything changes; while it says so, the next try rebuilds the menu even if
-  the kernel files are already back. Files are compared by contents, so a
+  anything changes, so a try that failed or was cut short is finished later.
+  The menu is always rebuilt, even if the kernel files already match: it's
+  on `/boot`, so it's still the undone change's, while `/etc/default/grub`
+  went back. When only the menu was rebuilt, the record is removed (no
+  kernel was put back, so `bunny status` has nothing to say). Files are compared by contents, so a
   startup image rebuilt for the same kernel version goes back too. `bunny status` still warns about kernels in
   `/boot` with no `/lib/modules` in the running system (older generations);
   when `/boot` can only be read as root and status runs as a user, it says

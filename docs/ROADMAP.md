@@ -1369,21 +1369,21 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       `grub.cfg` in place, check that the main entry still has
       `rd.luks.uuid=` when the root is encrypted, and stop with a plain
       explanation if not. Test both with a fake root.
-- [ ] **An undo left a rebuilt startup image in place** when the kernel
-      version stayed the same. **Needs a decision.** The cause first written
-      here was wrong: `bunny finish-undo` already compares the files, not the
-      version (now covered by a test). The likely cause, not confirmed on the
-      laptop: when bunny's undo step changes (as in #212, merged that day),
-      the switch rebuilds the startup image *before* it saves the version, so
-      the saved version holds the rebuilt image and undo has no older one to
-      put back. It's that way on purpose (the undo entry needs an image with
-      the undo step). To decide: also keep the image from before the rebuild
-      on `/boot`, with its own boot menu entry, for when the rebuilt one
-      doesn't start (costs its size on `/boot`).
-- [~] **Finishing an undo didn't really try again** when rebuilding the boot
-      menu failed (found while looking into the item above): the second try
-      saw the kernel files were back, dropped the note and never rebuilt the
-      menu, while `bunny status` kept saying it would try again.
+- [~] **Finishing an undo left the boot menu as the undone change wrote it**
+      when the kernel files already matched, and didn't really try again
+      when rebuilding the menu failed. (First written here as "leaves a
+      rebuilt startup image in place, because it only compares versions".
+      That was wrong: `bunny finish-undo` compares the files, and a test now
+      covers it.) Now the menu is always rebuilt, and tried again at the next
+      start if that fails.
+- [ ] **An undo can't bring back the startup image from before a rebuild.**
+      **Needs a decision.** When bunny's undo step changes, the switch
+      rebuilds the startup image and only then saves the version's kernel
+      copy, so the saved version holds the rebuilt image. It's that way on
+      purpose (the undo entry needs an image with the undo step), and is
+      probably what was seen on the laptop. To decide: also keep the older
+      image on `/boot`, with its own boot menu entry, for when the rebuilt
+      one doesn't start (costs its size on `/boot`).
 - [ ] **The newer kernel isn't kept when undoing from the boot menu** with
       `/boot` on its own partition (found reading the code, not tried):
       `bunny rollback` saves `/boot`'s kernel files for the "before rollback"

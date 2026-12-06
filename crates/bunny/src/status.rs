@@ -937,6 +937,7 @@ mod tests {
             at: "20261118-080000".into(),
             kernels_before: vec!["6.12.60-gentoo-dist".into()],
             kernels_after: vec!["6.12.58-gentoo-dist".into()],
+            menu_only: false,
             problem: None,
         });
         let text = s.render();
@@ -993,6 +994,7 @@ mod tests {
             at: "20261118-080000".into(),
             kernels_before: vec!["6.12.60-gentoo-dist".into()],
             kernels_after: vec!["6.12.58-gentoo-dist".into()],
+            menu_only: false,
             problem: None,
         });
         let text = s.render();
@@ -1031,6 +1033,7 @@ mod tests {
             at: "20261118-080000".into(),
             kernels_before: before.iter().map(|k| k.to_string()).collect(),
             kernels_after: after.iter().map(|k| k.to_string()).collect(),
+            menu_only: false,
             problem: None,
         };
         let long = ["6.18.62-gentoo-dist-bin", "6.18.63-gentoo-dist-bin"];
@@ -1071,6 +1074,7 @@ mod tests {
             at: "20261118-080000".into(),
             kernels_before: vec!["6.18.63-gentoo-dist-bin".into(), "9.9.9-test".into()],
             kernels_after: vec!["6.18.63-gentoo-dist-bin".into()],
+            menu_only: false,
             problem: None,
         });
         let text = s.render();

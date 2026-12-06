@@ -235,8 +235,10 @@ might not have. bunny makes up for that:
   "(it had …)" line. That line shows until your next change. If it couldn't be done, the note
   stays, bunny tries again at the next start, and `bunny status` shows a
   **Kernel** warning with the reason; `sudo bunny finish-undo` tries again
-  straight away. Trying again rebuilds the boot menu even when the kernel files
-  went back the first time. A note is only acted on while that undo is still the last
+  straight away. The boot menu is rebuilt every time, even when the kernel files
+  already match, because the undone change may have changed the menu too
+  (`bunny status` then has no Kernel line about it). If the new menu couldn't
+  unlock the disk, the old one is kept. A note is only acted on while that undo is still the last
   thing that happened (an older note that came back with a snapshot is
   dropped). Generations saved before bunny kept kernels, or before it had
   this service, leave `/boot` as it is; then `bunny status` warns if `/boot`'s
