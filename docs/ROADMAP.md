@@ -827,6 +827,10 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] Installer and Bunny Desktop styled to match the mockups, one screen
       per PR
 - [ ] Plymouth boot animation, Esc shows the kernel log; also at restart and shut-down, and after the graphical install (moved earlier: item 7 of the agreed order)
+- [ ] **Later, small and optional: the running bunny** (maintainer's idea,
+      December 5): a 2D bunny running along the progress line, 8 to 12
+      white-on-black frames at two sizes, drawn by Claude, after the plain
+      progress line works.
 - [ ] GRUB theme, hidden menu, flicker-free handoff to Plymouth
 - [ ] greetd + Quickshell login screen
 - [ ] `[boot]` config section; `bunny boot list` / `preview`
