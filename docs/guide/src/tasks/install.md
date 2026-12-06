@@ -181,6 +181,12 @@ Say yes and they're written into your `bunny.toml` (into each package's
 existing `[pkg]` section, if it has one) and the install carries on. Say no
 and nothing changes.
 
+Sometimes the full install, which also checks everything already on the
+system, finds a few more USE flags than the first search did. bunny then asks
+again with just those, up to four rounds, and only stops if emerge still wants
+more after that. If you say no at any round, nothing changes and the settings
+added in earlier rounds are taken back out of `bunny.toml`.
+
 How it chooses, so you know what you're agreeing to:
 
 - **"Needs one of A or B"** (or exactly one of them): Wayland first, then

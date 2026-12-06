@@ -134,6 +134,15 @@ fn ask_portage(
             discard(root, runner, outcome)?;
             return Err(NeedsChanges(resolution).into());
         }
+        // The helper found nothing more, but emerge itself still lists USE
+        // changes: offer those, so a second round asks instead of stopping
+        // (December 5: `bunny add www-client/firefox-bin`).
+        if !runner.dry() {
+            if let Some(resolution) = crate::helper::use_resolution_from(&output) {
+                discard(root, runner, outcome)?;
+                return Err(NeedsChanges(resolution).into());
+            }
+        }
         discard(root, runner, outcome)?;
         let text = refusal_message(&output, &problems, log);
         return Err(Refused(text).into());

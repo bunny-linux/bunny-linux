@@ -16,6 +16,10 @@ a minor version can change how things work).
 - It also really tries again when it couldn't rebuild the menu. Before, the next try
   saw that the kernel files were already back and stopped there, so the menu
   stayed out of date while `bunny status` kept saying it would try again.
+- When installing something needs more USE flags than the first search
+  found, bunny asks again with the rest instead of stopping (up to four
+  rounds). Adding `www-client/firefox-bin` to a fresh system used to stop
+  after the first round.
 - On an encrypted disk, the boot menu can no longer lose the password
   question. If a GRUB update dropped the disk-unlock setting from
   /etc/default/grub, `bunny plan` offers to put it back, and bunny never puts

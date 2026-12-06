@@ -738,7 +738,10 @@ fn saying_no_to_extra_packages_puts_everything_back() {
 }
 
 #[test]
-fn a_refusal_before_installing_changes_nothing_and_is_explained() {
+fn use_changes_emerge_still_wants_are_offered_and_nothing_changes() {
+    // The helper finds nothing more (the scripted runner gives it no
+    // answer), but emerge's own message lists USE changes: bunny offers
+    // those instead of stopping (December 5, firefox-bin's second round).
     let root = fake_system();
     let world = portage::world_path(root.path());
     let world_before = std::fs::read_to_string(&world).unwrap();
@@ -748,6 +751,27 @@ fn a_refusal_before_installing_changes_nothing_and_is_explained() {
         replies: vec![("--pretend --update", false, fixture("use-change-swtpm.txt"))],
         ..Scripted::default()
     };
+    let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap_err();
+    let Ok(NeedsChanges(resolution)) = err.downcast::<NeedsChanges>() else {
+        panic!("expected the USE changes to be offered");
+    };
+    let gnutls = &resolution.use_flags["net-libs/gnutls"];
+    assert_eq!(gnutls.get("pkcs11"), Some(&true));
+    assert_eq!(gnutls.get("tools"), Some(&true));
+    assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
+}
+
+#[test]
+fn a_refusal_without_settings_to_offer_changes_nothing_and_is_explained() {
+    let root = fake_system();
+    let world = portage::world_path(root.path());
+    let world_before = std::fs::read_to_string(&world).unwrap();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", false, fixture("slot-conflict.txt"))],
+        ..Scripted::default()
+    };
     let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true))
         .unwrap_err()
         .to_string();
@@ -755,7 +779,6 @@ fn a_refusal_before_installing_changes_nothing_and_is_explained() {
         err.contains("before installing anything, so nothing was changed"),
         "{err}"
     );
-    assert!(err.contains("gnutls"), "{err}");
     assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
 }
 
