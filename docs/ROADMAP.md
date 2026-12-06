@@ -53,7 +53,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
 
 - [ ] Every "Fixes from the …" list above is empty (or only has items the
       maintainer moved to later).
-- [ ] Two fresh installs from the USB in a row with nothing new found: one
+- [x] Two fresh installs from the USB in a row with nothing new found: one
       with the terminal, one with the graphical installer.
 - [x] The encrypted laptop-shaped VM passes (#47 and #74 passed November 24:
       conversion, then undo from the boot menu with `/boot` on the EFI
@@ -1376,6 +1376,12 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
 - [ ] **A saved version's start-up settings contained a literal `...`**
       instead of the full line (seen in `/proc/cmdline` after starting an
       earlier version). Save the whole command line, never a shortened one.
+
+From the graphical install test of #230 (December 6):
+- [ ] **With "Show the details" open, the Restart button is pushed off the
+      bottom of the done screen.** Keep Restart visible (shorten the step
+      list or the panel when the details are open, or put Restart above
+      the panel).
 
 From the VM test of the December 3 PRs (December 5):
 - [ ] **The settings finder stops after one round.** `bunny add
