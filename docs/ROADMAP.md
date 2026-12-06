@@ -1369,10 +1369,16 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       `grub.cfg` in place, check that the main entry still has
       `rd.luks.uuid=` when the root is encrypted, and stop with a plain
       explanation if not. Test both with a fake root.
-- [ ] **Finishing an undo leaves a rebuilt startup image in place** when
-      the kernel version stayed the same: `bunny finish-undo` only puts
-      `/boot` back when the version changed. Compare the files, not the
-      version.
+- [~] **Finishing an undo didn't rebuild the boot menu when the kernel
+      files already matched.** (It does compare files, not versions: a
+      rebuilt startup image is put back.) But `/boot/grub/grub.cfg` didn't
+      go back with the system, so a menu broken by the undone change stayed
+      broken. Now it's always rebuilt, and tried again at the next start if
+      that fails.
+- [ ] **The switch saves a version's kernel copy after rebuilding the
+      startup image for the undo step**, so the copy is the rebuilt image
+      and an undo can't bring back the one from before. Save first, or save
+      the image as it was before the rebuild.
 - [ ] **A saved version's start-up settings contained a literal `...`**
       instead of the full line (seen in `/proc/cmdline` after starting an
       earlier version). Save the whole command line, never a shortened one.

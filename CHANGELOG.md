@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After an undo from the boot menu on an encrypted disk, the boot menu is
+  always rebuilt from the settings the undo brought back, even when the
+  kernel was already right.
 - On an encrypted disk, the boot menu can no longer lose the password
   question. If a GRUB update dropped the disk-unlock setting from
   /etc/default/grub, `bunny plan` offers to put it back, and bunny never puts

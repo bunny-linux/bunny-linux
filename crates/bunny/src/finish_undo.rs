@@ -137,6 +137,23 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
             return Ok(Finished::NoCopies(generation));
         }
         Some(plan) if plan.is_empty() => {
+            // The kernel files already match, but the boot menu on /boot
+            // didn't go back with the system: rebuild it from the settings
+            // the undo brought back, or a menu broken by the undone change
+            // stays broken.
+            if let Some(why) = rebuild_menu(root, runner)? {
+                let record = Record {
+                    to: generation.clone(),
+                    at: stamp.to_string(),
+                    problem: Some(format!(
+                        "/boot already had that version's kernel, but the boot menu \
+                         couldn't be rebuilt ({why})"
+                    )),
+                    ..Default::default()
+                };
+                write_record(root, &record)?;
+                return Ok(Finished::Failed(record));
+            }
             clear_marker(root)?;
             return Ok(Finished::AlreadyRight(generation));
         }
@@ -154,13 +171,10 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
         write_record(root, &record)?;
         return Ok(Finished::Failed(record));
     }
-    let cfg = root.join("boot/grub/grub.cfg");
-    if cfg.is_file() {
-        if let Some(why) = crate::boot::rebuild_grub_cfg(root, runner)? {
-            record.problem = Some(format!(
-                "the kernel files are back, but the boot menu couldn't be rebuilt ({why})"
-            ));
-        }
+    if let Some(why) = rebuild_menu(root, runner)? {
+        record.problem = Some(format!(
+            "the kernel files are back, but the boot menu couldn't be rebuilt ({why})"
+        ));
     }
     write_record(root, &record)?;
     if record.problem.is_some() {
@@ -168,6 +182,15 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
     }
     clear_marker(root)?;
     Ok(Finished::Restored(record))
+}
+
+/// Rebuilds `/boot/grub/grub.cfg` when there is one. `Some(why)` if that
+/// failed (the old menu is kept).
+fn rebuild_menu(root: &Path, runner: &mut dyn Runner) -> Result<Option<String>> {
+    if !root.join("boot/grub/grub.cfg").is_file() {
+        return Ok(None);
+    }
+    crate::boot::rebuild_grub_cfg(root, runner)
 }
 
 /// What [`finish`] did, in plain words (for the start-up log and
@@ -183,7 +206,9 @@ pub fn describe(finished: &Finished) -> String {
              so /boot keeps the kernel it has. `bunny status` says if that's a problem."
         ),
         Finished::AlreadyRight(generation) => {
-            format!("/boot already has the kernel that {generation} used. Nothing to do.")
+            format!(
+                "/boot already has the kernel that {generation} used; the boot menu is up to date."
+            )
         }
         Finished::Restored(record) => {
             let then = record.kernels_after.join(", ");
@@ -406,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn already_right_changes_nothing() {
+    fn already_right_keeps_the_kernel_and_rebuilds_the_menu() {
         let dir = undone_system();
         let r = dir.path();
         std::fs::remove_file(r.join("boot/vmlinuz-6.12.60")).unwrap();
@@ -418,7 +443,39 @@ mod tests {
             finish(r, &mut runner, "x").unwrap(),
             Finished::AlreadyRight("bunny-old".into())
         );
-        assert!(runner.commands.is_empty());
+        // The menu on /boot didn't go back with the system: it's rebuilt
+        // from the settings the undo brought back.
+        assert_eq!(
+            runner.commands,
+            [format!(
+                "grub-mkconfig -o {}",
+                r.join("boot/grub/grub.cfg").display()
+            )]
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.join("boot/vmlinuz-6.12.58")).unwrap(),
+            "old kernel"
+        );
+        assert!(!r.join(MARKER).exists());
+    }
+
+    #[test]
+    fn already_right_but_the_menu_fails_tries_again_next_start() {
+        let dir = undone_system();
+        let r = dir.path();
+        std::fs::remove_file(r.join("boot/vmlinuz-6.12.60")).unwrap();
+        std::fs::remove_file(r.join("boot/initramfs-6.12.60.img")).unwrap();
+        write(r, "boot/vmlinuz-6.12.58", "old kernel");
+        write(r, "boot/initramfs-6.12.58.img", "old image");
+        let mut runner = Recorder {
+            commands: vec![],
+            succeed: false,
+        };
+        let Finished::Failed(record) = finish(r, &mut runner, "x").unwrap() else {
+            panic!("expected a failure");
+        };
+        assert!(record.problem.unwrap().contains("boot menu"));
+        assert!(r.join(MARKER).exists(), "the next start tries again");
     }
 
     #[test]
