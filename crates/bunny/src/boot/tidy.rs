@@ -61,6 +61,12 @@ pub enum Tidy {
     /// sys-apps/bunny-release), set `GRUB_DISTRIBUTOR="Bunny Linux"` where
     /// it still says Gentoo (a Gentoo install moved to Bunny Linux).
     Name,
+    /// Put back the disk-unlock setting (`rd.luks.uuid=…`) that this system
+    /// started with when `/etc/default/grub` no longer has it: a GRUB update
+    /// can replace that file with Gentoo's own, dropping the line
+    /// `bunny install` added, and the next `grub-mkconfig` then writes a
+    /// main entry that never asks for the disk password.
+    Unlock,
 }
 
 impl Tidy {
@@ -83,6 +89,11 @@ impl Tidy {
             Tidy::Name => {
                 "call the system \"Bunny Linux\" in the boot menu, as /etc/os-release does \
                  (GRUB_DISTRIBUTOR in /etc/default/grub)"
+            }
+            Tidy::Unlock => {
+                "put back the disk-unlock setting this system started with (rd.luks.uuid in \
+                 GRUB_CMDLINE_LINUX, /etc/default/grub): without it, the main entry \
+                 wouldn't ask for the disk password"
             }
         }
     }
@@ -150,6 +161,40 @@ pub fn with_name(text: &str) -> String {
     out
 }
 
+/// The `rd.luks.uuid=…` settings the running system started with, from
+/// `/proc/cmdline` (under `root`).
+pub fn started_unlocking(root: &Path) -> Vec<String> {
+    std::fs::read_to_string(root.join("proc/cmdline"))
+        .unwrap_or_default()
+        .split_whitespace()
+        .filter(|w| w.starts_with("rd.luks.uuid="))
+        .map(String::from)
+        .collect()
+}
+
+/// Whether a line of `/etc/default/grub` (not commented out) sets an
+/// `rd.luks.uuid=`.
+fn grub_unlocks(text: &str) -> bool {
+    text.lines()
+        .map(str::trim_start)
+        .any(|l| !l.starts_with('#') && l.contains("rd.luks.uuid="))
+}
+
+/// `/etc/default/grub` with the disk-unlock settings added to whatever
+/// `GRUB_CMDLINE_LINUX` already holds.
+pub fn with_unlock(text: &str, settings: &[String]) -> String {
+    let mut out = text.to_string();
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&format!(
+        "\n# Added by bunny: the disk-unlock setting this system starts with.\n\
+         GRUB_CMDLINE_LINUX=\"$GRUB_CMDLINE_LINUX {}\"\n",
+        settings.join(" ")
+    ));
+    out
+}
+
 /// What's left to tidy on the system at `root`.
 pub fn needed(root: &Path) -> Vec<Tidy> {
     let mut out = Vec::new();
@@ -182,6 +227,14 @@ pub fn needed(root: &Path) -> Vec<Tidy> {
             .is_ok_and(|t| distributor(&t).as_deref() != Some(NAME))
     {
         out.push(Tidy::Name);
+    }
+    // The G16 (December 5): a GRUB update had replaced /etc/default/grub,
+    // and the next switch's grub-mkconfig wrote a main entry without
+    // rd.luks.uuid, so the laptop never asked for its password.
+    if !started_unlocking(root).is_empty()
+        && std::fs::read_to_string(root.join(DEFAULT_GRUB)).is_ok_and(|t| !grub_unlocks(&t))
+    {
+        out.push(Tidy::Unlock);
     }
     out
 }
@@ -319,6 +372,18 @@ pub fn apply(root: &Path, todo: &[Tidy], backup: &Path) -> Result<()> {
                 std::fs::write(&path, with_name(&text))
                     .with_context(|| format!("Couldn't write {}", path.display()))?;
             }
+            Tidy::Unlock => {
+                let settings = started_unlocking(root);
+                if settings.is_empty() {
+                    continue;
+                }
+                back_up(root, DEFAULT_GRUB, backup)?;
+                let path = root.join(DEFAULT_GRUB);
+                let text = std::fs::read_to_string(&path)
+                    .with_context(|| format!("Couldn't read {}", path.display()))?;
+                std::fs::write(&path, with_unlock(&text, &settings))
+                    .with_context(|| format!("Couldn't write {}", path.display()))?;
+            }
         }
     }
     Ok(())
@@ -327,6 +392,49 @@ pub fn apply(root: &Path, todo: &[Tidy], backup: &Path) -> Result<()> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn a_lost_disk_unlock_setting_is_put_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        std::fs::create_dir_all(r.join("etc/default")).unwrap();
+        std::fs::write(
+            r.join("proc/cmdline"),
+            "BOOT_IMAGE=/vmlinuz root=UUID=1 ro rootflags=subvol=@ rd.luks.uuid=abc quiet\n",
+        )
+        .unwrap();
+        // Gentoo's own file, as a GRUB update leaves it.
+        std::fs::write(
+            r.join(DEFAULT_GRUB),
+            "GRUB_DISTRIBUTOR=\"Gentoo\"\n#GRUB_CMDLINE_LINUX=\"\"\n# rd.luks.uuid=in-a-comment\n",
+        )
+        .unwrap();
+        assert!(needed(r).contains(&Tidy::Unlock));
+        apply(r, &[Tidy::Unlock], &r.join("b")).unwrap();
+        let text = std::fs::read_to_string(r.join(DEFAULT_GRUB)).unwrap();
+        assert!(text.ends_with("GRUB_CMDLINE_LINUX=\"$GRUB_CMDLINE_LINUX rd.luks.uuid=abc\"\n"));
+        assert!(r.join("b").join(DEFAULT_GRUB).is_file());
+        assert!(!needed(r).contains(&Tidy::Unlock));
+    }
+
+    #[test]
+    fn an_unencrypted_system_or_one_that_still_unlocks_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        std::fs::create_dir_all(r.join("etc/default")).unwrap();
+        std::fs::write(r.join(DEFAULT_GRUB), "GRUB_THEME=x\n").unwrap();
+        std::fs::write(r.join("proc/cmdline"), "root=UUID=1 ro\n").unwrap();
+        assert!(!needed(r).contains(&Tidy::Unlock));
+        std::fs::write(r.join("proc/cmdline"), "root=UUID=1 rd.luks.uuid=abc\n").unwrap();
+        std::fs::write(
+            r.join(DEFAULT_GRUB),
+            "GRUB_CMDLINE_LINUX=\"rd.luks.uuid=abc\"\n",
+        )
+        .unwrap();
+        assert!(!needed(r).contains(&Tidy::Unlock));
+    }
 
     const GENTOO_DEFAULT: &str = "GRUB_DISTRIBUTOR=\"Gentoo\"\n\
         #GRUB_THEME=\"/boot/grub/themes/starfield/theme.txt\"\n\

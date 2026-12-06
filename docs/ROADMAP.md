@@ -1357,7 +1357,7 @@ From the Saturday evening test session:
       at a question means no, and during an install bunny explains.
 
 From the G16 on December 5 (**serious: the laptop didn't start**):
-- [ ] **A switch rebuilt the boot menu without the disk-unlock setting.** A
+- [~] **A switch rebuilt the boot menu without the disk-unlock setting.** A
       GRUB update had replaced `/etc/default/grub` with Gentoo's own copy
       (probably through dispatch-conf), dropping the lines `bunny install`
       added (`GRUB_CMDLINE_LINUX` with `rd.luks.uuid=…`, and

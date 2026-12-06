@@ -235,19 +235,14 @@ fn earlier_block(root: &Path, ctx: &MenuContext) -> String {
 
 /// Rebuilds `/boot/grub/grub.cfg`. Returns a note if that failed.
 pub(super) fn rebuild_menu(root: &Path, runner: &mut dyn Runner) -> Result<Option<String>> {
-    let cfg = root.join("boot/grub/grub.cfg");
-    let (ok, _) = runner.run_quiet(
-        &cmd(&["grub-mkconfig", "-o", &cfg.to_string_lossy()]),
-        &mut |_| {},
-    )?;
-    if ok || runner.dry() {
-        Ok(None)
-    } else {
-        Ok(Some(format!(
+    match crate::boot::rebuild_grub_cfg(root, runner)? {
+        None => Ok(None),
+        Some(why) if why.contains("disk-unlock") => Ok(Some(why)),
+        Some(_) => Ok(Some(format!(
             "The boot menu wasn't rebuilt with its new entries. \
              Run `{} grub-mkconfig -o /boot/grub/grub.cfg` to fix it.",
             crate::security::admin()
-        )))
+        ))),
     }
 }
 
