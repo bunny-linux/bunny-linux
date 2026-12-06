@@ -39,8 +39,11 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
    DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
    (recommended) / No desktop", and `[desktop] name = "plasma"` installs
    Plasma from prebuilt packages with a login screen (SDDM) that starts it.
-   Then the **boot animation** (Plymouth). Bunny Desktop, Binky and the
-   login screen's own look come after alpha.
+   Then the **boot animation** (Plymouth), with no console text anywhere
+   on graphical installs: starting, the disk password, restarting,
+   shutting down and the restart after installing (DESIGN.md "Boot
+   experience", "No text, start to finish"). Esc still shows the text.
+   Bunny Desktop, Binky and the login screen's own look come after alpha.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.
@@ -816,7 +819,7 @@ to-do list. Appearance work comes last and a little at a time.
       milestone is reached. Terms, credit and the post: `docs/ARTIST-BRIEF.md`.
 - [ ] Installer and Bunny Desktop styled to match the mockups, one screen
       per PR
-- [ ] Plymouth boot animation, Esc shows the kernel log
+- [ ] Plymouth boot animation, Esc shows the kernel log; also at restart and shut-down, and after the graphical install (moved earlier: item 7 of the agreed order)
 - [ ] GRUB theme, hidden menu, flicker-free handoff to Plymouth
 - [ ] greetd + Quickshell login screen
 - [ ] `[boot]` config section; `bunny boot list` / `preview`

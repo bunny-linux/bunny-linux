@@ -893,6 +893,29 @@ default = "last-used"
 kernel_args = ["quiet", "splash"]
 ```
 
+- **No text, start to finish (decided December 5, 2026)** for systems
+  installed with the graphical installer: every moment that shows console
+  text today shows the boot animation instead. Like a Mac, which goes
+  quietly black when it shuts down and shows only its logo and a progress
+  bar when it starts.
+  - *Starting:* hidden GRUB menu → the logo and progress line (Plymouth)
+    → the disk password asked inside the animation → the login screen
+    (SDDM with KDE Plasma for now), with no flash of text in between.
+  - *Restarting and shutting down:* the same black screen with the logo
+    while services stop, then black. Plymouth's shutdown splash, started
+    by OpenRC's shutdown (`sys-boot/plymouth-openrc-plugin`).
+  - *After the graphical install:* "Restart" goes straight into the same
+    black screen; the first start looks like every start after it.
+  - *Updates that need a restart* (a new kernel) say so in words first;
+    the restart itself looks the same.
+  - Esc shows the text underneath at any point, and a failed service or
+    a startup problem drops to the text with a plain-English note, never
+    a frozen logo. The terminal installer and `[boot] splash = false`
+    keep today's text, for people who want to see everything.
+  - Needs: early KMS (the graphics driver in the startup image, including
+    Intel next to NVIDIA on hybrid laptops) and `vt.global_cursor_default=0`
+    so the handoffs don't flicker; Plymouth's dracut module.
+
 - **aarambh** (graphical UEFI menu) can become an option if it stays
   maintained or is forked. A Bunny Linux bootloader in Rust (`uefi` crate) is a
   long-term idea.
