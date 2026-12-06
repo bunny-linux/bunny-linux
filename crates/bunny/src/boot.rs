@@ -902,3 +902,137 @@ mod tests {
         }
     }
 }
+
+/// The first `linux` line in a `grub.cfg`: the main entry's kernel and its
+/// start-up settings.
+fn main_linux_line(cfg: &str) -> Option<&str> {
+    cfg.lines()
+        .map(str::trim_start)
+        .find(|l| l.starts_with("linux ") || l.starts_with("linux\t"))
+}
+
+/// Why a freshly written `grub.cfg` must not be used on the system at
+/// `root`, if it mustn't: the running system was started with
+/// `rd.luks.uuid=…` (its disk is encrypted) and the new main entry doesn't
+/// pass one, so it would never ask for the disk password.
+pub fn cfg_problem(root: &Path, cfg: &str) -> Option<String> {
+    let unlock = crate::boot::tidy::started_unlocking(root);
+    if unlock.is_empty() {
+        return None;
+    }
+    match main_linux_line(cfg) {
+        Some(line) if line.contains("rd.luks.uuid=") => None,
+        _ => Some(format!(
+            "The new boot menu's main entry doesn't have the disk-unlock setting \
+             this system started with ({}), so it wouldn't ask for the disk password \
+             and the computer wouldn't start. The old boot menu was kept.\n  \
+             Usually /etc/default/grub was replaced by a GRUB update. Add the setting back \
+             with: GRUB_CMDLINE_LINUX=\"$GRUB_CMDLINE_LINUX {}\" at the end of \
+             /etc/default/grub (`bunny plan` offers to do it), then run the switch again.",
+            unlock.join(" "),
+            unlock.join(" ")
+        )),
+    }
+}
+
+/// Runs grub-mkconfig for `/boot/grub/grub.cfg`, keeping a copy of the old
+/// one, and puts the old one back if the new one fails [`cfg_problem`].
+/// `Ok(None)` when the new menu is in place (or nothing ran); `Ok(Some(why))`
+/// when grub-mkconfig failed or the old menu was kept.
+pub fn rebuild_grub_cfg(
+    root: &Path,
+    runner: &mut dyn crate::apply::Runner,
+) -> anyhow::Result<Option<String>> {
+    let cfg = root.join("boot/grub/grub.cfg");
+    let old = cfg.with_file_name("grub.cfg.bunny-old");
+    let had_old = !runner.dry() && cfg.is_file() && std::fs::copy(&cfg, &old).is_ok();
+    let command = ["grub-mkconfig", "-o", &cfg.to_string_lossy()].map(String::from);
+    let ok = runner.run_quiet(&command, &mut |_| {})?.0;
+    if runner.dry() {
+        return Ok(None);
+    }
+    let problem = if !ok {
+        Some("grub-mkconfig failed".to_string())
+    } else {
+        std::fs::read_to_string(&cfg)
+            .ok()
+            .and_then(|text| cfg_problem(root, &text))
+    };
+    if had_old {
+        if problem.is_some() {
+            std::fs::rename(&old, &cfg)?;
+        } else {
+            let _ = std::fs::remove_file(&old);
+        }
+    }
+    Ok(problem)
+}
+
+#[cfg(test)]
+mod unlock_check_tests {
+    use super::*;
+
+    fn root_started_with(cmdline: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("proc")).unwrap();
+        std::fs::write(dir.path().join("proc/cmdline"), cmdline).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_menu_without_the_disk_unlock_setting_is_refused() {
+        let r = root_started_with("root=UUID=1 ro rd.luks.uuid=abc\n");
+        let bad =
+            "menuentry 'Bunny Linux' {\n\tlinux\t/vmlinuz root=UUID=1 ro rootflags=subvol=@\n}\n";
+        let why = cfg_problem(r.path(), bad).unwrap();
+        assert!(why.contains("rd.luks.uuid=abc"));
+        assert!(why.contains("old boot menu was kept"));
+        let good =
+            "menuentry 'Bunny Linux' {\n\tlinux\t/vmlinuz root=UUID=1 ro rd.luks.uuid=abc\n}\n";
+        assert_eq!(cfg_problem(r.path(), good), None);
+    }
+
+    #[test]
+    fn an_unencrypted_system_is_not_checked() {
+        let r = root_started_with("root=UUID=1 ro\n");
+        assert_eq!(cfg_problem(r.path(), "linux /vmlinuz root=UUID=1\n"), None);
+    }
+
+    /// Writes a grub.cfg like grub-mkconfig would, from a fixed text.
+    struct FakeMkconfig(&'static str);
+    impl crate::apply::Runner for FakeMkconfig {
+        fn run(&mut self, cmd: &[String]) -> anyhow::Result<bool> {
+            std::fs::write(&cmd[2], self.0)?;
+            Ok(true)
+        }
+        fn run_quiet(
+            &mut self,
+            cmd: &[String],
+            _: &mut dyn FnMut(&str),
+        ) -> anyhow::Result<(bool, String)> {
+            Ok((self.run(cmd)?, String::new()))
+        }
+    }
+
+    #[test]
+    fn the_old_menu_comes_back_when_the_new_one_cant_unlock() {
+        let r = root_started_with("root=UUID=1 ro rd.luks.uuid=abc\n");
+        let cfg = r.path().join("boot/grub/grub.cfg");
+        std::fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+        std::fs::write(&cfg, "linux /vmlinuz rd.luks.uuid=abc\n").unwrap();
+        let why = rebuild_grub_cfg(r.path(), &mut FakeMkconfig("linux /vmlinuz ro\n")).unwrap();
+        assert!(why.is_some());
+        assert_eq!(
+            std::fs::read_to_string(&cfg).unwrap(),
+            "linux /vmlinuz rd.luks.uuid=abc\n"
+        );
+        let ok = rebuild_grub_cfg(
+            r.path(),
+            &mut FakeMkconfig("linux /v rd.luks.uuid=abc quiet\n"),
+        )
+        .unwrap();
+        assert_eq!(ok, None);
+        assert!(std::fs::read_to_string(&cfg).unwrap().contains("quiet"));
+        assert!(!r.path().join("boot/grub/grub.cfg.bunny-old").exists());
+    }
+}

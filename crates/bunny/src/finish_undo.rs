@@ -156,12 +156,10 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
     }
     let cfg = root.join("boot/grub/grub.cfg");
     if cfg.is_file() {
-        let command = ["grub-mkconfig", "-o", &cfg.to_string_lossy()].map(String::from);
-        let ok = runner.run(&command)?;
-        if !ok {
-            record.problem = Some(
-                "the kernel files are back, but the boot menu couldn't be rebuilt".to_string(),
-            );
+        if let Some(why) = crate::boot::rebuild_grub_cfg(root, runner)? {
+            record.problem = Some(format!(
+                "the kernel files are back, but the boot menu couldn't be rebuilt ({why})"
+            ));
         }
     }
     write_record(root, &record)?;

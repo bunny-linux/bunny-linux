@@ -380,13 +380,14 @@ pub fn rollback(
                 Ok(done) => {
                     // The boot menu lists the kernels in /boot; rebuild it.
                     if root.join("boot/grub/grub.cfg").is_file() {
-                        let cfg = root.join("boot/grub/grub.cfg");
-                        if !run(runner, &["grub-mkconfig", "-o", &cfg.to_string_lossy()])? {
-                            kernel_note = Some(
+                        if let Some(why) = crate::boot::rebuild_grub_cfg(root, runner)? {
+                            kernel_note = Some(if why.contains("disk-unlock") {
+                                why
+                            } else {
                                 "The kernel files are back, but the boot menu couldn't be rebuilt. \
                                  Run `grub-mkconfig -o /boot/grub/grub.cfg` before rebooting."
-                                    .to_string(),
-                            );
+                                    .to_string()
+                            });
                         }
                     }
                     kernel_restored = Some(done);
