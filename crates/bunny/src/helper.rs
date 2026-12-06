@@ -1035,3 +1035,179 @@ The following license changes are necessary to proceed:
         assert!(parse_depclean(&text).is_none());
     }
 }
+
+/// `category/name` from an atom as emerge prints it
+/// (`>=media-libs/freetype-2.13.3-r1::gentoo` → `media-libs/freetype`).
+fn atom_cp(atom: &str) -> Option<String> {
+    let atom = atom.trim_start_matches(['>', '<', '=', '~', '!']);
+    let atom = atom.split("::").next().unwrap_or(atom);
+    let atom = atom.split(':').next().unwrap_or(atom);
+    let (cat, rest) = atom.split_once('/')?;
+    // The version starts at the first "-" followed by a digit.
+    let name = rest
+        .char_indices()
+        .find(|&(i, c)| c == '-' && rest[i + 1..].starts_with(|d: char| d.is_ascii_digit()))
+        .map_or(rest, |(i, _)| &rest[..i]);
+    (!cat.is_empty() && !name.is_empty()).then(|| format!("{cat}/{name}"))
+}
+
+/// The USE changes emerge itself asks for in `output` (both of its forms:
+/// the "The following USE changes are necessary" list and "(Change USE:
+/// …)" lines), as a [`Resolution`] bunny can offer. For when the helper
+/// found nothing more but emerge, running the whole switch, still wants
+/// flags (December 5: `bunny add www-client/firefox-bin` in a fresh system
+/// needed freetype, libglvnd, libpulse and cairo after the first round).
+/// Suggestions that break a package's own flag rules are left out.
+pub fn use_resolution_from(output: &str) -> Option<Resolution> {
+    let mut r = Resolution {
+        resolved: true,
+        ..Default::default()
+    };
+    let mut add = |atom: &str, flags: &[&str], needed_by: Option<String>| {
+        let Some(cp) = atom_cp(atom) else { return };
+        for f in flags {
+            let f = f.trim_end_matches(',');
+            let (name, on) = match f.strip_prefix('-') {
+                Some(n) => (n, false),
+                None => (f.trim_start_matches('+'), true),
+            };
+            if name.is_empty() || name.contains(['(', ')', '"']) {
+                continue;
+            }
+            r.use_flags
+                .entry(cp.clone())
+                .or_default()
+                .insert(name.to_string(), on);
+        }
+        r.why.entry(cp).or_insert_with(|| {
+            format!(
+                "needed by {}",
+                needed_by.unwrap_or_else(|| "what you asked for".into())
+            )
+        });
+    };
+    let lines: Vec<&str> = output.lines().collect();
+    let mut in_list = false;
+    let mut needed_by = None;
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        if t.contains("this change violates") {
+            continue;
+        }
+        if t.starts_with("The following USE changes are necessary") {
+            in_list = true;
+            needed_by = None;
+            continue;
+        }
+        if in_list {
+            if t.is_empty() && needed_by.is_some() {
+                in_list = false;
+                continue;
+            }
+            if let Some(rest) = t.strip_prefix("# required by ") {
+                needed_by.get_or_insert_with(|| {
+                    rest.split_whitespace()
+                        .next()
+                        .and_then(atom_cp)
+                        .unwrap_or_else(|| rest.to_string())
+                });
+                continue;
+            }
+            let mut words = t.split_whitespace();
+            if let Some(atom) = words.next().filter(|a| a.contains('/')) {
+                let flags: Vec<&str> = words.collect();
+                add(atom, &flags, needed_by.take());
+                continue;
+            }
+        }
+        if let Some(start) = t.find("(Change USE:") {
+            let atom = t.trim_start_matches(['-', ' ']).split_whitespace().next();
+            let inside = t[start + "(Change USE:".len()..]
+                .trim_end()
+                .trim_end_matches(')');
+            let flags: Vec<&str> = inside.split_whitespace().collect();
+            let by = lines[i..]
+                .iter()
+                .find_map(|l| l.split("(dependency required by \"").nth(1))
+                .and_then(|rest| atom_cp(rest.split('"').next().unwrap_or(rest)));
+            if let Some(atom) = atom {
+                add(atom, &flags, by);
+            }
+        }
+    }
+    (!r.use_flags.is_empty()).then_some(r)
+}
+
+#[cfg(test)]
+mod use_resolution_tests {
+    use super::*;
+
+    #[test]
+    fn atoms_become_category_and_name() {
+        assert_eq!(
+            atom_cp(">=media-libs/freetype-2.13.3-r1::gentoo").as_deref(),
+            Some("media-libs/freetype")
+        );
+        assert_eq!(
+            atom_cp("x11-libs/cairo-1.18.4").as_deref(),
+            Some("x11-libs/cairo")
+        );
+        assert_eq!(
+            atom_cp("www-client/firefox-bin").as_deref(),
+            Some("www-client/firefox-bin")
+        );
+        assert_eq!(
+            atom_cp("dev-lang/python-3.13.5:3.13").as_deref(),
+            Some("dev-lang/python")
+        );
+        assert_eq!(atom_cp("nothing"), None);
+    }
+
+    #[test]
+    fn the_second_round_of_firefox_bin_is_offered() {
+        // Shaped like emerge's message in the VM on December 5.
+        let out = "\
+!!! The ebuild selected to satisfy \"www-client/firefox-bin\" has unmet requirements.
+
+The following USE changes are necessary to proceed:
+ (see \"package.use\" in the portage(5) man page for more details)
+# required by media-libs/harfbuzz-11.2.1::gentoo[truetype]
+# required by www-client/firefox-bin-145.0::gentoo
+>=media-libs/freetype-2.13.3 harfbuzz
+# required by x11-libs/gtk+-3.24.49::gentoo[X]
+>=media-libs/libglvnd-1.7.0 X
+>=x11-libs/cairo-1.18.4 X
+
+  - media-libs/libpulse-17.0::gentoo (Change USE: +X)
+    (dependency required by \"www-client/firefox-bin-145.0::gentoo\" [ebuild])
+";
+        let r = use_resolution_from(out).unwrap();
+        let flags = |cp: &str| r.use_flags[cp].clone().into_iter().collect::<Vec<_>>();
+        assert_eq!(
+            flags("media-libs/freetype"),
+            [("harfbuzz".to_string(), true)]
+        );
+        assert_eq!(flags("media-libs/libglvnd"), [("X".to_string(), true)]);
+        assert_eq!(flags("x11-libs/cairo"), [("X".to_string(), true)]);
+        assert_eq!(flags("media-libs/libpulse"), [("X".to_string(), true)]);
+        assert_eq!(
+            r.why["media-libs/freetype"],
+            "needed by media-libs/harfbuzz"
+        );
+        assert_eq!(
+            r.why["media-libs/libpulse"],
+            "needed by www-client/firefox-bin"
+        );
+        assert!(r.resolved);
+    }
+
+    #[test]
+    fn nothing_to_offer_without_use_changes() {
+        assert_eq!(
+            use_resolution_from("emerge: there are no ebuilds to satisfy \"foo\".\n"),
+            None
+        );
+        let broken = "  - a/b-1 (Change USE: -X, this change violates use flag constraints defined by a/b-1: 'X? ( wayland )')\n";
+        assert_eq!(use_resolution_from(broken), None);
+    }
+}

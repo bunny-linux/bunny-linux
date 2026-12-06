@@ -44,7 +44,7 @@ pub(crate) fn switch_inner(
 /// How many times a switch may add the resolver's settings and try again.
 /// One normally does it; a second covers what only shows up once the
 /// first set is in (the resolver works from the config as it was).
-const RESOLVE_TRIES: u8 = 2;
+const RESOLVE_TRIES: u8 = 4;
 
 fn switch_with(
     config: &Path,
@@ -221,9 +221,10 @@ fn add_resolution(
         eprintln!(
             "{}",
             crate::progress::say(&format!(
-                "\n✗ bunny already added settings once and emerge still wants more, so it \
+                "\n✗ bunny added settings {} times and emerge still wants more, so it \
              stopped here (nothing was changed). Add the settings above to {} and run the \
              switch again.",
+                tries,
                 config.display()
             ))
         );
