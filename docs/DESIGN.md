@@ -912,6 +912,19 @@ kernel_args = ["quiet", "splash"]
     a startup problem drops to the text with a plain-English note, never
     a frozen logo. The terminal installer and `[boot] splash = false`
     keep today's text, for people who want to see everything.
+  - *Choices (maintainer, December 5):* the **bunny logo only** (no
+    laptop maker's logo); while starting, a **small 2D bunny running**
+    along a thin line, its place on the line showing how far start-up
+    is (Plymouth learns how long a start takes); a plain progress line
+    until the running bunny's frames exist, and a still logo if
+    animation is turned off. At restart and shut-down the same bunny,
+    then black. After the disk password: **straight to the desktop**
+    when auto-login was chosen in the installer, otherwise the login
+    screen.
+  - *The running bunny:* a short loop of frames (about 8 to 12), white
+    on black, PNG, drawn at two sizes for normal and high-DPI screens.
+    Plymouth's two-step theme plays frames and a progress value without
+    scripts, so it stays light (no video).
   - Needs: early KMS (the graphics driver in the startup image, including
     Intel next to NVIDIA on hybrid laptops) and `vt.global_cursor_default=0`
     so the handoffs don't flicker; Plymouth's dracut module.
