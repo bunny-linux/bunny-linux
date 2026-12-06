@@ -39,8 +39,11 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
    DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
    (recommended) / No desktop", and `[desktop] name = "plasma"` installs
    Plasma from prebuilt packages with a login screen (SDDM) that starts it.
-   Then the **boot animation** (Plymouth). Bunny Desktop, Binky and the
-   login screen's own look come after alpha.
+   Then the **boot animation** (Plymouth), with no console text anywhere
+   on graphical installs: starting, the disk password, restarting,
+   shutting down and the restart after installing (DESIGN.md "Boot
+   experience", "No text, start to finish"). Esc still shows the text.
+   Bunny Desktop, Binky and the login screen's own look come after alpha.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.
@@ -796,6 +799,13 @@ to-do list. Appearance work comes last and a little at a time.
         staying a small living pill that expands as needed. One day maybe a
         Rust-based shell instead of Quickshell (the maintainer saw one on
         r/unixporn).
+  - [ ] **Restarting and shutting down, the macOS way (maintainer,
+        December 5, 2026).** From Binky's power menu: a small confirm with
+        a 60-second countdown; then apps are asked to close one by one (an app with unsaved work
+        gets to ask, and stops the restart until you answer); the bar and
+        Binky leave, the screen fades to black, and the boot animation
+        takes over (DESIGN.md "No text, start to finish"). Reopening
+        windows after logging in isn't wanted.
 - [ ] ISO build (Net and Offline editions), checksums and signatures
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
@@ -816,7 +826,7 @@ to-do list. Appearance work comes last and a little at a time.
       milestone is reached. Terms, credit and the post: `docs/ARTIST-BRIEF.md`.
 - [ ] Installer and Bunny Desktop styled to match the mockups, one screen
       per PR
-- [ ] Plymouth boot animation, Esc shows the kernel log
+- [ ] Plymouth boot animation, Esc shows the kernel log; also at restart and shut-down, and after the graphical install (moved earlier: item 7 of the agreed order)
 - [ ] GRUB theme, hidden menu, flicker-free handoff to Plymouth
 - [ ] greetd + Quickshell login screen
 - [ ] `[boot]` config section; `bunny boot list` / `preview`
