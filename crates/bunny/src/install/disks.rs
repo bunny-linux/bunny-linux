@@ -1,7 +1,7 @@
 //! Which disks `bunny install` can use, from `lsblk --json`.
 //!
 //! A disk is offered only if nothing on it is in use: nothing mounted
-//! (that includes the USB stick the installer runs from), no active swap,
+//! (that includes the USB drive the installer runs from), no active swap,
 //! and nothing opened on top of it (an unlocked encrypted partition, LVM,
 //! RAID). Everything on it is listed, so the preview can say exactly what
 //! will be erased.
@@ -18,7 +18,7 @@ pub const LSBLK: &[&str] = &[
     "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL",
 ];
 
-/// Where dracut mounts the USB stick the live system started from.
+/// Where dracut mounts the USB drive the live system started from.
 pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 
 /// Smallest disk worth installing on.
@@ -57,7 +57,7 @@ impl Disk {
     /// Why this disk can't be used, or `None` if it can.
     pub fn unusable(&self) -> Option<String> {
         if self.is_live_usb() {
-            return Some("it's the USB stick you started from".into());
+            return Some("it's the USB drive you started from".into());
         }
         if self.read_only {
             return Some("it's read-only".into());
@@ -90,7 +90,7 @@ impl Disk {
         None
     }
 
-    /// Whether this is the USB stick the live system started from (dracut
+    /// Whether this is the USB drive the live system started from (dracut
     /// mounts it at `/run/initramfs/live`).
     pub fn is_live_usb(&self) -> bool {
         self.mounted
@@ -141,13 +141,13 @@ impl Disk {
 }
 
 /// What to say when none of `disks` can be installed on. When the only disk
-/// found is the USB stick the live system started from, that usually means
+/// found is the USB drive the live system started from, that usually means
 /// the computer's own disk isn't seen at all, so say where to look.
 pub fn none_usable(disks: &[Disk]) -> String {
     let others = disks.iter().filter(|d| !d.is_live_usb()).count();
     if others == 0 {
         "There's no disk Bunny Linux can be installed on.\n  \
-         The USB stick you started from is left out on purpose, and no other\n  \
+         The USB drive you started from is left out on purpose, and no other\n  \
          disk was found. Check that the computer's disk is fitted, and that it's\n  \
          turned on in the firmware settings (BIOS/UEFI). On many laptops an NVMe\n  \
          disk only shows up when the storage mode (\"SATA Operation\") is AHCI,\n  \
@@ -287,7 +287,7 @@ mod tests {
     use super::*;
 
     /// A laptop booted from the installer USB: an NVMe disk with Windows,
-    /// a second SATA disk that's empty, the USB stick (mounted), and zram.
+    /// a second SATA disk that's empty, the USB drive (mounted), and zram.
     const LSBLK_JSON: &str = r#"{
    "blockdevices": [
       {"name":"sda", "path":"/dev/sda", "size":500107862016, "type":"disk", "model":"CT500MX500SSD1", "tran":"sata", "rm":false, "ro":false, "mountpoints":[null], "fstype":null, "label":null},
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(disks[0].unusable(), None);
         assert_eq!(
             disks[1].unusable().unwrap(),
-            "it's the USB stick you started from"
+            "it's the USB drive you started from"
         );
         let mut small = disks[0].clone();
         small.size = 15_376_000_000;
@@ -335,7 +335,7 @@ mod tests {
         usb.size = 64_000_000_000;
         assert_eq!(
             usb.unusable().unwrap(),
-            "it's the USB stick you started from"
+            "it's the USB drive you started from"
         );
 
         let mut opened = disks[0].clone();
@@ -359,14 +359,14 @@ mod tests {
         assert!(disks[1].is_live_usb());
         assert!(!disks[0].is_live_usb() && !disks[2].is_live_usb());
 
-        // Only the USB stick it started from (zram and the DVD drive aren't
+        // Only the USB drive it started from (zram and the DVD drive aren't
         // disks to install on, so parse leaves them out).
         let only_usb: Vec<Disk> = disks.iter().filter(|d| d.is_live_usb()).cloned().collect();
         let msg = none_usable(&only_usb);
         let flat = msg.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(msg.starts_with("There's no disk Bunny Linux can be installed on."));
         assert!(
-            flat.contains("The USB stick you started from is left out on purpose"),
+            flat.contains("The USB drive you started from is left out on purpose"),
             "{msg}"
         );
         assert!(flat.contains("no other disk was found"), "{msg}");

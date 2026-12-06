@@ -1,6 +1,6 @@
 #!/bin/sh
 # build-iso.sh: build the Bunny Linux live USB image (an ISO you write to a
-# USB stick, or boot in the VM).
+# USB drive, or boot in the VM).
 #
 #   doas tools/build-iso.sh <bunny binary> [output.iso]
 #   doas env PREVIEW=1 tools/build-iso.sh ...   (a preview image, for testing)
@@ -165,7 +165,7 @@ sh "$here/iso/sizes.sh" "$root" > "$sizes" || fail "Couldn't measure the image."
 
 # xz with 1 MB blocks and the x86 filter packs the system about a tenth
 # smaller than zstd (Arch's ISO uses the same). It starts a little slower
-# from a USB stick; the kernel reads it (smaller.sh checks).
+# from a USB drive; the kernel reads it (smaller.sh checks).
 mksquashfs "$root" "$iso/LiveOS/squashfs.img" -comp xz -Xbcj x86 -b 1M -Xdict-size 100% \
     -noappend -quiet -e boot/grub
 grub-mkrescue --output="$out" "$iso" -- -volid "$LABEL" >/dev/null 2>&1 \

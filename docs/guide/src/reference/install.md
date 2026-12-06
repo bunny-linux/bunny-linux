@@ -65,7 +65,7 @@ Sizes are written like `512M`, `2G` or `1.5G`.
    stops, before touching any disk.
 2. **The disk.** bunny lists the disks with their size and model. A disk
    is left out, with the reason, if it's in use: anything on it mounted (the
-   USB stick you started from always is), used as swap, or unlocked. Disks
+   USB drive you started from always is), used as swap, or unlocked. Disks
    under 20 GB and read-only ones are left out too.
 3. **The recommended setup, or your own.** "Use the recommended setup?
    [Y/n]": Enter takes it: the disk encrypted, and swap compressed in
@@ -125,7 +125,7 @@ Sizes are written like `512M`, `2G` or `1.5G`.
     repository's history instead. If this fails, the install still
     finishes; `bunny publish` starts it later.
 14. **Done.** Everything is unmounted and the disk locked again. Restart,
-    take out the USB stick, type your password to unlock the disk, and log in.
+    take out the USB drive, type your password to unlock the disk, and log in.
 
 **What you see.** Each step prints its `==> ` heading, then `✓ Done` (with
 the time, when it took 2 seconds or more). What the tools themselves print

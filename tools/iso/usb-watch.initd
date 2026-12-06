@@ -1,8 +1,8 @@
 #!/sbin/openrc-run
-# Bunny Linux live USB: tells you when the USB stick is pulled out
+# Bunny Linux live USB: tells you when the USB drive is pulled out
 # (tools/iso/usb-watch.sh).
 
-description="Notices the live USB stick being pulled out"
+description="Notices the live USB drive being pulled out"
 command="/usr/local/sbin/bunny-usb-watch"
 command_background=true
 pidfile="/run/${RC_SVCNAME}.pid"
