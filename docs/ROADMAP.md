@@ -801,12 +801,11 @@ to-do list. Appearance work comes last and a little at a time.
         r/unixporn).
   - [ ] **Restarting and shutting down, the macOS way (maintainer,
         December 5, 2026).** From Binky's power menu: a small confirm with
-        a 60-second countdown and "Reopen windows when you log back in";
-        then apps are asked to close one by one (an app with unsaved work
+        a 60-second countdown; then apps are asked to close one by one (an app with unsaved work
         gets to ask, and stops the restart until you answer); the bar and
         Binky leave, the screen fades to black, and the boot animation
-        takes over (DESIGN.md "No text, start to finish"). After logging
-        back in, the windows that were open come back if you asked.
+        takes over (DESIGN.md "No text, start to finish"). Reopening
+        windows after logging in isn't wanted.
 - [ ] ISO build (Net and Offline editions), checksums and signatures
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
