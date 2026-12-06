@@ -96,6 +96,18 @@ computer, like Windows, still show. `bunny plan` lists each of these under
 "Boot menu, tidied" first, and undoing that switch puts them back. It stays
 tidy when GRUB is updated or rebuilt: bunny tells Portage to keep it that way.
 
+**On an encrypted disk, the boot menu always keeps the password question.**
+A GRUB update can replace `/etc/default/grub` with Gentoo's own copy, which
+drops the disk-unlock setting (`rd.luks.uuid=…`) the install added. Then:
+
+- `bunny plan` notices and offers, under "Boot menu, tidied", to "put back
+  the disk-unlock setting this system started with". It takes the setting
+  from how the running system was started.
+- Whenever bunny rebuilds the boot menu, it checks that the main entry
+  still has that setting. If it doesn't, bunny keeps the old menu and says
+  why, instead of leaving a computer that stops before asking for the
+  password.
+
 **Undo the last change** says what it undoes and when (in your time zone).
 If a change leaves the system unable to start, restart, pick it, and the
 system starts as it was before the change. It's the same as `bunny

@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- On an encrypted disk, the boot menu can no longer lose the password
+  question. If a GRUB update dropped the disk-unlock setting from
+  /etc/default/grub, `bunny plan` offers to put it back, and bunny never puts
+  a new boot menu in place whose main entry can't unlock the disk: it keeps
+  the old one and says why. (A laptop stopped before asking for its password
+  after a switch.)
 - The graphical installer's "Show the details" panel follows the newest
   lines as the install runs (it stayed at the top), and can be scrolled.
 - "USB stick" is now "USB drive" everywhere bunny, the installers, the live
