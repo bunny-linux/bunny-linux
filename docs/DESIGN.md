@@ -778,6 +778,14 @@ Decided November 2026. The installer offers, in this order:
 5. **MangoWM, set it up yourself.**
 6. **No desktop**: terminal only.
 
+**For now, KDE Plasma is the default (decided December 5, 2026).** Bunny
+Desktop and its island (Binky) come after 0.1 alpha, together with the login
+screen; until then the installer recommends KDE Plasma, and "No desktop"
+stays available. Plasma comes from Gentoo's prebuilt packages over the
+network during the install, so the live USB doesn't grow. The boot
+animation (Plymouth) stays a priority: it's the first thing everyone sees,
+whatever desktop they pick.
+
 GNOME leans heavily on systemd, so it isn't offered while OpenRC is the only
 init system. Bunny Desktop is the one that gets the polish and testing;
 the others are packaged and supported, the "set it up yourself" ones on
@@ -884,6 +892,51 @@ theme = "bunny"
 default = "last-used"
 kernel_args = ["quiet", "splash"]
 ```
+
+- **No text, start to finish (decided December 5, 2026)** for systems
+  installed with the graphical installer: every moment that shows console
+  text today shows the boot animation instead. Like a Mac, which goes
+  quietly black when it shuts down and shows only its logo and a progress
+  bar when it starts.
+  - *Starting:* hidden GRUB menu → the logo and progress line (Plymouth)
+    → the disk password asked inside the animation → the login screen
+    (SDDM with KDE Plasma for now), with no flash of text in between.
+  - *Restarting and shutting down:* the same black screen with the logo
+    while services stop, then black. Plymouth's shutdown splash, started
+    by OpenRC's shutdown (`sys-boot/plymouth-openrc-plugin`).
+  - *After the graphical install:* "Restart" goes straight into the same
+    black screen; the first start looks like every start after it.
+  - *Updates that need a restart* (a new kernel) say so in words first;
+    the restart itself looks the same.
+  - Esc shows the text underneath at any point, and a failed service or
+    a startup problem drops to the text with a plain-English note, never
+    a frozen logo. The terminal installer and `[boot] splash = false`
+    keep today's text, for people who want to see everything.
+  - *Choices (maintainer, December 5):* the **bunny logo only** (no
+    laptop maker's logo); while starting, a **small 2D bunny running**
+    along a thin line, its place on the line showing how far start-up
+    is (Plymouth learns how long a start takes); a plain progress line
+    until the running bunny's frames exist, and a still logo if
+    animation is turned off. At restart and shut-down the same bunny,
+    then black. After the disk password: **straight to the desktop**
+    when auto-login was chosen in the installer, otherwise the login
+    screen.
+  - *Chosen from the preview (December 5):* **starting** shows the logo
+    with a thin progress line (140 px wide, 2 px tall, warm white on a
+    dark grey track) and a faint `esc · details` at the bottom;
+    **restarting and shutting down** show the logo with a small spinner
+    and "Restarting…" / "Shutting down…", then fade to black; the **disk
+    password** is a row of dots under the logo, one per character typed,
+    with "Enter your password to unlock" beneath. The logo is a
+    placeholder until the artist's. The running bunny comes later, as an
+    optional touch drawn by Claude.
+  - *The running bunny:* a short loop of frames (about 8 to 12), white
+    on black, PNG, drawn at two sizes for normal and high-DPI screens.
+    Plymouth's two-step theme plays frames and a progress value without
+    scripts, so it stays light (no video).
+  - Needs: early KMS (the graphics driver in the startup image, including
+    Intel next to NVIDIA on hybrid laptops) and `vt.global_cursor_default=0`
+    so the handoffs don't flicker; Plymouth's dracut module.
 
 - **aarambh** (graphical UEFI menu) can become an option if it stays
   maintained or is forked. A Bunny Linux bootloader in Rust (`uefi` crate) is a

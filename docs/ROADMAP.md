@@ -35,6 +35,15 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
    installs, a clean install pair, then a week of daily use on the
    maintainer's new laptop (the G16; see its section)
 6. The rest of the Portage helper
+7. **KDE Plasma as the default desktop** (decided December 5, 2026; see
+   DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
+   (recommended) / No desktop", and `[desktop] name = "plasma"` installs
+   Plasma from prebuilt packages with a login screen (SDDM) that starts it.
+   Then the **boot animation** (Plymouth), with no console text anywhere
+   on graphical installs: starting, the disk password, restarting,
+   shutting down and the restart after installing (DESIGN.md "Boot
+   experience", "No text, start to finish"). Esc still shows the text.
+   Bunny Desktop, Binky and the login screen's own look come after alpha.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.
@@ -790,6 +799,13 @@ to-do list. Appearance work comes last and a little at a time.
         staying a small living pill that expands as needed. One day maybe a
         Rust-based shell instead of Quickshell (the maintainer saw one on
         r/unixporn).
+  - [ ] **Restarting and shutting down, the macOS way (maintainer,
+        December 5, 2026).** From Binky's power menu: a small confirm with
+        a 60-second countdown; then apps are asked to close one by one (an app with unsaved work
+        gets to ask, and stops the restart until you answer); the bar and
+        Binky leave, the screen fades to black, and the boot animation
+        takes over (DESIGN.md "No text, start to finish"). Reopening
+        windows after logging in isn't wanted.
 - [ ] ISO build (Net and Offline editions), checksums and signatures
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
@@ -810,7 +826,11 @@ to-do list. Appearance work comes last and a little at a time.
       milestone is reached. Terms, credit and the post: `docs/ARTIST-BRIEF.md`.
 - [ ] Installer and Bunny Desktop styled to match the mockups, one screen
       per PR
-- [ ] Plymouth boot animation, Esc shows the kernel log
+- [ ] Plymouth boot animation, Esc shows the kernel log; also at restart and shut-down, and after the graphical install (moved earlier: item 7 of the agreed order)
+- [ ] **Later, small and optional: the running bunny** (maintainer's idea,
+      December 5): a 2D bunny running along the progress line, 8 to 12
+      white-on-black frames at two sizes, drawn by Claude, after the plain
+      progress line works.
 - [ ] GRUB theme, hidden menu, flicker-free handoff to Plymouth
 - [ ] greetd + Quickshell login screen
 - [ ] `[boot]` config section; `bunny boot list` / `preview`
@@ -1335,6 +1355,27 @@ From the Saturday evening test session:
 - [x] Pressing Ctrl+C during an install ended bunny with no explanation, and
       at a question it could leave the package in `bunny.toml`. Now Ctrl+C
       at a question means no, and during an install bunny explains.
+
+From the G16 on December 5 (**serious: the laptop didn't start**):
+- [ ] **A switch rebuilt the boot menu without the disk-unlock setting.** A
+      GRUB update had replaced `/etc/default/grub` with Gentoo's own copy
+      (probably through dispatch-conf), dropping the lines `bunny install`
+      added (`GRUB_CMDLINE_LINUX` with `rd.luks.uuid=…`, and
+      `GRUB_DISTRIBUTOR`). Nothing noticed until a switch ran
+      `grub-mkconfig`; the main entry then never asked for the password.
+      Fix: (1) keep bunny's boot settings in its own file
+      (`/etc/default/grub.d/bunny.cfg`) that package updates don't replace,
+      and move them there on existing systems; (2) before putting a new
+      `grub.cfg` in place, check that the main entry still has
+      `rd.luks.uuid=` when the root is encrypted, and stop with a plain
+      explanation if not. Test both with a fake root.
+- [ ] **Finishing an undo leaves a rebuilt startup image in place** when
+      the kernel version stayed the same: `bunny finish-undo` only puts
+      `/boot` back when the version changed. Compare the files, not the
+      version.
+- [ ] **A saved version's start-up settings contained a literal `...`**
+      instead of the full line (seen in `/proc/cmdline` after starting an
+      earlier version). Save the whole command line, never a shortened one.
 
 From the VM test of the December 3 PRs (December 5):
 - [ ] **The settings finder stops after one round.** `bunny add
