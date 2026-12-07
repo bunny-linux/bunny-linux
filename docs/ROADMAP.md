@@ -75,7 +75,10 @@ the maintainer says go. Tell the maintainer when the gate looks met:
 the G16 from scratch** (the maintainer offered, December 7). A clean install
 of the newest live USB on real hardware, restoring from the G16's own
 `bunny.toml` (host file, kernel options, `[build]`), to test that bunny really
-reproduces a lived-in system. Back up `/home` and `/etc/bunny` first. Remind
+reproduces a lived-in system. Compile everything from source for this test
+(no binary packages: `FEATURES="-getbinpkg"` / `--getbinpkg=n`), so the whole
+system is built the way `[build]` says, not just the packages compiled after
+it. Expect it to take most of a day. Back up `/home` and `/etc/bunny` first. Remind
 the maintainer when the month is up, and write down anything that didn't come
 back by itself.
 
