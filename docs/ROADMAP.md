@@ -919,6 +919,41 @@ instead of assuming. btrfs stays required for undo.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).
+- [ ] **More of Gentoo's profiles** (maintainer, December 6, 2026). Today
+      `[system] profile` offers `"minimal"` and `"desktop"`. Add, one at a
+      time, each tested with a fresh install and a switch in the VM:
+      - **hardened** (`default/linux/amd64/23.0/hardened`): stricter
+        compiler defaults; check prebuilt packages exist for it (Gentoo's
+        binhost has hardened builds) and say when it means compiling more.
+      - **SELinux** (`…/hardened/selinux` and `…/desktop/selinux`): needs a
+        kernel with SELinux, the policy packages, relabelling the whole disk
+        on first start, and OpenRC's SELinux support. bunny itself must keep
+        working under enforcing mode (its files in `/var/lib/bunny`,
+        snapshots, the boot-menu undo step), so start with permissive and say
+        so in the plan.
+      - **AppArmor** isn't a Gentoo profile: it's the kernel's `apparmor`
+        security module (`lsm=` kernel option, now possible with
+        `[boot] kernel_options`), `sys-apps/apparmor` and its profiles, and
+        the `apparmor` USE flag. Could be `[security] apparmor = true`.
+      - **musl** (`…/musl`): a different C library; few prebuilt packages and
+        some programs won't build. Likely "supported by contributors".
+      - **no-multilib** (already read by `bunny import`): no 32-bit, so no
+        Steam; the plan should say that when Steam is in the config.
+      Changing profile on an installed system rebuilds a lot (and SELinux
+      relabels); the plan says so before asking. Some combinations won't
+      work together (SELinux with musl, a systemd profile on OpenRC):
+      `bunny check` refuses them with the reason.
+- [ ] **Other init systems: when and how they're tested.** Decided
+      (DESIGN.md "Init systems"): OpenRC is the only one until after 0.1.
+      Then systemd first, only if it's easy (Gentoo supports it
+      officially; it also needs its own profiles, `…/systemd`), and the
+      maintainer wants it for Fortnite only once Epic allows Linux with a
+      signed kernel. dinit, runit and s6 are for contributors. Testing,
+      when a second one exists: a VM per init system (`VM=systemd
+      tools/bunny-vm.sh …`), the same fresh install, switch, undo from the
+      boot menu and rollback tests as OpenRC, and CI running the
+      `InitSystem` tests for each. The init system stays chosen at install
+      time, never switched later.
 - [ ] **Users in bunny.toml**: `[users.you] admin = true, shell = ..., groups
       = [...]`, created on switch; never deleted automatically (a user
       removed from the config is reported, not removed, since that loses
