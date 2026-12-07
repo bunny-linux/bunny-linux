@@ -71,6 +71,14 @@ the maintainer says go. Tell the maintainer when the gate looks met:
         to say roughly how many, and which would no longer be prebuilt.
   - [ ] Part 3: `L10N` and the like, `FEATURES`, `RUSTFLAGS`.
 
+**After about a month of daily use (around early January 2027): reinstall
+the G16 from scratch** (the maintainer offered, December 7). A clean install
+of the newest live USB on real hardware, restoring from the G16's own
+`bunny.toml` (host file, kernel options, `[build]`), to test that bunny really
+reproduces a lived-in system. Back up `/home` and `/etc/bunny` first. Remind
+the maintainer when the month is up, and write down anything that didn't come
+back by itself.
+
 **When this gate is met, Bunny Linux is 0.1 alpha.** Until then it's
 pre-alpha: it installs and boots, but fresh installs still find bugs and
 nobody uses it day to day yet. At alpha: tag and release 0.1 (see
