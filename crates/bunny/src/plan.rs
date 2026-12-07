@@ -591,6 +591,20 @@ impl Plan {
                  \x20   After each change, the boot menu gets an entry that undoes it.\n\n",
             );
         }
+        let options = &self.boot.kernel_options;
+        if !options.is_empty() {
+            out.push_str("Kernel options ([boot] kernel_options, /etc/default/grub):\n");
+            for o in &options.add {
+                let _ = writeln!(out, "  + {o}");
+            }
+            for o in &options.remove {
+                let _ = writeln!(out, "  - {o}");
+            }
+            out.push_str(
+                "    They take effect at the next start. The file is backed up first, and \
+                 undoing this change puts it back.\n\n",
+            );
+        }
         if !self.boot.tidy.is_empty() {
             out.push_str("Boot menu, tidied:\n");
             for item in &self.boot.tidy {

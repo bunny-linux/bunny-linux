@@ -2590,3 +2590,40 @@ fn a_circle_is_broken_with_prebuilt_copies_then_emerge_is_asked_again() {
     );
     assert!(!runner.commands.iter().any(|l| l.contains("--usepkgonly")));
 }
+
+#[test]
+fn kernel_options_are_written_and_the_menu_rebuilt() {
+    let root = fake_system();
+    let r = root.path();
+    std::fs::create_dir_all(r.join("etc/default")).unwrap();
+    std::fs::write(r.join("etc/default/grub"), "GRUB_DISTRIBUTOR=\"Gentoo\"\n").unwrap();
+    std::fs::create_dir_all(r.join("boot/grub")).unwrap();
+    std::fs::write(r.join("boot/grub/grub.cfg"), "linux /vmlinuz root=UUID=1\n").unwrap();
+    let text = format!("{CONFIG}\n[boot]\nkernel_options = [\"i915.enable_dpcd_backlight=1\"]\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(
+        plan.boot.kernel_options.add,
+        ["i915.enable_dpcd_backlight=1"]
+    );
+    assert!(plan.render().contains("+ i915.enable_dpcd_backlight=1"));
+    let mut runner = Scripted::default();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let grub = std::fs::read_to_string(r.join("etc/default/grub")).unwrap();
+    assert!(
+        grub.contains("GRUB_CMDLINE_LINUX=\"$GRUB_CMDLINE_LINUX i915.enable_dpcd_backlight=1\"")
+    );
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("grub-mkconfig")),
+        "{:?}",
+        runner.commands
+    );
+    assert!(plan::make(&config, r)
+        .unwrap()
+        .boot
+        .kernel_options
+        .is_empty());
+}

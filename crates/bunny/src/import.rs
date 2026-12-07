@@ -46,6 +46,9 @@ pub struct Imported {
     pub admin_tool: Option<&'static str>,
     /// Users in the wheel group (except root), for the suggested [security].
     pub wheel: Vec<String>,
+    /// Kernel options the running system started with (not the ones bunny
+    /// or the boot menu set themselves).
+    pub kernel_options: Vec<String>,
     /// Licences accepted per package, from package.license.
     pub licenses: BTreeMap<String, Vec<String>>,
     /// Licences every package may have, when they're not the ones `bunny
@@ -105,6 +108,9 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             .into_iter()
             .filter(|u| u != "root")
             .collect(),
+        kernel_options: crate::boot::options::imported(
+            &std::fs::read_to_string(root.join("proc/cmdline")).unwrap_or_default(),
+        ),
         leftover_services,
         licenses: licences.per_package,
         system_licenses: licences.system,
@@ -732,6 +738,18 @@ impl Imported {
             self.admin_tool.unwrap_or("sudo"),
             admins.join(", ")
         );
+        if !self.kernel_options.is_empty() {
+            let list: Vec<String> = self.kernel_options.iter().map(|o| quote(o)).collect();
+            let _ = write!(
+                out,
+                "\n# Kernel options this system started with. Uncomment to let bunny keep\n\
+                 # them, in its own block of /etc/default/grub (a GRUB update can't drop\n\
+                 # them there). Then remove them from the other GRUB_CMDLINE lines.\n\
+                 # [boot]\n\
+                 # kernel_options = [{}]\n",
+                list.join(", ")
+            );
+        }
         out
     }
 
