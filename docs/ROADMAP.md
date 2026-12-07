@@ -17,7 +17,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 4. Same system everywhere | lockfile, `update` | ✅ Done, tested in the VM |
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
-| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (826 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16) |
+| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
 | 8. Security + gaming | Secure Boot, gaming kernel | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
@@ -32,8 +32,9 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 3. ~~The maintainer's dry run in the VM~~ (done, November 2026)
 4. ~~Guide and bunny fixes from what the dry run found~~ (done)
 5. **Now: the "Stability first" gate below**: fixes from real-hardware
-   installs, a clean install pair, then a week of daily use on the
-   maintainer's new laptop (the G16; see its section)
+   installs (the clean install pair passed December 5 and 6), `make.conf` in
+   `bunny.toml`, and a week of daily use on the maintainer's new laptop (the
+   G16; see its section), which started December 6
 6. The rest of the Portage helper
 7. **KDE Plasma as the default desktop** (decided December 5, 2026; see
    DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
