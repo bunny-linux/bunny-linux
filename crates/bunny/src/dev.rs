@@ -1173,9 +1173,11 @@ mod tests {
         assert_eq!(meta.reported, None);
         // How long it ran comes from the time in its name, not the file's
         // creation time (unavailable on the live USB, so it said "0 s").
+        // Measured after the copy, so a second may have ticked over since
+        // (that made CI fail once): allow one second either way.
         let since = seconds_since("20261119-201500", unix_now()).unwrap();
         assert!(
-            meta.seconds >= since && meta.seconds <= since + 60,
+            meta.seconds + 1 >= since && meta.seconds <= since + 60,
             "{}",
             meta.seconds
         );
