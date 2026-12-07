@@ -1357,7 +1357,7 @@ From the Saturday evening test session:
       at a question means no, and during an install bunny explains.
 
 From the G16 on December 5 (**serious: the laptop didn't start**):
-- [~] **A switch rebuilt the boot menu without the disk-unlock setting.** A
+- [x] **A switch rebuilt the boot menu without the disk-unlock setting.** (#235) A
       GRUB update had replaced `/etc/default/grub` with Gentoo's own copy
       (probably through dispatch-conf), dropping the lines `bunny install`
       added (`GRUB_CMDLINE_LINUX` with `rd.luks.uuid=…`, and
@@ -1369,7 +1369,7 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       `grub.cfg` in place, check that the main entry still has
       `rd.luks.uuid=` when the root is encrypted, and stop with a plain
       explanation if not. Test both with a fake root.
-- [~] **Finishing an undo left the boot menu as the undone change wrote it**
+- [x] **Finishing an undo left the boot menu as the undone change wrote it** (#237)
       when the kernel files already matched, and didn't really try again
       when rebuilding the menu failed. (First written here as "leaves a
       rebuilt startup image in place, because it only compares versions".
@@ -1389,9 +1389,17 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       `bunny rollback` saves `/boot`'s kernel files for the "before rollback"
       version first, but `bunny finish-undo` doesn't, so going forward again
       has no kernel files to put back. Save them before putting the old ones in place.
-- [ ] **A saved version's start-up settings contained a literal `...`**
-      instead of the full line (seen in `/proc/cmdline` after starting an
-      earlier version). Save the whole command line, never a shortened one.
+- [x] **A saved version's start-up settings contained a literal `...`.**
+      Not bunny: the `...` was in the laptop's own start-up line, from adding
+      kernel options to `/etc/default/grub` by hand; bunny copies
+      `/proc/cmdline` exactly. It shows what's missing, though (next item).
+- [ ] **Kernel options in `bunny.toml`.** Today they can only be set by
+      hand in `/etc/default/grub` (the laptop's `i915.enable_dpcd_backlight=1`
+      and `nvidia.NVreg_EnableBacklightHandler=0`), where a GRUB update can
+      drop them and nothing records them for another computer. Add
+      `[boot] kernel_options = ["…"]` (per host too), written into bunny's own
+      block of `/etc/default/grub`, shown in `bunny plan`, checked like the
+      disk-unlock setting, and read by `bunny import`.
 
 From the graphical install test of #230 (December 6):
 - [ ] **With "Show the details" open, the Restart button is pushed off the
@@ -1400,7 +1408,7 @@ From the graphical install test of #230 (December 6):
       the panel).
 
 From the VM test of the December 3 PRs (December 5):
-- [~] **The settings finder stops after one round.** `bunny add
+- [x] **The settings finder stops after one round.** (#236) `bunny add
       www-client/firefox-bin` in the clean VM: the first round found
       alsa-plugins `pulseaudio`; after "Trying again…", Portage wanted four
       more (freetype `harfbuzz`, libglvnd `X`, libpulse `X`, cairo `X`) and
