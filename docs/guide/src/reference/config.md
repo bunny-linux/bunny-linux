@@ -349,6 +349,66 @@ cpu_flags = ["aes", "avx", "avx2", "sse4_2"]
   `[hardware]`, and suggests make.conf's `VIDEO_CARDS="…"` and
   `CPU_FLAGS_X86="…"` as comments.
 
+## `[build]`
+
+How packages are compiled on this computer: Gentoo's `MAKEOPTS` and
+`CFLAGS`, which otherwise live in `/etc/portage/make.conf`. Usually in the
+[host file](#host-files), since the right values depend on the computer.
+
+```toml
+[build]
+makeopts = "-j8"
+cflags = "-march=native -O2 -pipe"
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `makeopts` | not managed | Gentoo's `MAKEOPTS`: how many compile jobs run at once (`-j8` is eight). Gentoo suggests no more than the number of processor threads, and about 2 GB of memory per job. |
+| `cflags` | not managed | The compiler's options, for C, C++ and Fortran alike (`COMMON_FLAGS`, `CFLAGS`, `CXXFLAGS`, `FCFLAGS` and `FFLAGS`). Gentoo's default is `-O2 -pipe`; `-march=native` adds "for exactly this processor". |
+
+bunny keeps them in its own block at the end of make.conf, where they win
+over earlier lines. The rest of the file stays word for word:
+
+```text
+# BEGIN bunny: how packages are compiled ([build] in bunny.toml)
+COMMON_FLAGS="-march=native -O2 -pipe"
+CFLAGS="${COMMON_FLAGS}"
+CXXFLAGS="${COMMON_FLAGS}"
+FCFLAGS="${COMMON_FLAGS}"
+FFLAGS="${COMMON_FLAGS}"
+MAKEOPTS="-j8"
+# END bunny: how packages are compiled
+```
+
+- **Nothing is rebuilt.** The settings count for packages compiled from then
+  on, starting with the same switch. Portage doesn't rebuild installed
+  packages for them.
+- **Prebuilt packages are still downloaded**, as Gentoo built them: Portage
+  doesn't compare `CFLAGS` when it picks one. To have a package compiled with
+  your options, set `prebuilt = false` in its
+  [`[pkg]`](#pkgcategoryname) entry; that counts the next time it's
+  installed or updated.
+- `bunny plan` shows a change as
+  `~ compile jobs (MAKEOPTS): not set → -j8`, and `bunny diff` and `bunny
+  status` count it too. When make.conf already says the same, there's nothing
+  to change, and bunny doesn't write its block.
+- A setting that's left out isn't managed. Taking one out of `[build]` again
+  removes bunny's lines, so what the rest of make.conf says counts.
+- In the host file, each setting wins over the main config's on its own.
+- One line of options, starting with a dash; no quotes, `$`, `` ` `` or `\`
+  inside (so `-j$(nproc)` doesn't work: write the number).
+- If make.conf is a folder, the block goes in a file of its own there,
+  `zz-bunny`. `source` lines in make.conf keep working, but bunny doesn't
+  look inside the files they name.
+- `bunny import` reads both from make.conf into `[build]`, leaving out
+  Gentoo's default `-O2 -pipe`. Options that differ between C, C++ and
+  Fortran can't be written in `[build]`; import says so, and they stay in
+  make.conf.
+
+A config with `-march=` and a processor's name (not `native`) in the main
+file would compile programs that don't run on a computer with another
+processor. Put that in the host file.
+
 ## `[dev]`
 
 Developer mode, for people testing Bunny Linux: records every command and sends
@@ -464,6 +524,7 @@ A host file can have:
 | `services` | Added to the main list. |
 | `[pkg."category/name"]` | USE flags for this computer. For a package in both files, the host file's entry wins. |
 | `[hardware]` | Graphics cards and CPU features (see [`[hardware]`](#hardware)). Each setting here wins over the main config's. |
+| `[build]` | Compile jobs and compiler options (see [`[build]`](#build)). Each setting here wins over the main config's. |
 | `[machine]` | A record of how `bunny install` set up the disk: `disk`, `encrypted`, `efi_uuid`, `root_uuid`, `luks_uuid`, `home_disk`, `swap`, `hibernate`, `timezone`, `keymap`. bunny reads it but never changes disks from it. |
 
 `bunny install` writes one with what the computer needs to start (the kernel,
@@ -490,9 +551,9 @@ mistake and tells you how to fix it.
 
 ## What bunny.toml doesn't cover yet
 
-- Global USE flags and other settings in `/etc/portage/make.conf` (left as
-  they are; graphics cards and CPU features are the exception, in
-  [`[hardware]`](#hardware))
+- Global USE flags and most other settings in `/etc/portage/make.conf` (left
+  as they are; the exceptions are [`[build]`](#build), and graphics cards and
+  CPU features in [`[hardware]`](#hardware))
 - Config files in `/etc`
 - Flatpaks
 

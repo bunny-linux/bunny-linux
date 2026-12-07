@@ -99,6 +99,26 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // How packages are compiled
+        if !p.build_changes.is_empty() {
+            out.push_str("How packages are compiled ([build])\n");
+            for change in &p.build_changes {
+                let _ = writeln!(
+                    out,
+                    "  {} ({})   config: {}, system: {}",
+                    change.setting.plain(),
+                    change.setting.portage(),
+                    if change.dropped {
+                        "not set".to_string()
+                    } else {
+                        change.render_to()
+                    },
+                    crate::make_conf::show(&change.from)
+                );
+            }
+            out.push('\n');
+        }
+
         // Testing versions
         if !p.keyword_changes.is_empty() {
             out.push_str("Testing versions ([pkg] keywords)\n");
@@ -360,6 +380,18 @@ impl Diff<'_> {
             }
         }
 
+        for change in &p.build_changes {
+            let key = change.setting.key();
+            match &change.from {
+                Some(crate::make_conf::Value::Is(value)) if !value.is_empty() => {
+                    let _ = writeln!(edits, "    • under [build], set: {key} = \"{value}\"");
+                }
+                _ => {
+                    let _ = writeln!(edits, "    • take `{key}` out of [build]");
+                }
+            }
+        }
+
         if p.boot.install_module.is_some() {
             edits.push_str("    • set `undo_entry = false` under [boot]\n");
         }
@@ -410,6 +442,42 @@ fn describe_flags(flags: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shows_both_sides_of_build_settings() {
+        use crate::make_conf::{Change, Setting, Value};
+        let p = Plan {
+            build_changes: vec![
+                Change {
+                    setting: Setting::Makeopts,
+                    from: None,
+                    to: Some(Value::Is("-j8".into())),
+                    dropped: false,
+                },
+                Change {
+                    setting: Setting::Cflags,
+                    from: Some(Value::Is("-O3".into())),
+                    to: Some(Value::Is("-O2 -pipe".into())),
+                    dropped: false,
+                },
+            ],
+            ..plan()
+        };
+        let text = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        for line in [
+            "  compile jobs (MAKEOPTS)   config: -j8, system: not set\n",
+            "  compiler options (CFLAGS)   config: -O2 -pipe, system: -O3\n",
+            "    • take `makeopts` out of [build]\n",
+            "    • under [build], set: cflags = \"-O3\"\n",
+        ] {
+            assert!(text.contains(line), "{line}\n---\n{text}");
+        }
+    }
 
     fn plan() -> Plan {
         Plan {

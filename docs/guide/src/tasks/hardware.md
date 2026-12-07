@@ -136,7 +136,7 @@ If you followed Gentoo's guides, you may have lines like these in
 
 `bunny import` turns them into a `[hardware]` section. Settings in
 `/etc/portage/make.conf` (`VIDEO_CARDS="…"`) are suggested as comments
-instead: bunny leaves make.conf alone.
+instead: bunny leaves those lines in make.conf alone.
 
 On a switch with `[hardware]`, bunny writes the lines itself (in its own
 file, `zz-bunny`) and your old file is moved to the backup. A line that sets

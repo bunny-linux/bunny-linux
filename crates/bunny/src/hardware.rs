@@ -12,7 +12,8 @@
 //!
 //! `video_cards` is the whole list (`-*` first, as Gentoo's NVIDIA guide
 //! writes it); `cpu_flags` adds to Gentoo's defaults, as `cpuid2cpuflags`
-//! output does. bunny never changes make.conf.
+//! output does. make.conf isn't used for these (it is for `[build]`, see
+//! `make_conf.rs`).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

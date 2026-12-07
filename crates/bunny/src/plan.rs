@@ -31,6 +31,8 @@ pub struct Plan {
     pub license_changes: Vec<UseChange>,
     /// Graphics cards and CPU features (`[hardware]`) that would change.
     pub hardware_changes: Vec<crate::hardware::Change>,
+    /// How packages are compiled (`[build]`, in make.conf) that would change.
+    pub build_changes: Vec<crate::make_conf::Change>,
     /// Repositories to add (in the config, not set up yet).
     pub add_repositories: Vec<String>,
     /// repos.conf files that still get Bunny Linux's own repository from its
@@ -117,6 +119,7 @@ impl Plan {
             && self.keyword_changes.is_empty()
             && self.license_changes.is_empty()
             && self.hardware_changes.is_empty()
+            && self.build_changes.is_empty()
             && self.add_repositories.is_empty()
             && self.remove_repositories.is_empty()
             && self.move_own_repository.is_empty()
@@ -163,6 +166,11 @@ impl Plan {
             self.hardware_changes
                 .iter()
                 .map(|c| c.group.plain().to_string()),
+        );
+        parts.extend(
+            self.build_changes
+                .iter()
+                .map(|c| c.setting.plain().to_string()),
         );
         if !self.keyword_changes.is_empty() {
             let names: Vec<_> = self
@@ -440,6 +448,25 @@ impl Plan {
                 "    Packages that use them (Mesa, video codecs, crypto libraries…) are rebuilt\n    \
                  to match. Settings that differ from Gentoo's prebuilt packages mean those\n    \
                  packages compile on this computer instead of downloading.\n\n",
+            );
+        }
+
+        if !self.build_changes.is_empty() {
+            out.push_str("How packages are compiled ([build], in /etc/portage/make.conf):\n");
+            for change in &self.build_changes {
+                let _ = writeln!(
+                    out,
+                    "  ~ {} ({}): {} → {}",
+                    change.setting.plain(),
+                    change.setting.portage(),
+                    crate::make_conf::show(&change.from),
+                    change.render_to()
+                );
+            }
+            out.push_str(
+                "    For packages compiled from now on: nothing is rebuilt for it, and prebuilt\n    \
+                 packages are still downloaded as Gentoo built them. The file is backed up\n    \
+                 first, and undoing this change puts it back.\n\n",
             );
         }
 
@@ -929,6 +956,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
             crate::hardware::changes(&config.hardware, &all, &bunnys)
         },
+        build_changes: crate::make_conf::changes(&config.build, root),
         add_repositories: wanted_repos
             .iter()
             .filter(|r| !configured.contains_key(*r))

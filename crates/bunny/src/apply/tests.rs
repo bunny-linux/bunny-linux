@@ -2627,3 +2627,61 @@ fn kernel_options_are_written_and_the_menu_rebuilt() {
         .kernel_options
         .is_empty());
 }
+
+#[test]
+fn build_settings_go_into_make_conf_without_running_emerge() {
+    const MAKE_CONF: &str = "COMMON_FLAGS=\"-O2 -pipe\"\nCFLAGS=\"${COMMON_FLAGS}\"\n\
+                             CXXFLAGS=\"${COMMON_FLAGS}\"\nUSE=\"mine\"\n";
+    let root = fake_system();
+    let r = root.path();
+    let path = r.join(crate::make_conf::MAKE_CONF);
+    std::fs::write(&path, MAKE_CONF).unwrap();
+    let before = plan::make(&Config::parse(CONFIG).unwrap(), r).unwrap();
+    assert!(before.build_changes.is_empty());
+    let config = Config::parse(&format!(
+        "{CONFIG}\n[build]\nmakeopts = \"-j8\"\ncflags = \"-march=native -O2 -pipe\"\n"
+    ))
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let shown = plan.render();
+    assert!(
+        shown.contains("  ~ compile jobs (MAKEOPTS): not set → -j8\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("  ~ compiler options (CFLAGS): -O2 -pipe → -march=native -O2 -pipe\n"),
+        "{shown}"
+    );
+
+    // Said no at emerge's list: make.conf is as it was.
+    let list = "[binary  N    ] app-shells/zsh-5.9::gentoo\n\
+                [ebuild  N    ] dev-libs/extra-1.0::gentoo\n";
+    let mut runner = Scripted {
+        replies: vec![("--pretend", true, list.into())],
+        ..Scripted::default()
+    };
+    let result = switch(&config, r, &plan, &mut runner, &quiet(false, false));
+    assert!(result.unwrap_err().is::<super::Cancelled>());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), MAKE_CONF);
+
+    // Only [build] changes: written and backed up, and emerge has nothing
+    // to do (it doesn't rebuild for these).
+    let only_build = Plan {
+        build_changes: plan.build_changes.clone(),
+        ..Plan::default()
+    };
+    assert!(!only_build.is_empty());
+    assert_eq!(only_build.summary(), "compile jobs, compiler options");
+    assert!(!super::needs_emerge(&only_build, &opts()));
+    let mut runner = Scripted::default();
+    let outcome = switch(&config, r, &only_build, &mut runner, &opts()).unwrap();
+    assert!(!runner.commands.iter().any(|c| c.starts_with("emerge")));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with(MAKE_CONF), "{text}");
+    assert!(text.contains("\nMAKEOPTS=\"-j8\"\n"), "{text}");
+    assert_eq!(
+        std::fs::read_to_string(outcome.backup_dir.join("make.conf.before")).unwrap(),
+        MAKE_CONF
+    );
+    assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
+}

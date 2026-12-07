@@ -118,6 +118,8 @@ pub fn before_words(summary: &str) -> String {
             ("setting up", "undo in the boot menu".to_string())
         } else if part == "tidier boot menu" {
             ("tidying", "the boot menu".to_string())
+        } else if part == "compile jobs" || part == "compiler options" {
+            ("changing", format!("the {part}"))
         } else if part == "console font" {
             ("setting up", "the console font".to_string())
         } else {
@@ -181,6 +183,10 @@ mod tests {
         assert_eq!(
             before_words("+ a, + b, + c, + d, + e, + f and 2 more"),
             "adding a, b, c, d, e and f and 2 more"
+        );
+        assert_eq!(
+            before_words("compile jobs, compiler options"),
+            "changing the compile jobs and the compiler options"
         );
         // Something it doesn't know stays as it was.
         assert_eq!(before_words("something new"), "something new");

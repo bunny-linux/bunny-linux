@@ -37,8 +37,10 @@ pub struct Imported {
     /// Graphics cards and CPU features from package.use's `*/*` lines.
     pub hardware: crate::hardware::Hardware,
     /// The same settings from make.conf, only suggested (commented out):
-    /// bunny doesn't manage make.conf.
+    /// bunny writes these to package.use, not make.conf.
     pub make_conf_hardware: crate::hardware::Hardware,
+    /// How packages are compiled, from make.conf (`[build]`).
+    pub build: crate::make_conf::Found,
     /// Services set to start at boot whose start script is gone. Left out of
     /// the config so another machine doesn't try to enable them.
     pub leftover_services: Vec<String>,
@@ -88,6 +90,7 @@ pub fn from_system(root: &Path) -> Result<Imported> {
     Ok(Imported {
         hardware,
         make_conf_hardware,
+        build: crate::make_conf::import(root),
         packages,
         services,
         repositories: portage::configured_repositories(root).into_keys().collect(),
@@ -635,6 +638,7 @@ impl Imported {
         }
 
         self.render_hardware(&mut out);
+        self.render_build(&mut out);
 
         let mut atoms: std::collections::BTreeSet<&String> = self
             .use_flags
@@ -693,15 +697,15 @@ impl Imported {
 
         if self.global_use {
             out.push_str(
-                "\n# Your make.conf sets global USE flags. bunny doesn't manage make.conf yet,\n\
-                 # so those stay where they are for now.\n",
+                "\n# Your make.conf sets global USE flags. bunny doesn't manage those yet, so\n\
+                 # they stay where they are for now.\n",
             );
         }
         if !self.global_settings.is_empty() {
             let _ = write!(
                 out,
                 "\n# Your make.conf also sets {} for every package (languages, Python or\n\
-                 # Lua versions). bunny doesn't manage make.conf yet, so they stay there;\n\
+                 # Lua versions). bunny doesn't manage those yet, so they stay there;\n\
                  # copy make.conf too when you set up another computer.\n",
                 self.global_settings.join(", ")
             );
@@ -787,6 +791,34 @@ impl Imported {
         out
     }
 
+    /// `[build]`: what make.conf says about compiling, and (as a comment)
+    /// what `[build]` can't say.
+    fn render_build(&self, out: &mut String) {
+        use crate::make_conf::Setting;
+        if !self.build.build.is_empty() {
+            out.push_str(
+                "\n# How packages are compiled, from make.conf (MAKEOPTS and CFLAGS). The right\n\
+                 # values depend on the computer, so they usually belong in this computer's\n\
+                 # host file (/etc/bunny/hosts/<name>.toml). Its [build] wins.\n\
+                 [build]\n",
+            );
+            for setting in Setting::ALL {
+                if let Some(value) = self.build.build.get(setting) {
+                    let _ = writeln!(out, "{} = {}", setting.key(), quote(value));
+                }
+            }
+        }
+        if !self.build.left.is_empty() {
+            let names: Vec<&str> = self.build.left.iter().map(|s| s.portage()).collect();
+            let _ = write!(
+                out,
+                "\n# Your make.conf sets {} in a way [build] can't say (different for C, C++\n\
+                 # and Fortran, or with special characters), so bunny leaves it there.\n",
+                names.join(" and ")
+            );
+        }
+    }
+
     /// `[hardware]`: what package.use sets, and (commented out) what
     /// make.conf sets.
     fn render_hardware(&self, out: &mut String) {
@@ -810,7 +842,7 @@ impl Imported {
         }
         if !self.make_conf_hardware.is_empty() {
             out.push_str(
-                "\n# make.conf sets these (bunny leaves make.conf alone). To keep them in\n\
+                "\n# make.conf sets these (bunny leaves them alone). To keep them in\n\
                  # bunny.toml instead, uncomment them",
             );
             if self.hardware.is_empty() {
@@ -835,6 +867,9 @@ impl Imported {
         );
         if !self.hardware.is_empty() {
             text.push_str("\nGraphics cards and CPU features went into [hardware].");
+        }
+        if !self.build.build.is_empty() {
+            text.push_str("\nmake.conf's settings for compiling went into [build].");
         }
         if !self.licenses.is_empty() {
             let _ = write!(
