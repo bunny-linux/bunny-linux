@@ -191,6 +191,12 @@ pub fn switch(
             let _ = drop_snapshot(runner, &mut outcome);
             return Err(nothing_changed(err));
         }
+        if !runner.dry() {
+            println!(
+                "  ✓ make.conf now compiles packages the way [build] says (from the next \
+                 package compiled)."
+            );
+        }
     }
     // 2. The Gentoo profile (`[system] profile`), before the package files,
     //    so emerge plans with the new defaults. The old link is kept in the
