@@ -42,6 +42,10 @@ pub struct Config {
     /// host file, whose settings win.
     #[serde(default)]
     pub hardware: crate::hardware::Hardware,
+    /// How packages are compiled here (make.conf's MAKEOPTS and CFLAGS).
+    /// Usually set in the host file, whose settings win.
+    #[serde(default)]
+    pub build: crate::make_conf::Build,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -55,7 +59,8 @@ pub struct Config {
 /// `hosts/<host name>.toml` next to the config: what belongs to one
 /// computer only, so the main config works on any machine. Its packages,
 /// services and `[pkg]` settings are added to the main config's (its `[pkg]`
-/// wins for the same package, and so do its `[hardware]` settings).
+/// wins for the same package, and so do its `[hardware]` and `[build]`
+/// settings).
 /// `[machine]` records how `bunny install` set up this computer's disk;
 /// bunny reads it but never changes disks from it.
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -71,6 +76,8 @@ pub struct Host {
     pub machine: Option<Machine>,
     #[serde(default)]
     pub hardware: crate::hardware::Hardware,
+    #[serde(default)]
+    pub build: crate::make_conf::Build,
     /// Kernel options for this computer only, added to the main config's.
     #[serde(default)]
     pub boot: HostBoot,
@@ -431,6 +438,7 @@ impl Config {
             self.pkg.insert(atom, settings);
         }
         self.hardware.add_host(host.hardware);
+        self.build.add_host(host.build);
         for option in host.boot.kernel_options {
             if !self.boot.kernel_options.contains(&option) {
                 self.boot.kernel_options.push(option);
@@ -578,6 +586,7 @@ impl Config {
         }
         check_duplicates(&self.boot.kernel_options, "kernel_options", &mut problems);
         problems.extend(self.hardware.problems());
+        problems.extend(self.build.problems());
 
         problems
     }

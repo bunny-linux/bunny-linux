@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `[build]` in bunny.toml: `makeopts` (how many compile jobs at once) and
+  `cflags` (the compiler's options), kept in bunny's own block at the end of
+  /etc/portage/make.conf. Changes show in `bunny plan`, undo puts them back,
+  a host file can have its own, and `bunny import` reads the ones you have.
+  The first part of "make.conf in bunny.toml"; global USE flags come next.
 - `[boot] kernel_options` in bunny.toml: extra kernel start-up options (like
   a laptop's backlight fix), kept in bunny's own block of /etc/default/grub so
   a GRUB update can't drop them. `bunny import` suggests the ones the system

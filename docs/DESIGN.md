@@ -168,6 +168,8 @@ fallback = "local"
 isolated = false       # compile inside a clean container
 ```
 
+(Planned, except `makeopts` and `cflags`: see "Compiling" below.)
+
 - Binaries are looked up by a hash of their recipe (ebuild, USE, CFLAGS, deps).
   Changing a flag changes the hash, so that package is built locally while
   everything else still downloads.
@@ -634,7 +636,7 @@ cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
 ```
 
 - Decided November 2026 (for the G16): a small slice of "make.conf in
-  bunny.toml", pulled forward. bunny still never writes make.conf; it writes
+  bunny.toml", pulled forward. bunny doesn't use make.conf for these; it writes
   `*/* VIDEO_CARDS: -* …` and `*/* CPU_FLAGS_X86: …` lines (Gentoo's
   package.use USE_EXPAND syntax) at the top of its own `zz-bunny`, so a
   package's own `[pkg]` flags still win.
@@ -656,6 +658,41 @@ cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
   differ from what Gentoo's binary packages were built with make those
   packages compile.
 - Later: `cpu_flags = "auto"`, and recording effective USE flags in the lock.
+
+### Compiling: make.conf in bunny.toml, part 1 (current behaviour)
+
+```toml
+# hosts/laptop.toml
+[build]
+makeopts = "-j8"                     # MAKEOPTS
+cflags = "-march=native -O2 -pipe"   # CFLAGS, CXXFLAGS, FCFLAGS, FFLAGS
+```
+
+- **A block, not the whole file.** make.conf holds lines bunny doesn't
+  manage (and the ones `bunny install` adds), so bunny writes only its own
+  marked block at the end, like `[boot] kernel_options` in
+  `/etc/default/grub`; the last assignment wins in Portage. When make.conf is
+  a folder, the block is `zz-bunny` in it. Chosen over generating the whole
+  file (it would lose comments and settings bunny doesn't know) and over a
+  `source`d file (one more place to look).
+- **Compared by value, not by who wrote it** (`make_conf.rs` reads
+  assignments, quotes and `${VAR}` the way Portage's `getconfig` does;
+  `source` isn't followed). make.conf already saying the same is no change,
+  so a fresh `bunny import` plans nothing. A hand edit that changes the value
+  shows in the plan.
+- Written after the snapshot and before emerge, so the same switch compiles
+  with it; a cancelled or refused switch puts the file back. A make.conf
+  that isn't UTF-8 stops the switch, untouched.
+- **Nothing is rebuilt, and prebuilt packages are still used.** Portage
+  neither rebuilds for `CFLAGS` nor compares them when choosing a binary
+  package, so a `[build]` change alone doesn't run emerge. `prebuilt = false`
+  is the per-package way to compile with your own options. (The recipe hash
+  planned under "Builds and binaries" would change that.)
+- Strings, not lists: they're copied from guides and passed on as they are.
+  Quotes, `$`, backquotes and backslashes are refused, since the value sits
+  in double quotes in a file Portage (and shells) read.
+- Next parts: global USE flags (these do rebuild, so the plan has to say
+  how much), then `L10N` and the like, `FEATURES` and `RUSTFLAGS`.
 
 ### Profiles (current behaviour)
 
@@ -814,8 +851,8 @@ Why per-package flags, not `USE="elogind"` in make.conf or Gentoo's desktop
 profile: the profile (`targets/desktop`) turns on about 70 global flags
 (`elogind` among `pulseaudio`, `cups`, `qt6`, `X`, …), and a global flag
 rebuilds every installed package that has it; both are against the minimal
-install, and bunny manages neither make.conf nor the profile (a profile
-switch is a big, separate change). Per-package flags change only what a
+install, and bunny manages neither global USE flags nor (without `[system]
+profile`) the profile. Per-package flags change only what a
 session needs, show up in `plan` like any other `[pkg]` setting, and leave
 room for the user to override one. The cost: packages added later that
 also have an `elogind` flag don't get it automatically; the list can grow

@@ -183,6 +183,15 @@ pub fn switch(
         let _ = drop_snapshot(runner, &mut outcome);
         return Err(err);
     }
+    // 1c. How packages are compiled (`[build]`, in make.conf), so what this
+    //     switch compiles uses it. A cancelled switch puts it back.
+    if !plan.build_changes.is_empty() {
+        if let Err(err) = crate::make_conf::apply(root, &config.build, &outcome.backup_dir) {
+            let _ = crate::make_conf::restore(root, &outcome.backup_dir);
+            let _ = drop_snapshot(runner, &mut outcome);
+            return Err(nothing_changed(err));
+        }
+    }
     // 2. The Gentoo profile (`[system] profile`), before the package files,
     //    so emerge plans with the new defaults. The old link is kept in the
     //    backup, so a cancelled switch puts it back.

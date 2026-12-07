@@ -63,8 +63,13 @@ the maintainer says go. Tell the maintainer when the gate looks met:
       with developer mode on, and the reports show nothing new that's
       serious.
 - [ ] No open PR older than a few days that's waiting on a fix.
-- [ ] `make.conf` in `bunny.toml` (below), decided December 6: it closes
+- [~] `make.conf` in `bunny.toml` (below), decided December 6: it closes
       another "lives outside bunny.toml" gap like the G16's GRUB settings.
+  - [~] Part 1: `[build] makeopts` and `cflags` (MAKEOPTS, CFLAGS and its
+        C++ and Fortran twins), in bunny's own block of make.conf.
+  - [ ] Part 2: global USE flags. These do rebuild packages, so the plan has
+        to say roughly how many, and which would no longer be prebuilt.
+  - [ ] Part 3: `L10N` and the like, `FEATURES`, `RUSTFLAGS`.
 
 **When this gate is met, Bunny Linux is 0.1 alpha.** Until then it's
 pre-alpha: it installs and boots, but fresh installs still find bugs and
@@ -80,7 +85,9 @@ Design it as "your layer" from docs/DESIGN.md (Baseline, then your USE and
 CFLAGS): bunny writes `make.conf` from the config, shows changes in the
 plan, backs it up, and undo restores it. Warn when a change rebuilds a lot
 (new CFLAGS or global USE means recompiling), and say that changing CFLAGS
-means no more prebuilt packages for what it affects.
+means no more prebuilt packages for what it affects. (Checked for part 1:
+Portage does neither for CFLAGS. It doesn't rebuild for them and still takes
+prebuilt packages, so the plan says that instead. It's true of global USE.)
 
 **After alpha, to investigate (decided December 6, 2026): atomic
 switches.** Today a switch changes the running system in place, with a btrfs
@@ -1476,6 +1483,12 @@ From the VM test of the December 3 PRs (December 5):
       more (freetype `harfbuzz`, libglvnd `X`, libpulse `X`, cairo `X`) and
       bunny stopped with an error instead of offering them. Keep going until
       Portage is satisfied (with a limit), then ask once with the whole list.
+- [ ] **Kernel options are missing from the short lists** (found December 7
+      while adding `[build]`). With only `[boot] kernel_options` changed,
+      `bunny status` says "1 change not applied yet: " with nothing after it,
+      the saved version's description is empty, and `bunny diff` doesn't list
+      them. The Guide's hardware page also still says bunny.toml can't set
+      kernel options.
 - [ ] **"Then run `bunny switch` again"** in explanations, when the command
       was `bunny add` (or `remove`, `update`). Name the command that ran.
 - [ ] **"bunny.toml wasn't changed either"** right after "Added them to
