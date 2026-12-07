@@ -251,8 +251,9 @@ itself, so those can't be listed. Options for one computer only
 `hosts/<host name>.toml` (see [Set up another computer](../tasks/another-computer.md)):
 they're added to the main config's.
 
-`bunny import` lists the options the system started with, commented out under
-`[boot]`, for you to keep.
+`bunny import` writes the options already in bunny's block as
+`kernel_options`, and lists any others the system started with as a comment,
+for you to add.
 
 ## `[desktop]`
 
