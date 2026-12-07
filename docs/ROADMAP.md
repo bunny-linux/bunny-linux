@@ -62,6 +62,8 @@ the maintainer says go. Tell the maintainer when the gate looks met:
       with developer mode on, and the reports show nothing new that's
       serious.
 - [ ] No open PR older than a few days that's waiting on a fix.
+- [ ] `make.conf` in `bunny.toml` (below), decided December 6: it closes
+      another "lives outside bunny.toml" gap like the G16's GRUB settings.
 
 **When this gate is met, Bunny Linux is 0.1 alpha.** Until then it's
 pre-alpha: it installs and boots, but fresh installs still find bugs and
@@ -69,8 +71,8 @@ nobody uses it day to day yet. At alpha: tag and release 0.1 (see
 `docs/RELEASING.md`), say "alpha" in the guide's introduction, and remind the
 maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
 
-**First after alpha (decided November 23, 2026): `make.conf` in
-`bunny.toml`.** Global USE flags, CFLAGS/CXXFLAGS, MAKEOPTS and the like are
+**Before alpha (moved December 6, 2026; first decided November 23 for
+right after alpha): `make.conf` in `bunny.toml`.** Global USE flags, CFLAGS/CXXFLAGS, MAKEOPTS and the like are
 where most Gentoo tuning happens, and today they're the biggest thing outside
 the single file: edited by hand, not shown in `bunny plan`, not undone.
 Design it as "your layer" from docs/DESIGN.md (Baseline, then your USE and
@@ -78,6 +80,20 @@ CFLAGS): bunny writes `make.conf` from the config, shows changes in the
 plan, backs it up, and undo restores it. Warn when a change rebuilds a lot
 (new CFLAGS or global USE means recompiling), and say that changing CFLAGS
 means no more prebuilt packages for what it affects.
+
+**After alpha, to investigate (decided December 6, 2026): atomic
+switches.** Today a switch changes the running system in place, with a btrfs
+snapshot to go back to; a switch that stops halfway leaves a half-changed
+system until it's undone. NixOS builds the new system to the side and flips to
+it. On btrfs the known way (openSUSE's transactional updates) is: make a new
+snapshot, install into it (emerge with `--root` or in a chroot) while the
+running system stays untouched, then start into it at the next restart; if
+anything fails, the running system was never touched. Questions to answer
+first: services and config that must change *now* (a new user, a firewall
+rule), how the lock file and the plan read the new snapshot, `/boot` on its
+own partition (the startup image and kernel for the new snapshot), the time
+and space of a full second copy, and whether it's the default or an option
+(`bunny switch --next-boot`). A design note in DESIGN.md before any code.
 
 **Learning to customize, without examples that go stale (decided November
 23, 2026).** Teach people to read Gentoo's own information instead of
