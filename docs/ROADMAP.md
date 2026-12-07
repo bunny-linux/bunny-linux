@@ -1393,13 +1393,23 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       Not bunny: the `...` was in the laptop's own start-up line, from adding
       kernel options to `/etc/default/grub` by hand; bunny copies
       `/proc/cmdline` exactly. It shows what's missing, though (next item).
-- [~] **Kernel options in `bunny.toml`.** Today they can only be set by
+- [x] **Kernel options in `bunny.toml`.** (#240; the laptop's backlight options now live in its host file) Today they can only be set by
       hand in `/etc/default/grub` (the laptop's `i915.enable_dpcd_backlight=1`
       and `nvidia.NVreg_EnableBacklightHandler=0`), where a GRUB update can
       drop them and nothing records them for another computer. Add
       `[boot] kernel_options = ["…"]` (per host too), written into bunny's own
       block of `/etc/default/grub`, shown in `bunny plan`, checked like the
       disk-unlock setting, and read by `bunny import`.
+
+- [ ] **"The boot menu's undo entry wasn't updated: the saved generation's
+      startup image doesn't have the undo step yet"** after every switch on
+      the laptop since the December 5 recovery, while `bunny plan` doesn't
+      offer to add the undo step. The plan looks at `/boot`'s startup image
+      (which has it); the switch looks at the copy saved for the generation
+      (the backup image put back by hand, which doesn't). Make them agree:
+      the plan should offer the undo step when the saved copy lacks it, or
+      the switch should save a copy that has it. Until then that change has
+      no "Undo the last change" entry (Earlier versions still works).
 
 From the graphical install test of #230 (December 6):
 - [ ] **With "Show the details" open, the Restart button is pushed off the
