@@ -46,6 +46,11 @@ pub struct Imported {
     pub admin_tool: Option<&'static str>,
     /// Users in the wheel group (except root), for the suggested [security].
     pub wheel: Vec<String>,
+    /// Kernel options the running system started with (not the ones bunny
+    /// or the boot menu set themselves), outside bunny's block.
+    pub kernel_options: Vec<String>,
+    /// Kernel options already in bunny's block of /etc/default/grub.
+    pub kept_kernel_options: Vec<String>,
     /// Licences accepted per package, from package.license.
     pub licenses: BTreeMap<String, Vec<String>>,
     /// Licences every package may have, when they're not the ones `bunny
@@ -105,6 +110,22 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             .into_iter()
             .filter(|u| u != "root")
             .collect(),
+        kept_kernel_options: crate::boot::options::current(
+            &std::fs::read_to_string(root.join(crate::boot::tidy::DEFAULT_GRUB))
+                .unwrap_or_default(),
+        ),
+        kernel_options: {
+            let kept = crate::boot::options::current(
+                &std::fs::read_to_string(root.join(crate::boot::tidy::DEFAULT_GRUB))
+                    .unwrap_or_default(),
+            );
+            crate::boot::options::imported(
+                &std::fs::read_to_string(root.join("proc/cmdline")).unwrap_or_default(),
+            )
+            .into_iter()
+            .filter(|o| !kept.contains(o))
+            .collect()
+        },
         leftover_services,
         licenses: licences.per_package,
         system_licenses: licences.system,
@@ -732,6 +753,37 @@ impl Imported {
             self.admin_tool.unwrap_or("sudo"),
             admins.join(", ")
         );
+        if !self.kept_kernel_options.is_empty() {
+            let list: Vec<String> = self.kept_kernel_options.iter().map(|o| quote(o)).collect();
+            let _ = write!(
+                out,
+                "\n# Kernel options bunny keeps in /etc/default/grub.\n\
+                 [boot]\n\
+                 kernel_options = [{}]\n",
+                list.join(", ")
+            );
+            if !self.kernel_options.is_empty() {
+                let list: Vec<String> = self.kernel_options.iter().map(|o| quote(o)).collect();
+                let _ = write!(
+                    out,
+                    "# Also started with (set elsewhere in /etc/default/grub). To let bunny\n\
+                     # keep them, add them to the list above:\n\
+                     #   {}\n",
+                    list.join(", ")
+                );
+            }
+        } else if !self.kernel_options.is_empty() {
+            let list: Vec<String> = self.kernel_options.iter().map(|o| quote(o)).collect();
+            let _ = write!(
+                out,
+                "\n# Kernel options this system started with. Uncomment to let bunny keep\n\
+                 # them, in its own block of /etc/default/grub (a GRUB update can't drop\n\
+                 # them there). Then remove them from the other GRUB_CMDLINE lines.\n\
+                 # [boot]\n\
+                 # kernel_options = [{}]\n",
+                list.join(", ")
+            );
+        }
         out
     }
 
@@ -1262,5 +1314,33 @@ mod tests {
         )
         .unwrap();
         assert!(!from_system(dir.path()).unwrap().multilib);
+    }
+
+    #[test]
+    fn kernel_options_bunny_keeps_are_a_real_setting_and_others_a_suggestion() {
+        let dir = fake_system();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        std::fs::create_dir_all(r.join("etc/default")).unwrap();
+        std::fs::write(
+            r.join("proc/cmdline"),
+            "BOOT_IMAGE=/vmlinuz root=UUID=1 ro loglevel=4 i915.enable_dpcd_backlight=1\n",
+        )
+        .unwrap();
+        std::fs::write(
+            r.join("etc/default/grub"),
+            crate::boot::options::with_options("", &["loglevel=4".to_string()]),
+        )
+        .unwrap();
+        let text = from_system(r).unwrap().render();
+        assert!(
+            text.contains("[boot]\nkernel_options = [\"loglevel=4\"]\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("#   \"i915.enable_dpcd_backlight=1\""),
+            "{text}"
+        );
+        assert!(crate::config::Config::parse(&text).is_ok(), "{text}");
     }
 }

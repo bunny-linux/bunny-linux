@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `[boot] kernel_options` in bunny.toml: extra kernel start-up options (like
+  a laptop's backlight fix), kept in bunny's own block of /etc/default/grub so
+  a GRUB update can't drop them. `bunny import` suggests the ones the system
+  started with.
 - After an undo from the boot menu on an encrypted disk, bunny always
   rebuilds the boot menu. Before, it only did when the kernel had changed
   too, so a menu broken by the undone change stayed broken.

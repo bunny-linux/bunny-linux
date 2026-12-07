@@ -576,17 +576,29 @@ fn update_boot_menu(
     runner: &mut dyn Runner,
     outcome: &mut Outcome,
 ) -> Result<()> {
+    // Kernel options first, so the grub-mkconfig below picks them up.
+    let options_changed = !plan.boot.kernel_options.is_empty();
+    if options_changed {
+        crate::boot::options::apply(root, &config.boot.kernel_options, &outcome.backup_dir)
+            .context("Couldn't write the kernel options")?;
+        outcome
+            .notes
+            .push("The kernel options take effect at the next start.".to_string());
+    }
     if config.boot.undo_entry {
         // Gentoo's leftovers in the menu first, so the one grub-mkconfig
         // below picks them up.
-        let tidied = tidy_menu(root, plan, outcome)?;
+        let tidied = tidy_menu(root, plan, outcome)? || options_changed;
         if plan.boot.problems.is_empty() {
             let notes = write_menu(root, opts, outcome, runner, tidied)?;
             outcome.notes.extend(notes);
         } else if tidied {
             outcome.notes.extend(rebuild_menu(root, runner)?);
         }
-    } else if plan.boot.remove_entry {
+    } else if options_changed && root.join("boot/grub/grub.cfg").is_file() {
+        outcome.notes.extend(rebuild_menu(root, runner)?);
+    }
+    if !config.boot.undo_entry && plan.boot.remove_entry {
         for file in [crate::boot::BUNNY_CFG, crate::boot::CUSTOM_CFG] {
             let path = root.join(file);
             let Ok(text) = std::fs::read_to_string(&path) else {

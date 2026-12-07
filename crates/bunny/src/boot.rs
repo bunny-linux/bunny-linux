@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+pub mod options;
 pub mod tidy;
 
 /// The `[boot]` section.
@@ -33,6 +34,10 @@ pub struct Boot {
     /// Add an "Undo" entry to the boot menu after each change.
     #[serde(default)]
     pub undo_entry: bool,
+    /// Extra start-up options for the kernel, kept in bunny's own block of
+    /// `/etc/default/grub` ([`options`]).
+    #[serde(default)]
+    pub kernel_options: Vec<String>,
 }
 
 /// Where the dracut module lives, relative to the root.
@@ -75,11 +80,16 @@ pub struct Changes {
     /// `/boot` can only be read as root (an EFI partition usually is), and
     /// this isn't root: nothing about the boot menu could be checked.
     pub needs_root: bool,
+    /// `[boot] kernel_options` to add or take out.
+    pub kernel_options: options::Change,
 }
 
 impl Changes {
     pub fn is_empty(&self) -> bool {
-        self.install_module.is_none() && !self.remove_entry && self.tidy.is_empty()
+        self.install_module.is_none()
+            && !self.remove_entry
+            && self.tidy.is_empty()
+            && self.kernel_options.is_empty()
     }
 }
 
@@ -140,7 +150,11 @@ pub fn changes(boot: &Boot, root: &Path) -> Changes {
 /// [`changes`], told whether `/boot` can be read (for tests, which run as
 /// root and so can't be refused).
 fn changes_reading(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
-    let mut out = Changes::default();
+    let mut out = Changes {
+        // /etc/default/grub can always be read, so this works without root.
+        kernel_options: options::change(&boot.kernel_options, root),
+        ..Default::default()
+    };
     if boot.undo_entry && needs_root {
         // Every check below reads /boot, and would wrongly say there's no
         // GRUB or startup image.
@@ -617,7 +631,10 @@ mod tests {
     #[test]
     fn plans_the_module_once() {
         let root = fake_root();
-        let boot = Boot { undo_entry: true };
+        let boot = Boot {
+            undo_entry: true,
+            ..Default::default()
+        };
         let c = changes(&boot, root.path());
         assert!(c.problems.is_empty(), "{:?}", c.problems);
         assert_eq!(c.install_module, Some(vec!["6.12.58".to_string()]));
@@ -642,17 +659,41 @@ mod tests {
         // Run as yourself on an encrypted install: /boot is the EFI
         // partition, readable only by root, so nothing there can be seen.
         let root = tempfile::tempdir().unwrap();
-        let c = changes_reading(&Boot { undo_entry: true }, root.path(), true);
+        let c = changes_reading(
+            &Boot {
+                undo_entry: true,
+                ..Default::default()
+            },
+            root.path(),
+            true,
+        );
         assert!(c.needs_root);
         assert!(c.problems.is_empty(), "{:?}", c.problems);
         assert!(c.install_module.is_none());
         assert!(c.is_empty());
         // Readable: the usual checks.
-        let c = changes_reading(&Boot { undo_entry: true }, root.path(), false);
+        let c = changes_reading(
+            &Boot {
+                undo_entry: true,
+                ..Default::default()
+            },
+            root.path(),
+            false,
+        );
         assert!(!c.needs_root);
         assert!(!c.problems.is_empty());
         // Turned off: there's nothing to check.
-        assert!(!changes_reading(&Boot { undo_entry: false }, root.path(), true).needs_root);
+        assert!(
+            !changes_reading(
+                &Boot {
+                    undo_entry: false,
+                    ..Default::default()
+                },
+                root.path(),
+                true
+            )
+            .needs_root
+        );
         // A /boot that's simply readable isn't mistaken for one that isn't.
         assert!(!boot_needs_root(fake_root().path()));
     }
@@ -660,7 +701,13 @@ mod tests {
     #[test]
     fn says_why_it_cant_be_set_up() {
         let dir = tempfile::tempdir().unwrap();
-        let c = changes(&Boot { undo_entry: true }, dir.path());
+        let c = changes(
+            &Boot {
+                undo_entry: true,
+                ..Default::default()
+            },
+            dir.path(),
+        );
         assert!(c.install_module.is_none());
         assert!(c.problems.iter().any(|p| p.contains("GRUB")));
         assert!(c.problems.iter().any(|p| p.contains("dracut")));
@@ -669,7 +716,10 @@ mod tests {
     #[test]
     fn turning_it_off_removes_the_entry() {
         let root = fake_root();
-        let off = Boot { undo_entry: false };
+        let off = Boot {
+            undo_entry: false,
+            ..Default::default()
+        };
         assert!(changes(&off, root.path()).is_empty());
         std::fs::write(
             root.path().join(CUSTOM_CFG),

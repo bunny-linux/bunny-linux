@@ -220,14 +220,40 @@ it never accepts one by itself. `bunny import` reads `package.license` into
 ```toml
 [boot]
 undo_entry = true   # "Undo the last change" and "Earlier versions" in the boot menu
+kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 ```
 
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
+| `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
 
-It's off by default for now, while it's new, because it changes the startup
-image. The Bunny Linux installer will turn it on.
+`undo_entry` is off by default for now, while it's new, because it changes the
+startup image. The Bunny Linux installer turns it on.
+
+**`kernel_options`** are options you'd otherwise add to `GRUB_CMDLINE_LINUX`
+in `/etc/default/grub` by hand, like a laptop's backlight fix. bunny keeps
+them in its own block at the end of that file:
+
+```text
+# BEGIN bunny: kernel options ([boot] kernel_options in bunny.toml)
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX i915.enable_dpcd_backlight=1 quiet"
+# END bunny: kernel options
+```
+
+so they're recorded in `bunny.toml` (and come along to another computer), a
+GRUB update that replaces the rest of the file doesn't lose them, and
+`bunny plan` lists any change under "Kernel options". They take effect at the
+next start. One option per string; no spaces, quotes or `$`. bunny sets
+`root`, `rootflags`, `ro` and the disk-unlock setting (`rd.luks.uuid`)
+itself, so those can't be listed. Options for one computer only
+(like that backlight fix) can go under `[boot]` in its host file,
+`hosts/<host name>.toml` (see [Set up another computer](../tasks/another-computer.md)):
+they're added to the main config's.
+
+`bunny import` writes the options already in bunny's block as
+`kernel_options`, and lists any others the system started with as a comment,
+for you to add.
 
 ## `[desktop]`
 

@@ -71,6 +71,18 @@ pub struct Host {
     pub machine: Option<Machine>,
     #[serde(default)]
     pub hardware: crate::hardware::Hardware,
+    /// Kernel options for this computer only, added to the main config's.
+    #[serde(default)]
+    pub boot: HostBoot,
+}
+
+/// A host file's `[boot]`: only `kernel_options` (the rest is the same on
+/// every computer).
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HostBoot {
+    #[serde(default)]
+    pub kernel_options: Vec<String>,
 }
 
 /// How this computer was set up (written by `bunny install`).
@@ -419,6 +431,11 @@ impl Config {
             self.pkg.insert(atom, settings);
         }
         self.hardware.add_host(host.hardware);
+        for option in host.boot.kernel_options {
+            if !self.boot.kernel_options.contains(&option) {
+                self.boot.kernel_options.push(option);
+            }
+        }
         self.host = Some(HostLayer {
             name: name.to_string(),
             path,
@@ -549,6 +566,17 @@ impl Config {
             }
         }
         check_duplicates(&self.repositories, "repositories", &mut problems);
+        for option in &self.boot.kernel_options {
+            if let Some(why) = crate::boot::options::invalid(option) {
+                problems.push(Problem {
+                    what: format!("In [boot]: {why}."),
+                    fix: "Write each option as its own string, like \
+                          [\"i915.enable_dpcd_backlight=1\", \"quiet\"]."
+                        .into(),
+                });
+            }
+        }
+        check_duplicates(&self.boot.kernel_options, "kernel_options", &mut problems);
         problems.extend(self.hardware.problems());
 
         problems

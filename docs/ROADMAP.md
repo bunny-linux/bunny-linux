@@ -1393,7 +1393,7 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       Not bunny: the `...` was in the laptop's own start-up line, from adding
       kernel options to `/etc/default/grub` by hand; bunny copies
       `/proc/cmdline` exactly. It shows what's missing, though (next item).
-- [ ] **Kernel options in `bunny.toml`.** Today they can only be set by
+- [~] **Kernel options in `bunny.toml`.** Today they can only be set by
       hand in `/etc/default/grub` (the laptop's `i915.enable_dpcd_backlight=1`
       and `nvidia.NVreg_EnableBacklightHandler=0`), where a GRUB update can
       drop them and nothing records them for another computer. Add
