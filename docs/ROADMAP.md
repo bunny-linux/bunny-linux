@@ -65,7 +65,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
 - [ ] No open PR older than a few days that's waiting on a fix.
 - [~] `make.conf` in `bunny.toml` (below), decided December 6: it closes
       another "lives outside bunny.toml" gap like the G16's GRUB settings.
-  - [~] Part 1: `[build] makeopts` and `cflags` (MAKEOPTS, CFLAGS and its
+  - [x] Part 1 (#245): `[build] makeopts` and `cflags` (MAKEOPTS, CFLAGS and its
         C++ and Fortran twins), in bunny's own block of make.conf.
   - [ ] Part 2: global USE flags. These do rebuild packages, so the plan has
         to say roughly how many, and which would no longer be prebuilt.
@@ -1454,8 +1454,9 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       probably what was seen on the laptop. To decide: also keep the older
       image on `/boot`, with its own boot menu entry, for when the rebuilt
       one doesn't start (costs its size on `/boot`).
-- [ ] **The newer kernel isn't kept when undoing from the boot menu** with
-      `/boot` on its own partition (found reading the code, not tried):
+- [~] **The newer kernel isn't kept when undoing from the boot menu** with
+      `/boot` on its own partition (found reading the code, not tried on a
+      real system):
       `bunny rollback` saves `/boot`'s kernel files for the "before rollback"
       version first, but `bunny finish-undo` doesn't, so going forward again
       has no kernel files to put back. Save them before putting the old ones in place.

@@ -10,10 +10,12 @@
 //!
 //! So the startup image leaves a note in the restored system
 //! ([`MARKER`], holding the generation's name), and an early OpenRC service
-//! ([`SERVICE`]) runs `bunny finish-undo`. That puts `/boot`'s kernel files
-//! back as they were for that generation (from the copies bunny keeps for
-//! each one), rebuilds the boot menu, removes the note, and writes
-//! [`RECORD`] so `bunny status` can say what happened.
+//! ([`SERVICE`]) runs `bunny finish-undo`. That keeps a copy of the newer
+//! kernel files for the version that was undone (so you can go forward to it
+//! again), puts `/boot`'s kernel files back as they were for that generation
+//! (from the copies bunny keeps for each one), rebuilds the boot menu,
+//! removes the note, and writes [`RECORD`] so `bunny status` can say what
+//! happened.
 
 use std::path::Path;
 
@@ -46,6 +48,10 @@ pub struct Record {
     /// rebuilding.
     #[serde(default)]
     pub menu_only: bool,
+    /// Why the kernel files of the version that was undone couldn't be kept,
+    /// if they couldn't. Going forward to it again then has none to put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_kept: Option<String>,
     /// What went wrong, if anything. The note stays, so the next start tries
     /// again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,7 +110,44 @@ fn clear_marker(root: &Path) -> Result<()> {
     }
 }
 
-/// Finishes a waiting undo from the boot menu: puts `/boot`'s kernel files
+/// Keeps `/boot`'s kernel files for the version the boot menu went back from,
+/// like `bunny rollback` does before it changes anything. The startup image
+/// saved that version as `bunny-<at>-before-rollback`, but couldn't reach
+/// `/boot`. Returns why it couldn't be done, if it couldn't.
+fn keep_undone_kernel(root: &Path, at: &str) -> Option<String> {
+    use crate::kernels::Saved;
+    let before = format!("bunny-{at}-before-rollback");
+    if !valid_name(&before) || !root.join(".snapshots").join(&before).is_dir() {
+        // That version is gone (`bunny clean`), so nothing needs its kernel.
+        return None;
+    }
+    let mb = |b: u64| b.div_ceil(1024 * 1024);
+    match crate::kernels::save(root, &before) {
+        Ok(Saved::Done { .. } | Saved::NothingToSave) => None,
+        Ok(Saved::NoRoom { needed, free }) => Some(format!(
+            "there wasn't room on /boot: {} MB needed, {} MB free",
+            mb(needed),
+            mb(free)
+        )),
+        Err(e) => {
+            // Copies made before it failed would only take up the room the
+            // older kernel needs.
+            let _ = crate::kernels::tidy(root);
+            Some(format!("{e:#}"))
+        }
+    }
+}
+
+/// What to say when the undone version's kernel files weren't kept.
+pub fn not_kept_words(why: &str) -> String {
+    format!(
+        "The kernel files of the version you went back from weren't kept ({why}), so going \
+         forward to it again can't put them back."
+    )
+}
+
+/// Finishes a waiting undo from the boot menu: keeps the undone version's
+/// kernel files, puts `/boot`'s kernel files
 /// back for that generation and rebuilds the boot menu. Commands go through
 /// `runner`, so a test root only prints them.
 pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finished> {
@@ -118,13 +161,12 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
     // Only while that undo is still the last thing that happened. A note
     // carried into a later snapshot (a switch made before it was finished)
     // is stale: acting on it would put the wrong kernel back.
-    let current = crate::notes::read_state(root).is_some_and(|s| {
+    let Some(undo) = crate::notes::read_state(root).filter(|s| {
         s.last == crate::notes::Kind::Rollback && s.to.as_deref() == Some(generation.as_str())
-    });
-    if !current {
+    }) else {
         clear_marker(root)?;
         return Ok(Finished::NothingWaiting);
-    }
+    };
     if !crate::kernels::separate_boot(&crate::kernels::mountinfo(root)) {
         clear_marker(root)?;
         return Ok(Finished::NotNeeded);
@@ -136,14 +178,20 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
             crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
         );
     }
-    let Some(plan) = crate::kernels::restore_plan(root, &generation) else {
-        clear_marker(root)?;
-        return Ok(Finished::NoCopies(generation));
-    };
     // An earlier try at this same undo that didn't get to the end. Its
     // kernel files may already be back while the boot menu isn't rebuilt, so
     // "/boot already has the right files" doesn't mean it's finished.
     let earlier = read_record(root).filter(|r| r.to == generation && r.problem.is_some());
+    // Only before the first try: after that, /boot may already have (some of)
+    // the older files, which aren't the undone version's.
+    let not_kept = match &earlier {
+        Some(r) => r.not_kept.clone(),
+        None => keep_undone_kernel(root, &undo.at),
+    };
+    let Some(plan) = crate::kernels::restore_plan(root, &generation) else {
+        clear_marker(root)?;
+        return Ok(Finished::NoCopies(generation));
+    };
     let menu_only = plan.is_empty() && earlier.as_ref().is_none_or(|r| r.menu_only);
     let mut record = Record {
         to: generation.clone(),
@@ -154,6 +202,8 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
             .unwrap_or_else(|| plan.versions_now.clone()),
         kernels_after: plan.versions_then.clone(),
         menu_only,
+        // The older kernel goes back even so: the running system needs it.
+        not_kept,
         problem: Some("it was interrupted".to_string()),
     };
     // Written before anything changes, so if the computer is turned off
@@ -212,14 +262,19 @@ pub fn describe(finished: &Finished) -> String {
         }
         Finished::Restored(record) => {
             let then = record.kernels_after.join(", ");
-            if record.kernels_before == record.kernels_after {
+            let mut text = if record.kernels_before == record.kernels_after {
                 format!("/boot's kernel {then} is back as it was, and the boot menu is up to date.")
             } else {
                 format!(
                     "/boot has kernel {then} again (it had {}), and the boot menu is up to date.",
                     record.kernels_before.join(", ")
                 )
+            };
+            if let Some(why) = &record.not_kept {
+                text.push(' ');
+                text.push_str(&not_kept_words(why));
             }
+            text
         }
         Finished::Failed(record) => format!(
             "Couldn't finish the undo from the boot menu: {}. bunny tries again at the next \
@@ -238,6 +293,9 @@ mod tests {
 22 1 0:21 /@ / rw,noatime shared:1 - btrfs /dev/mapper/root rw,subvol=/@
 24 22 259:1 / /boot rw,relatime shared:3 - vfat /dev/vda1 rw
 ";
+
+    /// What the startup image calls the version it went back from.
+    const UNDONE: &str = "bunny-20261119-075900-before-rollback";
 
     struct Recorder {
         commands: Vec<String>,
@@ -311,6 +369,8 @@ mod tests {
         write(r, "proc/self/mountinfo", MOUNTINFO);
         write(r, MARKER, "bunny-old\n");
         std::fs::create_dir_all(r.join(".snapshots/bunny-old")).unwrap();
+        // The startup image saved the system it replaced.
+        std::fs::create_dir_all(r.join(".snapshots").join(UNDONE)).unwrap();
         crate::notes::write_state(r, &rolled_back_to("bunny-old")).unwrap();
         write(r, "boot/grub/grub.cfg", "menu");
         write(
@@ -593,5 +653,104 @@ mod tests {
         assert!(matches!(done, Finished::Restored(_)), "{done:?}");
         assert_eq!(runner.commands.len(), 1, "{:?}", runner.commands);
         assert_eq!(read_record(r).unwrap().problem, None);
+    }
+
+    /// The kernel files kept for the undone version, with their contents.
+    fn kept(root: &Path) -> Vec<(String, String)> {
+        crate::kernels::load(root, UNDONE)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, stored)| {
+                let copy = root.join("boot/bunny/files").join(stored);
+                (name, std::fs::read_to_string(copy).unwrap())
+            })
+            .collect()
+    }
+
+    fn new_files() -> Vec<(String, String)> {
+        vec![
+            ("initramfs-6.12.60.img".into(), "new image".into()),
+            ("vmlinuz-6.12.60".into(), "new kernel".into()),
+        ]
+    }
+
+    #[test]
+    fn the_undone_versions_kernel_is_kept_to_go_forward_again() {
+        let dir = undone_system();
+        let r = dir.path();
+        let done = finish(r, &mut recorder(), "x").unwrap();
+        assert!(matches!(done, Finished::Restored(_)), "{done:?}");
+        assert_eq!(kept(r), new_files());
+
+        // Going forward again puts the newer kernel back.
+        crate::kernels::restore(r, UNDONE).unwrap();
+        assert_eq!(
+            crate::kernels::current_files(r),
+            ["initramfs-6.12.60.img", "vmlinuz-6.12.60"]
+        );
+        assert_eq!(
+            std::fs::read_to_string(r.join("boot/vmlinuz-6.12.60")).unwrap(),
+            "new kernel"
+        );
+    }
+
+    #[test]
+    fn trying_again_doesnt_replace_the_kept_kernel_with_the_older_one() {
+        let dir = undone_system();
+        let r = dir.path();
+        let mut failing = Recorder {
+            commands: vec![],
+            succeed: false,
+        };
+        assert!(matches!(
+            finish(r, &mut failing, "first").unwrap(),
+            Finished::Failed(_)
+        ));
+        assert!(matches!(
+            finish(r, &mut recorder(), "second").unwrap(),
+            Finished::Restored(_)
+        ));
+        assert_eq!(kept(r), new_files());
+    }
+
+    #[test]
+    fn a_kernel_that_cant_be_kept_doesnt_stop_the_undo() {
+        let dir = undone_system();
+        let r = dir.path();
+        // Writing the undone version's list fails: a folder is in its place.
+        std::fs::create_dir_all(r.join("boot/bunny/generations").join(UNDONE)).unwrap();
+        let mut failing = Recorder {
+            commands: vec![],
+            succeed: false,
+        };
+        assert!(matches!(
+            finish(r, &mut failing, "first").unwrap(),
+            Finished::Failed(_)
+        ));
+        // Still said after a second try that works.
+        let done = finish(r, &mut recorder(), "second").unwrap();
+        let Finished::Restored(record) = &done else {
+            panic!("{done:?}");
+        };
+        assert!(record.not_kept.is_some());
+        assert_eq!(read_record(r).as_ref(), Some(record));
+        assert!(describe(&done).contains("weren't kept"));
+        assert!(r.join("boot/vmlinuz-6.12.58").exists());
+        // The copies it made before failing don't take up room on /boot.
+        assert!(!r.join("boot/bunny/files/vmlinuz-6.12.60").exists());
+        assert!(r.join("boot/bunny/files/vmlinuz-6.12.58").exists());
+    }
+
+    #[test]
+    fn nothing_is_kept_for_a_version_that_was_cleaned() {
+        let dir = undone_system();
+        let r = dir.path();
+        std::fs::remove_dir(r.join(".snapshots").join(UNDONE)).unwrap();
+        let done = finish(r, &mut recorder(), "x").unwrap();
+        let Finished::Restored(record) = &done else {
+            panic!("{done:?}");
+        };
+        assert_eq!(record.not_kept, None);
+        assert!(kept(r).is_empty());
     }
 }

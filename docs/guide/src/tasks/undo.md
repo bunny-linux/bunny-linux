@@ -117,7 +117,8 @@ can go back to it with `bunny rollback list`.
 On an encrypted disk, where `/boot` is its own partition, bunny finishes the
 undo early in that first start, putting `/boot`'s kernel back to the one that
 version used (the same for **Go back to this version**, below). `bunny
-status` says so on its **Kernel** line.
+status` says so on its **Kernel** line. The newer kernel is kept too, so if
+you go forward again with `bunny rollback`, it comes back with that version.
 
 After you've used it, it's gone until your next change, so you can't go
 further back by picking it again. (The same happens after `bunny

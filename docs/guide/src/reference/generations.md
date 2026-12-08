@@ -222,7 +222,9 @@ might not have. bunny makes up for that:
   in the restored system (`/var/lib/bunny/boot-undo`, the generation's name).
   Early in that first start, the `bunny-finish-undo` service (in OpenRC's
   `boot` runlevel; bunny adds it together with the undo step) runs `bunny
-  finish-undo`, which makes `/boot`'s kernel files exactly what that
+  finish-undo`, which first keeps the newer kernel files for the
+  `before-rollback` generation (so you can go forward again with `bunny
+  rollback`), then makes `/boot`'s kernel files exactly what that
   generation had, the same way `bunny rollback` does, rebuilds the boot menu
   with `grub-mkconfig`, removes the undo entry (its file is on `/boot` too)
   and clears the note. `bunny status` then says what it did:
@@ -236,7 +238,15 @@ might not have. bunny makes up for that:
   Lines are wrapped to fit an 80-column console. The "(it had …)" line
   names only the kernels that were taken out of `/boot`; a kernel both
   versions had isn't listed, and when nothing was taken out there's no
-  "(it had …)" line. That line shows until your next change. If it couldn't be done, the note
+  "(it had …)" line. That line shows until your next change.
+
+  If there's no room on `/boot` to keep the newer kernel files, the older ones
+  are put back anyway, since the system you're now running needs them.
+  `bunny status` then adds, under the Kernel line, that the files "weren't
+  kept", and why. You can still go forward to that version, but bunny has no
+  kernel files to put back for it.
+
+  If the older kernel couldn't be put back, the note
   stays, bunny tries again at the next start, and `bunny status` shows a
   **Kernel** warning with the reason; `sudo bunny finish-undo` tries again
   straight away. The boot menu is rebuilt every time, even when the kernel files
