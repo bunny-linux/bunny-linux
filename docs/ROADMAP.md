@@ -88,16 +88,23 @@ nobody uses it day to day yet. At alpha: tag and release 0.1 (see
 `docs/RELEASING.md`), say "alpha" in the guide's introduction, and remind the
 maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
 
-**After alpha: merge every two weeks** (decided December 9, 2026). Until
-alpha, PRs are tested and merged as they come. From 0.1 on, the daily task
-keeps opening one PR per item, but they're tested in the VM and merged
-together once every two weeks, in one session, followed by a release.
+**After alpha: a two-week cycle** (decided December 9, 2026, like the
+Linux kernel's merge window). Until alpha, PRs are tested and merged as they
+come. From 0.1 on:
+- **Week 1, the merge window:** the PRs waiting since the last cycle are
+  tested in the VM and merged, in one session or a few.
+- **Week 2, fixes only:** `main` runs on the laptop and in the VMs; only
+  fixes are merged. The daily task picks only fixes from the roadmap and
+  the reports this week.
+- **End of week 2: a release** (version tag, release notes, a new live USB
+  image).
+- A serious bug (the system doesn't start, data loss) is still merged right
+  away, with a fix-only release if needed.
+
 Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
 needs room for about two weeks of PRs, so stop at about ten instead), PRs
 kept independent so they merge in any order (rebased by Claude before the
-session), and `docs/RELEASING.md` (a release after each merge session).
-A serious bug (the system doesn't start, data loss) is still merged right
-away.
+merge session), the daily task's instructions, and `docs/RELEASING.md`.
 
 **Before alpha (moved December 6, 2026; first decided November 23 for
 right after alpha): `make.conf` in `bunny.toml`.** Global USE flags, CFLAGS/CXXFLAGS, MAKEOPTS and the like are
@@ -936,16 +943,6 @@ Decided November 24, 2026. The default install stays one tested path
 (dracut, GRUB, btrfs with undo, no cron by default). Anything a Gentoo user would
 choose differently should be writable in `bunny.toml`, with bunny adapting
 instead of assuming. btrfs stays required for undo.
-
-- [ ] **A two-week release cycle, starting at alpha** (decided December 9,
-      like the Linux kernel's merge window). Week 1 is the merge window:
-      new features and changes get merged. Week 2 is fixes only, with main
-      running on the laptop and in the VMs. At the end, a release: version
-      tag, release notes and a new live USB image. The daily task follows
-      the calendar: in week 2 it only picks fixes from the roadmap and the
-      reports. A serious bug can still get a fix-only release in between.
-      Write it into `docs/RELEASING.md` and the daily task's instructions
-      when alpha is tagged.
 
 - [ ] **Initramfs choice**: `[boot] initramfs = "dracut" | "ugrd"`, behind one
       interface (like `InitSystem`). bunny's boot features follow it: the
