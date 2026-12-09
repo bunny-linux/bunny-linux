@@ -1060,6 +1060,37 @@ pub fn cfg_problem(root: &Path, cfg: &str) -> Option<String> {
 /// one, and puts the old one back if the new one fails [`cfg_problem`].
 /// `Ok(None)` when the new menu is in place (or nothing ran); `Ok(Some(why))`
 /// when grub-mkconfig failed or the old menu was kept.
+/// grub-mkconfig names the subvolume `/` is running from. Right after
+/// `bunny rollback`, that's the old system, already moved aside as
+/// `@replaced-<time>`, so the new menu would start the old system again.
+/// The system to start is always `@`. Returns the fixed text, or None when
+/// nothing needed fixing.
+pub fn without_replaced_subvol(cfg: &str) -> Option<String> {
+    const OLD: &str = "@replaced-";
+    if !cfg.contains(OLD) {
+        return None;
+    }
+    let mut out = String::with_capacity(cfg.len());
+    let mut rest = cfg;
+    while let Some(i) = rest.find(OLD) {
+        // Only a whole subvolume name: after "=" (rootflags=subvol=…) or "/".
+        let before = rest[..i].chars().last();
+        out.push_str(&rest[..i]);
+        let after = &rest[i + OLD.len()..];
+        let end = after
+            .find(|c: char| c.is_whitespace() || c == '/' || c == ',' || c == '\'' || c == '"')
+            .unwrap_or(after.len());
+        if matches!(before, Some('=') | Some('/')) && end > 0 {
+            out.push('@');
+        } else {
+            out.push_str(&rest[i..i + OLD.len() + end]);
+        }
+        rest = &after[end..];
+    }
+    out.push_str(rest);
+    (out != cfg).then_some(out)
+}
+
 pub fn rebuild_grub_cfg(
     root: &Path,
     runner: &mut dyn crate::apply::Runner,
@@ -1075,9 +1106,19 @@ pub fn rebuild_grub_cfg(
     let problem = if !ok {
         Some("grub-mkconfig failed".to_string())
     } else {
-        std::fs::read_to_string(&cfg)
-            .ok()
-            .and_then(|text| cfg_problem(root, &text))
+        match std::fs::read_to_string(&cfg) {
+            Ok(text) => {
+                let text = match without_replaced_subvol(&text) {
+                    Some(fixed) => {
+                        std::fs::write(&cfg, &fixed)?;
+                        fixed
+                    }
+                    None => text,
+                };
+                cfg_problem(root, &text)
+            }
+            Err(_) => None,
+        }
     };
     if had_old {
         if problem.is_some() {
@@ -1133,6 +1174,35 @@ mod unlock_check_tests {
         ) -> anyhow::Result<(bool, String)> {
             Ok((self.run(cmd)?, String::new()))
         }
+    }
+
+    #[test]
+    fn a_menu_made_right_after_a_rollback_starts_the_restored_system() {
+        let cfg = "\tlinux\t/vmlinuz-6.18 root=UUID=1 ro rootflags=subvol=@replaced-20261209-214154 rd.luks.uuid=abc\n\
+                   \tlinux\t/@replaced-20261209-214154/boot/vmlinuz-6.18 root=UUID=1 ro rootflags=subvol=@replaced-20261209-214154\n";
+        let fixed = without_replaced_subvol(cfg).unwrap();
+        assert!(!fixed.contains("@replaced-"));
+        assert!(fixed.contains("rootflags=subvol=@ rd.luks.uuid=abc"));
+        assert!(fixed.contains("linux\t/@/boot/vmlinuz-6.18"));
+        assert_eq!(without_replaced_subvol("rootflags=subvol=@ quiet\n"), None);
+        // Not a subvolume name: left alone.
+        assert_eq!(without_replaced_subvol("# see @replaced-x\n"), None);
+    }
+
+    #[test]
+    fn rebuilding_the_menu_after_a_rollback_points_at_the_restored_system() {
+        let r = root_started_with("root=UUID=1 ro rd.luks.uuid=abc\n");
+        std::fs::create_dir_all(r.path().join("boot/grub")).unwrap();
+        let why = rebuild_grub_cfg(
+            r.path(),
+            &mut FakeMkconfig("linux /v rootflags=subvol=@replaced-1 rd.luks.uuid=abc\n"),
+        )
+        .unwrap();
+        assert_eq!(why, None);
+        assert_eq!(
+            std::fs::read_to_string(r.path().join("boot/grub/grub.cfg")).unwrap(),
+            "linux /v rootflags=subvol=@ rd.luks.uuid=abc\n"
+        );
     }
 
     #[test]

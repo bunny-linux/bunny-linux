@@ -510,6 +510,9 @@ impl Status {
                     );
                 }
             }
+            if let Some(why) = &record.not_kept {
+                more_wrapped(&mut out, &crate::finish_undo::not_kept_words(why));
+            }
         }
         if self.kernels_unchecked && self.boot_undo_waiting.is_none() {
             let admin = crate::security::admin();
@@ -938,6 +941,7 @@ mod tests {
             kernels_before: vec!["6.12.60-gentoo-dist".into()],
             kernels_after: vec!["6.12.58-gentoo-dist".into()],
             menu_only: false,
+            not_kept: None,
             problem: None,
         });
         let text = s.render();
@@ -995,6 +999,7 @@ mod tests {
             kernels_before: vec!["6.12.60-gentoo-dist".into()],
             kernels_after: vec!["6.12.58-gentoo-dist".into()],
             menu_only: false,
+            not_kept: None,
             problem: None,
         });
         let text = s.render();
@@ -1034,6 +1039,7 @@ mod tests {
             kernels_before: before.iter().map(|k| k.to_string()).collect(),
             kernels_after: after.iter().map(|k| k.to_string()).collect(),
             menu_only: false,
+            not_kept: None,
             problem: None,
         };
         let long = ["6.18.62-gentoo-dist-bin", "6.18.63-gentoo-dist-bin"];
@@ -1052,6 +1058,13 @@ mod tests {
                 "{text}"
             );
         }
+        let mut not_kept = record(&["6.12.60-gentoo-dist"], &["6.12.58-gentoo-dist"]);
+        not_kept.not_kept =
+            Some("there wasn't room on /boot: 120 MB needed, 90 MB free".to_string());
+        s.boot_undo = Some(not_kept);
+        let text = s.render();
+        fits(&text);
+        assert!(flat(&text).contains("120 MB needed"), "{text}");
         let mut problem = record(&["6.12.60-gentoo-dist"], &["6.12.60-gentoo-dist"]);
         problem.problem = Some("couldn't copy the kernel back to /boot (no space left)".into());
         s.boot_undo = Some(problem);
@@ -1075,6 +1088,7 @@ mod tests {
             kernels_before: vec!["6.18.63-gentoo-dist-bin".into(), "9.9.9-test".into()],
             kernels_after: vec!["6.18.63-gentoo-dist-bin".into()],
             menu_only: false,
+            not_kept: None,
             problem: None,
         });
         let text = s.render();

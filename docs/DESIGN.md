@@ -217,6 +217,13 @@ isolated = false       # compile inside a clean container
   `InitSystem::add_boot_service`) runs `bunny finish-undo` when that note
   exists: only if `bunny-state.toml` still says the last action was a
   rollback to that generation (otherwise the note is stale and dropped), it
+  first saves `/boot`'s kernel files for the version that was undone
+  (`bunny-<at>-before-rollback`, `at` from the state file), so it can be gone
+  forward to again. That happens only on the first try: later, `/boot` may
+  already have the older files. If it can't be done (no room), the undo still
+  finishes, because the running system needs its own kernel, and `bunny
+  status` says the newer files weren't kept (`bunny rollback` refuses
+  instead: there, nothing has changed yet). Then it
   restores `/boot`'s set like `bunny rollback`, runs `grub-mkconfig`, drops
   the undo entry from `/boot/grub/custom.cfg`, clears the note and writes
   `/var/lib/bunny/boot-undo-done.toml` (generation, kernels before and after,

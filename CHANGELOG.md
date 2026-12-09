@@ -10,10 +10,19 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A `bunny rollback` that changes the kernel now restarts into the restored
+  system. Before, the rebuilt boot menu pointed at the system being
+  replaced, so the restart came back to the old one and the rollback never
+  finished.
 - When a startup image doesn't have the boot menu's undo step (for example
   one put back from a backup), `bunny plan` now offers to put it back, and
   the next switch rebuilds just that image. Before, the plan said nothing
   and every switch said "The boot menu's undo entry wasn't updated".
+- After an undo from the boot menu on an encrypted disk, you can go forward
+  again with the right kernel. bunny now keeps the newer kernel's files
+  before putting the older ones back, like `bunny rollback` already did.
+  Before, they were deleted, so the newer version came back without its
+  kernel.
 - `[build]` in bunny.toml: `makeopts` (how many compile jobs at once) and
   `cflags` (the compiler's options), kept in bunny's own block at the end of
   /etc/portage/make.conf. Changes show in `bunny plan`, undo puts them back,
