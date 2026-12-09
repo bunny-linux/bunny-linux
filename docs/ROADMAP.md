@@ -1471,7 +1471,7 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       block of `/etc/default/grub`, shown in `bunny plan`, checked like the
       disk-unlock setting, and read by `bunny import`.
 
-- [ ] **"The boot menu's undo entry wasn't updated: the saved generation's
+- [~] **"The boot menu's undo entry wasn't updated: the saved generation's
       startup image doesn't have the undo step yet"** after every switch on
       the laptop since the December 5 recovery, while `bunny plan` doesn't
       offer to add the undo step. The plan looks at `/boot`'s startup image
@@ -1480,6 +1480,8 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       the plan should offer the undo step when the saved copy lacks it, or
       the switch should save a copy that has it. Until then that change has
       no "Undo the last change" entry (Earlier versions still works).
+      The plan now checks `/boot`'s startup images the same way and offers
+      to rebuild one that's older than the undo step.
 
 From the graphical install test of #230 (December 6):
 - [ ] **With "Show the details" open, the Restart button is pushed off the

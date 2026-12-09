@@ -1389,6 +1389,75 @@ fn undo_entry_is_set_up_in_one_switch() {
     assert!(plan::make(&config, r).unwrap().boot.is_empty());
 }
 
+#[test]
+fn an_old_startup_image_is_rebuilt_so_the_undo_entry_works() {
+    // From the laptop: after a startup image was put back from a backup,
+    // every switch said "The boot menu's undo entry wasn't updated: the
+    // saved generation's startup image doesn't have the undo step yet",
+    // while the plan offered nothing. Now the plan offers to rebuild that
+    // image, and the switch makes the undo entry.
+    let root = bootable_system();
+    let r = root.path();
+    let config = Config::parse(BOOT_CONFIG).unwrap();
+    let mut runner = Builder {
+        root: r.to_path_buf(),
+        dracut_ok: true,
+        commands: vec![],
+        separate_boot: false,
+    };
+    let plan = plan::make(&config, r).unwrap();
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+
+    // The image is put back from a backup: older than the module.
+    let module = r.join(crate::boot::MODULE_DIR).join("bunny-rollback.sh");
+    let set = |path: &Path, secs: u64| {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+            .unwrap();
+    };
+    write(r, "boot/initramfs-6.12.58.img", "image from a backup");
+    set(&module, 2_000_000_000);
+    set(&r.join("boot/initramfs-6.12.58.img"), 1_000_000_000);
+    let module_time = std::fs::metadata(&module).unwrap().modified().unwrap();
+
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.boot.install_module, Some(vec!["6.12.58".to_string()]));
+    assert!(plan.boot.images_only);
+    assert!(
+        plan.render()
+            .contains("put the \"Undo the last change\" step back"),
+        "{}",
+        plan.render()
+    );
+    runner.commands.clear();
+    let mut later = opts();
+    later.stamp = "20261116-130000".into();
+    let outcome = switch(&config, r, &plan, &mut runner, &later).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(r.join("boot/initramfs-6.12.58.img")).unwrap(),
+        "new image with the undo step"
+    );
+    assert!(outcome.backup_dir.join("initramfs-6.12.58.img").exists());
+    // The module itself was left as it was.
+    assert_eq!(
+        std::fs::metadata(&module).unwrap().modified().unwrap(),
+        module_time
+    );
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("wasn't updated")),
+        "{:?}",
+        outcome.notes
+    );
+    let cfg = std::fs::read_to_string(r.join(crate::boot::BUNNY_CFG)).unwrap();
+    assert!(
+        cfg.contains("bunny.rollback=bunny-20261116-130000"),
+        "{cfg}"
+    );
+}
+
 /// Gentoo's GRUB files, as a Gentoo install leaves them.
 fn add_gentoo_grub(r: &Path) {
     use std::os::unix::fs::PermissionsExt;

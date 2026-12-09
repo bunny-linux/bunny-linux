@@ -99,6 +99,10 @@ With `[boot] undo_entry = true`:
   The new image is built as a separate file and only swapped in when it's
   complete; the old one is saved in the backup folder. This happens before
   that switch's snapshot, so that very generation can be undone from the menu.
+  If a startup image is older than the step (made before it, or put back
+  from a backup), `bunny plan` says "put the "Undo the last change" step
+  back in the startup image" and the switch rebuilds just that image; the
+  step itself is left as it is.
 - After each switch, bunny writes its entries to `/boot/grub/bunny.cfg`:
   "Undo the last change", and "Earlier versions" (the newest 10
   generations that can be started this way, each a submenu with "Go back

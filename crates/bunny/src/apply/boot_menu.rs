@@ -19,11 +19,22 @@ pub(super) fn install_boot_module(
 ) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let dir = root.join(crate::boot::MODULE_DIR);
-    std::fs::create_dir_all(&dir).with_context(|| format!("Couldn't create {}", dir.display()))?;
-    for (name, text) in [
+    let files = [
         ("module-setup.sh", crate::boot::MODULE_SETUP),
         ("bunny-rollback.sh", crate::boot::HOOK),
-    ] {
+    ];
+    let same = |name: &str, text: &str| {
+        std::fs::read_to_string(dir.join(name)).ok().as_deref() == Some(text)
+    };
+    // Already there (only some startup images are rebuilt): left exactly as
+    // it is, so the other images still count as built after it, and kept
+    // if rebuilding fails.
+    let was_there = files.iter().all(|(name, text)| same(name, text));
+    std::fs::create_dir_all(&dir).with_context(|| format!("Couldn't create {}", dir.display()))?;
+    for (name, text) in files {
+        if same(name, text) {
+            continue;
+        }
         let path = dir.join(name);
         std::fs::write(&path, text)
             .with_context(|| format!("Couldn't write {}", path.display()))?;
@@ -38,7 +49,9 @@ pub(super) fn install_boot_module(
         )
         .with_context(|| format!("Couldn't add the {} service", crate::finish_undo::SERVICE))?;
     let undo = |why: String| -> anyhow::Error {
-        let _ = std::fs::remove_dir_all(&dir);
+        if !was_there {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
         anyhow::anyhow!(
             "{why}\n  The startup image wasn't changed, and nothing else was either.\n  \
              To go ahead without the boot menu entry, set `undo_entry = false` under [boot]."
