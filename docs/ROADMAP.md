@@ -1494,6 +1494,25 @@ From the VM test of #250 (December 9):
       kernel is added or removed: "6.18.65-gentoo-dist-bin →
       6.18.65-gentoo-dist-bin, 9.9.9-test". Say what changes instead
       ("adds kernel 9.9.9-test", "removes kernel 9.9.9-test").
+- [ ] **The undo-step check trusts file dates, which can be wrong.** On
+      the laptop (December 9) the image on `/boot` had the undo step
+      (`lsinitrd` showed it), but bunny's saved copy of it, matched by
+      contents, kept an older date than the dracut module, so every switch
+      said "The boot menu's undo entry wasn't updated" and `bunny plan`
+      (#251, which compares `/boot`'s date) offered nothing. Look inside the
+      image instead (`lsinitrd <image> | grep bunny-rollback`), keeping the
+      date check only as a fallback when `lsinitrd` isn't there. Fixed on the
+      laptop for now by rebuilding the image.
+- [ ] **dracut can't build a startup image when bunny's console font is
+      set** (laptop, December 9). dracut's `i18n` step needs `i18n_vars` on
+      Gentoo, and once that's set it looks for the font under
+      `/usr/share/consolefonts/`, but bunny's font is a full path in
+      `/usr/local/share/consolefonts/` ("installing
+      '/usr/share/consolefonts//usr/local/share/consolefonts/bunny.*'").
+      Have bunny write its own dracut settings so this works (put the font
+      where dracut looks, or leave `i18n` out of the image on purpose, and
+      say so). The laptop has `omit_dracutmodules+=" i18n "` in
+      `/etc/dracut.conf.d/i18n.conf` for now; bunny should take that over.
 - [ ] **`tools/bunny-vm.sh ssh` logs in as `you`** while the installed test
       VMs use `test`, and the error reads "or you isn't this VM's user".
       Remember each VM's user (or try `test` too), and word the error
