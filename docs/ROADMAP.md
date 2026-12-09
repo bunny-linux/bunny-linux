@@ -88,6 +88,17 @@ nobody uses it day to day yet. At alpha: tag and release 0.1 (see
 `docs/RELEASING.md`), say "alpha" in the guide's introduction, and remind the
 maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
 
+**After alpha: merge every two weeks** (decided December 9, 2026). Until
+alpha, PRs are tested and merged as they come. From 0.1 on, the daily task
+keeps opening one PR per item, but they're tested in the VM and merged
+together once every two weeks, in one session, followed by a release.
+Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
+needs room for about two weeks of PRs, so stop at about ten instead), PRs
+kept independent so they merge in any order (rebased by Claude before the
+session), and `docs/RELEASING.md` (a release after each merge session).
+A serious bug (the system doesn't start, data loss) is still merged right
+away.
+
 **Before alpha (moved December 6, 2026; first decided November 23 for
 right after alpha): `make.conf` in `bunny.toml`.** Global USE flags, CFLAGS/CXXFLAGS, MAKEOPTS and the like are
 where most Gentoo tuning happens, and today they're the biggest thing outside
