@@ -937,6 +937,16 @@ Decided November 24, 2026. The default install stays one tested path
 choose differently should be writable in `bunny.toml`, with bunny adapting
 instead of assuming. btrfs stays required for undo.
 
+- [ ] **A two-week release cycle, starting at alpha** (decided December 9,
+      like the Linux kernel's merge window). Week 1 is the merge window:
+      new features and changes get merged. Week 2 is fixes only, with main
+      running on the laptop and in the VMs. At the end, a release: version
+      tag, release notes and a new live USB image. The daily task follows
+      the calendar: in week 2 it only picks fixes from the roadmap and the
+      reports. A serious bug can still get a fix-only release in between.
+      Write it into `docs/RELEASING.md` and the daily task's instructions
+      when alpha is tagged.
+
 - [ ] **Initramfs choice**: `[boot] initramfs = "dracut" | "ugrd"`, behind one
       interface (like `InitSystem`). bunny's boot features follow it: the
       boot-menu undo step gets a ugrd version (or says plainly it's
