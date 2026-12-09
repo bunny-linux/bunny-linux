@@ -1454,7 +1454,7 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       probably what was seen on the laptop. To decide: also keep the older
       image on `/boot`, with its own boot menu entry, for when the rebuilt
       one doesn't start (costs its size on `/boot`).
-- [~] **The newer kernel isn't kept when undoing from the boot menu** with
+- [x] **The newer kernel isn't kept when undoing from the boot menu** (#250) with
       `/boot` on its own partition (found reading the code, not tried on a
       real system):
       `bunny rollback` saves `/boot`'s kernel files for the "before rollback"
@@ -1472,7 +1472,7 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       block of `/etc/default/grub`, shown in `bunny plan`, checked like the
       disk-unlock setting, and read by `bunny import`.
 
-- [~] **"The boot menu's undo entry wasn't updated: the saved generation's
+- [x] **"The boot menu's undo entry wasn't updated: the saved generation's
       startup image doesn't have the undo step yet"** after every switch on
       the laptop since the December 5 recovery, while `bunny plan` doesn't
       offer to add the undo step. The plan looks at `/boot`'s startup image
@@ -1482,7 +1482,22 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       the switch should save a copy that has it. Until then that change has
       no "Undo the last change" entry (Earlier versions still works).
       The plan now checks `/boot`'s startup images the same way and offers
-      to rebuild one that's older than the undo step.
+      to rebuild one that's older than the undo step. (#251)
+
+From the VM test of #250 (December 9):
+- [x] **A `bunny rollback` that changed the kernel restarted into the old
+      system.** (#250) The rebuilt boot menu named the subvolume `/` was
+      running from, which the rollback had just moved aside
+      (`@replaced-…`), so the rollback never finished. The menu now always
+      points at `@`.
+- [ ] **The kernel line in `bunny rollback` is hard to read** when only one
+      kernel is added or removed: "6.18.65-gentoo-dist-bin →
+      6.18.65-gentoo-dist-bin, 9.9.9-test". Say what changes instead
+      ("adds kernel 9.9.9-test", "removes kernel 9.9.9-test").
+- [ ] **`tools/bunny-vm.sh ssh` logs in as `you`** while the installed test
+      VMs use `test`, and the error reads "or you isn't this VM's user".
+      Remember each VM's user (or try `test` too), and word the error
+      without the user name as the subject.
 
 From the graphical install test of #230 (December 6):
 - [ ] **With "Show the details" open, the Restart button is pushed off the
