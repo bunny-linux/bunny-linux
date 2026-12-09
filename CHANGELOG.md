@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A `bunny rollback` that changes the kernel now restarts into the restored
+  system. Before, the rebuilt boot menu pointed at the system being
+  replaced, so the restart came back to the old one and the rollback never
+  finished.
 - When a startup image doesn't have the boot menu's undo step (for example
   one put back from a backup), `bunny plan` now offers to put it back, and
   the next switch rebuilds just that image. Before, the plan said nothing
