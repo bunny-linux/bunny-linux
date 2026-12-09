@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a startup image doesn't have the boot menu's undo step (for example
+  one put back from a backup), `bunny plan` now offers to put it back, and
+  the next switch rebuilds just that image. Before, the plan said nothing
+  and every switch said "The boot menu's undo entry wasn't updated".
 - `[build]` in bunny.toml: `makeopts` (how many compile jobs at once) and
   `cflags` (the compiler's options), kept in bunny's own block at the end of
   /etc/portage/make.conf. Changes show in `bunny plan`, undo puts them back,

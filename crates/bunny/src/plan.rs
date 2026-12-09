@@ -608,15 +608,28 @@ impl Plan {
 
         if let Some(versions) = &self.boot.install_module {
             out.push_str("Boot menu:\n");
-            let _ = writeln!(
-                out,
-                "  + add an \"Undo the last change\" step to the startup image (kernel {})",
-                versions.join(", ")
-            );
-            out.push_str(
-                "    The startup image is rebuilt; the old one is backed up first.\n\
-                 \x20   After each change, the boot menu gets an entry that undoes it.\n\n",
-            );
+            if self.boot.images_only {
+                let _ = writeln!(
+                    out,
+                    "  + put the \"Undo the last change\" step back in the startup image (kernel {})",
+                    versions.join(", ")
+                );
+                out.push_str(
+                    "    That image was made before the undo step was added (or put back from\n\
+                     \x20   a backup), so a change made now couldn't be undone from the boot menu.\n\
+                     \x20   The startup image is rebuilt; the old one is backed up first.\n\n",
+                );
+            } else {
+                let _ = writeln!(
+                    out,
+                    "  + add an \"Undo the last change\" step to the startup image (kernel {})",
+                    versions.join(", ")
+                );
+                out.push_str(
+                    "    The startup image is rebuilt; the old one is backed up first.\n\
+                     \x20   After each change, the boot menu gets an entry that undoes it.\n\n",
+                );
+            }
         }
         let options = &self.boot.kernel_options;
         if !options.is_empty() {

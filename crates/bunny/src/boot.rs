@@ -66,9 +66,14 @@ pub const EARLIER_SHOWN: usize = 10;
 /// What a switch would change for `[boot]`.
 #[derive(Debug, Default, PartialEq)]
 pub struct Changes {
-    /// The module isn't installed (or is out of date): install it and
-    /// rebuild the startup images for these kernel versions.
+    /// The module isn't installed (or is out of date), or these kernels'
+    /// startup images were made before it: install it and rebuild the
+    /// startup images for these kernel versions.
     pub install_module: Option<Vec<String>>,
+    /// The module is already installed; only the startup images listed in
+    /// `install_module` are rebuilt (they don't have the undo step yet, for
+    /// example one put back from a backup).
+    pub images_only: bool,
     /// Turned off: remove the entry from custom.cfg.
     pub remove_entry: bool,
     /// Why it can't be set up on this system (shown, but doesn't stop the
@@ -187,8 +192,23 @@ fn changes_reading(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
                 .into(),
         );
     }
-    if out.problems.is_empty() && !module_installed(root) {
-        out.install_module = Some(kernels);
+    if out.problems.is_empty() {
+        if !module_installed(root) {
+            out.install_module = Some(kernels);
+        } else {
+            // The same test the switch uses on the generation's saved copy
+            // of the image: built after the module. Without this the plan
+            // says nothing while every switch says the undo entry couldn't
+            // be made.
+            let old: Vec<String> = kernels
+                .into_iter()
+                .filter(|v| !image_has_module(root, &initramfs(root, v)))
+                .collect();
+            if !old.is_empty() {
+                out.install_module = Some(old);
+                out.images_only = true;
+            }
+        }
     }
     out
 }
@@ -651,7 +671,58 @@ mod tests {
                 crate::finish_undo::SERVICE_SCRIPT,
             )
             .unwrap();
+        // The startup image was made before the module (as here, where the
+        // fake image was written first): only the image is rebuilt.
+        set_old(&dir.join("bunny-rollback.sh"), 1_000_000);
+        set_old(&root.path().join("boot/initramfs-6.12.58.img"), 1_000);
+        let c = changes(&boot, root.path());
+        assert_eq!(c.install_module, Some(vec!["6.12.58".to_string()]));
+        assert!(c.images_only);
+        // Built after it: nothing to do.
+        set_old(&root.path().join("boot/initramfs-6.12.58.img"), 2_000_000);
         assert!(changes(&boot, root.path()).is_empty());
+    }
+
+    fn set_old(path: &Path, secs: u64) {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+            .unwrap();
+    }
+
+    #[test]
+    fn only_the_images_without_the_undo_step_are_rebuilt() {
+        // From the laptop: a startup image put back from a backup after the
+        // module was added. The plan said nothing, and every switch said
+        // "the saved generation's startup image doesn't have the undo step".
+        let root = fake_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("lib/modules/6.13.1")).unwrap();
+        std::fs::write(r.join("boot/initramfs-6.13.1.img"), "").unwrap();
+        let dir = r.join(MODULE_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("module-setup.sh"), MODULE_SETUP).unwrap();
+        std::fs::write(dir.join("bunny-rollback.sh"), HOOK).unwrap();
+        crate::init::for_config(crate::config::Init::default(), r)
+            .add_boot_service(
+                crate::finish_undo::SERVICE,
+                crate::finish_undo::SERVICE_SCRIPT,
+            )
+            .unwrap();
+        set_old(&dir.join("bunny-rollback.sh"), 1_000_000);
+        set_old(&r.join("boot/initramfs-6.12.58.img"), 1_000);
+        set_old(&r.join("boot/initramfs-6.13.1.img"), 2_000_000);
+        let c = changes(
+            &Boot {
+                undo_entry: true,
+                ..Default::default()
+            },
+            r,
+        );
+        assert_eq!(c.install_module, Some(vec!["6.12.58".to_string()]));
+        assert!(c.images_only);
     }
 
     #[test]

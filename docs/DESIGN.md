@@ -261,7 +261,11 @@ isolated = false       # compile inside a clean container
   `bunny.rollback=<generation>`, and nothing otherwise. bunny installs it and
   rebuilds `/boot/initramfs-<ver>.img` once (staged as `.bunny-new`, old image
   backed up), *before* the switch's snapshot so that generation already has
-  it. After each switch it writes `/boot/grub/bunny.cfg` (read via bunny's
+  it. An image counts as having the step when it's newer than the module's
+  `bunny-rollback.sh`, the same test the switch uses on the generation's
+  saved copy; the plan applies it to `/boot`'s images too, so an older one
+  (put back from a backup) is rebuilt on its own, leaving the module
+  untouched. After each switch it writes `/boot/grub/bunny.cfg` (read via bunny's
   `/etc/grub.d/11_bunny`, right after `10_linux`'s entries; installed once
   with one `grub-mkconfig`, then read at boot so later changes need none):
   "Undo the last change" (summary and local time) plus an "Earlier versions"
