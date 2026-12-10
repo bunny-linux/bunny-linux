@@ -55,6 +55,14 @@ pub struct Build {
     /// make.conf's `USE=`; a package's own `[pkg] use` still wins.
     #[serde(default, rename = "use")]
     pub use_flags: Option<Vec<String>>,
+    /// The languages packages install translations, spell-checkers and
+    /// help for: make.conf's `L10N`, e.g. `["en-CA", "fr"]`. Changing it
+    /// rebuilds the packages that have those languages.
+    #[serde(default)]
+    pub languages: Option<Vec<String>>,
+    /// The Rust compiler's options (`RUSTFLAGS`), e.g. `"-C target-cpu=native"`.
+    #[serde(default)]
+    pub rustflags: Option<String>,
 }
 
 /// One of the settings `[build]` manages.
@@ -63,10 +71,18 @@ pub enum Setting {
     Makeopts,
     Cflags,
     Use,
+    Languages,
+    Rustflags,
 }
 
 impl Setting {
-    pub const ALL: [Setting; 3] = [Setting::Makeopts, Setting::Cflags, Setting::Use];
+    pub const ALL: [Setting; 5] = [
+        Setting::Makeopts,
+        Setting::Cflags,
+        Setting::Use,
+        Setting::Languages,
+        Setting::Rustflags,
+    ];
 
     /// The key in `[build]`.
     pub fn key(self) -> &'static str {
@@ -74,7 +90,14 @@ impl Setting {
             Setting::Makeopts => "makeopts",
             Setting::Cflags => "cflags",
             Setting::Use => "use",
+            Setting::Languages => "languages",
+            Setting::Rustflags => "rustflags",
         }
+    }
+
+    /// Whether `[build]` writes it as a list (`["a", "b"]`).
+    pub fn is_list(self) -> bool {
+        matches!(self, Setting::Use | Setting::Languages)
     }
 
     /// Portage's name.
@@ -83,6 +106,8 @@ impl Setting {
             Setting::Makeopts => "MAKEOPTS",
             Setting::Cflags => "CFLAGS",
             Setting::Use => "USE",
+            Setting::Languages => "L10N",
+            Setting::Rustflags => "RUSTFLAGS",
         }
     }
 
@@ -90,13 +115,14 @@ impl Setting {
     fn normal(self, value: &str) -> String {
         match self {
             Setting::Use => use_key(value),
+            Setting::Languages => language_key(value),
             _ => tidy(value),
         }
     }
 
     /// Whether changing it rebuilds packages (Portage's `--newuse`).
     pub fn rebuilds(self) -> bool {
-        self == Setting::Use
+        matches!(self, Setting::Use | Setting::Languages)
     }
 
     /// In plain words.
@@ -105,6 +131,8 @@ impl Setting {
             Setting::Makeopts => "compile jobs",
             Setting::Cflags => "compiler options",
             Setting::Use => "global USE flags",
+            Setting::Languages => "languages",
+            Setting::Rustflags => "Rust compiler options",
         }
     }
 
@@ -114,6 +142,8 @@ impl Setting {
         match self {
             Setting::Makeopts => get("MAKEOPTS").map(Value::Is),
             Setting::Use => get("USE").map(|v| Value::Is(use_key(&v))),
+            Setting::Languages => get("L10N").map(|v| Value::Is(language_key(&v))),
+            Setting::Rustflags => get("RUSTFLAGS").map(Value::Is),
             Setting::Cflags => {
                 let c = get("CFLAGS");
                 let cxx = get("CXXFLAGS");
@@ -160,6 +190,8 @@ impl Build {
             Setting::Makeopts => self.makeopts.clone(),
             Setting::Cflags => self.cflags.clone(),
             Setting::Use => self.use_flags.as_ref().map(|flags| flags.join(" ")),
+            Setting::Languages => self.languages.as_ref().map(|l| l.join(" ")),
+            Setting::Rustflags => self.rustflags.clone(),
         }
     }
 
@@ -170,11 +202,15 @@ impl Build {
             Setting::Use => {
                 self.use_flags = Some(value.split_whitespace().map(String::from).collect())
             }
+            Setting::Languages => {
+                self.languages = Some(value.split_whitespace().map(String::from).collect())
+            }
+            Setting::Rustflags => self.rustflags = Some(value),
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.makeopts.is_none() && self.cflags.is_none() && self.use_flags.is_none()
+        Setting::ALL.iter().all(|s| self.get(*s).is_none())
     }
 
     /// A host file's `[build]` on top: each setting it has wins.
@@ -188,13 +224,15 @@ impl Build {
 
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = self.use_problems();
-        for setting in [Setting::Makeopts, Setting::Cflags] {
+        problems.extend(self.language_problems());
+        for setting in [Setting::Makeopts, Setting::Cflags, Setting::Rustflags] {
             let Some(value) = self.get(setting) else {
                 continue;
             };
             let key = setting.key();
             let example = match setting {
                 Setting::Makeopts => "makeopts = \"-j8\"",
+                Setting::Rustflags => "rustflags = \"-C target-cpu=native\"",
                 _ => "cflags = \"-march=native -O2 -pipe\"",
             };
             if value.trim().is_empty() {
@@ -218,6 +256,37 @@ impl Build {
                     what: format!("`{key}` in [build] has a character bunny can't write safely."),
                     fix: format!(
                         "Write it on one line, without quotes, $, ` or \\ inside, like {example}."
+                    ),
+                });
+            }
+        }
+        problems
+    }
+
+    /// Mistakes in `languages`: empty names, or ones that aren't language
+    /// codes like `en-CA` or `fr`.
+    fn language_problems(&self) -> Vec<Problem> {
+        let Some(languages) = &self.languages else {
+            return Vec::new();
+        };
+        let example = "languages = [\"en-CA\", \"fr\"]";
+        let mut problems = Vec::new();
+        if languages.is_empty() {
+            problems.push(Problem {
+                what: "`languages` in [build] is empty.".into(),
+                fix: format!(
+                    "Remove the line to leave it to make.conf, or list them like {example}."
+                ),
+            });
+        }
+        for language in languages {
+            if !is_language(language) {
+                problems.push(Problem {
+                    what: format!(
+                        "`languages` in [build] has \"{language}\", which isn't a language code."
+                    ),
+                    fix: format!(
+                        "Use codes like \"en\", \"en-CA\" or \"pt-BR\", one per item: {example}."
                     ),
                 });
             }
@@ -299,6 +368,12 @@ impl Build {
         if let Some(flags) = &self.use_flags {
             out.push_str(&format!("USE=\"{}\"\n", tidy(&flags.join(" "))));
         }
+        if let Some(languages) = &self.languages {
+            out.push_str(&format!("L10N=\"{}\"\n", tidy(&languages.join(" "))));
+        }
+        if let Some(flags) = &self.rustflags {
+            out.push_str(&format!("RUSTFLAGS=\"{}\"\n", tidy(flags)));
+        }
         out.push_str(END);
         out.push('\n');
         out
@@ -331,6 +406,19 @@ fn hardware_key(name: &str) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// A language code as Gentoo's `L10N` takes them: letters first, then
+/// letters, digits and dashes (`en`, `en-CA`, `sr-Latn`, `es-419`).
+fn is_language(code: &str) -> bool {
+    code.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// Languages said one way (sorted, once each), so order doesn't count.
+fn language_key(value: &str) -> String {
+    let set: std::collections::BTreeSet<&str> = value.split_whitespace().collect();
+    set.into_iter().collect::<Vec<_>>().join(" ")
 }
 
 /// Each flag's state in a USE list: the last word for a flag wins, like in
@@ -646,11 +734,28 @@ pub fn rebuilds(change: &Change, root: &Path) -> Vec<String> {
     if !change.setting.rebuilds() {
         return Vec::new();
     }
-    let states = |value: &Option<Value>| match value {
-        Some(Value::Is(v)) => use_states(v),
-        _ => BTreeMap::new(),
+    let (from, to) = if change.setting == Setting::Languages {
+        // L10N="en fr" turns l10n_en and l10n_fr on and every other
+        // language off.
+        let langs = |value: &Option<Value>| match value {
+            Some(Value::Is(v)) => v
+                .split_whitespace()
+                .map(|l| format!("l10n_{l}"))
+                .collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        let (was, will) = (langs(&change.from), langs(&change.to));
+        let from: BTreeMap<String, bool> = was.iter().map(|f| (f.clone(), true)).collect();
+        let mut to: BTreeMap<String, bool> = was.iter().map(|f| (f.clone(), false)).collect();
+        to.extend(will.into_iter().map(|f| (f, true)));
+        (from, to)
+    } else {
+        let states = |value: &Option<Value>| match value {
+            Some(Value::Is(v)) => use_states(v),
+            _ => BTreeMap::new(),
+        };
+        (states(&change.from), states(&change.to))
     };
-    let (from, to) = (states(&change.from), states(&change.to));
     let changed: Vec<&String> = from
         .keys()
         .chain(to.keys())
@@ -724,6 +829,16 @@ pub fn import(root: &Path) -> Found {
             Some(Value::Is(v)) => {
                 let v = match setting {
                     Setting::Use => use_list(&state.all["USE"]).join(" "),
+                    // In your order, once each.
+                    Setting::Languages => {
+                        let mut seen = Vec::new();
+                        for l in state.all["L10N"].split_whitespace() {
+                            if !seen.contains(&l) {
+                                seen.push(l);
+                            }
+                        }
+                        seen.join(" ")
+                    }
                     _ => v,
                 };
                 let mut one = Build::default();
@@ -759,7 +874,7 @@ mod tests {
         Build {
             makeopts: makeopts.map(String::from),
             cflags: cflags.map(String::from),
-            use_flags: None,
+            ..Build::default()
         }
     }
 
@@ -1065,5 +1180,89 @@ mod tests {
         let wanted = build(None, Some("-O2 -pipe"));
         std::fs::write(dir.path().join(MAKE_CONF), with_block(STAGE3, &wanted)).unwrap();
         assert_eq!(import(dir.path()).build, wanted);
+    }
+}
+
+#[cfg(test)]
+mod languages_and_rust {
+    use super::*;
+
+    fn installed(root: &Path, pf: &str, iuse: &str, used: &str) {
+        let dir = root.join("var/db/pkg").join(pf);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("IUSE"), iuse).unwrap();
+        std::fs::write(dir.join("USE"), used).unwrap();
+    }
+
+    #[test]
+    fn languages_and_rust_options_go_in_the_block() {
+        let build = Build {
+            languages: Some(vec!["en-CA".into(), "fr".into()]),
+            rustflags: Some("-C  target-cpu=native".into()),
+            ..Build::default()
+        };
+        let block = build.block();
+        assert!(block.contains("L10N=\"en-CA fr\"\n"), "{block}");
+        assert!(
+            block.contains("RUSTFLAGS=\"-C target-cpu=native\"\n"),
+            "{block}"
+        );
+        assert!(build.problems().is_empty());
+    }
+
+    #[test]
+    fn languages_compare_as_a_set() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/portage")).unwrap();
+        std::fs::write(r.join(MAKE_CONF), "L10N=\"fr en-CA fr\"\n").unwrap();
+        let same = Build {
+            languages: Some(vec!["en-CA".into(), "fr".into()]),
+            ..Build::default()
+        };
+        assert!(changes(&same, r).is_empty());
+        let found = import(r);
+        assert_eq!(
+            found.build.languages,
+            Some(vec!["fr".into(), "en-CA".into()])
+        );
+    }
+
+    #[test]
+    fn says_which_packages_a_language_change_rebuilds() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        installed(
+            r,
+            "app-office/libreoffice-25.8",
+            "l10n_en-CA l10n_fr l10n_de",
+            "l10n_en-CA",
+        );
+        installed(r, "app-text/hunspell-1.7", "l10n_de", "");
+        installed(r, "app-misc/tmux-3.5", "debug", "");
+        let change = Change {
+            setting: Setting::Languages,
+            from: Some(Value::Is("en-CA".into())),
+            to: Some(Value::Is("en-CA fr".into())),
+            dropped: false,
+        };
+        assert_eq!(rebuilds(&change, r), ["app-office/libreoffice"]);
+    }
+
+    #[test]
+    fn finds_mistakes_in_languages_and_rust_options() {
+        let build = Build {
+            languages: Some(vec!["en_CA".into(), "".into()]),
+            rustflags: Some("target-cpu=native".into()),
+            ..Build::default()
+        };
+        let problems = build.problems();
+        assert_eq!(problems.len(), 3, "{problems:#?}");
+        assert!(problems[0]
+            .what
+            .contains("\"en_CA\", which isn't a language code"));
+        assert!(problems[2]
+            .what
+            .contains("`rustflags` in [build] is \"target-cpu=native\""));
     }
 }

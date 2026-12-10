@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `[build] languages` and `[build] rustflags`: the languages packages install
+  translations for (make.conf's `L10N`) and the Rust compiler's options
+  (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a
+  language change rebuilds, and `bunny import` reads both from make.conf.
 - dracut can build startup images again on systems with bunny's console
   font. The font moved next to kbd's (`/usr/share/consolefonts/bunny.psfu`,
   set by name), and bunny tells dracut where Gentoo keeps the keyboard layout

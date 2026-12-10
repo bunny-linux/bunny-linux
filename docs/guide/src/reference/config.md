@@ -351,23 +351,28 @@ cpu_flags = ["aes", "avx", "avx2", "sse4_2"]
 
 ## `[build]`
 
-How packages are compiled: Gentoo's `MAKEOPTS`, `CFLAGS` and global `USE`
-flags, which otherwise live in `/etc/portage/make.conf`. Compile jobs and
-compiler options usually go in the [host file](#host-files), since the right
-values depend on the computer; global USE flags usually go in the main
-config, the same everywhere.
+How packages are compiled: Gentoo's `MAKEOPTS`, `CFLAGS`, `RUSTFLAGS`,
+global `USE` flags and languages (`L10N`), which otherwise live in
+`/etc/portage/make.conf`. Compile jobs and compiler options usually go in the
+[host file](#host-files), since the right values depend on the computer;
+global USE flags and languages usually go in the main config, the same
+everywhere.
 
 ```toml
 [build]
 makeopts = "-j8"
 cflags = "-march=native -O2 -pipe"
+rustflags = "-C target-cpu=native"
 use = ["wayland", "pipewire", "-X"]
+languages = ["en-CA", "fr"]
 ```
 
 | Setting | Default | What it does |
 |---|---|---|
 | `makeopts` | not managed | Gentoo's `MAKEOPTS`: how many compile jobs run at once (`-j8` is eight). Gentoo suggests no more than the number of processor threads, and about 2 GB of memory per job. |
 | `cflags` | not managed | The compiler's options, for C, C++ and Fortran alike (`COMMON_FLAGS`, `CFLAGS`, `CXXFLAGS`, `FCFLAGS` and `FFLAGS`). Gentoo's default is `-O2 -pipe`; `-march=native` adds "for exactly this processor". |
+| `rustflags` | not managed | The Rust compiler's options (`RUSTFLAGS`), for packages written in Rust. `-C target-cpu=native` is Rust's "for exactly this processor". |
+| `languages` | not managed | The languages packages install translations, spell-checkers and help for (make.conf's `L10N`), as codes like `"en"`, `"en-CA"`, `"fr"` or `"pt-BR"`. The whole list; order doesn't matter. Gentoo lists the codes in its [L10N page](https://wiki.gentoo.org/wiki/Localization/Guide#L10N). |
 | `use` | not managed | Global USE flags (make.conf's `USE`): turned on (`"wayland"`) or off (`"-X"`) for every package that has them, on top of the profile's. The whole list, like make.conf's line. A package's own [`[pkg]` `use`](#pkgcategoryname) still wins. |
 
 bunny keeps them in its own block at the end of make.conf, where they win
@@ -382,10 +387,12 @@ FCFLAGS="${COMMON_FLAGS}"
 FFLAGS="${COMMON_FLAGS}"
 MAKEOPTS="-j8"
 USE="wayland pipewire -X"
+L10N="en-CA fr"
+RUSTFLAGS="-C target-cpu=native"
 # END bunny: how packages are compiled
 ```
 
-- **Compile jobs and compiler options: nothing is rebuilt.** They count for
+- **Compile jobs and compiler options (C and Rust): nothing is rebuilt.** They count for
   packages compiled from then on, starting with the same switch. Portage
   doesn't rebuild installed packages for them.
 - **Prebuilt packages are still downloaded**, as Gentoo built them: Portage
@@ -413,6 +420,9 @@ USE="wayland pipewire -X"
   to rebuild packages whose own default flags changed since they were built
   (a newer ebuild or profile), even when your change rebuilds nothing. It
   lists them and asks first.
+- **Languages rebuild packages too**, the ones that have a language that's
+  added or taken out (like LibreOffice's or Firefox's translations, or a
+  spell-checker). `bunny plan` says roughly how many and which, the same way.
 - Global USE flags are compared as a set: another order, or a flag said
   twice, isn't a change. `"-*"` isn't allowed (it would turn off every flag
   the profile turns on), and graphics and CPU flags (`video_cards_…`,
