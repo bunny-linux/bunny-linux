@@ -71,7 +71,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
         to say roughly how many, and which would no longer be prebuilt.
         (`[build] use`; the plan's count is an estimate from each installed
         package's recorded flags, not Portage's own answer.)
-  - [~] Part 3a: `[build] languages` (`L10N`) and `rustflags` (`RUSTFLAGS`).
+  - [x] Part 3a (#261): `[build] languages` (`L10N`) and `rustflags` (`RUSTFLAGS`).
   - [ ] Part 3b: `FEATURES`. Careful: bunny's line comes last in make.conf,
         so a list without `getbinpkg` would quietly stop prebuilt packages.
         The plan has to say so (or bunny keeps `getbinpkg` unless asked).
