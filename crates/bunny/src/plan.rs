@@ -569,7 +569,7 @@ impl Plan {
                  It starts at the next restart, not during this switch, so the\n  \
                  connection you're using now (SSH, Wi-Fi) keeps working until then.\n  \
                  It doesn't know your Wi-Fi network yet: after restarting, connect once with\n      \
-                 nmcli device wifi connect \"<network name>\" --ask\n",
+                 bunny wifi\n",
                 self.network_takes_over_from.join(", ")
             );
         }

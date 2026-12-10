@@ -2469,10 +2469,7 @@ fn networkmanager_taking_over_waits_for_a_restart() {
         shown.contains("Network: NetworkManager takes over from dhcpcd, iwd.\n"),
         "{shown}"
     );
-    assert!(
-        shown.contains("nmcli device wifi connect \"<network name>\" --ask"),
-        "{shown}"
-    );
+    assert!(shown.contains("bunny wifi"), "{shown}");
     assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
 
     let mut runner = Recorder::default();
@@ -2496,10 +2493,7 @@ fn networkmanager_taking_over_waits_for_a_restart() {
         .expect("a note about the restart");
     // The command stays on one line, so it can be copied.
     let shown = crate::progress::note(note);
-    assert!(
-        shown.contains("\n        nmcli device wifi connect \"<network name>\" --ask"),
-        "{shown}"
-    );
+    assert!(shown.contains("\n        bunny wifi"), "{shown}");
 }
 
 #[test]

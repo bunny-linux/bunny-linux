@@ -564,7 +564,7 @@ fn enable_services(
             outcome.notes.push(format!(
                 "NetworkManager starts at the next restart, taking over from {}. \
                  Restart when you're ready, then connect to Wi-Fi once with:\n\
-                 nmcli device wifi connect \"<network name>\" --ask",
+                 bunny wifi",
                 plan.network_takes_over_from.join(", ")
             ));
             continue;

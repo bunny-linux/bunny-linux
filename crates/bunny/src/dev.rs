@@ -664,6 +664,15 @@ fn mask_tokens(text: &str) -> String {
     out
 }
 
+/// Whether any command was ever recorded here (sent or not).
+pub fn sessions_ever_recorded(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|e| e.path().extension().is_some_and(|x| x == "toml"))
+    })
+}
+
 /// Recordings not sent yet, oldest first (each as its path without extension).
 pub fn unsent(dir: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)

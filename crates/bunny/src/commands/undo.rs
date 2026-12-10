@@ -283,11 +283,12 @@ pub(crate) fn rollback_cmd(
     println!("The system as it is now will be saved first, so you can undo this.");
     if kernels::separate_boot(&mountinfo) {
         match kernels::restore_plan(root, &name) {
-            Some(plan) if plan.versions_now != plan.versions_then => println!(
-                "The kernel goes back too: {} → {}.",
-                plan.versions_now.join(", "),
-                plan.versions_then.join(", ")
-            ),
+            Some(plan) if plan.versions_now != plan.versions_then => {
+                println!(
+                    "{}",
+                    kernels::change_words(&plan.versions_now, &plan.versions_then)
+                )
+            }
             Some(plan) if !plan.is_empty() => {
                 println!("The kernel's startup image in /boot goes back too.")
             }

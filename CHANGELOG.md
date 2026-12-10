@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Clearer wording in several places: "1 package" and "1 line was" instead of
+  "1 packages" and "line(s)"; `bunny rollback` says which kernel it puts back
+  or removes; after switching to NetworkManager, the tip says `bunny wifi`;
+  a package that isn't found suggests searching for its short name;
+  `bunny report` says when nothing has ever been recorded; and when `bunny
+  add` gives up, it says bunny.toml is back as it was.
 - Global USE flags can now go in `bunny.toml`: `use = ["wayland", "-X"]`
   under `[build]` becomes make.conf's `USE` line. `bunny plan` says roughly
   how many installed packages will be rebuilt for it, and which, and that

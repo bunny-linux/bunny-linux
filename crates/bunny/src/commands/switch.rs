@@ -395,7 +395,10 @@ pub(crate) fn print_messages(outcome: &apply::Outcome) {
             println!("    {line}");
         }
         if lines.len() > SHOWN {
-            println!("    … {} more line(s)", lines.len() - SHOWN);
+            println!(
+                "    … {} more",
+                crate::words::count(lines.len() - SHOWN, "line", "lines")
+            );
         }
     }
     if let Some(log) = &outcome.log {

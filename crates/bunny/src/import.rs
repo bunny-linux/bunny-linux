@@ -696,10 +696,11 @@ impl Imported {
         if self.versioned > 0 {
             let _ = write!(
                 out,
-                "\n# {} package.use line(s) were tied to a version (like `>=cat/pkg-1.2`,\n\
+                "\n# {} {} tied to a version (like `>=cat/pkg-1.2`,\n\
                  # often written by `emerge --autounmask-write`). Their flags now apply to\n\
                  # every version of the package.\n",
-                self.versioned
+                crate::words::count(self.versioned, "package.use line", "package.use lines"),
+                crate::words::was(self.versioned)
             );
         }
 
@@ -851,11 +852,16 @@ impl Imported {
     }
 
     pub fn summary(&self) -> String {
+        use crate::words::count;
         let mut text = format!(
-            "Imported {} packages, {} services, and USE flags for {} packages.",
-            self.packages.len(),
-            self.services.len(),
-            self.use_flags.values().filter(|f| !f.is_empty()).count(),
+            "Imported {}, {}, and USE flags for {}.",
+            count(self.packages.len(), "package", "packages"),
+            count(self.services.len(), "service", "services"),
+            count(
+                self.use_flags.values().filter(|f| !f.is_empty()).count(),
+                "package",
+                "packages"
+            ),
         );
         if !self.hardware.is_empty() {
             text.push_str("\nGraphics cards and CPU features went into [hardware].");
@@ -866,8 +872,8 @@ impl Imported {
         if !self.licenses.is_empty() {
             let _ = write!(
                 text,
-                "\nAccepted licences for {} package(s) went into [pkg] license.",
-                self.licenses.len()
+                "\nAccepted licences for {} went into [pkg] license.",
+                count(self.licenses.len(), "package", "packages")
             );
         }
         if self.system_licenses.is_some() {
@@ -881,9 +887,9 @@ impl Imported {
         if !self.leftover_services.is_empty() {
             let _ = write!(
                 text,
-                "\nLeft out {} service(s) that start at boot but aren't installed anymore: {}.\n\
+                "\nLeft out {} that start at boot but aren't installed anymore: {}.\n\
                  Clean up with: {} rc-update del <name>",
-                self.leftover_services.len(),
+                count(self.leftover_services.len(), "service", "services"),
                 self.leftover_services.join(", "),
                 crate::security::admin()
             );
@@ -891,15 +897,16 @@ impl Imported {
         if self.versioned > 0 {
             let _ = write!(
                 text,
-                "\n{} line(s) were tied to a version; their flags now apply to every version.",
-                self.versioned
+                "\n{} {} tied to a version; their flags now apply to every version.",
+                count(self.versioned, "line", "lines"),
+                crate::words::was(self.versioned)
             );
         }
         if !self.skipped.is_empty() {
             let _ = write!(
                 text,
-                "\n{} package.use line(s) couldn't be imported; they're listed at the end as comments.",
-                self.skipped.len()
+                "\n{} couldn't be imported; they're listed at the end as comments.",
+                count(self.skipped.len(), "package.use line", "package.use lines")
             );
         }
         text

@@ -266,7 +266,7 @@ explain_ssh_failure() {
     elif grep -q "Connection refused" "$1"; then
         echo "  The VM is still starting. Wait a few seconds and try again."
     elif grep -q "Permission denied" "$1"; then
-        echo "  The password was wrong, or $VM_USER isn't this VM's user. To use"
+        echo "  The password was wrong, or this VM's user isn't \"$VM_USER\". To use"
         echo "  another user: VM_USER=<name> ${VM:+VM=$VM }$0 $CMD"
     else
         echo "  If SSH said the host key changed, forget the old key and try again:"
