@@ -119,6 +119,19 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Kernel options
+        let options = &p.boot.kernel_options;
+        if !options.is_empty() {
+            out.push_str("Kernel options ([boot] kernel_options)\n");
+            for option in &options.add {
+                let _ = writeln!(out, "  {option}   config: yes, system: no");
+            }
+            for option in &options.remove {
+                let _ = writeln!(out, "  {option}   config: no, system: yes");
+            }
+            out.push('\n');
+        }
+
         // Testing versions
         if !p.keyword_changes.is_empty() {
             out.push_str("Testing versions ([pkg] keywords)\n");
@@ -405,6 +418,15 @@ impl Diff<'_> {
             }
         }
 
+        for option in &p.boot.kernel_options.add {
+            let _ = writeln!(
+                edits,
+                "    • take \"{option}\" out of [boot] kernel_options"
+            );
+        }
+        for option in &p.boot.kernel_options.remove {
+            let _ = writeln!(edits, "    • add \"{option}\" to [boot] kernel_options");
+        }
         if p.boot.install_module.is_some() {
             edits.push_str("    • set `undo_entry = false` under [boot]\n");
         }
@@ -490,6 +512,29 @@ mod tests {
         ] {
             assert!(text.contains(line), "{line}\n---\n{text}");
         }
+    }
+
+    #[test]
+    fn shows_kernel_options() {
+        let mut p = plan();
+        p.boot.kernel_options.add = vec!["quiet".into()];
+        p.boot.kernel_options.remove = vec!["i915.enable_dpcd_backlight=1".into()];
+        let text = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        for line in [
+            "Kernel options ([boot] kernel_options)\n",
+            "  quiet   config: yes, system: no\n",
+            "  i915.enable_dpcd_backlight=1   config: no, system: yes\n",
+            "    • take \"quiet\" out of [boot] kernel_options\n",
+            "    • add \"i915.enable_dpcd_backlight=1\" to [boot] kernel_options\n",
+        ] {
+            assert!(text.contains(line), "{line}\n---\n{text}");
+        }
+        assert!(p.summary().contains("kernel options"), "{}", p.summary());
     }
 
     fn plan() -> Plan {
