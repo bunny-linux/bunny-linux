@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Global USE flags can now go in `bunny.toml`: `use = ["wayland", "-X"]`
+  under `[build]` becomes make.conf's `USE` line. `bunny plan` says roughly
+  how many installed packages will be rebuilt for it, and which, and that
+  those compile on your computer instead of downloading. `bunny import`
+  reads make.conf's USE line into `[build]` instead of leaving it out.
 - A `bunny rollback` that changes the kernel now restarts into the restored
   system. Before, the rebuilt boot menu pointed at the system being
   replaced, so the restart came back to the old one and the rollback never

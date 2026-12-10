@@ -670,13 +670,14 @@ cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
   packages compile.
 - Later: `cpu_flags = "auto"`, and recording effective USE flags in the lock.
 
-### Compiling: make.conf in bunny.toml, part 1 (current behaviour)
+### Compiling: make.conf in bunny.toml, parts 1 and 2 (current behaviour)
 
 ```toml
 # hosts/laptop.toml
 [build]
 makeopts = "-j8"                     # MAKEOPTS
 cflags = "-march=native -O2 -pipe"   # CFLAGS, CXXFLAGS, FCFLAGS, FFLAGS
+use = ["wayland", "-X"]              # USE (usually in the main config)
 ```
 
 - **A block, not the whole file.** make.conf holds lines bunny doesn't
@@ -702,8 +703,26 @@ cflags = "-march=native -O2 -pipe"   # CFLAGS, CXXFLAGS, FCFLAGS, FFLAGS
 - Strings, not lists: they're copied from guides and passed on as they are.
   Quotes, `$`, backquotes and backslashes are refused, since the value sits
   in double quotes in a file Portage (and shells) read.
-- Next parts: global USE flags (these do rebuild, so the plan has to say
-  how much), then `L10N` and the like, `FEATURES` and `RUSTFLAGS`.
+- **Global USE flags (part 2) do rebuild.** `use` is the whole list, like
+  make.conf's `USE=` (written after the user's own line, so it replaces
+  it; the profile's flags still come first and `[pkg] use` still wins). A
+  list, unlike the strings above, to match `[pkg] use`. Compared as a set
+  (order and repeats don't count). A change makes the switch run emerge
+  with `--newuse` and depclean, like a `[hardware]` change.
+- **The plan says how much** (`make_conf::rebuilds`): installed packages
+  whose `IUSE` has a flag whose state changes and whose recorded `USE`
+  says the other way; a flag taken out of the list goes back to the
+  package's `IUSE` default. An estimate (the profile and `[pkg] use` can
+  decide otherwise), shown as "About N installed packages will be rebuilt
+  to match", with up to six names, and the cost: Gentoo's binary packages
+  are built with its defaults, so these compile here, now and at every
+  update. Asking Portage (the helper's `--pretend`) would be exact but
+  slow; the plan stays quick and read-only.
+- Refused in `use`: `-*` (it turns off every profile flag; import leaves
+  such a line in make.conf and says so), anything that isn't a flag name,
+  a flag both on and off, and `video_cards_*` / `cpu_flags_*`, which belong
+  in `[hardware]`.
+- Next part: `L10N` and the like, `FEATURES` and `RUSTFLAGS`.
 
 ### Profiles (current behaviour)
 
@@ -862,8 +881,8 @@ Why per-package flags, not `USE="elogind"` in make.conf or Gentoo's desktop
 profile: the profile (`targets/desktop`) turns on about 70 global flags
 (`elogind` among `pulseaudio`, `cups`, `qt6`, `X`, …), and a global flag
 rebuilds every installed package that has it; both are against the minimal
-install, and bunny manages neither global USE flags nor (without `[system]
-profile`) the profile. Per-package flags change only what a
+install. (bunny can manage global flags now, with `[build] use`, but
+`[desktop]` doesn't use them, for the same reason.) Per-package flags change only what a
 session needs, show up in `plan` like any other `[pkg]` setting, and leave
 room for the user to override one. The cost: packages added later that
 also have an `elogind` flag don't get it automatically; the list can grow

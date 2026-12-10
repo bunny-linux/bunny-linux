@@ -33,6 +33,9 @@ pub struct Plan {
     pub hardware_changes: Vec<crate::hardware::Change>,
     /// How packages are compiled (`[build]`, in make.conf) that would change.
     pub build_changes: Vec<crate::make_conf::Change>,
+    /// Installed packages a change of global USE flags rebuilds
+    /// (`category/name`), an estimate from their recorded flags.
+    pub build_rebuilds: Vec<String>,
     /// Repositories to add (in the config, not set up yet).
     pub add_repositories: Vec<String>,
     /// repos.conf files that still get Bunny Linux's own repository from its
@@ -96,6 +99,37 @@ pub struct UseChange {
     pub from: Vec<String>,
     /// Flags the config asks for (empty if none).
     pub to: Vec<String>,
+}
+
+/// How many installed packages a change of global USE flags rebuilds, and
+/// what that costs: they're compiled here, since Gentoo's prebuilt packages
+/// are built with the profile's flags.
+fn rebuild_note(rebuilds: &[String]) -> String {
+    const SHOWN: usize = 6;
+    if rebuilds.is_empty() {
+        return "    No installed package has the global USE flags that change, so nothing is\n    \
+                rebuilt now. Packages installed later get them.\n"
+            .into();
+    }
+    let short = |atom: &String| atom.rsplit('/').next().unwrap_or(atom).to_string();
+    let mut names: Vec<String> = rebuilds.iter().take(SHOWN).map(short).collect();
+    if rebuilds.len() > SHOWN {
+        names.push(format!("and {} more", rebuilds.len() - SHOWN));
+    }
+    let count = match rebuilds.len() {
+        1 => "1 installed package".to_string(),
+        n => format!("About {n} installed packages"),
+    };
+    let mut out = String::new();
+    let _ = write!(
+        out,
+        "    {count} will be rebuilt to match: {}.\n    \
+         Gentoo's prebuilt packages are built with its default flags, so any of\n    \
+         these built with other flags compile on this computer instead of\n    \
+         downloading, now and at every update.\n",
+        names.join(", ")
+    );
+    out
 }
 
 impl Plan {
@@ -463,10 +497,18 @@ impl Plan {
                     change.render_to()
                 );
             }
+            if self.build_changes.iter().any(|c| !c.setting.rebuilds()) {
+                out.push_str(
+                    "    Compile jobs and compiler options count for packages compiled from now\n    \
+                     on: nothing is rebuilt for them, and prebuilt packages are still\n    \
+                     downloaded as Gentoo built them.\n",
+                );
+            }
+            if self.build_changes.iter().any(|c| c.setting.rebuilds()) {
+                out.push_str(&rebuild_note(&self.build_rebuilds));
+            }
             out.push_str(
-                "    For packages compiled from now on: nothing is rebuilt for it, and prebuilt\n    \
-                 packages are still downloaded as Gentoo built them. The file is backed up\n    \
-                 first, and undoing this change puts it back.\n\n",
+                "    make.conf is backed up first, and undoing this change puts it back.\n\n",
             );
         }
 
@@ -951,6 +993,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         Vec::new()
     };
 
+    let build_changes = crate::make_conf::changes(&config.build, root);
     Ok(Plan {
         init_name: init.name(),
         network_takes_over_from,
@@ -969,7 +1012,13 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             let (all, bunnys) = import::read_package_use(root)?.hardware_groups();
             crate::hardware::changes(&config.hardware, &all, &bunnys)
         },
-        build_changes: crate::make_conf::changes(&config.build, root),
+        build_rebuilds: build_changes
+            .iter()
+            .flat_map(|c| crate::make_conf::rebuilds(c, root))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+        build_changes,
         add_repositories: wanted_repos
             .iter()
             .filter(|r| !configured.contains_key(*r))

@@ -380,6 +380,7 @@ fn needs_emerge(plan: &Plan, opts: &Options) -> bool {
         || !plan.add_packages.is_empty()
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()
+        || plan.build_changes.iter().any(|c| c.setting.rebuilds())
         || !plan.keyword_changes.is_empty()
         || !plan.license_changes.is_empty()
         || matches!(plan.profile, crate::profile::Wanted::Change(_))
@@ -436,6 +437,7 @@ fn remove_unused(
     let cleanup = !plan.remove_packages.is_empty()
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()
+        || plan.build_changes.iter().any(|c| c.setting.rebuilds())
         || opts.update_all;
     if cleanup {
         let removed = if opts.verbose || runner.dry() {

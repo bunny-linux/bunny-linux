@@ -383,6 +383,19 @@ impl Diff<'_> {
         for change in &p.build_changes {
             let key = change.setting.key();
             match &change.from {
+                Some(crate::make_conf::Value::Is(value))
+                    if change.setting == crate::make_conf::Setting::Use =>
+                {
+                    let flags: Vec<String> = value
+                        .split_whitespace()
+                        .map(|f| format!("\"{f}\""))
+                        .collect();
+                    let _ = writeln!(
+                        edits,
+                        "    • under [build], set: {key} = [{}]",
+                        flags.join(", ")
+                    );
+                }
                 Some(crate::make_conf::Value::Is(value)) if !value.is_empty() => {
                     let _ = writeln!(edits, "    • under [build], set: {key} = \"{value}\"");
                 }
