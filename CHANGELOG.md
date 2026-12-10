@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny now looks inside the startup image to see whether it has the boot
+  menu's undo step, instead of trusting file dates. Dates could be wrong, so
+  some systems kept saying "The boot menu's undo entry wasn't updated" after
+  every switch even though the image was fine.
 - `bunny status`, `bunny diff` and saved versions now mention kernel option
   changes; before, a change to only `[boot] kernel_options` showed as "1
   change not applied yet:" with nothing after it.
