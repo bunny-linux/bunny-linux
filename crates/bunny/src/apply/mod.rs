@@ -261,6 +261,26 @@ pub fn switch(
         &mut services,
     )?;
     outcome.notes.extend(font_notes);
+    // dracut's settings for the console changed: rebuild the startup images
+    // now, so the disk password prompt has the keyboard layout and font
+    // without waiting for the next kernel update.
+    if plan
+        .console_font
+        .contains(&crate::console_font::Step::Dracut)
+    {
+        let versions = crate::boot::kernels(root);
+        if !versions.is_empty() {
+            println!("\nRebuilding the startup image with the console's keyboard layout and font…");
+            if let Err(why) =
+                boot_menu::rebuild_images(root, &versions, runner, &outcome.backup_dir)?
+            {
+                outcome.notes.push(format!(
+                    "{why}\nThe old startup image is still there and starts the computer as \
+                     before; it gets the console settings at the next kernel update."
+                ));
+            }
+        }
+    }
     // Packages' messages that say to enable a service this switch just
     // enabled ("elogind is currently not started from any runlevel") are
     // left out; emerge's log still has them.

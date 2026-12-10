@@ -238,6 +238,62 @@ const CONFIG: &str = r#"
     use = ["pgo", "-telemetry"]
 "#;
 
+/// Builds startup images (dracut makes the file it's asked for).
+#[derive(Default)]
+struct ImageBuilder {
+    commands: Vec<String>,
+}
+
+impl Runner for ImageBuilder {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        self.commands.push(cmd.join(" "));
+        if cmd[0] == "dracut" {
+            std::fs::write(&cmd[2], "image with the console settings").unwrap();
+        }
+        Ok(true)
+    }
+}
+
+#[test]
+fn new_dracut_settings_for_the_console_rebuild_the_startup_images() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/share/consolefonts/eurlatgr.psfu.gz", "font");
+    write(r, "etc/init.d/consolefont", "");
+    write(r, "etc/conf.d/consolefont", "consolefont=\"default8x16\"\n");
+    write(r, "usr/bin/dracut", "");
+    write(r, "boot/initramfs-6.18.67.img", "old image");
+    std::fs::create_dir_all(r.join("lib/modules/6.18.67")).unwrap();
+    let config = Config::parse(r#"packages = ["app-editors/neovim", "app-misc/old"]"#).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(
+        plan.console_font
+            .contains(&crate::console_font::Step::Dracut),
+        "{:?}",
+        plan.console_font
+    );
+    let mut runner = ImageBuilder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let image = r.join("boot/initramfs-6.18.67.img");
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c == &format!("dracut --force {}.bunny-new 6.18.67", image.display())),
+        "{:#?}",
+        runner.commands
+    );
+    assert_eq!(
+        std::fs::read_to_string(&image).unwrap(),
+        "image with the console settings"
+    );
+    assert_eq!(
+        std::fs::read_to_string(outcome.backup_dir.join("initramfs-6.18.67.img")).unwrap(),
+        "old image"
+    );
+    assert!(r.join(crate::console_font::DRACUT_CONF).is_file());
+}
+
 #[test]
 fn a_switch_sets_up_the_console_font_on_an_existing_system() {
     // An existing Gentoo system: kbd's font and OpenRC's consolefont
