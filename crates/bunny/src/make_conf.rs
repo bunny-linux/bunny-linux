@@ -5,6 +5,7 @@
 //! [build]
 //! makeopts = "-j8"                         # MAKEOPTS
 //! cflags = "-march=native -O2 -pipe"       # CFLAGS, CXXFLAGS, FCFLAGS, FFLAGS
+//! use = ["wayland", "pipewire", "-X"]      # USE: flags for every package
 //! ```
 //!
 //! make.conf belongs to the user, so bunny only writes its own block at the
@@ -49,6 +50,11 @@ pub struct Build {
     /// `"-march=native -O2 -pipe"`.
     #[serde(default)]
     pub cflags: Option<String>,
+    /// Global USE flags: on (`"wayland"`) or off (`"-X"`) for every
+    /// package that has them, on top of the profile's. The whole list, like
+    /// make.conf's `USE=`; a package's own `[pkg] use` still wins.
+    #[serde(default, rename = "use")]
+    pub use_flags: Option<Vec<String>>,
 }
 
 /// One of the settings `[build]` manages.
@@ -56,16 +62,18 @@ pub struct Build {
 pub enum Setting {
     Makeopts,
     Cflags,
+    Use,
 }
 
 impl Setting {
-    pub const ALL: [Setting; 2] = [Setting::Makeopts, Setting::Cflags];
+    pub const ALL: [Setting; 3] = [Setting::Makeopts, Setting::Cflags, Setting::Use];
 
     /// The key in `[build]`.
     pub fn key(self) -> &'static str {
         match self {
             Setting::Makeopts => "makeopts",
             Setting::Cflags => "cflags",
+            Setting::Use => "use",
         }
     }
 
@@ -74,7 +82,21 @@ impl Setting {
         match self {
             Setting::Makeopts => "MAKEOPTS",
             Setting::Cflags => "CFLAGS",
+            Setting::Use => "USE",
         }
+    }
+
+    /// A wanted value as make.conf would say it, for comparing.
+    fn normal(self, value: &str) -> String {
+        match self {
+            Setting::Use => use_key(value),
+            _ => tidy(value),
+        }
+    }
+
+    /// Whether changing it rebuilds packages (Portage's `--newuse`).
+    pub fn rebuilds(self) -> bool {
+        self == Setting::Use
     }
 
     /// In plain words.
@@ -82,6 +104,7 @@ impl Setting {
         match self {
             Setting::Makeopts => "compile jobs",
             Setting::Cflags => "compiler options",
+            Setting::Use => "global USE flags",
         }
     }
 
@@ -90,6 +113,7 @@ impl Setting {
         let get = |name: &str| vars.get(name).map(|v| tidy(v));
         match self {
             Setting::Makeopts => get("MAKEOPTS").map(Value::Is),
+            Setting::Use => get("USE").map(|v| Value::Is(use_key(&v))),
             Setting::Cflags => {
                 let c = get("CFLAGS");
                 let cxx = get("CXXFLAGS");
@@ -130,10 +154,12 @@ pub fn show(value: &Option<Value>) -> String {
 }
 
 impl Build {
-    pub fn get(&self, setting: Setting) -> Option<&String> {
+    /// A setting's value; global USE flags with a space between them.
+    pub fn get(&self, setting: Setting) -> Option<String> {
         match setting {
-            Setting::Makeopts => self.makeopts.as_ref(),
-            Setting::Cflags => self.cflags.as_ref(),
+            Setting::Makeopts => self.makeopts.clone(),
+            Setting::Cflags => self.cflags.clone(),
+            Setting::Use => self.use_flags.as_ref().map(|flags| flags.join(" ")),
         }
     }
 
@@ -141,32 +167,35 @@ impl Build {
         match setting {
             Setting::Makeopts => self.makeopts = Some(value),
             Setting::Cflags => self.cflags = Some(value),
+            Setting::Use => {
+                self.use_flags = Some(value.split_whitespace().map(String::from).collect())
+            }
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.makeopts.is_none() && self.cflags.is_none()
+        self.makeopts.is_none() && self.cflags.is_none() && self.use_flags.is_none()
     }
 
     /// A host file's `[build]` on top: each setting it has wins.
     pub fn add_host(&mut self, host: Build) {
         for setting in Setting::ALL {
             if let Some(value) = host.get(setting) {
-                self.set(setting, value.clone());
+                self.set(setting, value);
             }
         }
     }
 
     pub fn problems(&self) -> Vec<Problem> {
-        let mut problems = Vec::new();
-        for setting in Setting::ALL {
+        let mut problems = self.use_problems();
+        for setting in [Setting::Makeopts, Setting::Cflags] {
             let Some(value) = self.get(setting) else {
                 continue;
             };
             let key = setting.key();
             let example = match setting {
                 Setting::Makeopts => "makeopts = \"-j8\"",
-                Setting::Cflags => "cflags = \"-march=native -O2 -pipe\"",
+                _ => "cflags = \"-march=native -O2 -pipe\"",
             };
             if value.trim().is_empty() {
                 problems.push(Problem {
@@ -196,6 +225,62 @@ impl Build {
         problems
     }
 
+    /// Mistakes in `use`: flags that aren't flag names, `-*`, a flag both on
+    /// and off, and graphics or CPU flags that belong in `[hardware]`.
+    fn use_problems(&self) -> Vec<Problem> {
+        let Some(flags) = &self.use_flags else {
+            return Vec::new();
+        };
+        let mut problems = Vec::new();
+        let example = "use = [\"wayland\", \"-X\"]";
+        for flag in flags {
+            let name = flag.strip_prefix('-').unwrap_or(flag);
+            if flag == "-*" {
+                problems.push(Problem {
+                    what: "`use` in [build] has \"-*\", which turns off every flag the profile \
+                           turns on."
+                        .into(),
+                    fix: "bunny doesn't write that. Turn off the flags you don't want one by one, \
+                          like \"-X\"."
+                        .into(),
+                });
+            } else if !is_flag_name(name) {
+                problems.push(Problem {
+                    what: format!("`use` in [build] has \"{flag}\", which isn't a USE flag."),
+                    fix: format!(
+                        "Write one flag per item, a dash in front to turn it off, like {example}."
+                    ),
+                });
+            } else if let Some(key) = hardware_key(name) {
+                problems.push(Problem {
+                    what: format!(
+                        "`use` in [build] has \"{flag}\", which is a {} setting.",
+                        if key == "video_cards" {
+                            "graphics card"
+                        } else {
+                            "CPU feature"
+                        }
+                    ),
+                    fix: format!("Set it with `{key}` under [hardware] instead."),
+                });
+            }
+        }
+        let mut seen: BTreeMap<&str, bool> = BTreeMap::new();
+        for flag in flags {
+            let (name, on) = match flag.strip_prefix('-') {
+                Some(name) => (name, false),
+                None => (flag.as_str(), true),
+            };
+            if seen.insert(name, on) == Some(!on) {
+                problems.push(Problem {
+                    what: format!("`use` in [build] turns \"{name}\" both on and off."),
+                    fix: format!("Keep only \"{name}\" or \"-{name}\"."),
+                });
+            }
+        }
+        problems
+    }
+
     /// bunny's block in make.conf; empty when there's nothing to set.
     fn block(&self) -> String {
         if self.is_empty() {
@@ -211,6 +296,9 @@ impl Build {
         if let Some(opts) = &self.makeopts {
             out.push_str(&format!("MAKEOPTS=\"{}\"\n", tidy(opts)));
         }
+        if let Some(flags) = &self.use_flags {
+            out.push_str(&format!("USE=\"{}\"\n", tidy(&flags.join(" "))));
+        }
         out.push_str(END);
         out.push('\n');
         out
@@ -220,6 +308,72 @@ impl Build {
 /// One space between options.
 fn tidy(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A USE flag's name: letters, digits and `+_@.-`, starting with a letter
+/// or digit (Gentoo's rule).
+fn is_flag_name(name: &str) -> bool {
+    name.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '_' | '@' | '.' | '-'))
+}
+
+/// The `[hardware]` key a flag belongs to, if it's a graphics or CPU flag.
+fn hardware_key(name: &str) -> Option<&'static str> {
+    let name = name.to_ascii_lowercase();
+    if name.starts_with("video_cards_") {
+        Some("video_cards")
+    } else if name.starts_with("cpu_flags_") {
+        Some("cpu_flags")
+    } else {
+        None
+    }
+}
+
+/// Each flag's state in a USE list: the last word for a flag wins, like in
+/// Portage. `true` is on. A `-*` resets everything before it.
+fn use_states(value: &str) -> BTreeMap<String, bool> {
+    let mut states = BTreeMap::new();
+    for word in value.split_whitespace() {
+        match word.strip_prefix('-') {
+            Some("*") => {
+                states.clear();
+                states.insert("*".to_string(), false);
+            }
+            Some(name) => {
+                states.insert(name.to_string(), false);
+            }
+            None => {
+                states.insert(word.to_string(), true);
+            }
+        }
+    }
+    states
+}
+
+/// A USE list in its own order without repeats: a flag said twice is kept
+/// where it was last said, as it was last said.
+fn use_list(value: &str) -> Vec<String> {
+    let words: Vec<&str> = value.split_whitespace().collect();
+    let name = |w: &str| w.trim_start_matches('-').to_string();
+    words
+        .iter()
+        .enumerate()
+        .filter(|(i, w)| !words[i + 1..].iter().any(|later| name(later) == name(w)))
+        .map(|(_, w)| w.to_string())
+        .collect()
+}
+
+/// A USE list said one way, so order and repeats don't count as a change.
+fn use_key(value: &str) -> String {
+    use_states(value)
+        .into_iter()
+        .map(|(name, on)| if on { name } else { format!("-{name}") })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 type Vars = BTreeMap<String, String>;
@@ -423,7 +577,7 @@ pub fn changes(wanted: &Build, root: &Path) -> Vec<Change> {
             let from = setting.read(&state.all);
             match wanted.get(setting) {
                 Some(value) => {
-                    let to = Some(Value::Is(tidy(value)));
+                    let to = Some(Value::Is(setting.normal(&value)));
                     (from != to).then_some(Change {
                         setting,
                         from,
@@ -483,6 +637,69 @@ pub fn restore(root: &Path, backup: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Installed packages a change of global USE flags rebuilds, as
+/// `category/name`: the ones that have a flag whose state changes (in
+/// their IUSE) and were built the other way. A flag taken out of the list
+/// goes back to the package's own default. An estimate: the profile and a
+/// package's own `[pkg] use` can still decide otherwise.
+pub fn rebuilds(change: &Change, root: &Path) -> Vec<String> {
+    if !change.setting.rebuilds() {
+        return Vec::new();
+    }
+    let states = |value: &Option<Value>| match value {
+        Some(Value::Is(v)) => use_states(v),
+        _ => BTreeMap::new(),
+    };
+    let (from, to) = (states(&change.from), states(&change.to));
+    let changed: Vec<&String> = from
+        .keys()
+        .chain(to.keys())
+        .filter(|name| *name != "*" && from.get(*name) != to.get(*name))
+        .collect();
+    if changed.is_empty() {
+        return Vec::new();
+    }
+    let mut found = std::collections::BTreeSet::new();
+    let db = root.join("var/db/pkg");
+    for category in std::fs::read_dir(&db).into_iter().flatten().flatten() {
+        let cat = category.file_name().to_string_lossy().into_owned();
+        for entry in std::fs::read_dir(category.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let pf = entry.file_name().to_string_lossy().into_owned();
+            if pf.starts_with('-') {
+                continue;
+            }
+            let read = |file: &str| std::fs::read_to_string(entry.path().join(file));
+            let Ok(iuse) = read("IUSE") else {
+                continue;
+            };
+            let used = read("USE").unwrap_or_default();
+            let on_now = |name: &str| used.split_whitespace().any(|w| w == name);
+            let rebuilt = changed.iter().any(|name| {
+                let default = iuse.split_whitespace().find_map(|w| {
+                    let bare = w.trim_start_matches(['+', '-']);
+                    (bare == name.as_str()).then(|| w.starts_with('+'))
+                });
+                let Some(default) = default else {
+                    return false;
+                };
+                let wanted = to.get(*name).copied().unwrap_or(default);
+                wanted != on_now(name)
+            });
+            if rebuilt {
+                let full = format!("{cat}/{pf}");
+                if let Some(name) = crate::import::strip_version(&full) {
+                    found.insert(name.to_string());
+                }
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
 /// What `bunny import` finds in make.conf.
 #[derive(Debug, Default, PartialEq)]
 pub struct Found {
@@ -505,6 +722,10 @@ pub fn import(root: &Path) -> Found {
                     && v == GENTOO_CFLAGS
                     && !state.block.contains_key(setting.portage()) => {}
             Some(Value::Is(v)) => {
+                let v = match setting {
+                    Setting::Use => use_list(&state.all["USE"]).join(" "),
+                    _ => v,
+                };
                 let mut one = Build::default();
                 one.set(setting, v.clone());
                 if one.problems().is_empty() {
@@ -538,7 +759,126 @@ mod tests {
         Build {
             makeopts: makeopts.map(String::from),
             cflags: cflags.map(String::from),
+            use_flags: None,
         }
+    }
+
+    fn use_build(flags: &[&str]) -> Build {
+        Build {
+            use_flags: Some(flags.iter().map(|f| f.to_string()).collect()),
+            ..Build::default()
+        }
+    }
+
+    /// An installed package with its IUSE and the flags it was built with.
+    fn installed(root: &Path, pf: &str, iuse: &str, used: &str) {
+        let dir = root.join("var/db/pkg").join(pf);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("IUSE"), format!("{iuse}\n")).unwrap();
+        std::fs::write(dir.join("USE"), format!("{used}\n")).unwrap();
+    }
+
+    #[test]
+    fn global_use_flags_go_in_the_block_and_compare_as_a_set() {
+        let dir = system(&format!("{STAGE3}USE=\"X -wayland\"\n"));
+        let r = dir.path();
+        let backup = r.join("backup");
+        // Same flags in another order (and said twice) is no change.
+        assert!(changes(&use_build(&["-wayland", "X"]), r).is_empty());
+        assert!(changes(&use_build(&["X", "wayland", "-wayland"]), r).is_empty());
+
+        let wanted = use_build(&["wayland", "pipewire", "-X"]);
+        let c = changes(&wanted, r);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].setting, Setting::Use);
+        assert_eq!(show(&c[0].from), "X -wayland");
+        assert_eq!(c[0].render_to(), "-X pipewire wayland");
+        apply(r, &wanted, &backup).unwrap();
+        assert!(text(r).starts_with(STAGE3));
+        assert!(
+            text(r).contains("\nUSE=\"wayland pipewire -X\"\n"),
+            "{}",
+            text(r)
+        );
+        assert!(changes(&wanted, r).is_empty());
+
+        // Taken out: make.conf's own line counts again.
+        let c = changes(&Build::default(), r);
+        assert!(c[0].dropped);
+        assert!(c[0].render_to().starts_with("X -wayland (no longer"));
+    }
+
+    #[test]
+    fn says_which_installed_packages_a_use_change_rebuilds() {
+        let dir = system(STAGE3);
+        let r = dir.path();
+        installed(
+            r,
+            "media-video/mpv-0.39.0",
+            "+wayland X -pipewire",
+            "wayland amd64",
+        );
+        installed(r, "x11-libs/gtk+-3.24.43", "X wayland", "X wayland");
+        installed(r, "app-misc/tmux-3.6a", "debug", "");
+        installed(r, "dev-libs/no-iuse-1", "", "");
+        std::fs::create_dir_all(r.join("var/db/pkg/app-misc/-MERGING-foo-1")).unwrap();
+
+        // wayland is already on in both, X goes off only in gtk+, pipewire
+        // goes on in mpv; tmux has none of them.
+        let c = changes(&use_build(&["wayland", "-X", "pipewire"]), r);
+        assert_eq!(rebuilds(&c[0], r), ["media-video/mpv", "x11-libs/gtk+"]);
+        // Nothing installed has the flag: nothing is rebuilt.
+        let c = changes(&use_build(&["vulkan"]), r);
+        assert!(rebuilds(&c[0], r).is_empty());
+
+        // Taken out of the list: back to each package's own default, so
+        // gtk+'s X (off by default) goes off.
+        std::fs::write(r.join(MAKE_CONF), format!("{STAGE3}USE=\"X\"\n")).unwrap();
+        let c = changes(&use_build(&[]), r);
+        assert_eq!(show(&c[0].to), "empty");
+        assert_eq!(rebuilds(&c[0], r), ["x11-libs/gtk+"]);
+
+        // Settings that don't rebuild never list anything.
+        let c = changes(&build(Some("-j8"), None), r);
+        assert!(rebuilds(&c[0], r).is_empty());
+    }
+
+    #[test]
+    fn finds_mistakes_in_global_use_flags() {
+        assert!(
+            use_build(&["wayland", "-X", "gtk+", "python_targets_python3_13"])
+                .problems()
+                .is_empty()
+        );
+        for bad in [
+            &["-*", "X"][..],
+            &["X wayland"],
+            &["\"X\""],
+            &[""],
+            &["-"],
+            &["video_cards_intel"],
+            &["-CPU_FLAGS_X86_AVX"],
+            &["X", "-X"],
+        ] {
+            assert_eq!(use_build(bad).problems().len(), 1, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn import_keeps_your_order_of_global_use_flags() {
+        let dir = system(&format!(
+            "{STAGE3}USE=\"X wayland -kde X\"\nMAKEOPTS=\"-j4\"\n"
+        ));
+        let found = import(dir.path());
+        assert_eq!(
+            found.build.use_flags.as_deref(),
+            Some(&["wayland".to_string(), "-kde".into(), "X".into()][..])
+        );
+        assert!(found.left.is_empty());
+        let dir = system("USE=\"-* X\"\n");
+        let found = import(dir.path());
+        assert_eq!(found.build.use_flags, None);
+        assert_eq!(found.left, [Setting::Use]);
     }
 
     fn system(make_conf: &str) -> tempfile::TempDir {

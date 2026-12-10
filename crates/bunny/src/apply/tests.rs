@@ -2754,3 +2754,54 @@ fn build_settings_go_into_make_conf_without_running_emerge() {
     );
     assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
 }
+
+#[test]
+fn global_use_flags_go_into_make_conf_and_rebuild_what_has_them() {
+    let root = fake_system();
+    let r = root.path();
+    let path = r.join(crate::make_conf::MAKE_CONF);
+    std::fs::write(&path, "USE=\"X\"\n").unwrap();
+    write(r, "var/db/pkg/media-video/mpv-0.39.0/IUSE", "X wayland\n");
+    write(r, "var/db/pkg/media-video/mpv-0.39.0/USE", "X amd64\n");
+    let config =
+        Config::parse(&format!("{CONFIG}\n[build]\nuse = [\"wayland\", \"-X\"]\n")).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.build_rebuilds, ["media-video/mpv"]);
+    let shown = plan.render();
+    assert!(
+        shown.contains("  ~ global USE flags (USE): X → -X wayland\n"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("1 installed package will be rebuilt to match: mpv.\n"),
+        "{shown}"
+    );
+    assert!(!shown.contains("Compile jobs"), "{shown}");
+
+    // Only the USE change: emerge runs with --newuse, then the cleanup.
+    let only_use = Plan {
+        build_changes: plan.build_changes.clone(),
+        build_rebuilds: plan.build_rebuilds.clone(),
+        ..Plan::default()
+    };
+    assert!(super::needs_emerge(&only_use, &opts()));
+    let mut runner = Recorder::default();
+    switch(&config, r, &only_use, &mut runner, &opts()).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("emerge --update --deep --newuse")),
+        "{:#?}",
+        runner.commands
+    );
+    assert!(
+        runner.commands.iter().any(|c| c.contains("--depclean")),
+        "{:#?}",
+        runner.commands
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("USE=\"X\"\n"), "{text}");
+    assert!(text.contains("\nUSE=\"wayland -X\"\n"), "{text}");
+    assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
+}

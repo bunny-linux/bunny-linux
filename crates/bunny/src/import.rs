@@ -27,8 +27,6 @@ pub struct Imported {
     pub skipped: Vec<(PathBuf, String)>,
     /// How many package.use lines had a version number that was dropped.
     pub versioned: usize,
-    /// Whether make.conf sets global USE flags (not managed by bunny yet).
-    pub global_use: bool,
     /// Other global settings in make.conf bunny doesn't manage yet
     /// (`L10N`, `LINGUAS`, …), by name.
     pub global_settings: Vec<&'static str>,
@@ -96,7 +94,6 @@ pub fn from_system(root: &Path) -> Result<Imported> {
         repositories: portage::configured_repositories(root).into_keys().collect(),
         multilib: !profile_is_no_multilib(root),
         profile: crate::profile::current(root),
-        global_use: make_conf_sets_use(root),
         global_settings: make_conf_settings(root),
         autounmask: package_use.autounmask,
         use_flags: package_use.flags,
@@ -564,15 +561,6 @@ fn profile_is_no_multilib(root: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn make_conf_sets_use(root: &Path) -> bool {
-    std::fs::read_to_string(root.join("etc/portage/make.conf"))
-        .map(|text| {
-            text.lines()
-                .any(|l| l.trim_start().starts_with("USE=") || l.trim_start().starts_with("USE ="))
-        })
-        .unwrap_or(false)
-}
-
 /// make.conf settings that apply to every package, which bunny doesn't
 /// manage yet (besides USE and `[hardware]`'s): languages and the like.
 const GLOBAL_SETTINGS: [&str; 5] = [
@@ -695,12 +683,6 @@ impl Imported {
             );
         }
 
-        if self.global_use {
-            out.push_str(
-                "\n# Your make.conf sets global USE flags. bunny doesn't manage those yet, so\n\
-                 # they stay where they are for now.\n",
-            );
-        }
         if !self.global_settings.is_empty() {
             let _ = write!(
                 out,
@@ -797,15 +779,24 @@ impl Imported {
         use crate::make_conf::Setting;
         if !self.build.build.is_empty() {
             out.push_str(
-                "\n# How packages are compiled, from make.conf (MAKEOPTS and CFLAGS). The right\n\
-                 # values depend on the computer, so they usually belong in this computer's\n\
-                 # host file (/etc/bunny/hosts/<name>.toml). Its [build] wins.\n\
+                "\n# How packages are compiled, from make.conf. Compile jobs and compiler options\n\
+                 # depend on the computer, so they usually belong in this computer's host\n\
+                 # file (/etc/bunny/hosts/<name>.toml). Its [build] wins.\n\
                  [build]\n",
             );
-            for setting in Setting::ALL {
+            for setting in [Setting::Makeopts, Setting::Cflags] {
                 if let Some(value) = self.build.build.get(setting) {
-                    let _ = writeln!(out, "{} = {}", setting.key(), quote(value));
+                    let _ = writeln!(out, "{} = {}", setting.key(), quote(&value));
                 }
+            }
+            if let Some(flags) = &self.build.build.use_flags {
+                let flags: Vec<String> = flags.iter().map(|f| quote(f)).collect();
+                let _ = writeln!(
+                    out,
+                    "# Global USE flags (make.conf's USE): for every package that has them.\n\
+                     use = [{}]",
+                    flags.join(", ")
+                );
             }
         }
         if !self.build.left.is_empty() {
@@ -813,7 +804,8 @@ impl Imported {
             let _ = write!(
                 out,
                 "\n# Your make.conf sets {} in a way [build] can't say (different for C, C++\n\
-                 # and Fortran, or with special characters), so bunny leaves it there.\n",
+                 # and Fortran, special characters, or USE flags with -*), so bunny leaves\n\
+                 # it there.\n",
                 names.join(" and ")
             );
         }
@@ -1118,7 +1110,10 @@ mod tests {
         assert_eq!(imported.leftover_services, ["tlp"]);
         assert_eq!(imported.repositories, ["bunny", "guru"]);
         assert!(imported.multilib);
-        assert!(imported.global_use);
+        assert_eq!(
+            imported.build.build.use_flags.as_deref(),
+            Some(&["wayland".to_string(), "-X".into()][..])
+        );
         assert_eq!(
             imported.use_flags["www-client/firefox"],
             ["pgo", "telemetry"]

@@ -180,5 +180,7 @@ sudo bunny rollback
 
 A flag you wrote that the package doesn't have does nothing, so `bunny
 check` and `bunny plan` warn about it (⚠) and suggest the closest real flag.
-Not yet in bunny: USE flags for every package at once (Gentoo's `make.conf`
-`USE=` line) is planned.
+To turn a flag on or off for every package that has it (Gentoo's `make.conf`
+`USE=` line), use `use` under [`[build]`](../reference/config.md#build)
+instead. That rebuilds every installed package that has the flag, and
+`bunny plan` says roughly how many first.
