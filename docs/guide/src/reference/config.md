@@ -409,7 +409,10 @@ USE="wayland pipewire -X"
   The number is an estimate from the flags each installed package was built
   with; the profile or a package's own `[pkg] use` can still decide
   otherwise. A flag taken out of the list goes back to each package's
-  default.
+  default. Because the switch runs `emerge --newuse`, emerge can also offer
+  to rebuild packages whose own default flags changed since they were built
+  (a newer ebuild or profile), even when your change rebuilds nothing. It
+  lists them and asks first.
 - Global USE flags are compared as a set: another order, or a flag said
   twice, isn't a change. `"-*"` isn't allowed (it would turn off every flag
   the profile turns on), and graphics and CPU flags (`video_cards_…`,

@@ -107,8 +107,10 @@ pub struct UseChange {
 fn rebuild_note(rebuilds: &[String]) -> String {
     const SHOWN: usize = 6;
     if rebuilds.is_empty() {
-        return "    No installed package has the global USE flags that change, so nothing is\n    \
-                rebuilt now. Packages installed later get them.\n"
+        return "    No installed package has the global USE flags that change, so they don't\n    \
+                rebuild anything; packages installed later get them. emerge may still\n    \
+                offer to rebuild packages whose own defaults changed since they were\n    \
+                built (it asks first).\n"
             .into();
     }
     let short = |atom: &String| atom.rsplit('/').next().unwrap_or(atom).to_string();
