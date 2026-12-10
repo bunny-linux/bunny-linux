@@ -1510,7 +1510,7 @@ From the VM test of #250 (December 9):
       running from, which the rollback had just moved aside
       (`@replaced-…`), so the rollback never finished. The menu now always
       points at `@`.
-- [~] **The kernel line in `bunny rollback` is hard to read** when only one
+- [x] **The kernel line in `bunny rollback` is hard to read** (#257) when only one
       kernel is added or removed: "6.18.65-gentoo-dist-bin →
       6.18.65-gentoo-dist-bin, 9.9.9-test". Say what changes instead
       ("adds kernel 9.9.9-test", "removes kernel 9.9.9-test").
@@ -1533,7 +1533,7 @@ From the VM test of #250 (December 9):
       where dracut looks, or leave `i18n` out of the image on purpose, and
       say so). The laptop has `omit_dracutmodules+=" i18n "` in
       `/etc/dracut.conf.d/i18n.conf` for now; bunny should take that over.
-- [~] **`tools/bunny-vm.sh ssh` logs in as `you`** while the installed test
+- [x] **`tools/bunny-vm.sh ssh` logs in as `you`** (#257) while the installed test
       VMs use `test`, and the error reads "or you isn't this VM's user".
       Remember each VM's user (or try `test` too), and word the error
       without the user name as the subject.
@@ -1559,7 +1559,7 @@ From the VM test of the December 3 PRs (December 5):
       kernel options.
 - [ ] **"Then run `bunny switch` again"** in explanations, when the command
       was `bunny add` (or `remove`, `update`). Name the command that ran.
-- [~] **"bunny.toml wasn't changed either"** right after "Added them to
+- [x] **"bunny.toml wasn't changed either"** (#257) right after "Added them to
       bunny.toml. Trying again…". If the added settings were taken back out,
       say so in those words.
 - [ ] **The first switch after `bunny import` rebuilds packages** (iputils
@@ -1567,7 +1567,7 @@ From the VM test of the December 3 PRs (December 5):
       quic`), although import says the plan should show nothing to change.
       Find which setting import misses (profile or make.conf USE vs.
       bunny's generated package.use).
-- [~] **Plurals:** "USE flags for 1 packages", "1 line(s) were tied to a
+- [x] **Plurals:** (#257) "USE flags for 1 packages", "1 line(s) were tied to a
       version". Say "1 package", "1 line was".
 - [ ] **The admin-rights note wraps badly** in `bunny plan` as yourself
       ("To check it" / "  too, run with doas"). Wrap it like other notes.
@@ -1576,11 +1576,11 @@ From the VM test of the December 3 PRs (December 5):
 - [ ] **"Repositories in your config still to be downloaded…"** stands alone
       in the plan, repeating the note above it with no package under it.
       Keep one of the two.
-- [~] **"Search for it with: bunny search gui-apps/nwg-displays"**: suggest
+- [x] **"Search for it with: bunny search gui-apps/nwg-displays"** (#257): suggest
       the short name (`bunny search nwg-displays`), which finds more.
-- [~] **The Wi-Fi tip after a NetworkManager switch** still gives the long
+- [x] **The Wi-Fi tip after a NetworkManager switch** (#257) still gives the long
       `nmcli device wifi connect …` command. Say `bunny wifi`.
-- [~] **`bunny report` says "every recorded command has been sent"** when
+- [x] **`bunny report` says "every recorded command has been sent"** (#257) when
       nothing was ever recorded (developer mode is read from
       `/etc/bunny/bunny.toml`, so `[dev]` in another file doesn't turn it on).
       Say that nothing has been recorded, and why.
