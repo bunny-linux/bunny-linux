@@ -1523,7 +1523,7 @@ From the VM test of #250 (December 9):
       image instead (`lsinitrd <image> | grep bunny-rollback`), keeping the
       date check only as a fallback when `lsinitrd` isn't there. Fixed on the
       laptop for now by rebuilding the image.
-- [~] **dracut can't build a startup image when bunny's console font is
+- [x] **dracut can't build a startup image when bunny's console font is (#260)
       set** (laptop, December 9). dracut's `i18n` step needs `i18n_vars` on
       Gentoo, and once that's set it looks for the font under
       `/usr/share/consolefonts/`, but bunny's font is a full path in
