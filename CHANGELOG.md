@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- dracut can build startup images again on systems with bunny's console
+  font. The font moved next to kbd's (`/usr/share/consolefonts/bunny.psfu`,
+  set by name), and bunny tells dracut where Gentoo keeps the keyboard layout
+  and font (`/etc/dracut.conf.d/bunny-console.conf`), so the disk password
+  prompt uses them too. Existing systems get this on their next switch.
 - bunny now looks inside the startup image to see whether it has the boot
   menu's undo step, instead of trusting file dates. Dates could be wrong, so
   some systems kept saying "The boot menu's undo entry wasn't updated" after

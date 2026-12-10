@@ -42,10 +42,10 @@ say "A console font that can draw ✓ ✗ ⚠"
 # makes a copy with a ⚠ drawn in place of the smiley ☺. The live USB does
 # the same.
 font_src=/usr/share/consolefonts/eurlatgr.psfu.gz
-font=/usr/local/share/consolefonts/bunny.psfu
+font=/usr/share/consolefonts/bunny.psfu
 [ -f "$font_src" ] || font_src="${font_src%.gz}"
 if [ -f "$font_src" ] && /usr/local/bin/bunny make-console-font "$font_src" "$font"; then
-    sed -i "s|^#\?consolefont=.*|consolefont=\"$font\"|" /etc/conf.d/consolefont
+    sed -i "s|^#\?consolefont=.*|consolefont=\"bunny\"|" /etc/conf.d/consolefont
     rc-update add consolefont boot
 else
     # Not worth stopping the install for: the marks show as v and x.

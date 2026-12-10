@@ -136,7 +136,7 @@ say "A console font that can draw ✓ ✗ ⚠"
 # eurlatgr has both (sharing the √ and × shapes) and ·, but no ⚠, so bunny
 # makes a copy with a ⚠ drawn in place of the smiley ☺ (bunny's psf.rs).
 font_src=/usr/share/consolefonts/eurlatgr.psfu.gz
-font=/usr/local/share/consolefonts/bunny.psfu
+font=/usr/share/consolefonts/bunny.psfu
 [ -f "$font_src" ] || font_src="${font_src%.gz}"
 [ -f "$font_src" ] || { echo "kbd's eurlatgr console font is missing." >&2; exit 1; }
 /usr/local/bin/bunny make-console-font "$font_src" "$font" \
@@ -149,8 +149,8 @@ for mark in 2713 2717 26a0 00b7; do
     psfgettable "$font" - | grep -qi "U+$mark" \
         || { echo "The console font can't draw U+$mark." >&2; exit 1; }
 done
-sed -i "s|^#\?consolefont=.*|consolefont=\"$font\"|" /etc/conf.d/consolefont
-grep -q "^consolefont=\"$font\"" /etc/conf.d/consolefont \
+sed -i "s|^#\?consolefont=.*|consolefont=\"bunny\"|" /etc/conf.d/consolefont
+grep -q "^consolefont=\"bunny\"" /etc/conf.d/consolefont \
     || { echo "Couldn't set the console font." >&2; exit 1; }
 rc-update add consolefont boot
 

@@ -1261,7 +1261,7 @@ Needs the Baseline image (phases 6 and 7).
   console fonts don't have them either (only its full, 1356-glyph BDF
   does). kbd's `eurlatgr` (part of every Gentoo system) has ✓ ✗ · but no
   ⚠, so `bunny make-console-font` (`psf.rs`; both scripts and a switch use
-  it) copies it to `/usr/local/share/consolefonts/bunny.psfu` with a real ⚠
+  it) copies it to `/usr/share/consolefonts/bunny.psfu` (next to kbd's fonts, where dracut looks for it; set by name, `consolefont="bunny"`) with a real ⚠
   glyph: a PSF1 font holds at most 512 glyphs and eurlatgr uses them all,
   so the smiley ☺ ☻ glyph (the least likely to be needed) is redrawn as a
   warning triangle as tall as the capitals. (The first copy pointed ⚠ at
