@@ -212,7 +212,9 @@ might not have. bunny makes up for that:
   `/boot`'s kernel files exactly what that generation had, copying everything
   in before removing anything, and rebuilds the boot menu with
   `grub-mkconfig`. Its question says which kernel you'll get, e.g.
-  `The kernel goes back too: 6.12.60 → 6.12.58`. If the kernel copy can't be
+  `The kernel goes back too: 6.12.60 → 6.12.58`, or, when only one kernel
+  comes or goes, `The kernels go back too: this removes kernel 6.12.60`. If
+  the kernel copy can't be
   made, nothing is changed.
 - **Older generations** (saved before bunny kept kernels) can still be rolled
   back to; `/boot` just keeps its current kernel, and bunny says so.

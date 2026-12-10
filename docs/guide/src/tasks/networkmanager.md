@@ -53,10 +53,12 @@ NetworkManager doesn't know the networks iwd knew. On the computer itself
 (or wired), join yours:
 
 ```sh
-nmcli device wifi connect "your network" --ask
+sudo bunny wifi
 ```
 
-It asks for the password and remembers the network from then on. Wired
+Pick your network by its number and type the password. NetworkManager
+remembers it from then on. (`nmcli device wifi connect "your network" --ask`
+does the same.) Wired
 connections work without this step.
 
 ## If the computer stops answering after a while

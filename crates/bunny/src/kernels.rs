@@ -373,6 +373,57 @@ pub fn missing_modules(root: &Path, system: &Path) -> Vec<String> {
         .collect()
 }
 
+/// What a rollback does to the kernels, in words: "adds kernel 9.9" or
+/// "removes kernel 9.9" when only that changes, else "a, b → c".
+pub fn change_words(now: &[String], then: &[String]) -> String {
+    let added: Vec<&String> = then.iter().filter(|v| !now.contains(v)).collect();
+    let removed: Vec<&String> = now.iter().filter(|v| !then.contains(v)).collect();
+    let list = |v: &[&String]| v.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ");
+    let kernel = |n: usize| if n == 1 { "kernel" } else { "kernels" };
+    match (added.is_empty(), removed.is_empty()) {
+        (false, true) => format!(
+            "The kernels go back too: this puts back {} {}.",
+            kernel(added.len()),
+            list(&added)
+        ),
+        (true, false) => format!(
+            "The kernels go back too: this removes {} {}.",
+            kernel(removed.len()),
+            list(&removed)
+        ),
+        _ => format!(
+            "The kernel goes back too: {} → {}.",
+            now.join(", "),
+            then.join(", ")
+        ),
+    }
+}
+
+#[cfg(test)]
+mod change_words_tests {
+    use super::change_words;
+
+    fn v(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn one_kernel_added_or_removed_is_said_plainly() {
+        assert_eq!(
+            change_words(&v(&["6.18"]), &v(&["6.18", "9.9.9-test"])),
+            "The kernels go back too: this puts back kernel 9.9.9-test."
+        );
+        assert_eq!(
+            change_words(&v(&["6.18", "9.9.9-test"]), &v(&["6.18"])),
+            "The kernels go back too: this removes kernel 9.9.9-test."
+        );
+        assert_eq!(
+            change_words(&v(&["6.19"]), &v(&["6.18"])),
+            "The kernel goes back too: 6.19 → 6.18."
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

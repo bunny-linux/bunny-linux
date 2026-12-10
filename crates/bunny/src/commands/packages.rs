@@ -200,7 +200,8 @@ pub(crate) fn resolve_all(
                 if !similar.is_empty() {
                     eprintln!("  Did you mean: {}?", similar.join(", "));
                 }
-                eprintln!("  Search for it with: bunny search {name}");
+                let short = name.rsplit('/').next().unwrap_or(name);
+                eprintln!("  Search for it with: bunny search {short}");
                 if !pending.is_empty() {
                     eprintln!(
                         "{}",
@@ -347,13 +348,19 @@ pub(crate) fn edit_then_switch(
         Ok(Switched::Applied) | Ok(Switched::NothingToDo) => Ok(ExitCode::SUCCESS),
         Ok(Switched::NotApplied(code)) => {
             put_back()?;
-            println!("{} wasn't changed either.", config.display());
+            println!(
+                "{} is back as it was: anything bunny added to it during this command was taken out again.",
+                config.display()
+            );
             Ok(code)
         }
         Err(err) if apply::changed_nothing(&err) => {
             put_back()?;
             eprintln!("{}", crate::progress::say(&format!("✗ {err:#}")));
-            println!("{} wasn't changed either.", config.display());
+            println!(
+                "{} is back as it was: anything bunny added to it during this command was taken out again.",
+                config.display()
+            );
             Ok(ExitCode::FAILURE)
         }
         Err(err) => Err(err),

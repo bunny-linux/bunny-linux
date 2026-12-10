@@ -20,7 +20,19 @@ pub(crate) fn report(config: &Path, dry_run: bool, yes: bool) -> anyhow::Result<
                 config.display()
             )));
         } else {
-            println!("✓ Nothing to send: every recorded command has been sent.");
+            if dev::sessions_ever_recorded(&dir) {
+                println!("✓ Nothing to send: every recorded command has been sent.");
+            } else {
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "Nothing to send: no bunny command has been recorded yet. Developer mode \
+                         is read from {}, so commands are recorded once [dev] is there and \
+                         you run bunny again.",
+                        config.display()
+                    ))
+                );
+            }
         }
         return Ok(ExitCode::SUCCESS);
     }

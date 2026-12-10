@@ -38,6 +38,7 @@ mod security;
 mod status;
 mod use_check;
 mod wifi;
+mod words;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
