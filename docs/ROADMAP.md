@@ -1551,7 +1551,7 @@ From the VM test of the December 3 PRs (December 5):
       more (freetype `harfbuzz`, libglvnd `X`, libpulse `X`, cairo `X`) and
       bunny stopped with an error instead of offering them. Keep going until
       Portage is satisfied (with a limit), then ask once with the whole list.
-- [ ] **Kernel options are missing from the short lists** (found December 7
+- [x] **Kernel options are missing from the short lists** (#258) (found December 7
       while adding `[build]`). With only `[boot] kernel_options` changed,
       `bunny status` says "1 change not applied yet: " with nothing after it,
       the saved version's description is empty, and `bunny diff` doesn't list
@@ -1569,11 +1569,11 @@ From the VM test of the December 3 PRs (December 5):
       bunny's generated package.use).
 - [x] **Plurals:** (#257) "USE flags for 1 packages", "1 line(s) were tied to a
       version". Say "1 package", "1 line was".
-- [ ] **The admin-rights note wraps badly** in `bunny plan` as yourself
+- [x] **The admin-rights note wraps badly** (#258) in `bunny plan` as yourself
       ("To check it" / "  too, run with doas"). Wrap it like other notes.
-- [ ] **The L10N note in `bunny import`** says "(languages, Python or Lua
+- [x] **The L10N note in `bunny import`** (#258) says "(languages, Python or Lua
       versions)" for L10N alone. Name only what was found.
-- [ ] **"Repositories in your config still to be downloaded…"** stands alone
+- [x] **"Repositories in your config still to be downloaded…"** (#258) stands alone
       in the plan, repeating the note above it with no package under it.
       Keep one of the two.
 - [x] **"Search for it with: bunny search gui-apps/nwg-displays"** (#257): suggest

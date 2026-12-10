@@ -121,8 +121,15 @@ Check the current flags on the package's page,
 <https://packages.gentoo.org/packages/x11-drivers/nvidia-drivers>, before you
 switch. Gentoo's NVIDIA guide,
 <https://wiki.gentoo.org/wiki/NVIDIA/nvidia-drivers>, covers the rest,
-including kernel options such as `nvidia_drm.modeset=1`. bunny.toml can't set
-kernel options yet (planned), so follow the guide for those.
+including kernel options such as `nvidia_drm.modeset=1`. Put those in
+bunny.toml rather than in `/etc/default/grub`:
+
+```toml
+[boot]
+kernel_options = ["nvidia_drm.modeset=1"]
+```
+
+They take effect at the next restart. See [`[boot]`](../reference/config.md#boot).
 
 ## Already set up the Gentoo way?
 

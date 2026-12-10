@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status`, `bunny diff` and saved versions now mention kernel option
+  changes; before, a change to only `[boot] kernel_options` showed as "1
+  change not applied yet:" with nothing after it.
+- Smaller wording fixes: `bunny import`'s note about languages names only
+  what make.conf sets, "packages are checked once downloaded" sits under the
+  repositories it's about, and the "run with doas to check it too" notes
+  wrap cleanly.
 - Clearer wording in several places: "1 package" and "1 line was" instead of
   "1 packages" and "line(s)"; `bunny rollback` says which kernel it puts back
   or removes; after switching to NetworkManager, the tip says `bunny wifi`;

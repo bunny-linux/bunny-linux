@@ -241,6 +241,9 @@ impl Plan {
                 parts.push(format!("admin rights: {}", p.command()));
             }
         }
+        if !self.boot.kernel_options.is_empty() {
+            parts.push("kernel options".into());
+        }
         if self.boot.install_module.is_some() {
             parts.push("boot menu undo".into());
         }
@@ -346,6 +349,13 @@ impl Plan {
 
         if !self.add_repositories.is_empty() {
             section(&mut out, "Repositories to add", "+", &self.add_repositories);
+            if self.check_after_sync {
+                // `section` ends with a blank line: put the note just under the list.
+                out.pop();
+                out.push_str(
+                    "  Packages from them are checked once they're downloaded (during the switch).\n\n",
+                );
+            }
         }
         // Bunny Linux's own repository needs no warning.
         if self
@@ -384,7 +394,7 @@ impl Plan {
                 "  Packages you installed from them stay installed, but get no more updates.\n\n",
             );
         }
-        if self.check_after_sync {
+        if self.check_after_sync && self.add_repositories.is_empty() {
             out.push_str(
                 "Repositories in your config still to be downloaded; packages are checked once\n\
                  they are (during the switch).\n\n",
@@ -713,8 +723,8 @@ impl Plan {
         if let Some(path) = &self.security.not_checked {
             let _ = writeln!(
                 out,
-                "Admin rights: not checked, because {} can only be read as root. To check it\n  \
-                 too, run with {}: {} bunny plan\n",
+                "Admin rights: not checked, because {} can only be read as root.\n  \
+                 To check it too, run with {}: {} bunny plan\n",
                 path.display(),
                 crate::security::admin(),
                 crate::security::admin()
@@ -723,8 +733,8 @@ impl Plan {
         if self.boot.needs_root {
             let _ = writeln!(
                 out,
-                "Boot menu: not checked, because /boot can only be read as root. To check it\n  \
-                 too, run with {}: {} bunny plan\n",
+                "Boot menu: not checked, because /boot can only be read as root.\n  \
+                 To check it too, run with {}: {} bunny plan\n",
                 crate::security::admin(),
                 crate::security::admin()
             );

@@ -571,6 +571,28 @@ const GLOBAL_SETTINGS: [&str; 5] = [
     "LUA_SINGLE_TARGET",
 ];
 
+/// What the global settings found choose, in words: "languages",
+/// "languages and Python versions"…, naming only what was found.
+fn what_they_set<S: AsRef<str>>(settings: &[S]) -> String {
+    let mut kinds: Vec<&str> = Vec::new();
+    for setting in settings {
+        let kind = match setting.as_ref() {
+            "L10N" | "LINGUAS" => "languages",
+            "PYTHON_TARGETS" | "PYTHON_SINGLE_TARGET" => "Python versions",
+            "LUA_SINGLE_TARGET" | "LUA_TARGETS" => "Lua versions",
+            _ => continue,
+        };
+        if !kinds.contains(&kind) {
+            kinds.push(kind);
+        }
+    }
+    match kinds.as_slice() {
+        [] => "settings bunny doesn't read yet".into(),
+        [one] => (*one).into(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 fn make_conf_settings(root: &Path) -> Vec<&'static str> {
     let text = std::fs::read_to_string(root.join("etc/portage/make.conf")).unwrap_or_default();
     GLOBAL_SETTINGS
@@ -686,10 +708,11 @@ impl Imported {
         if !self.global_settings.is_empty() {
             let _ = write!(
                 out,
-                "\n# Your make.conf also sets {} for every package (languages, Python or\n\
-                 # Lua versions). bunny doesn't manage those yet, so they stay there;\n\
-                 # copy make.conf too when you set up another computer.\n",
-                self.global_settings.join(", ")
+                "\n# Your make.conf also sets {} for every package ({}).\n\
+                 # bunny doesn't manage those yet, so they stay there; copy make.conf\n\
+                 # too when you set up another computer.\n",
+                self.global_settings.join(", "),
+                what_they_set(&self.global_settings)
             );
         }
 
@@ -1105,7 +1128,24 @@ mod tests {
             text.contains("# Only chooses Python/Lua versions"),
             "{text}"
         );
-        assert!(text.contains("make.conf also sets L10N, LINGUAS"), "{text}");
+        assert!(
+            text.contains("make.conf also sets L10N, LINGUAS for every package (languages)."),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn the_settings_note_names_only_what_was_found() {
+        assert_eq!(what_they_set(&["L10N"]), "languages");
+        assert_eq!(what_they_set(&["L10N", "LINGUAS"]), "languages");
+        assert_eq!(
+            what_they_set(&["L10N", "PYTHON_TARGETS"]),
+            "languages and Python versions"
+        );
+        assert_eq!(
+            what_they_set(&["LINGUAS", "PYTHON_SINGLE_TARGET", "LUA_SINGLE_TARGET"]),
+            "languages, Python versions and Lua versions"
+        );
     }
 
     #[test]
