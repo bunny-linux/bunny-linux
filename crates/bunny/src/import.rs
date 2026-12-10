@@ -562,9 +562,9 @@ fn profile_is_no_multilib(root: &Path) -> bool {
 }
 
 /// make.conf settings that apply to every package, which bunny doesn't
-/// manage yet (besides USE and `[hardware]`'s): languages and the like.
-const GLOBAL_SETTINGS: [&str; 5] = [
-    "L10N",
+/// manage yet (besides `[build]`'s and `[hardware]`'s): the older way of
+/// choosing languages, Python and Lua versions.
+const GLOBAL_SETTINGS: [&str; 4] = [
     "LINGUAS",
     "PYTHON_TARGETS",
     "PYTHON_SINGLE_TARGET",
@@ -808,7 +808,7 @@ impl Imported {
                  # file (/etc/bunny/hosts/<name>.toml). Its [build] wins.\n\
                  [build]\n",
             );
-            for setting in [Setting::Makeopts, Setting::Cflags] {
+            for setting in [Setting::Makeopts, Setting::Cflags, Setting::Rustflags] {
                 if let Some(value) = self.build.build.get(setting) {
                     let _ = writeln!(out, "{} = {}", setting.key(), quote(&value));
                 }
@@ -820,6 +820,15 @@ impl Imported {
                     "# Global USE flags (make.conf's USE): for every package that has them.\n\
                      use = [{}]",
                     flags.join(", ")
+                );
+            }
+            if let Some(languages) = &self.build.build.languages {
+                let languages: Vec<String> = languages.iter().map(|l| quote(l)).collect();
+                let _ = writeln!(
+                    out,
+                    "# Languages for translations, spell-checkers and help (make.conf's L10N).\n\
+                     languages = [{}]",
+                    languages.join(", ")
                 );
             }
         }
@@ -1106,7 +1115,14 @@ mod tests {
             imported.autounmask.iter().collect::<Vec<_>>(),
             ["dev-python/pygobject", "media-libs/libvpx"]
         );
-        assert_eq!(imported.global_settings, ["L10N", "LINGUAS"]);
+        assert_eq!(imported.global_settings, ["LINGUAS"]);
+        assert!(imported
+            .render()
+            .contains("languages = [\"en-CA\", \"fr\"]"));
+        assert_eq!(
+            imported.build.build.languages,
+            Some(vec!["en-CA".into(), "fr".into()])
+        );
         let text = imported.render();
         let heading = text
             .find("---- From emerge (--autounmask-write), 2 packages")
@@ -1129,14 +1145,14 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("make.conf also sets L10N, LINGUAS for every package (languages)."),
+            text.contains("make.conf also sets LINGUAS for every package (languages)."),
             "{text}"
         );
     }
 
     #[test]
     fn the_settings_note_names_only_what_was_found() {
-        assert_eq!(what_they_set(&["L10N"]), "languages");
+        assert_eq!(what_they_set(&["LINGUAS"]), "languages");
         assert_eq!(what_they_set(&["L10N", "LINGUAS"]), "languages");
         assert_eq!(
             what_they_set(&["L10N", "PYTHON_TARGETS"]),

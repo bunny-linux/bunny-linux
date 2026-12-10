@@ -511,9 +511,9 @@ impl Plan {
             }
             if self.build_changes.iter().any(|c| !c.setting.rebuilds()) {
                 out.push_str(
-                    "    Compile jobs and compiler options count for packages compiled from now\n    \
-                     on: nothing is rebuilt for them, and prebuilt packages are still\n    \
-                     downloaded as Gentoo built them.\n",
+                    "    Compile jobs and compiler options (C and Rust) count for packages\n    \
+                     compiled from now on: nothing is rebuilt for them, and prebuilt\n    \
+                     packages are still downloaded as Gentoo built them.\n",
                 );
             }
             if self.build_changes.iter().any(|c| c.setting.rebuilds()) {
