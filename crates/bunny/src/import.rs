@@ -1116,7 +1116,9 @@ mod tests {
             ["dev-python/pygobject", "media-libs/libvpx"]
         );
         assert_eq!(imported.global_settings, ["LINGUAS"]);
-        assert!(imported.render().contains("languages = [\"en-CA\", \"fr\"]"));
+        assert!(imported
+            .render()
+            .contains("languages = [\"en-CA\", \"fr\"]"));
         assert_eq!(
             imported.build.build.languages,
             Some(vec!["en-CA".into(), "fr".into()])
