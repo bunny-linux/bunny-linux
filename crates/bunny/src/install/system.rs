@@ -280,6 +280,14 @@ pub fn configure(
         &dracut,
         None,
     )?;
+    // Where Gentoo keeps the console's keyboard layout and font, so the
+    // startup image (and the disk password prompt) uses them.
+    put(
+        runner,
+        &mnt.join(crate::console_font::DRACUT_CONF),
+        crate::console_font::DRACUT_TEXT,
+        None,
+    )?;
     put(runner, &mnt.join("etc/fstab"), &choices.fstab(uuids), None)?;
     if let Some(conf) = choices.dmcrypt_conf(uuids) {
         // Added to /etc/conf.d/dmcrypt inside, once cryptsetup has
@@ -699,6 +707,7 @@ mod tests {
         assert!(make.starts_with("COMMON_FLAGS"), "{make}");
         assert!(make.contains("FEATURES=\"getbinpkg binpkg-request-signature\""));
         assert!(read("etc/dracut.conf.d/bunny.conf").contains("btrfs crypt"));
+        assert!(read(crate::console_font::DRACUT_CONF).contains("i18n_vars="));
         assert!(read("etc/fstab").contains("UUID=ABCD-1234  /boot  vfat"));
         assert!(read("etc/sudoers.d/bunny").contains("%wheel ALL=(ALL:ALL) ALL"));
         let env = read("root/bunny-install.env");

@@ -268,7 +268,7 @@ fn a_switch_sets_up_the_console_font_on_an_existing_system() {
     );
     assert_eq!(
         std::fs::read_to_string(r.join("etc/conf.d/consolefont")).unwrap(),
-        "consolefont=\"/usr/local/share/consolefonts/bunny.psfu\"\n"
+        "consolefont=\"bunny\"\n"
     );
     assert_eq!(
         std::fs::read_to_string(outcome.backup_dir.join("etc/conf.d/consolefont")).unwrap(),

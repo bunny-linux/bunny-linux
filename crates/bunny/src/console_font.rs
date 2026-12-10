@@ -3,10 +3,15 @@
 //!
 //! The Linux console's usual font has no ✓ or ✗ (they show as `v` and `x`).
 //! kbd's `eurlatgr` (on every Gentoo system) has ✓ ✗ · but no ⚠, so bunny
-//! copies it to `/usr/local/share/consolefonts/bunny.psfu` with a ⚠ drawn in
+//! copies it to `/usr/share/consolefonts/bunny.psfu` with a ⚠ drawn in
 //! the smiley's place (see `psf.rs`; the first copy pointed ⚠ at `!`, which
-//! a switch now replaces), sets it in `/etc/conf.d/consolefont` and adds the
-//! `consolefont` service to the boot runlevel. The same font file and settings as
+//! a switch now replaces), sets it in `/etc/conf.d/consolefont` by name
+//! (`consolefont="bunny"`) and adds the `consolefont` service to the boot
+//! runlevel. It also tells dracut where Gentoo keeps the console's keyboard
+//! layout and font (`i18n_vars`), so the startup image, and with it the disk
+//! password prompt, can use them. The font sits with kbd's because dracut
+//! only looks there (an earlier copy in `/usr/local/share/consolefonts`
+//! stopped dracut from building startup images). The same font file and settings as
 //! `bunny install` and the live USB (`install/inside.sh`,
 //! `tools/iso/inside.sh`).
 //!
@@ -26,8 +31,24 @@ const SOURCES: [&str; 2] = [
     "usr/share/consolefonts/eurlatgr.psfu.gz",
     "usr/share/consolefonts/eurlatgr.psfu",
 ];
-/// bunny's copy, with ⚠ added.
-pub const FONT: &str = "usr/local/share/consolefonts/bunny.psfu";
+/// bunny's copy, with ⚠ added, next to kbd's fonts (where dracut looks).
+pub const FONT: &str = "usr/share/consolefonts/bunny.psfu";
+/// The name it's set by in `/etc/conf.d/consolefont`.
+const NAME: &str = "bunny";
+/// Where bunny kept the font before (set by its full path, which dracut
+/// can't follow): moved to [`FONT`].
+const OLD_FONT: &str = "usr/local/share/consolefonts/bunny.psfu";
+/// dracut's settings from bunny for the console (only with dracut).
+pub const DRACUT_CONF: &str = "etc/dracut.conf.d/bunny-console.conf";
+const DRACUT: &str = "usr/bin/dracut";
+/// Where Gentoo (OpenRC) keeps the console's keyboard layout and font, for
+/// dracut, which otherwise refuses to build ("i18n_vars not set").
+pub const DRACUT_TEXT: &str =
+    "# From bunny: where Gentoo keeps the console's keyboard layout and font,\n\
+# so the startup image (and the disk password prompt) uses them.\n\
+i18n_vars=\"/etc/conf.d/keymaps:keymap-KEYMAP,extended_keymaps-EXT_KEYMAPS \
+/etc/conf.d/consolefont:consolefont-FONT,consoletranslation-FONT_MAP \
+/etc/rc.conf:unicode-UNICODE\"\n";
 pub const SETTINGS: &str = "etc/conf.d/consolefont";
 const SERVICE: &str = "etc/init.d/consolefont";
 const IN_BOOT: &str = "etc/runlevels/boot/consolefont";
@@ -44,6 +65,8 @@ pub enum Step {
     Setting,
     /// Add `consolefont` to the boot runlevel.
     AtBoot,
+    /// Tell dracut where the console settings are.
+    Dracut,
 }
 
 impl Step {
@@ -52,6 +75,10 @@ impl Step {
             Step::Font => format!("make a copy of kbd's eurlatgr font that also draws ⚠ (/{FONT})"),
             Step::Setting => format!("use it on the console (/{SETTINGS})"),
             Step::AtBoot => "load it at every start (consolefont in the boot runlevel)".into(),
+            Step::Dracut => format!(
+                "tell dracut where the console's keyboard layout and font are, for the \
+                 startup image (/{DRACUT_CONF})"
+            ),
         }
     }
 }
@@ -68,7 +95,8 @@ fn current_setting(text: &str) -> Option<String> {
 /// What's left to set up at `root`. Nothing when kbd's font or OpenRC's
 /// `consolefont` service is missing, or when you chose another font.
 pub fn needed(root: &Path) -> Vec<Step> {
-    let ours = format!("/{FONT}");
+    let ours = NAME.to_string();
+    let old = format!("/{OLD_FONT}");
     if !root.join(SERVICE).is_file() {
         return Vec::new();
     }
@@ -85,7 +113,7 @@ pub fn needed(root: &Path) -> Vec<Step> {
         .ok()
         .and_then(|t| current_setting(&t))
         .unwrap_or_default();
-    if setting != ours && !STOCK.contains(&setting.as_str()) {
+    if setting != ours && setting != old && !STOCK.contains(&setting.as_str()) {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -98,7 +126,26 @@ pub fn needed(root: &Path) -> Vec<Step> {
     if std::fs::symlink_metadata(root.join(IN_BOOT)).is_err() {
         out.push(Step::AtBoot);
     }
+    if root.join(DRACUT).is_file() && !dracut_knows(root) {
+        out.push(Step::Dracut);
+    }
     out
+}
+
+/// Whether some file in `/etc/dracut.conf.d` (bunny's or yours) already
+/// sets `i18n_vars`, or leaves dracut's console step out.
+fn dracut_knows(root: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(root.join("etc/dracut.conf.d")) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        std::fs::read_to_string(e.path()).is_ok_and(|text| {
+            text.lines().map(str::trim).any(|l| {
+                l.starts_with("i18n_vars=")
+                    || (l.starts_with("omit_dracutmodules") && l.contains("i18n"))
+            })
+        })
+    })
 }
 
 fn source(root: &Path) -> Option<std::path::PathBuf> {
@@ -208,8 +255,25 @@ pub fn apply(
             std::fs::create_dir_all(dir)
                 .with_context(|| format!("Couldn't create {}", dir.display()))?;
         }
-        std::fs::write(&path, with_setting(&text, &format!("/{FONT}")))
+        std::fs::write(&path, with_setting(&text, NAME))
             .with_context(|| format!("Couldn't write {}", path.display()))?;
+        // The old copy isn't used any more (undoing the switch brings it back).
+        let _ = std::fs::remove_file(root.join(OLD_FONT));
+    }
+    if steps.contains(&Step::Dracut) {
+        let path = root.join(DRACUT_CONF);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .with_context(|| format!("Couldn't create {}", dir.display()))?;
+        }
+        std::fs::write(&path, DRACUT_TEXT)
+            .with_context(|| format!("Couldn't write {}", path.display()))?;
+    }
+    if !steps
+        .iter()
+        .any(|s| matches!(s, Step::Font | Step::Setting | Step::AtBoot))
+    {
+        return Ok(notes);
     }
     if steps.contains(&Step::AtBoot)
         && !services.run(
@@ -307,10 +371,7 @@ mod tests {
         assert_eq!(runner.0[2], "rc-service consolefont restart");
         // The setting points at it; the rest of the file stays.
         let settings = std::fs::read_to_string(r.join(SETTINGS)).unwrap();
-        assert!(
-            settings.contains(&format!("consolefont=\"/{FONT}\"\n")),
-            "{settings}"
-        );
+        assert!(settings.contains("consolefont=\"bunny\"\n"), "{settings}");
         assert!(!settings.contains("default8x16"), "{settings}");
         assert!(settings.contains("unicodemap=\"\""));
         // The original is in the backup.
@@ -326,12 +387,72 @@ mod tests {
     }
 
     #[test]
+    fn the_copy_in_usr_local_moves_next_to_kbd_s_fonts() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join(OLD_FONT).parent().unwrap()).unwrap();
+        std::fs::write(r.join(OLD_FONT), "font").unwrap();
+        std::fs::write(r.join(SETTINGS), format!("consolefont=\"/{OLD_FONT}\"\n")).unwrap();
+        std::os::unix::fs::symlink("/etc/init.d/consolefont", r.join(IN_BOOT)).unwrap();
+        let steps = needed(r);
+        assert_eq!(steps, [Step::Font, Step::Setting]);
+        let backup = r.join("backup");
+        apply(
+            r,
+            &steps,
+            &backup,
+            &mut Recorder::default(),
+            &mut ServiceCommands::new(false),
+        )
+        .unwrap();
+        let settings = std::fs::read_to_string(r.join(SETTINGS)).unwrap();
+        assert_eq!(settings, "consolefont=\"bunny\"\n");
+        assert!(!r.join(OLD_FONT).exists());
+    }
+
+    #[test]
+    fn tells_dracut_where_the_console_settings_are() {
+        let root = gentoo_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("usr/bin")).unwrap();
+        std::fs::write(r.join(DRACUT), "").unwrap();
+        assert!(needed(r).contains(&Step::Dracut));
+        apply(
+            r,
+            &[Step::Dracut],
+            &r.join("backup"),
+            &mut Recorder::default(),
+            &mut ServiceCommands::new(false),
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(r.join(DRACUT_CONF)).unwrap();
+        assert!(
+            text.contains("i18n_vars=\"/etc/conf.d/keymaps:keymap-KEYMAP"),
+            "{text}"
+        );
+        assert!(!needed(r).contains(&Step::Dracut));
+
+        // Your own setting (or leaving the step out) is left alone.
+        std::fs::remove_file(r.join(DRACUT_CONF)).unwrap();
+        std::fs::write(
+            r.join("etc/dracut.conf.d/i18n.conf"),
+            "omit_dracutmodules+=\" i18n \"\n",
+        )
+        .unwrap();
+        assert!(!needed(r).contains(&Step::Dracut));
+        // Without dracut, nothing to tell it.
+        std::fs::remove_file(r.join("etc/dracut.conf.d/i18n.conf")).unwrap();
+        std::fs::remove_file(r.join(DRACUT)).unwrap();
+        assert!(!needed(r).contains(&Step::Dracut));
+    }
+
+    #[test]
     fn the_first_copy_with_a_bang_for_warning_is_made_again() {
         let root = gentoo_root();
         let r = root.path();
         std::fs::create_dir_all(r.join(FONT).parent().unwrap()).unwrap();
         std::fs::write(r.join(FONT), crate::psf::tests::sample(true)).unwrap();
-        std::fs::write(r.join(SETTINGS), format!("consolefont=\"/{FONT}\"\n")).unwrap();
+        std::fs::write(r.join(SETTINGS), "consolefont=\"bunny\"\n").unwrap();
         std::os::unix::fs::symlink("/etc/init.d/consolefont", r.join(IN_BOOT)).unwrap();
         assert_eq!(needed(r), [Step::Font]);
         let fixed = crate::psf::with_warning(&crate::psf::tests::sample(true)).unwrap();
