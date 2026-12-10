@@ -1514,7 +1514,7 @@ From the VM test of #250 (December 9):
       kernel is added or removed: "6.18.65-gentoo-dist-bin →
       6.18.65-gentoo-dist-bin, 9.9.9-test". Say what changes instead
       ("adds kernel 9.9.9-test", "removes kernel 9.9.9-test").
-- [ ] **The undo-step check trusts file dates, which can be wrong.** On
+- [~] **The undo-step check trusts file dates, which can be wrong.** On
       the laptop (December 9) the image on `/boot` had the undo step
       (`lsinitrd` showed it), but bunny's saved copy of it, matched by
       contents, kept an older date than the dracut module, so every switch

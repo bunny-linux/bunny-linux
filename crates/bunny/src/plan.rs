@@ -669,8 +669,9 @@ impl Plan {
                     versions.join(", ")
                 );
                 out.push_str(
-                    "    That image was made before the undo step was added (or put back from\n\
-                     \x20   a backup), so a change made now couldn't be undone from the boot menu.\n\
+                    "    That image doesn't have the undo step, or has an older version of it\n\
+                     \x20   (made before the step was added or updated, or put back from a backup),\n\
+                     \x20   so a change made now couldn't be undone from the boot menu.\n\
                      \x20   The startup image is rebuilt; the old one is backed up first.\n\n",
                 );
             } else {

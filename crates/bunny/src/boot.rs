@@ -275,15 +275,61 @@ pub fn generation_has_module(generation_dir: &Path, version: &str) -> bool {
     )
 }
 
-/// Whether the startup image `image` has the undo step: it was built after
-/// the generation's copy of the module.
+/// Whether the startup image `image` has the undo step, as it is in the
+/// generation's copy of the module. It looks inside the image with dracut's
+/// `lsinitrd` and compares the step there with the module. File dates can
+/// say the wrong thing (a copy keeps the date of the first identical file,
+/// a backup put back by hand gets a new one), so they're only the fallback,
+/// when `lsinitrd` isn't there or can't read the image: then the image must
+/// be newer than the module.
 pub fn image_has_module(generation_dir: &Path, image: &Path) -> bool {
     let module = generation_dir.join(MODULE_DIR).join("bunny-rollback.sh");
+    if let Some(inside) = step_in_image(image) {
+        return match (inside, std::fs::read(&module)) {
+            (Some(step), Ok(wanted)) => step == wanted,
+            _ => false,
+        };
+    }
     let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     match (modified(&module), modified(image)) {
         (Some(m), Some(i)) => i >= m,
         _ => false,
     }
+}
+
+/// The undo step inside a startup image, read with `lsinitrd`: `Some(None)`
+/// when the image has no undo step, `None` when the image couldn't be read
+/// (no `lsinitrd`, not root, not an image).
+fn step_in_image(image: &Path) -> Option<Option<Vec<u8>>> {
+    let listing = std::process::Command::new("lsinitrd")
+        .arg(image)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let listing = String::from_utf8_lossy(&listing.stdout);
+    let Some(path) = step_path(&listing) else {
+        // A listing without any files means lsinitrd couldn't really read it.
+        return listing.contains("usr/").then_some(None);
+    };
+    let step = std::process::Command::new("lsinitrd")
+        .args(["-f", &path])
+        .arg(image)
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(Some(step.stdout))
+}
+
+/// Where `lsinitrd`'s listing has the undo step (the hook's path, which
+/// differs between dracut versions), if it's there.
+fn step_path(listing: &str) -> Option<String> {
+    listing
+        .lines()
+        .filter_map(|line| line.split_whitespace().last())
+        .find(|name| name.ends_with("bunny-rollback.sh"))
+        .map(String::from)
 }
 
 /// How to start one generation from the boot menu: its kernel, startup
@@ -520,6 +566,24 @@ pub fn initramfs(root: &Path, version: &str) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn finds_the_undo_step_in_lsinitrd_s_listing() {
+        let listing = "Image: /boot/initramfs-6.18.img: 23M\n\
+            ========================================================================\n\
+            drwxr-xr-x  12 root root   0 Dec  5 18:39 .\n\
+            -rwxr-xr-x   1 root root 7764 Dec  5 18:27 var/lib/dracut/hooks/pre-mount/90-bunny-rollback.sh\n\
+            -rwxr-xr-x   1 root root 1000 Dec  5 18:27 usr/bin/bash\n";
+        assert_eq!(
+            step_path(listing).as_deref(),
+            Some("var/lib/dracut/hooks/pre-mount/90-bunny-rollback.sh")
+        );
+        assert_eq!(
+            step_path("-rw-r--r-- 1 root root 10 Dec 5 usr/bin/bash\n"),
+            None
+        );
+    }
+
     use super::*;
 
     const CMDLINE: &str =
