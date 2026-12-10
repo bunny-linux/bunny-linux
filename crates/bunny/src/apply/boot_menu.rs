@@ -59,6 +59,19 @@ pub(super) fn install_boot_module(
     };
 
     println!("\nAdding the undo step to the startup image…");
+    rebuild_images(root, versions, runner, backup)?.map_err(undo)
+}
+
+/// Rebuilds the startup image of each kernel in `versions` with dracut.
+/// Each one is built as a separate file and only swapped in once complete;
+/// the old one goes to `backup`. `Ok(Err(why))` when dracut failed: that
+/// image and the ones after it are left as they were.
+pub(super) fn rebuild_images(
+    root: &Path,
+    versions: &[String],
+    runner: &mut dyn Runner,
+    backup: &Path,
+) -> Result<std::result::Result<(), String>> {
     for version in versions {
         let image = crate::boot::initramfs(root, version);
         let mut staged = image.clone().into_os_string();
@@ -73,7 +86,7 @@ pub(super) fn install_boot_module(
         }
         if !ok || !staged.is_file() {
             let _ = std::fs::remove_file(&staged);
-            return Err(undo(format!(
+            return Ok(Err(format!(
                 "Couldn't rebuild the startup image for kernel {version}. dracut said:\n{}",
                 crate::emerge::tail(&said, 10)
             )));
@@ -86,7 +99,7 @@ pub(super) fn install_boot_module(
         std::fs::rename(&staged, &image)
             .with_context(|| format!("Couldn't put the new {} in place", image.display()))?;
     }
-    Ok(())
+    Ok(Ok(()))
 }
 
 /// Keeps a copy of /boot's kernel files for `generation`. Returns a note if
