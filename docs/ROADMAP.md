@@ -67,7 +67,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
       another "lives outside bunny.toml" gap like the G16's GRUB settings.
   - [x] Part 1 (#245): `[build] makeopts` and `cflags` (MAKEOPTS, CFLAGS and its
         C++ and Fortran twins), in bunny's own block of make.conf.
-  - [~] Part 2: global USE flags. These do rebuild packages, so the plan has
+  - [x] Part 2 (#255): global USE flags (estimate 46 vs Portage 51 in the VM). These do rebuild packages, so the plan has
         to say roughly how many, and which would no longer be prebuilt.
         (`[build] use`; the plan's count is an estimate from each installed
         package's recorded flags, not Portage's own answer.)
