@@ -272,6 +272,24 @@ wayland = true
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
 | `wayland` | `true` / `false` | `false` | Set up elogind logins and seats, which any Wayland desktop needs. |
+| `dark` | `true` / `false` | `false` | Apps start dark: Firefox, Signal, Flatpak, GTK and libadwaita apps. See below. |
+
+**`dark = true`** sets the system-wide defaults every user starts with (your
+own settings, in `~/.config` or with `gsettings`, still win):
+
+- the desktop portal's color scheme, which Firefox, Signal and Flatpak apps
+  follow: `color-scheme='prefer-dark'` and `gtk-theme='Adwaita-dark'` in
+  dconf's system database (`/etc/dconf/profile/user`,
+  `/etc/dconf/db/local.d/00-bunny-dark`, then `dconf update`);
+- GTK 3 and 4 apps: `gtk-application-prefer-dark-theme=1` in
+  `/etc/gtk-3.0/settings.ini` and `/etc/gtk-4.0/settings.ini`;
+- the packages for it, marked "(from [desktop])": `gnome-base/dconf`,
+  `sys-apps/xdg-desktop-portal` and `sys-apps/xdg-desktop-portal-gtk` (Hyprland's
+  own portal doesn't answer the color-scheme question, so the GTK one does).
+
+A file of yours already in one of those places is left alone, and the plan
+says so. `dark = false` (or taking the line out) removes bunny's files
+again. Apps pick it up when they next start.
 
 It's as if you'd written these yourself:
 
