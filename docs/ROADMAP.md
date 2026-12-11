@@ -1013,6 +1013,22 @@ instead of assuming. btrfs stays required for undo.
       every combination with every other): ugrd, each bootloader, each cron,
       encrypted and not. A choice is "supported" once it has its test.
 
+Moved from the fix lists on December 11 (features or hardware, not bugs that
+block alpha; the maintainer's call):
+- [ ] **The desktop's Qt pieces come one error at a time.** The island
+      needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
+      found from its log. A desktop set (`[desktop] shell = "island"` or a
+      package set in the overlay) should bring them together.
+- [ ] **Things to redo after a package update.** Spicetify has to be applied
+      again after every Spotify update (and its folder made writable). A
+      small "after updating <package>, run …" setting in bunny.toml would
+      cover it, and similar cases.
+- [ ] After changing BIOS settings and restarting, the Dell didn't come back
+      online until it was restarted a second time (no screen was captured).
+      Watch for it; if it happens again, keep the console output.
+
+From the laptop VM test of #74 (November 24):
+
 ## The maintainer's laptop
 
 Getting Bunny Linux onto a real, encrypted Gentoo laptop safely. Everything
@@ -1300,18 +1316,10 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
       tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
       AMD: mesa's VA-API) should get these with the video card.
-- [ ] **The desktop's Qt pieces come one error at a time.** The island
-      needed dev-qt/qtmultimedia (video) and dev-qt/qtwebsockets (Spotify),
-      found from its log. A desktop set (`[desktop] shell = "island"` or a
-      package set in the overlay) should bring them together.
 - [ ] **Dark by default.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Firefox, Signal and Flatpak apps follow the
       portal's `color-scheme`, which nothing sets on a new system; nwg-look
       only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
       gtk-theme, icon-theme; the Flatpak theme) would cover them all.
-- [ ] **Things to redo after a package update.** Spicetify has to be applied
-      again after every Spotify update (and its folder made writable). A
-      small "after updating <package>, run …" setting in bunny.toml would
-      cover it, and similar cases.
 - [x] **A big download starves everything else** (Steam, then emerge's
       downloads failed DNS). Not bunny's bug; the guide should mention a
       download limit in Steam and SQM on the router.
@@ -1408,11 +1416,6 @@ From the test machine (November 24):
       services, started at login through PAM). Find why it fails on a fresh
       install (missing XDG_RUNTIME_DIR, elogind, or the user runlevel), and
       either make it start or don't start it, with no error shown.
-- [ ] After changing BIOS settings and restarting, the Dell didn't come back
-      online until it was restarted a second time (no screen was captured).
-      Watch for it; if it happens again, keep the console output.
-
-From the laptop VM test of #74 (November 24):
 - [x] The boot menu's main entry still said **"Gentoo"** after a switch that
       said it renamed it to "Bunny Linux" (theme off and BootNext gone did
       work). Find why the rename didn't reach `grub.cfg`.
