@@ -43,7 +43,8 @@ pub struct Hardware {
 
 /// The VA-API driver each card needs as a package (Mesa's cards have theirs
 /// built in, with `vaapi` on Mesa). Intel's is the "iHD" driver, for
-/// Broadwell (2014) and newer; NVIDIA's (nvidia-vaapi-driver) is still a
+/// Skylake (2015) and newer, as Gentoo's libva says (older Intel needs
+/// libva-intel-driver, left to the config); NVIDIA's (nvidia-vaapi-driver) is still a
 /// testing version in Gentoo, so it's left to the config.
 const DECODING_DRIVERS: &[(&str, &str)] = &[("intel", "media-libs/libva-intel-media-driver")];
 
