@@ -1322,7 +1322,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
       tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and
       AMD: mesa's VA-API) should get these with the video card.
-- [~] **Dark by default.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Firefox, Signal and Flatpak apps follow the
+- [x] **Dark by default.** (#269) *(Proposal: docs/proposals/2026-12-four-settings.md)* Firefox, Signal and Flatpak apps follow the
       portal's `color-scheme`, which nothing sets on a new system; nwg-look
       only sets GTK. A `[desktop] dark = true` (gsettings color-scheme,
       gtk-theme, icon-theme; the Flatpak theme) would cover them all.
