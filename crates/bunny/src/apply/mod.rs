@@ -259,6 +259,10 @@ pub fn switch(
             crate::words::count(plan.files.len(), "file", "files")
         );
     }
+    // 7a'. [desktop] dark: the system-wide defaults (after the packages,
+    //      so dconf is there for `dconf update`).
+    let dark_notes = crate::dark::apply(&plan.dark, root, runner)?;
+    outcome.notes.extend(dark_notes);
     // 7b. The console font that draws ✓ ✗ ⚠ (bunny install sets it up;
     //     existing systems get it here). Problems are notes, never a stop.
     let font_notes = crate::console_font::apply(

@@ -83,6 +83,8 @@ pub struct Plan {
     pub files_unreadable: Vec<String>,
     /// Where `[files]` sources are (the config's folder), to show them short.
     pub files_dir: std::path::PathBuf,
+    /// `[desktop] dark`: bunny's files to write or remove.
+    pub dark: crate::dark::Changes,
     /// Packages, services and packages' USE flags that are only in effect
     /// because of `[desktop]`, so they can be marked "from [desktop]".
     pub from_desktop: BTreeSet<String>,
@@ -177,6 +179,7 @@ impl Plan {
             && self.boot.is_empty()
             && self.console_font.is_empty()
             && self.files.is_empty()
+            && self.dark.is_empty()
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
@@ -267,6 +270,9 @@ impl Plan {
         }
         if !self.files.is_empty() {
             parts.push(crate::words::count(self.files.len(), "file", "files"));
+        }
+        if !self.dark.is_empty() {
+            parts.push("dark by default".into());
         }
         if !self.firewall_rules.is_empty() {
             parts.push("firewall rules".into());
@@ -770,6 +776,27 @@ impl Plan {
                 "    The old files are backed up first, and undoing this change puts them back.\n\n",
             );
         }
+        if !self.dark.is_empty() || !self.dark.yours.is_empty() {
+            out.push_str("Dark by default ([desktop] dark):\n");
+            for path in &self.dark.write {
+                let _ = writeln!(out, "  + /{path}");
+            }
+            for path in &self.dark.remove {
+                let _ = writeln!(out, "  - /{path}");
+            }
+            for path in &self.dark.yours {
+                let _ = writeln!(
+                    out,
+                    "  · /{path} is yours, so it's left alone (bunny's would set dark there)"
+                );
+            }
+            if !self.dark.write.is_empty() {
+                out.push_str(
+                    "    Apps follow it from their next start; your own settings still win.\n",
+                );
+            }
+            out.push('\n');
+        }
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
         }
@@ -1139,6 +1166,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         files: crate::files::changes(&config.files, &config.files_dir(), root),
         files_unreadable: crate::files::unreadable(&config.files, root),
         files_dir: config.files_dir(),
+        dark: crate::dark::changes(config.desktop.dark, root),
         security: config
             .security
             .as_ref()

@@ -22,6 +22,10 @@ pub struct Desktop {
     /// Set up what any Wayland desktop needs: elogind logins and seats.
     #[serde(default)]
     pub wayland: bool,
+    /// Apps start dark: the system-wide color scheme and GTK themes
+    /// ([`crate::dark`]).
+    #[serde(default)]
+    pub dark: bool,
 }
 
 /// Packages a Wayland desktop needs installed (kept in the world set).
@@ -34,25 +38,31 @@ const USE_FLAGS: &[(&str, &[&str])] = &[
     ("sys-auth/seatd", &["elogind"]),
 ];
 
+/// What `dark` needs: dconf (where the setting lives) and the portal that
+/// tells apps about it.
+const DARK_PACKAGES: &[&str] = &[
+    "gnome-base/dconf",
+    "sys-apps/xdg-desktop-portal",
+    "sys-apps/xdg-desktop-portal-gtk",
+];
+
 /// Services a Wayland desktop needs at boot.
 const SERVICES: &[&str] = &["dbus", "elogind"];
 
 impl Desktop {
-    /// Whether the section asks for anything.
-    pub fn is_on(&self) -> bool {
-        self.wayland
-    }
-
-    pub fn packages(&self) -> &'static [&'static str] {
-        if self.is_on() {
-            PACKAGES
-        } else {
-            &[]
+    pub fn packages(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.wayland {
+            out.extend_from_slice(PACKAGES);
         }
+        if self.dark {
+            out.extend_from_slice(DARK_PACKAGES);
+        }
+        out
     }
 
     pub fn use_flags(&self) -> &'static [(&'static str, &'static [&'static str])] {
-        if self.is_on() {
+        if self.wayland {
             USE_FLAGS
         } else {
             &[]
@@ -60,7 +70,7 @@ impl Desktop {
     }
 
     pub fn services(&self) -> &'static [&'static str] {
-        if self.is_on() {
+        if self.wayland {
             SERVICES
         } else {
             &[]
@@ -82,10 +92,24 @@ mod tests {
 
     #[test]
     fn wayland_adds_elogind_logins_and_seats() {
-        let d = Desktop { wayland: true };
+        let d = Desktop {
+            wayland: true,
+            dark: false,
+        };
         assert_eq!(d.services(), ["dbus", "elogind"]);
         assert_eq!(d.packages(), ["sys-apps/dbus", "sys-auth/elogind"]);
         let atoms: Vec<&str> = d.use_flags().iter().map(|(a, _)| *a).collect();
         assert_eq!(atoms, ["sys-auth/pambase", "sys-auth/seatd"]);
+    }
+
+    #[test]
+    fn dark_adds_dconf_and_the_portals_only() {
+        let d = Desktop {
+            wayland: false,
+            dark: true,
+        };
+        assert_eq!(d.packages(), DARK_PACKAGES);
+        assert!(d.use_flags().is_empty());
+        assert!(d.services().is_empty());
     }
 }

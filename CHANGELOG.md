@@ -25,6 +25,8 @@ a minor version can change how things work).
   `vainfo`), so videos play on the card. `video_decoding = false` leaves it
   out; `bunny import` writes that, since an imported system doesn't have it
   yet.
+- `[desktop] dark = true`: apps start dark (Firefox, Signal, Flatpak, GTK and
+  libadwaita apps), through the portal's color scheme and GTK's settings.
 - `[build] languages` and `[build] rustflags`: the languages packages install
   translations for (make.conf's `L10N`) and the Rust compiler's options
   (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a

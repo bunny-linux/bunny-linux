@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod config_repo;
 mod console_font;
+mod dark;
 mod desktop;
 mod dev;
 mod diff;
