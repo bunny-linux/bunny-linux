@@ -77,6 +77,10 @@ pub struct Plan {
     pub boot: crate::boot::Changes,
     /// What's left to set up for the console font that draws ✓ ✗ ⚠.
     pub console_font: Vec<crate::console_font::Step>,
+    /// `[files]` that are new or different on the system.
+    pub files: Vec<crate::files::Change>,
+    /// Where `[files]` sources are (the config's folder), to show them short.
+    pub files_dir: std::path::PathBuf,
     /// Packages, services and packages' USE flags that are only in effect
     /// because of `[desktop]`, so they can be marked "from [desktop]".
     pub from_desktop: BTreeSet<String>,
@@ -165,6 +169,7 @@ impl Plan {
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
+            && self.files.is_empty()
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
@@ -252,6 +257,9 @@ impl Plan {
         }
         if !self.console_font.is_empty() {
             parts.push("console font".into());
+        }
+        if !self.files.is_empty() {
+            parts.push(crate::words::count(self.files.len(), "file", "files"));
         }
         if !self.firewall_rules.is_empty() {
             parts.push("firewall rules".into());
@@ -736,6 +744,15 @@ impl Plan {
                 "    /etc/conf.d/consolefont is backed up first, and undoing this change puts it back.\n\n",
             );
         }
+        if !self.files.is_empty() {
+            out.push_str("Files ([files] in bunny.toml):\n");
+            for change in &self.files {
+                let _ = writeln!(out, "{}", change.line(&self.files_dir));
+            }
+            out.push_str(
+                "    The old files are backed up first, and undoing this change puts them back.\n\n",
+            );
+        }
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
         }
@@ -1095,6 +1112,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         from_desktop,
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
+        files: crate::files::changes(&config.files, &config.files_dir(), root),
+        files_dir: config.files_dir(),
         security: config
             .security
             .as_ref()

@@ -79,3 +79,25 @@ Then restart NetworkManager:
 ```sh
 sudo rc-service NetworkManager restart
 ```
+
+## If the computer stops answering over Wi-Fi
+
+With Intel Wi-Fi, NetworkManager's power saving can make a laptop stop
+answering (SSH, pings) after it's been idle for a while. Turning it off is a
+small file, kept with your config so every computer gets it:
+
+```sh
+doas mkdir -p /etc/bunny/files
+printf '[connection]\nwifi.powersave = 2\n' | doas tee /etc/bunny/files/wifi-powersave.conf
+```
+
+Then in `/etc/bunny/bunny.toml`:
+
+```toml
+[files]
+"/etc/NetworkManager/conf.d/wifi-powersave.conf" = "files/wifi-powersave.conf"
+```
+
+`bunny switch` copies it in. It counts from the next time NetworkManager
+starts (`doas rc-service NetworkManager restart`, or restart the computer).
+`2` means off; `3` turns it back on. See [`[files]`](../reference/config.md#files).
