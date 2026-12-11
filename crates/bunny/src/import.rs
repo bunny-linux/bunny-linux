@@ -85,6 +85,11 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             make_conf_hardware.set(group, None);
         }
     }
+    // Video decoding would add packages and USE flags this system doesn't
+    // have yet, and an import changes nothing: written as off, to turn on.
+    if hardware.video_cards.is_some() {
+        hardware.video_decoding = Some(false);
+    }
     Ok(Imported {
         hardware,
         make_conf_hardware,
@@ -874,6 +879,13 @@ impl Imported {
                     out.push_str(&line(group, values));
                 }
             }
+            if self.hardware.video_decoding == Some(false) {
+                out.push_str(
+                    "# Video decoding with these cards (VA-API drivers, `vaapi` on FFmpeg, Mesa\n\
+                     # and Qt): remove this line (or set true) to add it.\n\
+                     video_decoding = false\n",
+                );
+            }
         }
         if !self.make_conf_hardware.is_empty() {
             out.push_str(
@@ -1217,7 +1229,7 @@ mod tests {
         );
         let text = imported.render();
         assert!(
-            text.contains("[hardware]\nvideo_cards = [\"nvidia\"]\n"),
+            text.contains("[hardware]\nvideo_cards = [\"nvidia\"]\n# Video decoding"),
             "{text}"
         );
         assert!(

@@ -91,6 +91,13 @@ pub fn bunny_itself(root: &Path) -> Option<&'static str> {
 pub fn wanted_world(config: &Config, root: &Path) -> BTreeSet<String> {
     let mut world: BTreeSet<String> = config.packages.iter().cloned().collect();
     world.extend(config.desktop.packages().iter().map(|p| p.to_string()));
+    world.extend(
+        config
+            .hardware
+            .decoding_packages()
+            .iter()
+            .map(|p| p.to_string()),
+    );
     if let Some(sec) = &config.security {
         world.insert(sec.privilege.package().to_string());
     }

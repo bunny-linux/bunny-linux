@@ -20,6 +20,11 @@ a minor version can change how things work).
   `/etc` or `/usr/local`), copied into place on every computer, shown in the
   plan and `bunny diff`, backed up and undone with the switch. The Guide's
   NetworkManager page uses it to turn off Wi-Fi power saving.
+- `[hardware] video_cards` now brings video decoding on the graphics card
+  (VA-API: Intel's driver, `vaapi` on FFmpeg, Mesa and Qt's multimedia, and
+  `vainfo`), so videos play on the card. `video_decoding = false` leaves it
+  out; `bunny import` writes that, since an imported system doesn't have it
+  yet.
 - `[build] languages` and `[build] rustflags`: the languages packages install
   translations for (make.conf's `L10N`) and the Rust compiler's options
   (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a

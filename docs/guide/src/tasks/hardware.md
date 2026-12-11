@@ -131,6 +131,37 @@ kernel_options = ["nvidia_drm.modeset=1"]
 
 They take effect at the next restart. See [`[boot]`](../reference/config.md#boot).
 
+## Video decoding
+
+With `video_cards` set, bunny also sets up video decoding on the graphics
+card (VA-API), so videos (Firefox, mpv, the desktop's video wallpaper) play
+on the card instead of the processor. The plan marks these
+"(from [hardware]: video decoding)". After the switch, check it works:
+
+```sh
+vainfo
+```
+
+It lists the video formats the card decodes (`VAProfileH264…`,
+`VAProfileHEVC…`). If it says it can't find a driver, restart once.
+
+**Two cards (an Intel laptop with NVIDIA):** apps use the Intel card's
+driver, the one drawing the screen. That's usually what you want.
+
+**NVIDIA only:** its driver is still a testing version in Gentoo, so add it
+yourself:
+
+```toml
+packages = ["media-libs/nvidia-vaapi-driver"]
+
+[pkg."media-libs/nvidia-vaapi-driver"]
+keywords = ["~amd64"]
+```
+
+and set `LIBVA_DRIVER_NAME=nvidia` in your environment.
+
+**Don't want it:** `video_decoding = false` under `[hardware]`.
+
 ## Already set up the Gentoo way?
 
 If you followed Gentoo's guides, you may have lines like these in
