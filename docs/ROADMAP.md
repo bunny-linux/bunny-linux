@@ -1598,13 +1598,13 @@ From the VM test of the December 3 PRs (December 5):
       nothing was ever recorded (developer mode is read from
       `/etc/bunny/bunny.toml`, so `[dev]` in another file doesn't turn it on).
       Say that nothing has been recorded, and why.
-- [~] **An installed system shows "hwclock: select() to /dev/rtc … timed
+- [x] **An installed system shows "hwclock: select() to /dev/rtc … timed
       out" and "Failed to set the system clock [!!]"** at every start in the
       VM. The live USB's fix (#216) isn't in installed systems yet.
-- [~] **"The binfmt-misc module needs to be loaded by the modules service or
+- [x] **"The binfmt-misc module needs to be loaded by the modules service or
       built in"** at every start of an installed system. Load it or turn
       the binfmt service off when nothing uses it.
-- [~] **The live USB doesn't keep `/etc/os-release` as Bunny Linux**: it's
+- [x] **The live USB doesn't keep `/etc/os-release` as Bunny Linux**: it's
       the stage3's, so fastfetch and `cat /etc/os-release` say Gentoo.
       Write Bunny Linux's os-release in the USB build (same text as
       `bunny-release`).
