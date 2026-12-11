@@ -53,6 +53,9 @@ pub struct Config {
     /// The folder the config was read from, where `[files]` sources are.
     #[serde(skip)]
     pub dir: Option<std::path::PathBuf>,
+    /// A DNS cache (and later more of the network).
+    #[serde(default)]
+    pub network: crate::network::Network,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -373,6 +376,11 @@ impl Config {
         package || flags
     }
 
+    /// Whether a package is in the world set only because of `[network]`.
+    pub fn added_by_network(&self, name: &str) -> bool {
+        self.network.packages().contains(&name) && !self.packages.iter().any(|p| p == name)
+    }
+
     /// Packages the config says to always compile (`prebuilt = false`).
     pub fn compile_from_source(&self) -> Vec<String> {
         self.pkg
@@ -512,6 +520,7 @@ impl Config {
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = Vec::new();
         problems.extend(crate::files::problems(&self.files, &self.files_dir()));
+        problems.extend(self.network.problems(&self.wanted_services()));
 
         for atom in &self.packages {
             if !is_package_name(atom) {

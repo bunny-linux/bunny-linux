@@ -90,6 +90,11 @@ pub struct Plan {
     pub from_desktop: BTreeSet<String>,
     /// The same for `[hardware]`'s video decoding.
     pub from_hardware: BTreeSet<String>,
+    /// Packages only there because of `[network]`.
+    pub from_network: BTreeSet<String>,
+    /// `[network] dns_cache`: write NetworkManager's setting (true) or
+    /// remove it (false).
+    pub dns_cache: Option<bool>,
     /// Packages to compile instead of downloading (`prebuilt = false`),
     /// passed to emerge as `--usepkg-exclude`.
     pub compile_from_source: Vec<String>,
@@ -102,6 +107,7 @@ pub struct Plan {
 /// The note shown after something `[desktop]` adds.
 pub const FROM_DESKTOP: &str = "(from [desktop])";
 pub const FROM_HARDWARE: &str = "(from [hardware]: video decoding)";
+pub const FROM_NETWORK: &str = "(from [network]: DNS cache)";
 
 #[derive(Debug, PartialEq)]
 pub struct UseChange {
@@ -152,6 +158,8 @@ impl Plan {
             format!("{name}   {FROM_DESKTOP}")
         } else if self.from_hardware.contains(name) {
             format!("{name}   {FROM_HARDWARE}")
+        } else if self.from_network.contains(name) {
+            format!("{name}   {FROM_NETWORK}")
         } else {
             name.to_string()
         }
@@ -180,6 +188,7 @@ impl Plan {
             && self.console_font.is_empty()
             && self.files.is_empty()
             && self.dark.is_empty()
+            && self.dns_cache.is_none()
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
@@ -273,6 +282,9 @@ impl Plan {
         }
         if !self.dark.is_empty() {
             parts.push("dark by default".into());
+        }
+        if self.dns_cache.is_some() {
+            parts.push("DNS cache".into());
         }
         if !self.firewall_rules.is_empty() {
             parts.push("firewall rules".into());
@@ -797,6 +809,25 @@ impl Plan {
             }
             out.push('\n');
         }
+        match self.dns_cache {
+            Some(true) => {
+                let _ = writeln!(
+                    out,
+                    "DNS cache ([network] dns_cache):\n  + /{} (NetworkManager runs dnsmasq \
+                     and asks it first)\n    It counts once NetworkManager restarts (or the \
+                     computer does).\n",
+                    crate::network::CONF
+                );
+            }
+            Some(false) => {
+                let _ = writeln!(
+                    out,
+                    "DNS cache ([network] dns_cache):\n  - /{}\n",
+                    crate::network::CONF
+                );
+            }
+            None => {}
+        }
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
         }
@@ -1051,6 +1082,11 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .filter(|name| config.added_by_hardware(name) && !from_desktop.contains(*name))
         .cloned()
         .collect();
+    let from_network: BTreeSet<String> = wanted_world
+        .iter()
+        .filter(|name| config.added_by_network(name) && !from_desktop.contains(*name))
+        .cloned()
+        .collect();
 
     let use_not_installed = {
         let installed: BTreeSet<String> = crate::lock::installed_packages(root)
@@ -1161,6 +1197,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         removal_requested: false,
         from_desktop,
         from_hardware,
+        from_network,
+        dns_cache: crate::network::change(&config.network, root),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),

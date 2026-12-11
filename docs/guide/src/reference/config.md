@@ -589,6 +589,19 @@ relative to bunny.toml's folder (so `files/greetd.toml` is
 
 Plain copies only: no folders, no templates, nothing in home folders
 (your dotfiles keep their own repository).
+## `[network]`
+
+```toml
+[network]
+dns_cache = true
+```
+
+| Setting | Default | What it does |
+|---|---|---|
+| `dns_cache` | `false` | Answer repeat name lookups on this computer: faster, and much gentler on a Pi-hole or a router's DNS (a big download can make thousands of lookups a minute). NetworkManager runs its own small dnsmasq on 127.0.0.1 and asks it first (`[main] dns=dnsmasq` in `/etc/NetworkManager/conf.d/bunny-dns.conf`); bunny installs `net-dns/dnsmasq`, marked "(from [network]: DNS cache)", and leaves dnsmasq's own service off. It counts once NetworkManager restarts. Needs NetworkManager in `services` (`bunny check` says so otherwise); the minimal install's dhcpcd and iwd aren't covered yet. `false` removes bunny's file again. |
+
+Tailscale's names (MagicDNS) keep working: Tailscale tells NetworkManager
+about its DNS server, and NetworkManager passes that on to dnsmasq.
 
 ## Host files
 

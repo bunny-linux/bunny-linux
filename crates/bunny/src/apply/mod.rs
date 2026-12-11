@@ -263,6 +263,17 @@ pub fn switch(
     //      so dconf is there for `dconf update`).
     let dark_notes = crate::dark::apply(&plan.dark, root, runner)?;
     outcome.notes.extend(dark_notes);
+    // 7a''. [network] dns_cache: NetworkManager's setting.
+    if !runner.dry() {
+        crate::network::apply(plan.dns_cache, root)?;
+        if plan.dns_cache == Some(true) {
+            outcome.notes.push(
+                "The DNS cache counts once NetworkManager restarts: `doas rc-service \
+                 NetworkManager restart`, or restart the computer."
+                    .into(),
+            );
+        }
+    }
     // 7b. The console font that draws ✓ ✗ ⚠ (bunny install sets it up;
     //     existing systems get it here). Problems are notes, never a stop.
     let font_notes = crate::console_font::apply(
