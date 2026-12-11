@@ -58,7 +58,7 @@ fn switch_with(
 
     let cfg = Config::load(config).map_err(apply::nothing_changed)?;
     if report_problems(&cfg, config) != ExitCode::SUCCESS {
-        eprintln!("Fix these first, then run `bunny switch` again.");
+        eprintln!("Fix these first, then run {} again.", crate::words::again());
         return Ok(Switched::NotApplied(super::your_input()));
     }
     let mut plan = plan::make(&cfg, root).map_err(apply::nothing_changed)?;
@@ -68,8 +68,9 @@ fn switch_with(
         eprintln!(
             "{}",
             crate::progress::say(&format!(
-                "Nothing was changed. Fix the package names in {}, then run `bunny switch` again.",
-                config.display()
+                "Nothing was changed. Fix the package names in {}, then run {} again.",
+                config.display(),
+                crate::words::again()
             ))
         );
         return Ok(Switched::NotApplied(super::your_input()));
@@ -78,8 +79,9 @@ fn switch_with(
         eprintln!(
             "{}",
             crate::progress::say(&format!(
-                "Nothing was changed. Fix [security] in {}, then run `bunny switch` again.",
-                config.display()
+                "Nothing was changed. Fix [security] in {}, then run {} again.",
+                config.display(),
+                crate::words::again()
             ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
