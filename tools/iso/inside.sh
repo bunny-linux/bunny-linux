@@ -131,6 +131,26 @@ hwclock() {
 HWCLOCK
 grep -q '^hwclock()' /etc/conf.d/hwclock || { echo "Couldn't quiet the hwclock service." >&2; exit 1; }
 
+say "The name: Bunny Linux"
+# The stage3's /etc/os-release says Gentoo (fastfetch and `cat
+# /etc/os-release` showed it). Write Bunny Linux's, the same text as the
+# bunny-release package an installed system gets, beside Gentoo's, and
+# point the link at it.
+mkdir -p /usr/lib/bunny-release
+cat > /usr/lib/bunny-release/os-release <<'OSRELEASE'
+NAME="Bunny Linux"
+ID=bunny
+ID_LIKE=gentoo
+PRETTY_NAME="Bunny Linux"
+VERSION="0.1"
+VERSION_ID=0.1
+HOME_URL="https://github.com/bunny-linux/bunny-linux"
+DOCUMENTATION_URL="https://bunny-linux.github.io/bunny-linux/"
+BUG_REPORT_URL="https://github.com/bunny-linux/bunny-linux/issues"
+OSRELEASE
+ln -sfn ../usr/lib/bunny-release/os-release /etc/os-release
+grep -q '^ID=bunny' /etc/os-release || { echo "Couldn't make /etc/os-release say Bunny Linux." >&2; exit 1; }
+
 say "A console font that can draw ✓ ✗ ⚠"
 # The console's usual font has no ✓ or ✗ (bunny's ✓ showed as "v"). kbd's
 # eurlatgr has both (sharing the √ and × shapes) and ·, but no ⚠, so bunny

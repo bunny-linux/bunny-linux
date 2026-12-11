@@ -45,6 +45,7 @@ for ids in /usr/share/hwdata/pci.ids /usr/share/hwdata/usb.ids; do
 done
 lspci >/dev/null 2>&1 || problem "\"lspci\" doesn't run."
 [ -L /etc/runlevels/default/bunny-usb-watch ] || problem "The USB-removed watcher doesn't start."
+grep -q '^ID=bunny$' /etc/os-release || problem "/etc/os-release doesn't say Bunny Linux."
 
 echo "Checking the kernel's modules and firmware"
 kver="$(find /lib/modules -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -V | tail -1)"

@@ -70,6 +70,27 @@ eselect news read --quiet all >/dev/null 2>&1 || true
 
 say "Host name, services and the boot menu"
 echo "hostname=\"$HOST\"" > /etc/conf.d/hostname
+
+# Start without warnings. The kernel already sets the clock from the
+# computer's at start (Gentoo's kernels are built with RTC_HCTOSYS), so the
+# hwclock service doesn't read it again: on some computers and in VMs that
+# read times out ("select() to /dev/rtc … timed out") and the start showed
+# "Failed to set the system clock". It still saves the time at shut-down.
+if grep -q '^#\?clock_hctosys=' /etc/conf.d/hwclock 2>/dev/null; then
+    sed -i 's/^#\?clock_hctosys=.*/clock_hctosys="NO"/' /etc/conf.d/hwclock
+else
+    echo 'clock_hctosys="NO"' >> /etc/conf.d/hwclock
+fi
+# The binfmt service (programs like Wine or other CPUs' programs that run
+# by themselves) needs the binfmt_misc module, which Gentoo's kernel has as
+# a module: load it with the others, so the start doesn't warn that it
+# "needs to be loaded by the modules service".
+cat >> /etc/conf.d/modules <<'MODULES'
+
+# Added by bunny install: the binfmt service needs it (Wine, other CPUs'
+# programs).
+modules="${modules} binfmt_misc"
+MODULES
 for service in $SERVICES; do rc-update add "$service" default; done
 for service in $BOOT_SERVICES; do rc-update add "$service" boot; done
 # The /home disk: unlocked at boot with its key file.
