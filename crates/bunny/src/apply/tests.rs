@@ -2855,3 +2855,41 @@ fn global_use_flags_go_into_make_conf_and_rebuild_what_has_them() {
     assert!(text.contains("\nUSE=\"wayland -X\"\n"), "{text}");
     assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
 }
+
+#[test]
+fn features_without_getbinpkg_say_prebuilt_packages_stop() {
+    const MAKE_CONF: &str = "MAKEOPTS=\"-j4\"\nFEATURES=\"getbinpkg binpkg-request-signature\"\n";
+    let root = fake_system();
+    let r = root.path();
+    let path = r.join(crate::make_conf::MAKE_CONF);
+    std::fs::write(&path, MAKE_CONF).unwrap();
+    let config = Config::parse(&format!(
+        "{CONFIG}\n[build]\nmakeopts = \"-j8\"\nfeatures = [\"parallel-fetch\"]\n"
+    ))
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "  ~ Portage features (FEATURES): binpkg-request-signature getbinpkg → parallel-fetch\n"
+        ),
+        "{shown}"
+    );
+    assert!(shown.contains("Prebuilt packages: OFF."), "{shown}");
+    // Not the usual promise that prebuilt packages are still downloaded.
+    assert!(!shown.contains("still downloaded"), "{shown}");
+
+    // Nothing to rebuild: written without running emerge.
+    let only_build = Plan {
+        build_changes: plan.build_changes.clone(),
+        ..Plan::default()
+    };
+    assert!(!super::needs_emerge(&only_build, &opts()));
+    let mut runner = Scripted::default();
+    switch(&config, r, &only_build, &mut runner, &opts()).unwrap();
+    assert!(!runner.commands.iter().any(|c| c.starts_with("emerge")));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with(MAKE_CONF), "{text}");
+    assert!(text.contains("\nFEATURES=\"parallel-fetch\"\n"), "{text}");
+    assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
+}

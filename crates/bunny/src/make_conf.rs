@@ -38,6 +38,9 @@ const WAS_MISSING: &str = "make.conf.was-missing";
 
 /// What Gentoo's stage3 sets: `bunny import` doesn't write it down.
 const GENTOO_CFLAGS: &str = "-O2 -pipe";
+/// What `bunny install` sets (prebuilt packages, signed): `bunny import`
+/// doesn't write it down either.
+pub const INSTALL_FEATURES: &str = "getbinpkg binpkg-request-signature";
 
 /// The `[build]` section. A setting that's left out isn't managed.
 #[derive(Debug, Default, Deserialize, PartialEq, Clone)]
@@ -63,6 +66,12 @@ pub struct Build {
     /// The Rust compiler's options (`RUSTFLAGS`), e.g. `"-C target-cpu=native"`.
     #[serde(default)]
     pub rustflags: Option<String>,
+    /// Portage's features (`FEATURES`), on (`"parallel-fetch"`) or off
+    /// (`"-news"`), on top of Portage's defaults. The whole list, like
+    /// make.conf's line, so leaving out `"getbinpkg"` stops prebuilt
+    /// packages; the plan says so.
+    #[serde(default)]
+    pub features: Option<Vec<String>>,
 }
 
 /// One of the settings `[build]` manages.
@@ -73,15 +82,17 @@ pub enum Setting {
     Use,
     Languages,
     Rustflags,
+    Features,
 }
 
 impl Setting {
-    pub const ALL: [Setting; 5] = [
+    pub const ALL: [Setting; 6] = [
         Setting::Makeopts,
         Setting::Cflags,
         Setting::Use,
         Setting::Languages,
         Setting::Rustflags,
+        Setting::Features,
     ];
 
     /// The key in `[build]`.
@@ -92,12 +103,13 @@ impl Setting {
             Setting::Use => "use",
             Setting::Languages => "languages",
             Setting::Rustflags => "rustflags",
+            Setting::Features => "features",
         }
     }
 
     /// Whether `[build]` writes it as a list (`["a", "b"]`).
     pub fn is_list(self) -> bool {
-        matches!(self, Setting::Use | Setting::Languages)
+        matches!(self, Setting::Use | Setting::Languages | Setting::Features)
     }
 
     /// Portage's name.
@@ -108,13 +120,14 @@ impl Setting {
             Setting::Use => "USE",
             Setting::Languages => "L10N",
             Setting::Rustflags => "RUSTFLAGS",
+            Setting::Features => "FEATURES",
         }
     }
 
     /// A wanted value as make.conf would say it, for comparing.
     fn normal(self, value: &str) -> String {
         match self {
-            Setting::Use => use_key(value),
+            Setting::Use | Setting::Features => use_key(value),
             Setting::Languages => language_key(value),
             _ => tidy(value),
         }
@@ -133,6 +146,7 @@ impl Setting {
             Setting::Use => "global USE flags",
             Setting::Languages => "languages",
             Setting::Rustflags => "Rust compiler options",
+            Setting::Features => "Portage features",
         }
     }
 
@@ -144,6 +158,7 @@ impl Setting {
             Setting::Use => get("USE").map(|v| Value::Is(use_key(&v))),
             Setting::Languages => get("L10N").map(|v| Value::Is(language_key(&v))),
             Setting::Rustflags => get("RUSTFLAGS").map(Value::Is),
+            Setting::Features => get("FEATURES").map(|v| Value::Is(use_key(&v))),
             Setting::Cflags => {
                 let c = get("CFLAGS");
                 let cxx = get("CXXFLAGS");
@@ -192,6 +207,7 @@ impl Build {
             Setting::Use => self.use_flags.as_ref().map(|flags| flags.join(" ")),
             Setting::Languages => self.languages.as_ref().map(|l| l.join(" ")),
             Setting::Rustflags => self.rustflags.clone(),
+            Setting::Features => self.features.as_ref().map(|f| f.join(" ")),
         }
     }
 
@@ -206,6 +222,9 @@ impl Build {
                 self.languages = Some(value.split_whitespace().map(String::from).collect())
             }
             Setting::Rustflags => self.rustflags = Some(value),
+            Setting::Features => {
+                self.features = Some(value.split_whitespace().map(String::from).collect())
+            }
         }
     }
 
@@ -225,6 +244,7 @@ impl Build {
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = self.use_problems();
         problems.extend(self.language_problems());
+        problems.extend(self.feature_problems());
         for setting in [Setting::Makeopts, Setting::Cflags, Setting::Rustflags] {
             let Some(value) = self.get(setting) else {
                 continue;
@@ -288,6 +308,49 @@ impl Build {
                     fix: format!(
                         "Use codes like \"en\", \"en-CA\" or \"pt-BR\", one per item: {example}."
                     ),
+                });
+            }
+        }
+        problems
+    }
+
+    /// Mistakes in `features`: names that aren't feature names, `-*`, and a
+    /// feature both on and off.
+    fn feature_problems(&self) -> Vec<Problem> {
+        let Some(features) = &self.features else {
+            return Vec::new();
+        };
+        let example = "features = [\"getbinpkg\", \"parallel-fetch\"]";
+        let mut problems = Vec::new();
+        let mut seen: BTreeMap<&str, bool> = BTreeMap::new();
+        for feature in features {
+            let (name, on) = match feature.strip_prefix('-') {
+                Some(name) => (name, false),
+                None => (feature.as_str(), true),
+            };
+            if feature == "-*" {
+                problems.push(Problem {
+                    what: "`features` in [build] has \"-*\", which turns off every feature \
+                           Portage turns on, the build sandbox included."
+                        .into(),
+                    fix: "bunny doesn't write that. Turn off the features you don't want one by \
+                          one, like \"-news\"."
+                        .into(),
+                });
+            } else if !is_feature_name(name) {
+                problems.push(Problem {
+                    what: format!(
+                        "`features` in [build] has \"{feature}\", which isn't a Portage feature."
+                    ),
+                    fix: format!(
+                        "Write one feature per item in lower case, a dash in front to turn it \
+                         off, like {example}."
+                    ),
+                });
+            } else if seen.insert(name, on) == Some(!on) {
+                problems.push(Problem {
+                    what: format!("`features` in [build] turns \"{name}\" both on and off."),
+                    fix: format!("Keep only \"{name}\" or \"-{name}\"."),
                 });
             }
         }
@@ -374,6 +437,9 @@ impl Build {
         if let Some(flags) = &self.rustflags {
             out.push_str(&format!("RUSTFLAGS=\"{}\"\n", tidy(flags)));
         }
+        if let Some(features) = &self.features {
+            out.push_str(&format!("FEATURES=\"{}\"\n", tidy(&features.join(" "))));
+        }
         out.push_str(END);
         out.push('\n');
         out
@@ -406,6 +472,17 @@ fn hardware_key(name: &str) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// A Portage feature's name: lower-case letters, digits and dashes
+/// (`getbinpkg`, `binpkg-request-signature`, `parallel-fetch`).
+fn is_feature_name(name: &str) -> bool {
+    name.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// A language code as Gentoo's `L10N` takes them: letters first, then
@@ -725,6 +802,67 @@ pub fn restore(root: &Path, backup: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Whether a FEATURES value turns `name` on.
+fn feature_on(value: &Option<Value>, name: &str) -> bool {
+    match value {
+        Some(Value::Is(v)) => use_states(v).get(name) == Some(&true),
+        _ => false,
+    }
+}
+
+/// Whether a change turns prebuilt packages off (`getbinpkg` goes).
+pub fn stops_prebuilt(change: &Change) -> bool {
+    change.setting == Setting::Features
+        && feature_on(&change.from, "getbinpkg")
+        && !feature_on(&change.to, "getbinpkg")
+}
+
+/// What a change of Portage features means, for the plan: nothing is
+/// rebuilt, and, loudly, whether prebuilt packages stop or start (bunny's
+/// line comes last in make.conf, so a list without `getbinpkg` turns them
+/// off) or stop being checked for Gentoo's signature.
+pub fn features_note(change: &Change) -> String {
+    if change.setting != Setting::Features {
+        return String::new();
+    }
+    let mut out = String::from(
+        "    Portage features count from this switch on; nothing is rebuilt for them.\n",
+    );
+    let (was, will) = (&change.from, &change.to);
+    let said_off =
+        matches!(will, Some(Value::Is(v)) if use_states(v).get("getbinpkg") == Some(&false));
+    if stops_prebuilt(change) {
+        if said_off {
+            out.push_str(
+                "    Prebuilt packages: off (\"-getbinpkg\"). From this switch on, every\n    \
+                 package compiles on this computer instead of downloading.\n",
+            );
+        } else {
+            out.push_str(
+                "    Prebuilt packages: OFF. The new list doesn't have \"getbinpkg\", and it\n    \
+                 replaces make.conf's, so from this switch on every package compiles on\n    \
+                 this computer instead of downloading (hours for big ones). To keep\n    \
+                 downloading them, add \"getbinpkg\" to features in [build].\n",
+            );
+        }
+    } else if !feature_on(was, "getbinpkg") && feature_on(will, "getbinpkg") {
+        out.push_str(
+            "    Prebuilt packages: on. Packages Gentoo has built with matching settings\n    \
+             are downloaded instead of compiled on this computer.\n",
+        );
+    }
+    if feature_on(will, "getbinpkg")
+        && feature_on(was, "binpkg-request-signature")
+        && !feature_on(will, "binpkg-request-signature")
+    {
+        out.push_str(
+            "    Prebuilt packages will no longer be checked for Gentoo's signature. Add\n    \
+             \"binpkg-request-signature\" to features to keep checking them.\n",
+        );
+    }
+    out
+}
+
 /// Installed packages a change of global USE flags rebuilds, as
 /// `category/name`: the ones that have a flag whose state changes (in
 /// their IUSE) and were built the other way. A flag taken out of the list
@@ -826,9 +964,14 @@ pub fn import(root: &Path) -> Found {
                 if setting == Setting::Cflags
                     && v == GENTOO_CFLAGS
                     && !state.block.contains_key(setting.portage()) => {}
+            Some(Value::Is(v))
+                if setting == Setting::Features
+                    && v == use_key(INSTALL_FEATURES)
+                    && !state.block.contains_key(setting.portage()) => {}
             Some(Value::Is(v)) => {
                 let v = match setting {
                     Setting::Use => use_list(&state.all["USE"]).join(" "),
+                    Setting::Features => use_list(&state.all["FEATURES"]).join(" "),
                     // In your order, once each.
                     Setting::Languages => {
                         let mut seen = Vec::new();
@@ -1264,5 +1407,123 @@ mod languages_and_rust {
         assert!(problems[2]
             .what
             .contains("`rustflags` in [build] is \"target-cpu=native\""));
+    }
+}
+
+#[cfg(test)]
+mod features {
+    use super::*;
+
+    fn change(from: &str, to: &str) -> Change {
+        Change {
+            setting: Setting::Features,
+            from: Some(Value::Is(use_key(from))),
+            to: Some(Value::Is(use_key(to))),
+            dropped: false,
+        }
+    }
+
+    #[test]
+    fn features_go_in_the_block_and_compare_as_a_set() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/portage")).unwrap();
+        std::fs::write(
+            r.join(MAKE_CONF),
+            "FEATURES=\"getbinpkg -news getbinpkg\"\n",
+        )
+        .unwrap();
+        let same = Build {
+            features: Some(vec!["-news".into(), "getbinpkg".into()]),
+            ..Build::default()
+        };
+        assert!(changes(&same, r).is_empty());
+        assert_eq!(
+            import(r).build.features,
+            Some(vec!["-news".into(), "getbinpkg".into()])
+        );
+        let more = Build {
+            features: Some(vec!["getbinpkg".into(), "parallel-fetch".into()]),
+            ..Build::default()
+        };
+        assert!(more
+            .block()
+            .contains("FEATURES=\"getbinpkg parallel-fetch\"\n"));
+        let found = changes(&more, r);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].setting, Setting::Features);
+        assert!(!found[0].setting.rebuilds());
+    }
+
+    #[test]
+    fn what_bunny_install_sets_isnt_written_down() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/portage")).unwrap();
+        let text = format!("FEATURES=\"{INSTALL_FEATURES}\"\n");
+        std::fs::write(r.join(MAKE_CONF), text).unwrap();
+        assert_eq!(import(r).build.features, None);
+    }
+
+    #[test]
+    fn a_list_without_getbinpkg_says_prebuilt_packages_stop() {
+        let c = change("getbinpkg binpkg-request-signature", "parallel-fetch");
+        assert!(stops_prebuilt(&c));
+        let note = features_note(&c);
+        assert!(note.contains("Prebuilt packages: OFF."), "{note}");
+        assert!(note.contains("add \"getbinpkg\" to features"), "{note}");
+        // Not "no longer checked": nothing is downloaded at all.
+        assert!(!note.contains("signature"), "{note}");
+    }
+
+    #[test]
+    fn turning_getbinpkg_off_on_purpose_says_so_quietly() {
+        let c = change("getbinpkg", "-getbinpkg");
+        assert!(stops_prebuilt(&c));
+        let note = features_note(&c);
+        assert!(
+            note.contains("Prebuilt packages: off (\"-getbinpkg\")"),
+            "{note}"
+        );
+        assert!(!note.contains("OFF"), "{note}");
+    }
+
+    #[test]
+    fn says_when_prebuilt_packages_start_or_lose_the_signature_check() {
+        let on = features_note(&change("", "getbinpkg binpkg-request-signature"));
+        assert!(on.contains("Prebuilt packages: on."), "{on}");
+        let unsigned = features_note(&change("getbinpkg binpkg-request-signature", "getbinpkg"));
+        assert!(unsigned.contains("no longer be checked"), "{unsigned}");
+        let quiet = features_note(&change("getbinpkg", "getbinpkg parallel-fetch"));
+        assert_eq!(
+            quiet,
+            "    Portage features count from this switch on; nothing is rebuilt for them.\n"
+        );
+        let other = Change {
+            setting: Setting::Makeopts,
+            ..change("", "")
+        };
+        assert!(features_note(&other).is_empty());
+        assert!(!stops_prebuilt(&other));
+    }
+
+    #[test]
+    fn finds_mistakes_in_features() {
+        let build = Build {
+            features: Some(vec![
+                "-*".into(),
+                "Getbinpkg".into(),
+                "news".into(),
+                "-news".into(),
+            ]),
+            ..Build::default()
+        };
+        let problems = build.problems();
+        assert_eq!(problems.len(), 3, "{problems:#?}");
+        assert!(problems[0].what.contains("\"-*\""));
+        assert!(problems[1]
+            .what
+            .contains("\"Getbinpkg\", which isn't a Portage feature"));
+        assert!(problems[2].what.contains("turns \"news\" both on and off"));
     }
 }

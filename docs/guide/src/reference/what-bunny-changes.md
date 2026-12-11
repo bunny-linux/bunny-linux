@@ -7,7 +7,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/var/lib/portage/world` | Gentoo's list of wanted packages. bunny writes it from `packages`, plus the `[security]` tool and bunny's own package. |
 | `/etc/portage/package.use/zz-bunny` | USE flags from your config, with `[hardware]`'s `*/* VIDEO_CARDS:` and `*/* CPU_FLAGS_X86:` lines first. Named so Portage reads it **last**, so it wins. |
 | `/etc/portage/package.use/00-bunny-kept` | package.use lines bunny can't manage yet (version ranges like `<pkg-2`, wildcards, and graphics-card or CPU-feature lines that `[hardware]` doesn't set), copied word for word. |
-| `/etc/portage/make.conf` (bunny's block at the end only) | `MAKEOPTS`, `CFLAGS` and global `USE` from [`[build]`](config.md#build), between `# BEGIN bunny` and `# END bunny`. Only when they differ from what the file already says. The rest of the file is kept; if make.conf is a folder, the block is in `zz-bunny` there. |
+| `/etc/portage/make.conf` (bunny's block at the end only) | `MAKEOPTS`, `CFLAGS`, `RUSTFLAGS`, global `USE`, `L10N` and `FEATURES` from [`[build]`](config.md#build), between `# BEGIN bunny` and `# END bunny`. Only when they differ from what the file already says. The rest of the file is kept; if make.conf is a folder, the block is in `zz-bunny` there. |
 | `/etc/portage/package.accept_keywords/zz-bunny` | Testing versions allowed by `[pkg] keywords`. Only when your config has some. Other files in the folder are left alone; a single-file `package.accept_keywords` is moved into the folder as `00-yours`. |
 | `/etc/portage/package.license/zz-bunny` | Licences accepted by `[pkg] license`, and `[system] licenses` as a `*/* -* …` line. Only when your config has some. Other files in the folder are left alone; a single-file `package.license` is moved into the folder as `00-yours`. |
 | `/etc/portage/repos.conf/bunny-<name>.conf` | One per repository in [`repositories`](config.md#repositories), with its git address from Gentoo's list. Removed when the repository leaves your config. A single-file `repos.conf` is moved into the folder as `00-yours.conf`. |
@@ -51,7 +51,7 @@ config, nothing is lost:
   from Gentoo's list of the group's values, since a config can't say `-*`
   for one package.
 - Lines bunny can't express yet go to `00-bunny-kept`, unchanged.
-- Settings in make.conf for every package (`L10N`, `LINGUAS`, Python and
+- Settings in make.conf for every package (`LINGUAS`, Python and
   Lua targets) stay in make.conf; `bunny import` names them, since bunny
   doesn't manage those yet.
 

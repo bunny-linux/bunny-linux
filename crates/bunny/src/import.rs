@@ -831,6 +831,16 @@ impl Imported {
                     languages.join(", ")
                 );
             }
+            if let Some(features) = &self.build.build.features {
+                let features: Vec<String> = features.iter().map(|f| quote(f)).collect();
+                let _ = writeln!(
+                    out,
+                    "# Portage features (make.conf's FEATURES). The whole list: keep \"getbinpkg\"\n\
+                     # to download prebuilt packages instead of compiling them.\n\
+                     features = [{}]",
+                    features.join(", ")
+                );
+            }
         }
         if !self.build.left.is_empty() {
             let names: Vec<&str> = self.build.left.iter().map(|s| s.portage()).collect();

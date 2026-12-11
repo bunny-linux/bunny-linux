@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `[build] features`: Portage's `FEATURES` can now live in bunny.toml. It's the
+  whole list, like make.conf's line, so `bunny plan` warns in capitals when
+  the new list leaves out `getbinpkg` and prebuilt packages would stop. `bunny
+  import` reads it from make.conf, leaving out the line `bunny install` writes.
 - `[build] languages` and `[build] rustflags`: the languages packages install
   translations for (make.conf's `L10N`) and the Rust compiler's options
   (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a

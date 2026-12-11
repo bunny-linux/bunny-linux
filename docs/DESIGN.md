@@ -670,7 +670,7 @@ cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
   packages compile.
 - Later: `cpu_flags = "auto"`, and recording effective USE flags in the lock.
 
-### Compiling: make.conf in bunny.toml, parts 1 and 2 (current behaviour)
+### Compiling: make.conf in bunny.toml, parts 1 to 3 (current behaviour)
 
 ```toml
 # hosts/laptop.toml
@@ -722,7 +722,24 @@ use = ["wayland", "-X"]              # USE (usually in the main config)
   such a line in make.conf and says so), anything that isn't a flag name,
   a flag both on and off, and `video_cards_*` / `cpu_flags_*`, which belong
   in `[hardware]`.
-- Next part: `L10N` and the like, `FEATURES` and `RUSTFLAGS`.
+- **Part 3a: `languages` (`L10N`) and `rustflags` (`RUSTFLAGS`).**
+  Languages are a list compared as a set and rebuild the packages that have
+  a language that changes (`l10n_*` flags, estimated like global USE);
+  `RUSTFLAGS` is a string like `CFLAGS` and rebuilds nothing.
+- **Part 3b: `features` (`FEATURES`).** A list like `use`: on or off
+  (`"-news"`), the whole list (bunny's line comes last, so it replaces the
+  user's line; Portage's own defaults from make.globals still come first),
+  compared as a set. `-*` (it would turn off the sandbox), names that aren't
+  lower-case feature names, and a feature both on and off are refused.
+  Nothing is rebuilt and emerge doesn't run for it alone. Chosen over
+  "bunny keeps `getbinpkg` unless asked", which would make the list mean
+  something other than what make.conf says: instead **the plan says so
+  loudly** when `getbinpkg` goes ("Prebuilt packages: OFF", with the fix),
+  quietly when it's turned off with `"-getbinpkg"`, and also when prebuilt
+  packages start or stop being checked for Gentoo's signature
+  (`binpkg-request-signature`). `bunny import` leaves out exactly what `bunny
+  install` writes (`getbinpkg binpkg-request-signature`), like Gentoo's
+  `-O2 -pipe`.
 
 ### Profiles (current behaviour)
 
