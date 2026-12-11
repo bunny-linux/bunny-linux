@@ -341,9 +341,10 @@ fn short(name: &str) -> &str {
 fn use_snippet(package: &str, flags: &[String]) -> String {
     let quoted: Vec<String> = flags.iter().map(|f| format!("\"{f}\"")).collect();
     format!(
-        "add this to your bunny.toml, then run `bunny switch` again:\n\
+        "add this to your bunny.toml, then run {} again:\n\
          [pkg.\"{package}\"]\n\
          use = [{}]",
+        crate::words::again(),
         quoted.join(", ")
     )
 }
@@ -1147,7 +1148,8 @@ fn slot_conflicts(lines: &[&str]) -> Vec<Explanation> {
             match names.as_slice() {
                 [a, b, ..] => format!(
                     "one of them is usually outdated. Update or remove {b} (or {a}),\n\
-                     then run `bunny switch` again."
+                     then run {} again.",
+                    crate::words::again()
                 ),
                 _ => "update or remove whichever of them is outdated, then try again.".into(),
             }

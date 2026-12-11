@@ -499,14 +499,23 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             config,
             yes,
             root,
-        } => add_cmd(&names, &config, yes, &root),
+        } => {
+            words::set_again(format!("bunny add {}", names.join(" ")));
+            add_cmd(&names, &config, yes, &root)
+        }
         Command::Remove {
             names,
             config,
             yes,
             root,
-        } => remove_cmd(&names, &config, yes, &root),
-        Command::Update { config, yes, root } => update_cmd(&config, yes, &root),
+        } => {
+            words::set_again(format!("bunny remove {}", names.join(" ")));
+            remove_cmd(&names, &config, yes, &root)
+        }
+        Command::Update { config, yes, root } => {
+            words::set_again("bunny update".into());
+            update_cmd(&config, yes, &root)
+        }
         Command::Install {
             disk,
             no_encrypt,

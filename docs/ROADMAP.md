@@ -1567,12 +1567,16 @@ From the VM test of the December 3 PRs (December 5):
       the saved version's description is empty, and `bunny diff` doesn't list
       them. The Guide's hardware page also still says bunny.toml can't set
       kernel options.
-- [ ] **"Then run `bunny switch` again"** in explanations, when the command
+- [~] **"Then run `bunny switch` again"** in explanations, when the command
       was `bunny add` (or `remove`, `update`). Name the command that ran.
 - [x] **"bunny.toml wasn't changed either"** (#257) right after "Added them to
       bunny.toml. Trying again…". If the added settings were taken back out,
       say so in those words.
-- [ ] **The first switch after `bunny import` rebuilds packages** (iputils
+- [x] **The first switch after `bunny import` rebuilds packages** (found December 11: the
+      stage3 is built with a few releng USE flags off; `bunny install` already
+      runs `emerge --newuse @world` for new installs, and the clean-install
+      VM snapshot is older than that. On an existing Gentoo system the
+      rebuilds are real and emerge asks first; #255 made the plan say so.) (iputils
       `filecaps`, gettext/libb2/portage-utils `openmp`, curl `http2 http3
       quic`), although import says the plan should show nothing to change.
       Find which setting import misses (profile or make.conf USE vs.

@@ -19,6 +19,23 @@ pub fn was(n: usize) -> &'static str {
     }
 }
 
+static AGAIN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Remembers the command that's running (`bunny add app-text/tree`), for
+/// "then run … again". Set once, at the start.
+pub fn set_again(command: String) {
+    let _ = AGAIN.set(command);
+}
+
+/// The command to run again after fixing something, in backticks:
+/// the one that's running, or `bunny switch`.
+pub fn again() -> String {
+    format!(
+        "`{}`",
+        AGAIN.get().map(String::as_str).unwrap_or("bunny switch")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -30,5 +47,7 @@ mod tests {
         assert_eq!(count(3, "line", "lines"), "3 lines");
         assert_eq!(was(1), "was");
         assert_eq!(was(2), "were");
+        // Nothing set (as in the tests): bunny switch.
+        assert_eq!(again(), "`bunny switch`");
     }
 }
