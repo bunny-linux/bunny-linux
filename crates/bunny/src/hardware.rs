@@ -35,7 +35,21 @@ pub struct Hardware {
     /// Gentoo's `CPU_FLAGS_X86`, e.g. `["aes", "avx", "avx2"]`.
     #[serde(default)]
     pub cpu_flags: Option<Vec<String>>,
+    /// Video decoding with the graphics card (VA-API), for the cards in
+    /// `video_cards`. On unless set to false.
+    #[serde(default)]
+    pub video_decoding: Option<bool>,
 }
+
+/// The VA-API driver each card needs as a package (Mesa's cards have theirs
+/// built in, with `vaapi` on Mesa). Intel's is the "iHD" driver, for
+/// Skylake (2015) and newer, as Gentoo's libva says (older Intel needs
+/// libva-intel-driver, left to the config); NVIDIA's (nvidia-vaapi-driver) is still a
+/// testing version in Gentoo, so it's left to the config.
+const DECODING_DRIVERS: &[(&str, &str)] = &[("intel", "media-libs/libva-intel-media-driver")];
+
+/// Cards whose decoding is in Mesa.
+const MESA_CARDS: &[&str] = &["intel", "amdgpu", "radeonsi"];
 
 /// One of the settings `[hardware]` manages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,8 +120,53 @@ impl Hardware {
         self.video_cards.is_none() && self.cpu_flags.is_none()
     }
 
+    /// Whether video decoding comes with the cards: there are cards, and it
+    /// isn't turned off.
+    pub fn decoding_on(&self) -> bool {
+        self.video_decoding.unwrap_or(true)
+            && self.video_cards.as_ref().is_some_and(|c| !c.is_empty())
+    }
+
+    /// The packages video decoding needs for these cards: their drivers,
+    /// and `vainfo` (libva-utils) to see that it works.
+    pub fn decoding_packages(&self) -> Vec<&'static str> {
+        if !self.decoding_on() {
+            return Vec::new();
+        }
+        let cards = self.video_cards.as_deref().unwrap_or_default();
+        let mut out: Vec<&'static str> = DECODING_DRIVERS
+            .iter()
+            .filter(|(card, _)| cards.iter().any(|c| c == card))
+            .map(|(_, package)| *package)
+            .collect();
+        out.push("media-video/libva-utils");
+        out
+    }
+
+    /// The USE flags video decoding needs: `vaapi` on FFmpeg and Qt's
+    /// multimedia (what players and the desktop's video use), and on Mesa
+    /// for Intel and AMD cards. Per package, not a global flag, so only
+    /// these are rebuilt.
+    pub fn decoding_use(&self) -> Vec<(&'static str, &'static [&'static str])> {
+        if !self.decoding_on() {
+            return Vec::new();
+        }
+        let cards = self.video_cards.as_deref().unwrap_or_default();
+        let mut out: Vec<(&'static str, &'static [&'static str])> = vec![
+            ("media-video/ffmpeg", &["vaapi"]),
+            ("dev-qt/qtmultimedia", &["vaapi"]),
+        ];
+        if cards.iter().any(|c| MESA_CARDS.contains(&c.as_str())) {
+            out.push(("media-libs/mesa", &["vaapi"]));
+        }
+        out
+    }
+
     /// A host file's `[hardware]` on top: each setting it has wins.
     pub fn add_host(&mut self, host: Hardware) {
+        if host.video_decoding.is_some() {
+            self.video_decoding = host.video_decoding;
+        }
         for group in Group::ALL {
             if let Some(values) = host.get(group) {
                 self.set(group, Some(values.clone()));
@@ -568,10 +627,70 @@ mod tests {
     }
 
     #[test]
+    fn video_decoding_comes_with_the_cards() {
+        let hw = |cards: &[&str], on: Option<bool>| Hardware {
+            video_cards: Some(s(cards)),
+            video_decoding: on,
+            ..Hardware::default()
+        };
+        let intel = hw(&["intel", "nvidia"], None);
+        assert_eq!(
+            intel.decoding_packages(),
+            [
+                "media-libs/libva-intel-media-driver",
+                "media-video/libva-utils"
+            ]
+        );
+        let atoms: Vec<&str> = intel.decoding_use().iter().map(|(a, _)| *a).collect();
+        assert_eq!(
+            atoms,
+            [
+                "media-video/ffmpeg",
+                "dev-qt/qtmultimedia",
+                "media-libs/mesa"
+            ]
+        );
+        // AMD: Mesa has the driver.
+        assert_eq!(
+            hw(&["amdgpu", "radeonsi"], None).decoding_packages(),
+            ["media-video/libva-utils"]
+        );
+        // NVIDIA alone: no Mesa flag, and its driver is left to the config.
+        let nvidia = hw(&["nvidia"], None);
+        assert!(!nvidia
+            .decoding_use()
+            .iter()
+            .any(|(a, _)| *a == "media-libs/mesa"));
+        // Off, or no cards: nothing.
+        assert!(hw(&["intel"], Some(false)).decoding_packages().is_empty());
+        assert!(Hardware::default().decoding_use().is_empty());
+    }
+
+    #[test]
+    fn decoding_is_marked_in_the_plan_and_your_own_pkg_wins() {
+        let config = crate::config::Config::parse(
+            r#"
+            [hardware]
+            video_cards = ["intel"]
+            [pkg."media-video/ffmpeg"]
+            use = ["-vaapi"]
+            "#,
+        )
+        .unwrap();
+        let flags = config.use_flags();
+        assert_eq!(flags["media-video/ffmpeg"], ["-vaapi"]);
+        assert_eq!(flags["dev-qt/qtmultimedia"], ["vaapi"]);
+        assert!(config.added_by_hardware("media-libs/libva-intel-media-driver"));
+        assert!(config.added_by_hardware("media-libs/mesa"));
+        assert!(!config.added_by_hardware("media-video/ffmpeg"));
+    }
+
+    #[test]
     fn renders_lines_and_checks_values() {
         let hw = Hardware {
             video_cards: Some(s(&["intel", "nvidia"])),
             cpu_flags: Some(s(&["aes", "sse4_2"])),
+            video_decoding: None,
         };
         assert_eq!(
             hw.render(),
@@ -582,6 +701,7 @@ mod tests {
         let none = Hardware {
             video_cards: Some(vec![]),
             cpu_flags: Some(vec![]),
+            video_decoding: None,
         };
         assert_eq!(none.render(), "*/* VIDEO_CARDS: -*\n");
         assert_eq!(Hardware::default().render(), "");
@@ -589,6 +709,7 @@ mod tests {
         let bad = Hardware {
             video_cards: Some(s(&["NVIDIA", "nvidia", "nvidia"])),
             cpu_flags: Some(s(&["-*"])),
+            video_decoding: None,
         };
         let text: Vec<String> = bad.problems().into_iter().map(|p| p.what).collect();
         assert_eq!(text.len(), 3, "{text:?}");
@@ -601,10 +722,12 @@ mod tests {
         let mut hw = Hardware {
             video_cards: Some(s(&["amdgpu"])),
             cpu_flags: Some(s(&["aes"])),
+            video_decoding: None,
         };
         hw.add_host(Hardware {
             video_cards: Some(s(&["intel", "nvidia"])),
             cpu_flags: None,
+            video_decoding: None,
         });
         assert_eq!(hw.video_cards, Some(s(&["intel", "nvidia"])));
         assert_eq!(hw.cpu_flags, Some(s(&["aes"])));
@@ -648,6 +771,7 @@ mod tests {
         let wanted = Hardware {
             video_cards: Some(s(&["nvidia"])),
             cpu_flags: Some(s(&["sse4_2", "aes"])),
+            video_decoding: None,
         };
         let c = changes(&wanted, &lines, &[]);
         assert_eq!(c.len(), 1, "{c:?}");

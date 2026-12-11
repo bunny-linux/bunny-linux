@@ -303,12 +303,20 @@ impl Config {
             .filter(|(_, s)| !s.use_flags.is_empty())
             .map(|(atom, s)| (atom.clone(), s.use_flags.clone()))
             .collect();
-        for (atom, defaults) in self.desktop.use_flags() {
-            if !self.pkg.contains_key(*atom) {
-                flags.insert(
-                    atom.to_string(),
-                    defaults.iter().map(|f| f.to_string()).collect(),
-                );
+        for (atom, defaults) in self
+            .desktop
+            .use_flags()
+            .iter()
+            .copied()
+            .chain(self.hardware.decoding_use())
+        {
+            if !self.pkg.contains_key(atom) {
+                let entry = flags.entry(atom.to_string()).or_default();
+                for flag in defaults {
+                    if !entry.iter().any(|f| f == flag) {
+                        entry.push(flag.to_string());
+                    }
+                }
             }
         }
         if let Some(sec) = &self.security {
@@ -353,6 +361,16 @@ impl Config {
         let flags = self.desktop.use_flags().iter().any(|(a, _)| *a == name)
             && !self.pkg.contains_key(name);
         package || service || flags
+    }
+
+    /// Whether a package or package's USE flags are in effect only because
+    /// of `[hardware]`'s video decoding, for "(from [hardware])".
+    pub fn added_by_hardware(&self, name: &str) -> bool {
+        let package = self.hardware.decoding_packages().contains(&name)
+            && !self.packages.iter().any(|p| p == name);
+        let flags = self.hardware.decoding_use().iter().any(|(a, _)| *a == name)
+            && !self.pkg.contains_key(name);
+        package || flags
     }
 
     /// Packages the config says to always compile (`prebuilt = false`).

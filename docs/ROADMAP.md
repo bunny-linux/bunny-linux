@@ -1317,7 +1317,7 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
       doas or sudo: show the plan as yourself, then run the changes through
       the tool `[security]` names (like paru on Arch), asking for the
       password only then.
-- [ ] **`video_cards = ["intel"]` doesn't bring video decoding.** *(Proposal: docs/proposals/2026-12-four-settings.md)* The G16
+- [x] **`video_cards = ["intel"]` doesn't bring video decoding.** (#268) *(Proposal: docs/proposals/2026-12-four-settings.md)* The G16
       needed media-libs/libva-intel-media-driver and `vaapi` on ffmpeg and
       dev-qt/qtmultimedia before the island's video wallpaper played (FFmpeg
       tried Vulkan decoding, which Intel's driver doesn't offer). Intel (and

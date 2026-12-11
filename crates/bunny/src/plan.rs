@@ -86,6 +86,8 @@ pub struct Plan {
     /// Packages, services and packages' USE flags that are only in effect
     /// because of `[desktop]`, so they can be marked "from [desktop]".
     pub from_desktop: BTreeSet<String>,
+    /// The same for `[hardware]`'s video decoding.
+    pub from_hardware: BTreeSet<String>,
     /// Packages to compile instead of downloading (`prebuilt = false`),
     /// passed to emerge as `--usepkg-exclude`.
     pub compile_from_source: Vec<String>,
@@ -97,6 +99,7 @@ pub struct Plan {
 
 /// The note shown after something `[desktop]` adds.
 pub const FROM_DESKTOP: &str = "(from [desktop])";
+pub const FROM_HARDWARE: &str = "(from [hardware]: video decoding)";
 
 #[derive(Debug, PartialEq)]
 pub struct UseChange {
@@ -145,6 +148,8 @@ impl Plan {
     pub fn label(&self, name: &str) -> String {
         if self.from_desktop.contains(name) {
             format!("{name}   {FROM_DESKTOP}")
+        } else if self.from_hardware.contains(name) {
+            format!("{name}   {FROM_HARDWARE}")
         } else {
             name.to_string()
         }
@@ -467,6 +472,8 @@ impl Plan {
                 };
                 let mark = if self.from_desktop.contains(&change.atom) {
                     format!("   {FROM_DESKTOP}")
+                } else if self.from_hardware.contains(&change.atom) {
+                    format!("   {FROM_HARDWARE}")
                 } else if self.use_not_installed.contains(&change.atom) {
                     "   (not installed; applies when it is)".to_string()
                 } else {
@@ -1011,6 +1018,12 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .filter(|name| config.added_by_desktop(name))
         .cloned()
         .collect();
+    let from_hardware: BTreeSet<String> = wanted_world
+        .iter()
+        .chain(config.use_flags().keys())
+        .filter(|name| config.added_by_hardware(name) && !from_desktop.contains(*name))
+        .cloned()
+        .collect();
 
     let use_not_installed = {
         let installed: BTreeSet<String> = crate::lock::installed_packages(root)
@@ -1120,6 +1133,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         stop_services,
         removal_requested: false,
         from_desktop,
+        from_hardware,
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),
