@@ -79,6 +79,8 @@ pub struct Plan {
     pub console_font: Vec<crate::console_font::Step>,
     /// `[files]` that are new or different on the system.
     pub files: Vec<crate::files::Change>,
+    /// `[files]` targets only root can read (a plan run as yourself).
+    pub files_unreadable: Vec<String>,
     /// Where `[files]` sources are (the config's folder), to show them short.
     pub files_dir: std::path::PathBuf,
     /// Packages, services and packages' USE flags that are only in effect
@@ -744,6 +746,14 @@ impl Plan {
                 "    /etc/conf.d/consolefont is backed up first, and undoing this change puts it back.\n\n",
             );
         }
+        if !self.files_unreadable.is_empty() {
+            let _ = writeln!(
+                out,
+                "Files: not compared, because only root can read {}. To compare them \
+                 too, run with doas.\n",
+                self.files_unreadable.join(", ")
+            );
+        }
         if !self.files.is_empty() {
             out.push_str("Files ([files] in bunny.toml):\n");
             for change in &self.files {
@@ -1113,6 +1123,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),
+        files_unreadable: crate::files::unreadable(&config.files, root),
         files_dir: config.files_dir(),
         security: config
             .security

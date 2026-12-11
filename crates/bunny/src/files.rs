@@ -166,8 +166,19 @@ pub enum Kind {
     Changed { lines: usize },
     /// The same contents, another mode.
     Mode { from: u32 },
-    /// Can't be read as yourself (run with doas to compare).
-    Unreadable,
+}
+
+/// Targets only root can read, so a plan run as yourself can't compare them
+/// (a switch runs as root and does).
+pub fn unreadable(files: &BTreeMap<String, FileSpec>, root: &Path) -> Vec<String> {
+    files
+        .keys()
+        .filter(|target| {
+            std::fs::read(root.join(target.trim_start_matches('/')))
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+        })
+        .cloned()
+        .collect()
 }
 
 /// The files whose copy on the system isn't what `[files]` says. Sources
@@ -193,7 +204,8 @@ pub fn changes(files: &BTreeMap<String, FileSpec>, dir: &Path, root: &Path) -> V
             Ok(have) => Kind::Changed {
                 lines: lines_differing(&have, &wanted),
             },
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Kind::Unreadable,
+            // Only root can read it: not a change, the plan notes it.
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => continue,
             Err(_) => Kind::New,
         };
         out.push(Change {
@@ -236,11 +248,6 @@ impl Change {
             Kind::Mode { from: mode } => format!(
                 "  ~ {} (mode {:04o} → {:04o})",
                 self.target, mode, self.mode
-            ),
-            Kind::Unreadable => format!(
-                "  ~ {} (only root can read it, so it's replaced without comparing; \
-                 run with doas to compare, from {from})",
-                self.target
             ),
         }
     }

@@ -560,7 +560,7 @@ relative to bunny.toml's folder (so `files/greetd.toml` is
 |---|---|
 | Where it can go | Only under `/etc` and `/usr/local`. Not the files bunny manages itself (`/etc/bunny`, make.conf, `package.use` and the like, `/etc/default/grub`, `doas.conf`, bunny's sudoers file): set those with bunny.toml's own settings. |
 | `mode` | The file's permissions, like `"0644"` (everyone can read it; the default) or `"0600"` (only root). Owned by root. |
-| `bunny plan` | Each file that's new (`+`), has other contents (`~`, with about how many lines differ) or another mode. As yourself, a file only root can read is shown as replaced without comparing; run with doas to compare. `bunny diff` shows them too. |
+| `bunny plan` | Each file that's new (`+`), has other contents (`~`, with about how many lines differ) or another mode. Run as yourself, a file only root can read isn't compared (the plan says so; run with doas to compare it too). `bunny diff` shows them too. |
 | `bunny switch` | The old file goes to the backup folder, then the new one is copied in (written beside it and moved in, so never half a file). A rollback takes it back with the rest of the system. |
 | Taking a line out | The file stays as it is on the system. bunny never deletes it, since you may still need it. |
 | A host file's `[files]` | Added to the main config's; for the same target, the host file's line wins. Sources are still next to the main config. |
