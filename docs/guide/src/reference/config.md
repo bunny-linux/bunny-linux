@@ -352,8 +352,8 @@ cpu_flags = ["aes", "avx", "avx2", "sse4_2"]
 ## `[build]`
 
 How packages are compiled: Gentoo's `MAKEOPTS`, `CFLAGS`, `RUSTFLAGS`,
-global `USE` flags and languages (`L10N`), which otherwise live in
-`/etc/portage/make.conf`. Compile jobs and compiler options usually go in the
+global `USE` flags, languages (`L10N`) and Portage's `FEATURES`, which
+otherwise live in `/etc/portage/make.conf`. Compile jobs and compiler options usually go in the
 [host file](#host-files), since the right values depend on the computer;
 global USE flags and languages usually go in the main config, the same
 everywhere.
@@ -365,6 +365,7 @@ cflags = "-march=native -O2 -pipe"
 rustflags = "-C target-cpu=native"
 use = ["wayland", "pipewire", "-X"]
 languages = ["en-CA", "fr"]
+features = ["getbinpkg", "binpkg-request-signature", "parallel-fetch"]
 ```
 
 | Setting | Default | What it does |
@@ -373,6 +374,7 @@ languages = ["en-CA", "fr"]
 | `cflags` | not managed | The compiler's options, for C, C++ and Fortran alike (`COMMON_FLAGS`, `CFLAGS`, `CXXFLAGS`, `FCFLAGS` and `FFLAGS`). Gentoo's default is `-O2 -pipe`; `-march=native` adds "for exactly this processor". |
 | `rustflags` | not managed | The Rust compiler's options (`RUSTFLAGS`), for packages written in Rust. `-C target-cpu=native` is Rust's "for exactly this processor". |
 | `languages` | not managed | The languages packages install translations, spell-checkers and help for (make.conf's `L10N`), as codes like `"en"`, `"en-CA"`, `"fr"` or `"pt-BR"`. The whole list; order doesn't matter. Gentoo lists the codes in its [L10N page](https://wiki.gentoo.org/wiki/Localization/Guide#L10N). |
+| `features` | not managed | Portage's features (make.conf's `FEATURES`): turned on (`"parallel-fetch"`) or off (`"-news"`), on top of Portage's defaults. The whole list, like make.conf's line, so **keep `"getbinpkg"`** to go on downloading prebuilt packages (and `"binpkg-request-signature"` to check them). Gentoo lists them in `man make.conf`. |
 | `use` | not managed | Global USE flags (make.conf's `USE`): turned on (`"wayland"`) or off (`"-X"`) for every package that has them, on top of the profile's. The whole list, like make.conf's line. A package's own [`[pkg]` `use`](#pkgcategoryname) still wins. |
 
 bunny keeps them in its own block at the end of make.conf, where they win
@@ -389,6 +391,7 @@ MAKEOPTS="-j8"
 USE="wayland pipewire -X"
 L10N="en-CA fr"
 RUSTFLAGS="-C target-cpu=native"
+FEATURES="getbinpkg binpkg-request-signature parallel-fetch"
 # END bunny: how packages are compiled
 ```
 
@@ -423,10 +426,30 @@ RUSTFLAGS="-C target-cpu=native"
 - **Languages rebuild packages too**, the ones that have a language that's
   added or taken out (like LibreOffice's or Firefox's translations, or a
   spell-checker). `bunny plan` says roughly how many and which, the same way.
-- Global USE flags are compared as a set: another order, or a flag said
+- **Portage features rebuild nothing**; they count from the same switch on.
+  But bunny's line replaces make.conf's, so a list without `"getbinpkg"`
+  stops prebuilt packages: from then on everything compiles on the
+  computer. `bunny plan` says so in capitals:
+
+  ```text
+    ~ Portage features (FEATURES): binpkg-request-signature getbinpkg → parallel-fetch
+      Portage features count from this switch on; nothing is rebuilt for them.
+      Prebuilt packages: OFF. The new list doesn't have "getbinpkg", and it
+      replaces make.conf's, so from this switch on every package compiles on
+      this computer instead of downloading (hours for big ones). To keep
+      downloading them, add "getbinpkg" to features in [build].
+  ```
+
+  Writing `"-getbinpkg"` turns them off on purpose, and the plan says it
+  quietly. It also says when prebuilt packages start, and when they're no
+  longer checked for Gentoo's signature. `bunny import` leaves out the line
+  `bunny install` writes (`getbinpkg binpkg-request-signature`), since a new
+  install writes it anyway; any other `FEATURES` goes into `[build]`.
+- Global USE flags and features are compared as sets: another order, or a flag said
   twice, isn't a change. `"-*"` isn't allowed (it would turn off every flag
   the profile turns on), and graphics and CPU flags (`video_cards_…`,
-  `cpu_flags_…`) go in [`[hardware]`](#hardware) instead.
+  `cpu_flags_…`) go in [`[hardware]`](#hardware) instead. `"-*"` isn't
+  allowed in `features` either (it would turn off the build sandbox).
 - `bunny plan` shows a change as
   `~ compile jobs (MAKEOPTS): not set → -j8`, and `bunny diff` and `bunny
   status` count it too. When make.conf already says the same, there's nothing

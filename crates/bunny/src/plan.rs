@@ -509,12 +509,30 @@ impl Plan {
                     change.render_to()
                 );
             }
-            if self.build_changes.iter().any(|c| !c.setting.rebuilds()) {
-                out.push_str(
-                    "    Compile jobs and compiler options (C and Rust) count for packages\n    \
-                     compiled from now on: nothing is rebuilt for them, and prebuilt\n    \
-                     packages are still downloaded as Gentoo built them.\n",
-                );
+            if self
+                .build_changes
+                .iter()
+                .any(|c| !c.setting.rebuilds() && c.setting != crate::make_conf::Setting::Features)
+            {
+                if self
+                    .build_changes
+                    .iter()
+                    .any(crate::make_conf::stops_prebuilt)
+                {
+                    out.push_str(
+                        "    Compile jobs and compiler options (C and Rust) count for packages\n    \
+                         compiled from now on: nothing is rebuilt for them.\n",
+                    );
+                } else {
+                    out.push_str(
+                        "    Compile jobs and compiler options (C and Rust) count for packages\n    \
+                         compiled from now on: nothing is rebuilt for them, and prebuilt\n    \
+                         packages are still downloaded as Gentoo built them.\n",
+                    );
+                }
+            }
+            for change in &self.build_changes {
+                out.push_str(&crate::make_conf::features_note(change));
             }
             if self.build_changes.iter().any(|c| c.setting.rebuilds()) {
                 out.push_str(&rebuild_note(&self.build_rebuilds));
