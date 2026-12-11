@@ -1567,7 +1567,7 @@ From the VM test of the December 3 PRs (December 5):
       the saved version's description is empty, and `bunny diff` doesn't list
       them. The Guide's hardware page also still says bunny.toml can't set
       kernel options.
-- [~] **"Then run `bunny switch` again"** in explanations, when the command
+- [x] **"Then run `bunny switch` again"** (#265) in explanations, when the command
       was `bunny add` (or `remove`, `update`). Name the command that ran.
 - [x] **"bunny.toml wasn't changed either"** (#257) right after "Added them to
       bunny.toml. Trying again…". If the added settings were taken back out,
