@@ -63,7 +63,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
       with developer mode on, and the reports show nothing new that's
       serious.
 - [ ] No open PR older than a few days that's waiting on a fix.
-- [~] `make.conf` in `bunny.toml` (below), decided December 6: it closes
+- [x] `make.conf` in `bunny.toml` (below), decided December 6: it closes
       another "lives outside bunny.toml" gap like the G16's GRUB settings.
   - [x] Part 1 (#245): `[build] makeopts` and `cflags` (MAKEOPTS, CFLAGS and its
         C++ and Fortran twins), in bunny's own block of make.conf.
@@ -72,7 +72,7 @@ the maintainer says go. Tell the maintainer when the gate looks met:
         (`[build] use`; the plan's count is an estimate from each installed
         package's recorded flags, not Portage's own answer.)
   - [x] Part 3a (#261): `[build] languages` (`L10N`) and `rustflags` (`RUSTFLAGS`).
-  - [~] Part 3b: `FEATURES`. Careful: bunny's line comes last in make.conf,
+  - [x] Part 3b (#263): `FEATURES`. Careful: bunny's line comes last in make.conf,
         so a list without `getbinpkg` would quietly stop prebuilt packages.
         The plan has to say so (or bunny keeps `getbinpkg` unless asked).
 
