@@ -1013,6 +1013,12 @@ instead of assuming. btrfs stays required for undo.
       every combination with every other): ugrd, each bootloader, each cron,
       encrypted and not. A choice is "supported" once it has its test.
 
+- [ ] **`[boot] keep_old_image = true`** (the maintainer asked for both
+      choices, December 11): when bunny rebuilds a startup image, also keep
+      the old one on `/boot` with its own boot menu entry ("Bunny Linux,
+      startup image from before <date>"), for when the rebuilt one doesn't
+      start. Off by default (costs about 25 MB per kernel on `/boot`).
+
 Moved from the fix lists on December 11 (features or hardware, not bugs that
 block alpha; the maintainer's call):
 - [ ] **The desktop's Qt pieces come one error at a time.** The island
@@ -1472,14 +1478,12 @@ From the G16 on December 5 (**serious: the laptop didn't start**):
       That was wrong: `bunny finish-undo` compares the files, and a test now
       covers it.) Now the menu is always rebuilt, and tried again at the next
       start if that fails.
-- [ ] **An undo can't bring back the startup image from before a rebuild.**
-      **Needs a decision.** When bunny's undo step changes, the switch
-      rebuilds the startup image and only then saves the version's kernel
-      copy, so the saved version holds the rebuilt image. It's that way on
-      purpose (the undo entry needs an image with the undo step), and is
-      probably what was seen on the laptop. To decide: also keep the older
-      image on `/boot`, with its own boot menu entry, for when the rebuilt
-      one doesn't start (costs its size on `/boot`).
+- [x] **An undo can't bring back the startup image from before a rebuild.**
+      Decided December 11: keep the old image in the backup folder only
+      (earlier saved versions still have their own images on `/boot`, and
+      "Earlier versions" boots them), like now. NixOS keeps every
+      generation's image on `/boot`, which is why "/boot is full" is common
+      there. The other choice becomes an option after alpha (below).
 - [x] **The newer kernel isn't kept when undoing from the boot menu** (#250) with
       `/boot` on its own partition (found reading the code, not tried on a
       real system):
