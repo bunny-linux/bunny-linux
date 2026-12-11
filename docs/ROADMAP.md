@@ -1354,7 +1354,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
       from**: turning on ufw over SSH needs `ufw allow ssh` first. When the
       config turns on a firewall and sshd is running, the plan should say so
       and offer to allow SSH.
-- [ ] **Files you manage yourself** *(Proposal: docs/proposals/2026-12-four-settings.md)* (the greetd service and island folder,
+- [x] **Files you manage yourself** (#267) *(Proposal: docs/proposals/2026-12-four-settings.md)* (the greetd service and island folder,
       NetworkManager's Wi-Fi power setting, Firefox's policies.json): a way
       to list files in bunny.toml so they're copied on every machine, with a
       preview of what changes (see DESIGN.md before starting; Version 1 may
@@ -1362,7 +1362,7 @@ From the G16's desktop setup and the Sunday VM session (November 29;
 - [x] **No OpenRC service for greetd**: Gentoo's package only ships a
       systemd unit, so the G16 needed a hand-written /etc/init.d/greetd.
       Ship one in the overlay (GPL-2), and say so in the guide's login page.
-- [ ] **Wi-Fi power saving makes the laptop unreachable** (NetworkManager on
+- [x] **Wi-Fi power saving makes the laptop unreachable** (#267, with `[files]`) (NetworkManager on
       Intel Wi-Fi: no reply to ARP after a while idle). Guide note, and
       maybe a `[network] wifi_powersave = false` setting.
 - [x] **`bunny diff` doesn't show a repository address change** that

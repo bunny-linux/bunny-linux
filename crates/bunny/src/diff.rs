@@ -132,6 +132,15 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Files
+        if !p.files.is_empty() {
+            out.push_str("Files ([files])\n");
+            for change in &p.files {
+                let _ = writeln!(out, "{}", change.line(&p.files_dir));
+            }
+            out.push('\n');
+        }
+
         // Testing versions
         if !p.keyword_changes.is_empty() {
             out.push_str("Testing versions ([pkg] keywords)\n");
@@ -416,6 +425,21 @@ impl Diff<'_> {
             }
         }
 
+        for change in &p.files {
+            match change.kind {
+                crate::files::Kind::New => {
+                    let _ = writeln!(edits, "    • take \"{}\" out of [files]", change.target);
+                }
+                _ => {
+                    let _ = writeln!(
+                        edits,
+                        "    • copy {} over {} (the system's version)",
+                        change.target,
+                        change.source.display()
+                    );
+                }
+            }
+        }
         for option in &p.boot.kernel_options.add {
             let _ = writeln!(
                 edits,

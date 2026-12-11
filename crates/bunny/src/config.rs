@@ -46,6 +46,13 @@ pub struct Config {
     /// Usually set in the host file, whose settings win.
     #[serde(default)]
     pub build: crate::make_conf::Build,
+    /// System files kept next to the config, copied into place: target →
+    /// source.
+    #[serde(default)]
+    pub files: BTreeMap<String, crate::files::FileSpec>,
+    /// The folder the config was read from, where `[files]` sources are.
+    #[serde(skip)]
+    pub dir: Option<std::path::PathBuf>,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -81,6 +88,10 @@ pub struct Host {
     /// Kernel options for this computer only, added to the main config's.
     #[serde(default)]
     pub boot: HostBoot,
+    /// Files for this computer only (sources next to the main config); a
+    /// target also in the main config's `[files]` takes this one.
+    #[serde(default)]
+    pub files: BTreeMap<String, crate::files::FileSpec>,
 }
 
 /// A host file's `[boot]`: only `kernel_options` (the rest is the same on
@@ -399,6 +410,12 @@ impl Config {
             .with_context(|| format!("Couldn't read {}", path.display()))?;
         let mut config = Self::parse(&text)
             .with_context(|| format!("{} has a mistake in it", path.display()))?;
+        config.dir = Some(
+            path.parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."))
+                .to_path_buf(),
+        );
         if let Some(name) = host {
             match host_file_for(path, name, system_hosts) {
                 Ok(Some((host_file, borrowed))) => {
@@ -439,6 +456,7 @@ impl Config {
         }
         self.hardware.add_host(host.hardware);
         self.build.add_host(host.build);
+        self.files.extend(host.files);
         for option in host.boot.kernel_options {
             if !self.boot.kernel_options.contains(&option) {
                 self.boot.kernel_options.push(option);
@@ -450,6 +468,11 @@ impl Config {
             machine: host.machine,
             borrowed: false,
         });
+    }
+
+    /// Where `[files]` sources are: the config's folder.
+    pub fn files_dir(&self) -> std::path::PathBuf {
+        self.dir.clone().unwrap_or_else(|| ".".into())
     }
 
     pub fn parse(text: &str) -> Result<Self> {
@@ -470,6 +493,7 @@ impl Config {
     /// Checks that go beyond "is this valid TOML".
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = Vec::new();
+        problems.extend(crate::files::problems(&self.files, &self.files_dir()));
 
         for atom in &self.packages {
             if !is_package_name(atom) {

@@ -1324,7 +1324,7 @@ v1 runs on an **existing Gentoo install (OpenRC, btrfs)**, tested in the VM
 first, then on the author's desktop, laptop and ThinkPad T440p.
 
 **In v1:**
-- `bunny.toml`: packages, USE flags, services, managed config files
+- `bunny.toml`: packages, USE flags, services, managed config files (`[files]`: plain copies into `/etc` and `/usr/local`)
 - `bunny.lock`
 - `bunny import`, `check`, `plan`, `update`, `switch`, `status`, `diff`
 - Generations as btrfs snapshots with GRUB rollback entries

@@ -251,6 +251,14 @@ pub fn switch(
                 .into(),
         );
     }
+    // 7a. [files]: copied into place, the old ones backed up.
+    if !plan.files.is_empty() && !runner.dry() {
+        crate::files::apply(&plan.files, root, &outcome.backup_dir)?;
+        println!(
+            "  ✓ Copied {} into place.",
+            crate::words::count(plan.files.len(), "file", "files")
+        );
+    }
     // 7b. The console font that draws ✓ ✗ ⚠ (bunny install sets it up;
     //     existing systems get it here). Problems are notes, never a stop.
     let font_notes = crate::console_font::apply(

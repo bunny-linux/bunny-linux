@@ -540,6 +540,34 @@ With sudo, Bunny Linux also:
 `sudo-rs` (a memory-safe rewrite of sudo) is planned once Gentoo marks it
 stable.
 
+## `[files]`
+
+System files you keep next to bunny.toml, copied into place on every
+computer: a NetworkManager setting, a login screen's config, anything in
+`/etc` that's yours.
+
+```toml
+[files]
+"/etc/NetworkManager/conf.d/wifi-powersave.conf" = "files/wifi-powersave.conf"
+"/etc/greetd/config.toml" = { source = "files/greetd.toml", mode = "0644" }
+```
+
+On the left, where the file goes; on the right, where it comes from,
+relative to bunny.toml's folder (so `files/greetd.toml` is
+`/etc/bunny/files/greetd.toml`, in the same git repository as your config).
+
+| | |
+|---|---|
+| Where it can go | Only under `/etc` and `/usr/local`. Not the files bunny manages itself (`/etc/bunny`, make.conf, `package.use` and the like, `/etc/default/grub`, `doas.conf`, bunny's sudoers file): set those with bunny.toml's own settings. |
+| `mode` | The file's permissions, like `"0644"` (everyone can read it; the default) or `"0600"` (only root). Owned by root. |
+| `bunny plan` | Each file that's new (`+`), has other contents (`~`, with about how many lines differ) or another mode. Run as yourself, a file only root can read isn't compared (the plan says so; run with doas to compare it too). `bunny diff` shows them too. |
+| `bunny switch` | The old file goes to the backup folder, then the new one is copied in (written beside it and moved in, so never half a file). A rollback takes it back with the rest of the system. |
+| Taking a line out | The file stays as it is on the system. bunny never deletes it, since you may still need it. |
+| A host file's `[files]` | Added to the main config's; for the same target, the host file's line wins. Sources are still next to the main config. |
+
+Plain copies only: no folders, no templates, nothing in home folders
+(your dotfiles keep their own repository).
+
 ## Host files
 
 A file named after a computer, in a `hosts/` folder next to `bunny.toml`,
@@ -613,10 +641,9 @@ mistake and tells you how to fix it.
 
 ## What bunny.toml doesn't cover yet
 
-- Most other settings in `/etc/portage/make.conf`, like `L10N` and
-  `FEATURES` (left as they are; the exceptions are [`[build]`](#build), and
-  graphics cards and CPU features in [`[hardware]`](#hardware))
-- Config files in `/etc`
+- Some settings in `/etc/portage/make.conf`, like `LINGUAS` and the Python
+  and Lua versions (left as they are; the rest is in [`[build]`](#build),
+  and graphics cards and CPU features in [`[hardware]`](#hardware))
 - Flatpaks
 
 These are planned. Until then, manage them the usual Gentoo way.

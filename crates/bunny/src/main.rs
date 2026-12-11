@@ -13,6 +13,7 @@ mod diff;
 mod edit;
 mod emerge;
 mod explain;
+mod files;
 mod finish_undo;
 mod firewall;
 mod glsa;
