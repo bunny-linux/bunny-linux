@@ -110,6 +110,10 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 - **Binky (Bunny Desktop)**, worked on slowly on the G16 once it runs alpha.
   When it's done it becomes the recommended choice, and vanilla Hyprland
   stays as its own choice.
+- [ ] **Later, not important: install from any live Linux USB** (Arch's,
+      Fedora's…), not just Bunny's or Gentoo's. bunny checks first that the
+      tools it uses are there (cryptsetup, btrfs, sgdisk…) and says plainly
+      what's missing.
 - [ ] **More desktops, later, each tested before it's offered:**
       Wayland: Sway, niri, Mango; X11: Xfce, i3, Window Maker; maybe MATE or
       Cinnamon (they work with OpenRC and elogind). Not GNOME while bunny is
@@ -888,6 +892,19 @@ to-do list. Appearance work comes last and a little at a time.
       image and switches to your config and lock in one command, compiling
       only what isn't prebuilt (in the build container). Needs phase 6.
 - [ ] Baseline system image built on the server
+- [ ] **Config first, then install, like NixOS** (the maintainer, December
+      12). `bunny install --new-config bunny.toml` writes a full starter
+      config for this computer (graphics card and CPU flags filled in, disk,
+      encryption, swap, `[build]`, kernel, packages; every line commented),
+      you change it by hand, then `bunny install --config bunny.toml`
+      follows it **from the very first package**: compile everything,
+      `-march=native` or a compiled kernel all count from the start.
+      `--edit` moves to the same point (before anything is installed), as
+      the one-command version. Covers the terminal side of "Installer:
+      compile everything".
+  - [ ] **Pick your editor:** nano by default (the maintainer's choice),
+        vim for those who prefer it. `--editor nano|vim`, or `$EDITOR`;
+        the live USB gets vim alongside nano, and the Guide shows both.
 - [~] Slint installer (straight to the installer, no desktop): centered, one
       decision per screen, Utilities menu. Working and plainly styled first;
       the mockups' finished look comes in phase 9. Part 1 (merged, #96): the screens
