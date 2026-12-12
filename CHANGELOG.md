@@ -10,6 +10,7 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB has vim as well as nano.
 - `bunny update` updates Portage on its own first when a new version of it is
   available, like Gentoo asks ("An update to Portage is available"), then
   plans the rest of the update with the new version. `bunny explain`

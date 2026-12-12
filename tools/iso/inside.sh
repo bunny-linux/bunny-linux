@@ -44,7 +44,8 @@ emerge -q --noreplace --usepkg --getbinpkg \
     media-libs/fontconfig \
     media-fonts/dejavu \
     sys-apps/pciutils \
-    sys-apps/usbutils
+    sys-apps/usbutils \
+    app-editors/vim
 
 say "Start-up: log in as root on the screen, with the welcome"
 # A live USB has no password: the person at the keyboard owns it.
