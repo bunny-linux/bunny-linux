@@ -739,6 +739,21 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       preview: `bunny-linux-preview-2026-12-12-x86_64.iso`, with the same
       date in the live system's `/etc/os-release` (`VERSION="preview
       2026-12-12"`). Keep a fixed link to the newest preview for the Guide.
+- [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
+      12, seen in the VM: GRUB's message "Re-run grub-install to update
+      installed boot code!"). bunny already rebuilds the boot menu, but the
+      boot code on the EFI partition stays old, and old boot code with new
+      GRUB files can leave the computer unable to start. When a switch or
+      update installs a new `sys-boot/grub`, bunny runs grub-install with
+      the same options the install used (both EFI copies), then the menu,
+      and says so in plain words. With Secure Boot, the new file is signed
+      again. Works with `--root`.
+- [ ] **Don't sync more than once a day** (the maintainer, December 12).
+      Gentoo's mirrors ask for at most one sync a day and can ban for a
+      while. `bunny update` checks the tree's last sync
+      (`/var/db/repos/gentoo/metadata/timestamp.chk`) and, if it was within
+      the last few hours, skips it and says "The package tree was synced
+      at 14:52, so bunny uses that." `--sync` syncs anyway.
 - [ ] **The USB's boot menu entry "load everything into memory, then the USB
       can be removed" is cut off** on the G16's screen. Shorter: "Bunny
       Linux live USB (run from memory)", with the rest in the Guide.
