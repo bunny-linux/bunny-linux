@@ -638,9 +638,20 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       over. When the install ran over Wi-Fi: add `iwd` to the services and
       copy the network iwd saved (`/var/lib/iwd/<name>.psk`, say so in the
       preview) into the new system, so it's online after the restart.
-- [ ] **Booting the USB from Ventoy**: check the live system starts that
+- [x] **Booting the USB from Ventoy**: check the live system starts that
       way (dracut finds its image), and that the installer leaves the
       Ventoy stick out of the disk list like it does a plain USB stick.
+      (December 12, on the G16 with Ventoy 1.1.18: the USB's own menu and
+      the installer's welcome screen came up fine.)
+- [ ] **Names for the USB images** (the maintainer, December 12: a Ventoy
+      stick full of `bunny-linux-live-preview-old.iso` and the like is
+      confusing). Releases: `bunny-linux-0.1-alpha-x86_64.iso`; the rolling
+      preview: `bunny-linux-preview-2026-12-12-x86_64.iso`, with the same
+      date in the live system's `/etc/os-release` (`VERSION="preview
+      2026-12-12"`). Keep a fixed link to the newest preview for the Guide.
+- [ ] **The USB's boot menu entry "load everything into memory, then the USB
+      can be removed" is cut off** on the G16's screen. Shorter: "Bunny
+      Linux live USB (run from memory)", with the rest in the Guide.
 
 - [x] **A fresh install compiled `sys-libs/zlib` (1.3.2-r1 → 1.4)** because no
       prebuilt package was available. Find out whether the binhost is behind
@@ -826,6 +837,9 @@ to-do list. Appearance work comes last and a little at a time.
           flowing into the boot animation. Esc shows the text underneath.
   - [ ] **Save bunny.toml…** on the summary screen (an idea): keep the
         config to install an identical second computer.
+  - [ ] **Shorter, simpler buttons** (the maintainer, December 12, for the
+        full graphical installer): "Install" instead of "Install Bunny
+        Linux", and a short word for the terminal choice (see the next item).
   - [ ] **"I'll do it myself"** replaces "Use the terminal instead", with a
         plain subtitle ("Opens a terminal, for manual installs"). Fallback
         names if it reads too cute: "Advanced install", "Manual install",
