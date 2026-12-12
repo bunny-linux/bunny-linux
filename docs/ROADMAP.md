@@ -40,7 +40,9 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
    DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
    (recommended) / Hyprland / No desktop" (Hyprland back in the list, the
    maintainer asked on December 11: plain Hyprland with a working starter
-   config, a terminal and a launcher, no Bunny shell yet), and `[desktop] name = "plasma"` installs
+   config, a terminal and a launcher, no Bunny shell yet; never anyone's
+   own dotfiles in the USB image or the installer, the maintainer adds
+   theirs after installing), and `[desktop] name = "plasma"` installs
    Plasma from prebuilt packages with a login screen (SDDM) that starts it.
    Then the **boot animation** (Plymouth), with no console text anywhere
    on graphical installs: starting, the disk password, restarting,
@@ -66,6 +68,24 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
         maintainer's second time), to find what the Guide leaves out.
         Back up `/home` and `/etc/bunny` first; the laptop's own
         `bunny.toml` brings the rest back.
+
+**After alpha, in this order (the maintainer, December 11):**
+
+- **One release, seen together**: the desktop choice (Plasma, vanilla
+  Hyprland, none), the boot animation and the installer's new look land as
+  one visible step (0.2), not a little at a time.
+- **Binky (Bunny Desktop)**, worked on slowly on the G16 once it runs alpha.
+  When it's done it becomes the recommended choice, and vanilla Hyprland
+  stays as its own choice.
+- [ ] **More desktops, later, each tested before it's offered:**
+      Wayland: Sway, niri, Mango; X11: Xfce, i3, Window Maker; maybe MATE or
+      Cinnamon (they work with OpenRC and elogind). Not GNOME while bunny is
+      OpenRC-only.
+- [ ] **The maintainer's desktop PC**: first `bunny import` on its existing
+      Gentoo (version 1's job: nothing is reinstalled, and the VMs and the
+      4 TB drive stay as they are), once the G16 has run alpha for a few
+      weeks. A clean reinstall only after Steam and gaming are tested (it's
+      the gaming machine) and the VM setup has a backup.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.
