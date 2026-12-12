@@ -1517,9 +1517,15 @@ fn config_updates(lines: &[&str]) -> Vec<Explanation> {
     lines
         .iter()
         .filter_map(|l| l.split("IMPORTANT: ").nth(1))
-        .filter(|rest| rest.contains("config files in"))
+        .filter(|rest| rest.contains("config files in") || rest.starts_with("config file '"))
         .map(|rest| {
-            let n = rest.split_whitespace().next().unwrap_or("Some");
+            // "3 config files in '/etc' need updating." or, for one,
+            // "config file '/etc/default/grub' needs updating."
+            let n = if rest.starts_with("config file '") {
+                "1"
+            } else {
+                rest.split_whitespace().next().unwrap_or("Some")
+            };
             if written {
                 Explanation::new(
                     Severity::Warning,
@@ -1530,7 +1536,11 @@ fn config_updates(lines: &[&str]) -> Vec<Explanation> {
             } else {
                 Explanation::new(
                     Severity::Info,
-                    format!("{n} config files have new versions waiting to be merged."),
+                    if n == "1" {
+                        "1 config file has a new version waiting to be merged.".to_string()
+                    } else {
+                        format!("{n} config files have new versions waiting to be merged.")
+                    },
                 )
                 .fix(format!(
                     "run `{} dispatch-conf` to review them.",
@@ -2316,5 +2326,21 @@ wget: unable to resolve host address 'distfiles.gentoo.org'
         assert!(shown.contains("need each other to be built"), "{shown}");
         assert!(shown.contains("glib → docutils → glib"), "{shown}");
         assert!(shown.contains("--usepkgonly dev-libs/glib"), "{shown}");
+    }
+
+    #[test]
+    fn one_waiting_config_file_is_explained_too() {
+        let one = explain(" * IMPORTANT: config file '/etc/default/grub' needs updating.\n");
+        let shown: String = one.iter().map(Explanation::render).collect();
+        assert!(
+            shown.contains("1 config file has a new version waiting to be merged."),
+            "{shown}"
+        );
+        let many = explain(" * IMPORTANT: 3 config files in '/etc' need updating.\n");
+        let shown: String = many.iter().map(Explanation::render).collect();
+        assert!(
+            shown.contains("3 config files have new versions waiting to be merged."),
+            "{shown}"
+        );
     }
 }
