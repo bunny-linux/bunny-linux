@@ -12,8 +12,10 @@ versions in `bunny.lock`.
 
 1. syncs the Gentoo package tree (downloads the latest list of packages)
 2. saves a snapshot of your system
-3. updates everything
-4. writes the new versions to `bunny.lock`, and shows what changed:
+3. updates Portage on its own first, when a new version of it is available
+   (see below)
+4. updates everything else
+5. writes the new versions to `bunny.lock`, and shows what changed:
 
 ```
 ✓ Updated.
@@ -22,6 +24,30 @@ versions in `bunny.lock`.
     ~ www-client/firefox: 133.0 → 134.0
     ~ gentoo package tree: Mon, 16 Nov 2026 00:45:00 +0000 → Tue, 17 Nov 2026 06:45:00 +0000
 ```
+
+## When Portage itself has an update
+
+Portage is the tool that installs Gentoo's packages. When a new version of
+it comes out, Gentoo asks you to update it on its own before anything else,
+because the new version can fix problems that would break the rest of the
+update. On plain Gentoo you'd see "An update to Portage is available" and
+run `emerge --oneshot sys-apps/portage` yourself.
+
+`bunny update` does that step for you. After the sync, it checks, and if
+there's a new Portage it says so and updates it first:
+
+```
+Portage itself has an update (3.0.70 → 3.0.72). Gentoo recommends updating it
+on its own first, so bunny does that now, then works out the rest of
+the update with the new version.
+  ✓ Portage is now 3.0.72.
+```
+
+Then the rest of the update is planned by the new Portage and goes on as
+usual. If updating Portage fails, bunny stops there, before anything else is
+updated, and explains what went wrong. `switch`, `add` and `remove` don't do
+this step; they don't sync the package tree, so Portage doesn't change
+under them.
 
 ## How long it takes
 
