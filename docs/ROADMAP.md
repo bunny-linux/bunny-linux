@@ -1554,8 +1554,8 @@ From the VM test of #250 (December 9):
       without the user name as the subject.
 
 From the graphical install test of #230 (December 6):
-- [~] **With "Show the details" open, the Restart button is pushed off the
-      bottom of the done screen.** Keep Restart visible (shorten the step
+- [x] **With "Show the details" open, the Restart button is pushed off the
+      bottom of the done screen.** (#273) Keep Restart visible (shorten the step
       list or the panel when the details are open, or put Restart above
       the panel).
 
