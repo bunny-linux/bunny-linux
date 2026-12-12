@@ -125,7 +125,7 @@ a repository Gentoo users look after together, and only as a testing
 version. bunny sets both up for you:
 
 ```sh
-bunny add mangowm gui-apps/foot media-fonts/dejavu
+bunny add mangowm gui-terms/foot media-fonts/dejavu
 ```
 
 bunny says Mango is in the GURU repository and asks whether to add it. Type
@@ -158,7 +158,7 @@ Everything else is in `~/.config/mango/config.conf`; Super+R reloads it.
 
 > **Prefer something in Gentoo's own tree?** Sway works the same way without
 > a second repository: the same `[desktop]` lines, then `bunny add
-> gui-wm/sway gui-apps/foot media-fonts/dejavu`, log in again, and `sway`
+> gui-wm/sway gui-terms/foot media-fonts/dejavu`, log in again, and `sway`
 > (Super+Enter for a terminal, Super+Shift+E to leave).
 
 If `mango` says "XDG_RUNTIME_DIR must be set", your login isn't going through
