@@ -38,13 +38,34 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 6. The rest of the Portage helper
 7. **KDE Plasma as the default desktop** (decided December 5, 2026; see
    DESIGN.md "Desktop"): both installers ask "Desktop: KDE Plasma
-   (recommended) / No desktop", and `[desktop] name = "plasma"` installs
+   (recommended) / Hyprland / No desktop" (Hyprland back in the list, the
+   maintainer asked on December 11: plain Hyprland with a working starter
+   config, a terminal and a launcher, no Bunny shell yet), and `[desktop] name = "plasma"` installs
    Plasma from prebuilt packages with a login screen (SDDM) that starts it.
    Then the **boot animation** (Plymouth), with no console text anywhere
    on graphical installs: starting, the disk password, restarting,
    shutting down and the restart after installing (DESIGN.md "Boot
    experience", "No text, start to finish"). Esc still shows the text.
    Bunny Desktop, Binky and the login screen's own look come after alpha.
+
+**When 0.1 alpha is tagged (the maintainer's checklist, December 11):**
+
+- [ ] **Everything shows the current status**: the GitHub repository (README:
+      what works, what doesn't yet, how to try it; the About text and
+      topics), the Releases page (a real "0.1 alpha" release with notes,
+      the binary and the USB image, next to the rolling Preview), the Guide
+      (every page matches what bunny does at that version; the front page
+      says alpha), this roadmap's "Where we are" table, DESIGN.md, the
+      CHANGELOG's `[0.1.0]` section, and the overlay's `bunny-bin` ebuild.
+- [ ] **Release steps** from `docs/RELEASING.md`, with the image names from
+      the "Names for the USB images" item.
+- [ ] **First tests after the tag:**
+  - [ ] A graphical install in the VM choosing **Hyprland**, to see it
+        start and work.
+  - [ ] **The G16, installed by hand following only the Guide** (the
+        maintainer's second time), to find what the Guide leaves out.
+        Back up `/home` and `/etc/bunny` first; the laptop's own
+        `bunny.toml` brings the rest back.
 
 **Stability first (decided November 21, 2026).** The graphical installer
 (#96) stays at part 1, plain, while everything gets as stable as possible.

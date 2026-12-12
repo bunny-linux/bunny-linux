@@ -868,7 +868,9 @@ Decided November 2026. The installer offers, in this order:
 5. **MangoWM, set it up yourself.**
 6. **No desktop**: terminal only.
 
-**For now, KDE Plasma is the default (decided December 5, 2026).** Bunny
+**For now, KDE Plasma is the default (decided December 5, 2026)**, with
+Hyprland (set it up yourself, with a working starter config) and "No desktop"
+as the other choices from alpha on (December 11). Bunny
 Desktop and its island (Binky) come after 0.1 alpha, together with the login
 screen; until then the installer recommends KDE Plasma, and "No desktop"
 stays available. Plasma comes from Gentoo's prebuilt packages over the
