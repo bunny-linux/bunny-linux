@@ -62,7 +62,14 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 - [ ] **The maintainer's personal statement** on the GitHub page, written
       together as the finishing touch (asked December 11): their take on
       AI in this project, and looking for a community around it. Remind
-      the maintainer when the alpha release is being prepared.
+      the maintainer when the alpha release is being prepared. **Written
+      before the tag** (decided December 11), even if the tag waits a day
+      or two after the G16's week.
+- [ ] **Two version numbers** (decided December 11): the distro is "Bunny
+      Linux 0.1 alpha" (`/etc/os-release`, the USB image, the release's
+      title); the bunny tool keeps counting from its own `v0.1.0`
+      (November 17), so it's `v0.2.0` in the same release. The release
+      notes, the README and the Guide say both and why.
 - [ ] **Release steps** from `docs/RELEASING.md`, with the image names from
       the "Names for the USB images" item.
 - [ ] **First tests after the tag:**
