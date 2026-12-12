@@ -18,7 +18,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
 | 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
-| 8. Security + gaming | Secure Boot, gaming kernel | ⬜ |
+| 8. Security | Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
 **Version 1** (phases 1–5, running on an existing Gentoo install) is **done**.

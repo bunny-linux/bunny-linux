@@ -27,7 +27,7 @@ polished, quiet experience from power button to desktop.
 | 5. Understandable errors | ✅ Done |
 | 6. Fast installs (package cache) | ⬜ |
 | 7. Installing Bunny Linux (installer, ISO) | 🟨 Works in the VM and on real hardware: live USB, graphical and terminal installers |
-| 8. Security + gaming | ⬜ |
+| 8. Security | ⬜ |
 | 9. The look (boot animation, GRUB, login) | ⬜ |
 
 Version 1 (phases 1–5) is done and tested in the VM, and the live USB with
