@@ -871,8 +871,9 @@ Decided November 2026. The installer offers, in this order:
 **For now, KDE Plasma is the default (decided December 5, 2026)**, with
 Hyprland (set it up yourself, with a working starter config) and "No desktop"
 as the other choices from alpha on (December 11). Bunny
-Desktop and its island (Binky) come after 0.1 alpha, together with the login
-screen; until then the installer recommends KDE Plasma, and "No desktop"
+Desktop and its island (Binky) come in a version after 0.2 (decided December
+12: 0.2 is the desktop choice, the boot animation, the installer's look and a
+refined manual install), together with the login screen; until then the installer recommends KDE Plasma, and "No desktop"
 stays available. Plasma comes from Gentoo's prebuilt packages over the
 network during the install, so the live USB doesn't grow. The boot
 animation (Plymouth) stays a priority: it's the first thing everyone sees,
