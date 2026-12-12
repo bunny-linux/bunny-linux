@@ -59,6 +59,10 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       (every page matches what bunny does at that version; the front page
       says alpha), this roadmap's "Where we are" table, DESIGN.md, the
       CHANGELOG's `[0.1.0]` section, and the overlay's `bunny-bin` ebuild.
+- [ ] **The maintainer's personal statement** on the GitHub page, written
+      together as the finishing touch (asked December 11): their take on
+      AI in this project, and looking for a community around it. Remind
+      the maintainer when the alpha release is being prepared.
 - [ ] **Release steps** from `docs/RELEASING.md`, with the image names from
       the "Names for the USB images" item.
 - [ ] **First tests after the tag:**
@@ -81,6 +85,11 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       Wayland: Sway, niri, Mango; X11: Xfce, i3, Window Maker; maybe MATE or
       Cinnamon (they work with OpenRC and elogind). Not GNOME while bunny is
       OpenRC-only.
+- [ ] **Bare-metal tests on the desktop's spare SSD** (the maintainer's
+      idea, December 11, if Windows moves into a VM with GPU passthrough):
+      real AMD hardware next to the G16's Intel + NVIDIA. Pick the disk by
+      model and size in the installer, and expect the firmware to start
+      the new install first afterwards.
 - [ ] **The maintainer's desktop PC**: first `bunny import` on its existing
       Gentoo (version 1's job: nothing is reinstalled, and the VMs and the
       4 TB drive stay as they are), once the G16 has run alpha for a few
