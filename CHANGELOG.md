@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB images have clearer names: a preview is named after the day
+  it was built (`bunny-linux-preview-2026-12-12-x86_64.iso`) and a release
+  after Bunny Linux's version (`bunny-linux-0.1-alpha-x86_64.iso`), and the
+  live system's `/etc/os-release` says the same.
 - Config files with new versions waiting (what `dispatch-conf` is for) are
   sorted out after a switch: bunny keeps its own files, takes new versions of
   files you never changed, and asks about the ones you did (keep yours, use

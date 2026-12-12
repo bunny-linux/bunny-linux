@@ -1411,6 +1411,15 @@ testing and decisions.
   password into the recording) and over the installer writing the
   recording (bunny would then depend on the installer to be recorded).
   Other commands run without a terminal stay unrecorded.
+- **Naming the USB images (December 12, 2026):** an image is named after
+  Bunny Linux's own version, not the bunny tool's, and says the same in its
+  `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take
+  it from `tools/iso/distro-version` (`0.1 alpha` →
+  `bunny-linux-0.1-alpha-x86_64.iso`); previews are named after the day
+  they're built (`bunny-linux-preview-2026-12-12-x86_64.iso`,
+  `VERSION="preview 2026-12-12"`), so several on one Ventoy stick are easy
+  to tell apart. The fixed link to the newest preview is the Preview
+  release's page (`releases/tag/preview`), since the file's name changes.
 
 ## Testing
 
