@@ -35,7 +35,12 @@ behaviour, and the patch version (`0.2.0` → `0.2.1`) for fixes only.
    - the release notes, taken from that version's section of
      `CHANGELOG.md`
    - a few minutes later, from **Actions → ISO**: the live USB image
-     `bunny-linux-live-<version>.iso` and its `.sha256`. That workflow builds
+     `bunny-linux-<distro version>-x86_64.iso` and its `.sha256`. The
+     image is named after Bunny Linux's own version, from
+     `tools/iso/distro-version` (`0.1 alpha` →
+     `bunny-linux-0.1-alpha-x86_64.iso`), not the bunny tool's tag; change
+     that file before tagging a new Bunny Linux version. The same text goes
+     in the image's `/etc/os-release`. That workflow builds
      the image with `tools/build-iso.sh` and boots it in QEMU first; if it
      doesn't start, nothing is attached.
 
@@ -61,12 +66,19 @@ version (`bunny-bin-0.1.0.ebuild`), so a new release needs a new ebuild in
 The ISO workflow also runs on pull requests that change the image
 (`tools/build-iso.sh`, `tools/iso/`), and from **Actions → ISO → Run
 workflow**. The ISO is kept for 7 days as a download on the run's page
-(`bunny-linux-live-preview`). To build it yourself:
+(`bunny-linux-preview`). Preview images are named after the day they're
+built (`bunny-linux-preview-2026-12-12-x86_64.iso`, and
+`VERSION="preview 2026-12-12"` in `/etc/os-release`); the Preview release's
+page (`releases/tag/preview`) is the fixed link to the newest one. To build
+it yourself:
 
 ```sh
-doas tools/build-iso.sh target/x86_64-unknown-linux-musl/release/bunny
-tools/bunny-vm.sh run bunny-linux-live.iso
+doas env PREVIEW=1 tools/build-iso.sh target/x86_64-unknown-linux-musl/release/bunny
+tools/bunny-vm.sh run bunny-linux-preview-*-x86_64.iso
 ```
+
+Without `PREVIEW=1` it's a release image (`bunny-linux-0.1-alpha-x86_64.iso`);
+`DISTRO_VERSION="…"` sets the version by hand.
 
 ## Trying the release build without releasing
 

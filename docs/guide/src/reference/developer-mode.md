@@ -92,7 +92,7 @@ Delete them whenever you like.
 
 The live USB has no `bunny.toml`, so there's nowhere to turn developer mode
 on. Instead, **preview USBs** (the ones built for testing, named
-`bunny-linux-live-preview.iso`) record every bunny command by themselves:
+`bunny-linux-preview-<date>-x86_64.iso`) record every bunny command by themselves:
 they have a file, `/etc/bunny-preview.toml`, with `[dev] report = true`. The
 welcome says so. Nothing is sent from the USB.
 
