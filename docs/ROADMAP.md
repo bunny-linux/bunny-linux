@@ -134,6 +134,12 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       Howdy). It should find any package in GURU (and other repositories
       in Gentoo's list), say where it is and whether it's only a testing
       version, and ask, the same way it does for Mango.
+- [ ] **The Guide, offline, on the USB** (the maintainer, December 12,
+      found reinstalling the G16: the USB only shows the Guide's address,
+      so someone with one computer has nothing to read it on). A `bunny
+      guide` command shows the Guide's pages in the terminal from a copy
+      built into the USB (a few MB of text); the graphical installer can
+      open the same pages. Not urgent: a phone works for now.
 - [ ] **Later, not important: install from any live Linux USB** (Arch's,
       Fedora's…), not just Bunny's or Gentoo's. bunny checks first that the
       tools it uses are there (cryptsetup, btrfs, sgdisk…) and says plainly
