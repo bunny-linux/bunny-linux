@@ -91,6 +91,23 @@ fn switch_with(
         for message in lock::ensure(root, &lock_path)? {
             println!("{message}");
         }
+        // Config files still waiting from an earlier update get their turn
+        // even when nothing else changes. No snapshot here, so replaced files
+        // only go to a backup folder.
+        let waiting = crate::config_updates::find(root);
+        if !waiting.is_empty() {
+            let secs = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or_default();
+            let backup = root
+                .join("var/lib/bunny/backups")
+                .join(format!("config-updates-{secs}"));
+            for note in crate::config_updates::settle(&waiting, root, &backup)? {
+                println!("{}", crate::progress::note(&note));
+            }
+            review_config_updates(root, &backup, yes);
+        }
         keep_applied(root, config);
         return Ok(Switched::NothingToDo);
     }
@@ -182,6 +199,7 @@ fn switch_with(
     report_lock_change(&change, false);
     print_messages(&outcome);
     print_tips(root, &outcome.tips);
+    review_config_updates(root, &outcome.backup_dir, yes);
     keep_applied(root, config);
     Ok(Switched::Applied)
 }
@@ -411,6 +429,72 @@ pub(crate) fn print_messages(outcome: &apply::Outcome) {
     }
 }
 
+/// Config files you changed whose package brought a new version: asks
+/// about each (keep yours, use the new one, or see both first). With
+/// `--yes` or without a terminal, says which are waiting instead.
+pub(crate) fn review_config_updates(root: &Path, backup: &Path, yes: bool) {
+    use crate::config_updates::{both, find, keep, use_new, Kind};
+    use std::io::{BufRead, IsTerminal, Write};
+    let yours: Vec<_> = find(root)
+        .into_iter()
+        .filter(|w| w.kind == Kind::Yours)
+        .collect();
+    if yours.is_empty() {
+        return;
+    }
+    println!(
+        "\n{} you changed {} a new version from {} package:",
+        crate::words::count(yours.len(), "config file", "config files"),
+        if yours.len() == 1 { "has" } else { "have" },
+        if yours.len() == 1 { "its" } else { "their" },
+    );
+    if yes || !std::io::stdin().is_terminal() {
+        for w in &yours {
+            println!("  /{}", w.target);
+        }
+        println!(
+            "  Run `{} bunny switch` in a terminal to go through them (nothing else \
+             changes if the config is the same).",
+            crate::security::admin()
+        );
+        return;
+    }
+    let stdin = std::io::stdin();
+    for w in &yours {
+        loop {
+            print!(
+                "\n  /{}\n  [k] keep yours (the new one is dropped), [u] use the new one \
+                 (yours goes to the backup folder), [s] show both: ",
+                w.target
+            );
+            let _ = std::io::stdout().flush();
+            let mut answer = String::new();
+            if stdin.lock().read_line(&mut answer).unwrap_or(0) == 0 {
+                println!();
+                return;
+            }
+            let done = match answer.trim().to_lowercase().as_str() {
+                "k" | "keep" => keep(w).map(|()| "  ✓ Kept yours."),
+                "u" | "use" => use_new(w, root, backup)
+                    .map(|()| "  ✓ Using the new one; yours is in the backup folder."),
+                "s" | "show" => {
+                    println!(
+                        "  Yours is marked -, the new one +:\n{}",
+                        indent(&both(w, root))
+                    );
+                    continue;
+                }
+                _ => continue,
+            };
+            match done {
+                Ok(said) => println!("{said}"),
+                Err(e) => println!("  ✗ {e:#}"),
+            }
+            break;
+        }
+    }
+}
+
 pub(crate) fn print_tips(root: &Path, tips: &[String]) {
     let tips = fresh_tips(root, tips);
     if tips.is_empty() {
@@ -586,6 +670,7 @@ pub(crate) fn update_cmd(config: &Path, yes: bool, root: &Path) -> anyhow::Resul
     report_lock_change(&change, true);
     print_messages(&outcome);
     print_tips(root, &outcome.tips);
+    review_config_updates(root, &outcome.backup_dir, yes);
     keep_applied(root, config);
     Ok(ExitCode::SUCCESS)
 }

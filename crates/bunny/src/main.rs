@@ -6,6 +6,7 @@ mod boot;
 mod commands;
 mod config;
 mod config_repo;
+mod config_updates;
 mod console_font;
 mod dark;
 mod desktop;

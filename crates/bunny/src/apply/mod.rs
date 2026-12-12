@@ -316,6 +316,18 @@ pub fn switch(
                 .display()
         ));
     }
+    // 7c. Config files with new versions waiting: bunny's and untouched ones
+    //     are settled now; yours are asked about after the summary.
+    if !runner.dry() {
+        let waiting = crate::config_updates::find(root);
+        let notes = crate::config_updates::settle(&waiting, root, &outcome.backup_dir)?;
+        outcome.notes.extend(notes);
+        // bunny goes through them, so emerge's "run dispatch-conf" tip is
+        // replaced by that.
+        outcome
+            .tips
+            .retain(|tip| !tip.contains("waiting to be merged"));
+    }
     // 8. The boot menu's undo entry, pointing at this switch's snapshot.
     update_boot_menu(config, root, plan, opts, runner, &mut outcome)?;
 
