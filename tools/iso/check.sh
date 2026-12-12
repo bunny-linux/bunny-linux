@@ -25,7 +25,7 @@ echo "Checking the commands the USB uses"
 # the welcome, the console, and getting online.
 for cmd in bunny bash sh chronyd wget sha512sum tar xz sfdisk wipefs lsblk \
     blkid findmnt mkfs.vfat mkfs.btrfs btrfs cryptsetup mount umount chroot \
-    udevadm cp git nano dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
+    udevadm cp git nano vim dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
     openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch; do
     command -v "$cmd" >/dev/null 2>&1 \
         || [ -x "/usr/libexec/$cmd" ] || [ -x "/usr/libexec/iwd/$cmd" ] \
@@ -34,7 +34,7 @@ done
 for cmd in "bunny --version" "cryptsetup --version" "mkfs.btrfs --version" \
     "btrfs --version" "git --version" "wget --version" "tar --version" \
     "xz --version" "sfdisk --version" "lsblk --version" "dhcpcd --version" \
-    "chronyd -v" "nano --version"; do
+    "chronyd -v" "nano --version" "vim --version"; do
     $cmd >/dev/null 2>&1 || problem "\"$cmd\" doesn't run."
 done
 
