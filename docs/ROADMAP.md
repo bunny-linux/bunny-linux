@@ -74,6 +74,13 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       rules move to a separate `docs/ARCHITECTURE.md` for people who
       want to dig in. Also: "good first issue" labels on a few small
       items, and issue templates (bug, idea).
+- [ ] **A community chat** (the maintainer, December 11; to revisit
+      together): a Bunny Linux server on fluxer.app (hosted, not
+      self-hosted), with a simple layout (welcome and rules, announcements,
+      general, help, show your setup, development) and layered spam
+      protection (a wait for new accounts, filters for mass mentions and new
+      members' links, slowmode, a few trusted moderators). The invite goes in
+      the README and CONTRIBUTING.
 - [ ] **Two version numbers** (decided December 11): the distro is "Bunny
       Linux 0.1 alpha" (`/etc/os-release`, the USB image, the release's
       title); the bunny tool keeps counting from its own `v0.1.0`
