@@ -531,6 +531,9 @@ struct Scripted {
     /// What bunny's Portage helper answers, per command (`plan`,
     /// `depclean`). Not listed: the helper isn't available.
     helper: Vec<(&'static str, String)>,
+    /// What other read-only commands answer (`portageq`), by a piece of
+    /// the command line. Not listed: no answer.
+    outputs: Vec<(&'static str, &'static str)>,
 }
 
 impl Scripted {
@@ -561,7 +564,15 @@ impl Runner for Scripted {
                 .find(|(what, _)| *what == asked)
                 .map(|(_, json)| json.clone()));
         }
-        Ok(None)
+        let line = cmd.join(" ");
+        Ok(self
+            .outputs
+            .iter()
+            .find(|(pat, _)| line.contains(pat))
+            .map(|(_, out)| {
+                self.commands.push(line.clone());
+                out.to_string()
+            }))
     }
 
     fn run_quiet(
@@ -2892,4 +2903,94 @@ fn features_without_getbinpkg_say_prebuilt_packages_stop() {
     assert!(text.starts_with(MAKE_CONF), "{text}");
     assert!(text.contains("\nFEATURES=\"parallel-fetch\"\n"), "{text}");
     assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
+}
+
+#[test]
+fn update_puts_a_new_portage_first() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let portageq = |portage: bool| Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y @world", true, INSTALL.into()),
+        ],
+        outputs: vec![
+            ("best_version", "sys-apps/portage-3.0.70\n"),
+            (
+                "best_visible",
+                if portage {
+                    "sys-apps/portage-3.0.72\n"
+                } else {
+                    "sys-apps/portage-3.0.70\n"
+                },
+            ),
+        ],
+        ..Scripted::default()
+    };
+    let update = Options {
+        update_all: true,
+        ..quiet(true, true)
+    };
+    let emerges = |runner: &Scripted| -> Vec<String> {
+        runner
+            .commands
+            .iter()
+            .filter(|c| c.starts_with("emerge --"))
+            .cloned()
+            .collect()
+    };
+
+    let mut runner = portageq(true);
+    switch(&config, root.path(), &plan, &mut runner, &update).unwrap();
+    let ran = emerges(&runner);
+    assert!(
+        ran[0].starts_with("emerge --oneshot --update")
+            && ran[0].ends_with("sys-apps/portage")
+            && ran[0].contains("--ask=n"),
+        "{ran:?}"
+    );
+    // Then the rest, planned by the new Portage.
+    assert!(ran[1].starts_with("emerge --pretend --update"), "{ran:?}");
+
+    // Portage is current: no extra step.
+    let mut runner = portageq(false);
+    switch(&config, root.path(), &plan, &mut runner, &update).unwrap();
+    assert!(
+        !emerges(&runner).iter().any(|c| c.contains("--oneshot")),
+        "{:?}",
+        runner.commands
+    );
+
+    // A plain switch (`bunny add`) leaves Portage to emerge's own list.
+    let mut runner = portageq(true);
+    switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap();
+    assert!(!runner.commands.iter().any(|c| c.contains("portageq")));
+}
+
+#[test]
+fn a_failed_portage_update_stops_before_the_rest() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![("--oneshot --update", false, "!!! something broke\n".into())],
+        outputs: vec![
+            ("best_version", "sys-apps/portage-3.0.70"),
+            ("best_visible", "sys-apps/portage-3.0.72"),
+        ],
+        ..Scripted::default()
+    };
+    let update = Options {
+        update_all: true,
+        ..quiet(true, true)
+    };
+    let err = switch(&config, root.path(), &plan, &mut runner, &update)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("Updating Portage on its own didn't work"),
+        "{err}"
+    );
+    assert!(!runner.commands.iter().any(|c| c.contains("@world")));
 }

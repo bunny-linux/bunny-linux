@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny update` updates Portage on its own first when a new version of it is
+  available, like Gentoo asks ("An update to Portage is available"), then
+  plans the rest of the update with the new version. `bunny explain`
+  understands that notice too.
 - Config files with new versions waiting (what `dispatch-conf` is for) are
   sorted out after a switch: bunny keeps its own files, takes new versions of
   files you never changed, and asks about the ones you did (keep yours, use

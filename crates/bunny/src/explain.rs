@@ -1575,6 +1575,16 @@ fn notices(lines: &[&str]) -> Vec<Explanation> {
                 found.push(explanation);
             }
         }
+        if line.contains("An update to Portage is available") {
+            found.push(
+                Explanation::new(
+                    Severity::Info,
+                    "A new version of Portage (the tool that installs packages) is available.",
+                )
+                .detail("Gentoo recommends updating it on its own, before anything else.")
+                .fix("run `bunny update`: it updates Portage first, then everything else."),
+            );
+        }
         if line.contains("it is important to remove obsolete packages with") {
             found.push(Explanation::new(
                 Severity::Info,
@@ -1617,6 +1627,17 @@ mod tests {
             .join("tests/fixtures")
             .join(name);
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    #[test]
+    fn explains_the_portage_update_notice() {
+        let text = " * An update to Portage is available. It is _highly_ recommended\n\
+                    * that you update Portage now, before any other packages are updated.\n\
+                    \n * To update Portage, run 'emerge --oneshot sys-apps/portage' now.\n";
+        let found = explain(text);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].severity, Severity::Info);
+        assert!(found[0].render().contains("bunny update"));
     }
 
     #[test]

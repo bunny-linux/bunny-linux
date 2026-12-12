@@ -28,7 +28,7 @@ That's useful for testing.
 | `bunny switch [config]` | Makes the system match the config. Keeps packages at their locked versions. |
 | `bunny add <names> [--config file]` | Adds packages to the config, then switches. |
 | `bunny remove <names> [--config file]` | Removes packages from the config, then switches. |
-| `bunny update [config]` | Syncs the package tree, updates everything, records new versions in the lock. |
+| `bunny update [config]` | Syncs the package tree, updates Portage on its own first when a new version of it is available, updates everything else, records new versions in the lock. |
 | `bunny lock [config]` | Accepts the system as it is now: writes `bunny.lock` from the installed versions. |
 | `bunny rollback [number]` | Puts the system back to a generation (the last switch if no number). Takes effect after a reboot. |
 | `bunny clean [--keep N]` | Removes old generations and rollback leftovers. Keeps the newest 5 by default. |

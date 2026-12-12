@@ -22,6 +22,7 @@ mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
 mod package_use;
+mod portage_first;
 mod repositories;
 mod runner;
 pub mod services;
@@ -451,6 +452,13 @@ fn install_and_update(
     outcome: &mut Outcome,
 ) -> Result<()> {
     let needs_emerge = needs_emerge(plan, opts);
+    // `bunny update`, after the sync: a newer Portage goes first, on its
+    // own, as Gentoo asks (the rest is then planned by the new version).
+    if opts.update_all {
+        if let Some(new) = portage_first::available(runner)? {
+            portage_first::update(root, &new, runner, opts, outcome)?;
+        }
+    }
     if needs_emerge && !opts.verbose && !runner.dry() {
         install_quietly(root, plan, runner, opts, outcome)?;
     } else if needs_emerge {
