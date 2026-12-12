@@ -725,7 +725,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       Ventoy stick out of the disk list like it does a plain USB stick.
       (December 12, on the G16 with Ventoy 1.1.18: the USB's own menu and
       the installer's welcome screen came up fine.)
-- [~] **Update Portage first when a new version is available** (the
+- [x] **Update Portage first when a new version is available** (the
       maintainer, December 12, high priority, before alpha). Gentoo asks for
       `emerge --oneshot sys-apps/portage` before anything else, because a
       new Portage can fix problems that would break the rest of the update.
@@ -734,6 +734,8 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       with the new version. Skipped with nothing to say when Portage is
       current or on a test root. Only `update`: `switch`, `add` and
       `remove` don't sync, so Portage doesn't change under them.
+      (Done in #288, December 12: tested in the VM, 3.0.82.2-r1 → 3.0.83-r2
+      first, then 33 packages; a second update had no Portage step.)
 - [ ] **Names for the USB images** (the maintainer, December 12: a Ventoy
       stick full of `bunny-linux-live-preview-old.iso` and the like is
       confusing). Releases: `bunny-linux-0.1-alpha-x86_64.iso`; the rolling
