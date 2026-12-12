@@ -736,13 +736,14 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       `remove` don't sync, so Portage doesn't change under them.
       (Done in #288, December 12: tested in the VM, 3.0.82.2-r1 → 3.0.83-r2
       first, then 33 packages; a second update had no Portage step.)
-- [ ] **Names for the USB images** (the maintainer, December 12: a Ventoy
-- [~] **Names for the USB images** (the maintainer, December 12: a Ventoy
+- [x] **Names for the USB images** (the maintainer, December 12: a Ventoy
       stick full of `bunny-linux-live-preview-old.iso` and the like is
       confusing). Releases: `bunny-linux-0.1-alpha-x86_64.iso`; the rolling
       preview: `bunny-linux-preview-2026-12-12-x86_64.iso`, with the same
       date in the live system's `/etc/os-release` (`VERSION="preview
       2026-12-12"`). Keep a fixed link to the newest preview for the Guide.
+      (Done in #286, December 12: booted from Ventoy on the G16, the name and
+      `/etc/os-release` both say preview 2026-12-12.)
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
