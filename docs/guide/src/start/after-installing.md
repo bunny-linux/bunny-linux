@@ -90,6 +90,61 @@ bunny install --config github:you/my-system
 (For a private repository, that needs its `https://` address with a token in
 it. Or copy `bunny.toml` onto the USB and give its path instead.)
 
+## Where programs come from
+
+Before adding anything, it helps to know where bunny finds programs.
+
+**Gentoo's own package tree** is the main source: about 20,000 packages,
+looked after and checked by Gentoo's developers. `bunny search` and `bunny
+add` look there first, and most things you want are in it.
+
+**Other repositories** (Gentoo calls them *overlays*) add packages that
+aren't in Gentoo's tree. The biggest is **GURU**, which Gentoo users look
+after together as a Gentoo project. Others are run by people outside Gentoo,
+like the one for Hyprland. Their packages aren't checked the way Gentoo's
+own are, and installing a package runs its build steps as root, so **only
+add repositories you trust**.
+
+Packages in these repositories are often only available as **testing
+versions**: newer versions Gentoo hasn't declared stable yet. Most work
+fine; you just have to say you accept them.
+
+**bunny asks for a few well-known ones.** For packages it knows live
+elsewhere (Mango and its effects library in GURU, Hyprland in its own
+repository, Howdy for face unlock), `bunny add` says where the package is
+and asks whether to add that repository:
+
+```text
+· gui-wm/mangowm isn't in Gentoo's own package tree. It's in the guru repository.
+Add the guru repository to your config, and install gui-wm/mangowm from it? [y/n]
+```
+
+Answering `y` writes the same lines you'd write yourself (below).
+
+**For anything else, add the repository yourself.** If `bunny add` says
+there's no package by that name, look it up on
+[packages.gentoo.org](https://packages.gentoo.org) (Gentoo's tree) or
+[gpo.zugaina.org](https://gpo.zugaina.org) (every repository). When it's in
+a repository, add that repository's name near the top of `bunny.toml`,
+with the other top-level settings:
+
+```toml
+repositories = ["guru"]
+```
+
+If it only has testing versions, accept them for that one package at the
+end of the file:
+
+```toml
+[pkg."gui-wm/mangowm"]
+keywords = ["~amd64"]
+```
+
+Then `bunny add` it as usual: the next switch downloads the repository
+first, then installs the package. Every setting is explained in
+[`repositories`](../reference/config.md#repositories) and
+[`[pkg]`](../reference/config.md#pkgcategoryname).
+
 ## Add a desktop
 
 Bunny Linux starts with only a terminal on purpose: adding a desktop is the
@@ -125,7 +180,7 @@ a repository Gentoo users look after together, and only as a testing
 version. bunny sets both up for you:
 
 ```sh
-bunny add mangowm gui-apps/foot media-fonts/dejavu
+bunny add mangowm gui-terms/foot media-fonts/dejavu
 ```
 
 bunny says Mango is in the GURU repository and asks whether to add it. Type
@@ -158,7 +213,7 @@ Everything else is in `~/.config/mango/config.conf`; Super+R reloads it.
 
 > **Prefer something in Gentoo's own tree?** Sway works the same way without
 > a second repository: the same `[desktop]` lines, then `bunny add
-> gui-wm/sway gui-apps/foot media-fonts/dejavu`, log in again, and `sway`
+> gui-wm/sway gui-terms/foot media-fonts/dejavu`, log in again, and `sway`
 > (Super+Enter for a terminal, Super+Shift+E to leave).
 
 If `mango` says "XDG_RUNTIME_DIR must be set", your login isn't going through

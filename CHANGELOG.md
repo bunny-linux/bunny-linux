@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "What to do first" explains where programs come from before
+  adding any: Gentoo's tree, other repositories like GURU, testing versions,
+  which ones bunny asks about, and the lines to write for the rest.
+- The Guide's "Add a desktop" commands now name foot by its right package,
+  `gui-terms/foot` (they said `gui-apps/foot`, which doesn't exist).
 - The live USB has vim as well as nano.
 - `bunny update` updates Portage on its own first when a new version of it is
   available, like Gentoo asks ("An update to Portage is available"), then

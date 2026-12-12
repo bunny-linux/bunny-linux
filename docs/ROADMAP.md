@@ -117,6 +117,12 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
   12). Still worked on slowly on the G16 once it runs alpha; when it's
   done it becomes the recommended choice, and vanilla Hyprland stays as
   its own choice.
+- [ ] **`bunny add` and `bunny search` look in other repositories too**
+      (the maintainer, December 12, reinstalling the G16). Today bunny only
+      knows a short list of packages that live elsewhere (Mango, Hyprland,
+      Howdy). It should find any package in GURU (and other repositories
+      in Gentoo's list), say where it is and whether it's only a testing
+      version, and ask, the same way it does for Mango.
 - [ ] **Later, not important: install from any live Linux USB** (Arch's,
       Fedora's…), not just Bunny's or Gentoo's. bunny checks first that the
       tools it uses are there (cryptsetup, btrfs, sgdisk…) and says plainly
