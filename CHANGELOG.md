@@ -29,6 +29,10 @@ a minor version can change how things work).
   libadwaita apps), through the portal's color scheme and GTK's settings.
 - `[network] dns_cache = true`: a DNS cache through NetworkManager's own
   dnsmasq, so repeat name lookups stay on the computer.
+- Installed systems start without the "Failed to set the system clock" and
+  "binfmt-misc module needs to be loaded" warnings.
+- The live USB says Bunny Linux in `/etc/os-release` (fastfetch, `cat
+  /etc/os-release`), not Gentoo.
 - `[build] languages` and `[build] rustflags`: the languages packages install
   translations for (make.conf's `L10N`) and the Rust compiler's options
   (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a
