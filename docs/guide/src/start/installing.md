@@ -138,13 +138,23 @@ Looking for Wi-Fi networks on wlan0…
    2. Café Wi-Fi  ▂▄    open
 
 Which one? [1]
+Show the password as you type? [y/N]
 Password for Home-5G:
 Connecting to Home-5G…
 ✓ Connected to Home-5G.
 ```
 
-Type the number (Enter picks the first), then the password; it isn't shown
-as you type. The installed system remembers this network and connects to it
+Type the number (Enter picks the first). Then bunny asks whether to show
+the password as you type it: Enter keeps it hidden, `y` shows it (handy for
+a long password, if nobody's looking over your shoulder). If the connection
+fails, which usually means a typo in the password, bunny offers to let you
+type it again, showing it this time:
+
+```text
+✗ Couldn't connect to Home-5G: the password may be wrong, or the network is too far away.
+Type the password again, showing it this time? [Y/n]
+```
+ The installed system remembers this network and connects to it
 by itself at its first start. (Prefer iwd's own tool? `iwctl station wlan0
 connect "Network name"` still works.)
 

@@ -807,6 +807,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       live USB at login too).
 - [ ] **`bunny wifi`: a shorter list** (December 13: 32 networks in an
       apartment building). Show the 10 strongest, then "Type m for more".
+- [~] **`bunny wifi`: see the password as you type** (the maintainer,
+      December 12: "my only disappointment"). It asks "Show the password
+      as you type? [y/N]" first, and after a failed try offers to type it
+      again, shown.
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the

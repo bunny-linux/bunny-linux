@@ -17,6 +17,9 @@ a minor version can change how things work).
   online before asking anything, and says how to connect if not. Before, an
   install without a network erased the disk and then waited forever at
   "Setting the clock". Setting the clock now gives up after a minute.
+- `bunny wifi` asks "Show the password as you type?" (Enter keeps it hidden),
+  and when a connection fails after typing a password, it offers to type it
+  again with it showing.
 - The Guide's "What to do first" explains where programs come from before
   adding any: Gentoo's tree, other repositories like GURU, testing versions,
   which ones bunny asks about, and the lines to write for the rest.
