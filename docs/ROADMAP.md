@@ -804,6 +804,26 @@ to-do list. Appearance work comes last and a little at a time.
     - Ready to install: a plain list with **Change** links to each step,
       bunny.toml folded behind "Show bunny.toml", one-click Install.
     - Still to draw: the "All done" screen (restart, take the USB out).
+  - [ ] **Installer: a separate disk password.** Using the same password for
+        the disk and the user stays the default, with an option to set a
+        different disk password.
+  - [ ] **Installer: log in automatically after unlocking the disk**, like
+        macOS. A checkbox, ticked by default for the full desktop and off for
+        the minimal install: the disk password already proves who you are,
+        and the lock screen still uses the user password. (Needs the desktop's
+        greeter; for later, with Bunny Desktop.)
+    - [ ] **Several users:** with more than one user, auto-login switches
+          itself off and the login screen asks who you are.
+    - [ ] **One disk password per user, like macOS** (for the future; an
+          option, not the default; the maintainer wants it on their own
+          systems): each user's own password unlocks the disk (one LUKS key
+          slot each), and bunny logs in whoever unlocked it.
+    - [ ] **Changeable after installing:** `[login] after_unlock = "auto"`
+          or `"ask"` in bunny.toml. Disk passwords: `bunny disk password`,
+          `add-password`, `remove-password` (never removes the last one).
+    - [ ] **A pretty unlock screen** with Plymouth: a centred password field
+          on black, the bunny logo (later the user's picture), "Unlocking…"
+          flowing into the boot animation. Esc shows the text underneath.
   - [ ] **Save bunny.toml…** on the summary screen (an idea): keep the
         config to install an identical second computer.
   - [ ] **"I'll do it myself"** replaces "Use the terminal instead", with a
@@ -1260,33 +1280,14 @@ From the G16 (December 3, 2026):
       pick. Later: /etc files listed in bunny.toml ("Files you manage
       yourself").
 
-From the maintainer on Monday (November 30):
-- [ ] **Installer: a separate disk password.** Using the same password for
-      the disk and the user stays the default, with an option to set a
-      different disk password.
-- [ ] **Installer: log in automatically after unlocking the disk**, like
-      macOS. A checkbox, ticked by default for the full desktop and off for
-      the minimal install: the disk password already proves who you are,
-      and the lock screen still uses the user password. (Needs the desktop's
-      greeter; for later, with Bunny Desktop.)
-  - [ ] **Several users:** with more than one user, auto-login switches
-        itself off and the login screen asks who you are.
-  - [ ] **One disk password per user, like macOS** (for the future; an
-        option, not the default; the maintainer wants it on their own
-        systems): each user's own password unlocks the disk (one LUKS key
-        slot each), and bunny logs in whoever unlocked it.
-  - [ ] **Changeable after installing:** `[login] after_unlock = "auto"`
-        or `"ask"` in bunny.toml. Disk passwords: `bunny disk password`,
-        `add-password`, `remove-password` (never removes the last one).
-  - [ ] **A pretty unlock screen** with Plymouth: a centred password field
-        on black, the bunny logo (later the user's picture), "Unlocking…"
-        flowing into the boot animation. Esc shows the text underneath.
+From the maintainer on Monday (November 30) (the installer items moved to
+"Graphical installer: next parts" on December 11):
 - [x] **A plan run as yourself skips the doas/sudo check silently.** It
       can't read /etc/doas.conf, so "Admin rights" only shows under doas.
       Say "not checked; run with doas to check it", as the boot menu does.
 - [x] **`bunny report` prints "Adding `bunny status` to the report…" twice**
       (before and after "Send it?").
-- [ ] **A DNS cache on desktop installs.** *(Proposal: docs/proposals/2026-12-four-settings.md)* Without one every lookup goes to
+- [x] **A DNS cache on desktop installs.** (#270: `[network] dns_cache`, opt-in; off by default since Tailscale's DNS, as on the G16, answers instead of it.) *(Proposal: docs/proposals/2026-12-four-settings.md)* Without one every lookup goes to
       the network (and to a Pi-hole, whose default limit of 1,000 lookups a
       minute a Steam download passed on the G16, cutting the laptop off). A
       small local cache would make lookups faster and gentler.
