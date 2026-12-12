@@ -81,6 +81,8 @@ pub struct Plan {
     pub files: Vec<crate::files::Change>,
     /// `[files]` targets only root can read (a plan run as yourself).
     pub files_unreadable: Vec<String>,
+    /// What answers name lookups instead of the DNS cache, if something does.
+    pub dns_cache_bypassed: Option<&'static str>,
     /// Where `[files]` sources are (the config's folder), to show them short.
     pub files_dir: std::path::PathBuf,
     /// `[desktop] dark`: bunny's files to write or remove.
@@ -771,6 +773,15 @@ impl Plan {
                 "    /etc/conf.d/consolefont is backed up first, and undoing this change puts it back.\n\n",
             );
         }
+        if let Some(who) = self.dns_cache_bypassed {
+            let _ = writeln!(
+                out,
+                "DNS cache: set up, but {who} writes /etc/resolv.conf, so lookups go to \
+                 {who}'s DNS instead of the cache. That works; to use the cache, turn \
+                 {who}'s DNS off (`tailscale set --accept-dns=false`), which also stops \
+                 its names (MagicDNS) and sending lookups through an exit node.\n"
+            );
+        }
         if !self.files_unreadable.is_empty() {
             let _ = writeln!(
                 out,
@@ -1203,6 +1214,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),
         files_unreadable: crate::files::unreadable(&config.files, root),
+        dns_cache_bypassed: crate::network::bypassed_by(&config.network, root),
         files_dir: config.files_dir(),
         dark: crate::dark::changes(config.desktop.dark, root),
         security: config

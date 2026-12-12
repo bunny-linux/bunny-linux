@@ -600,8 +600,12 @@ dns_cache = true
 |---|---|---|
 | `dns_cache` | `false` | Answer repeat name lookups on this computer: faster, and much gentler on a Pi-hole or a router's DNS (a big download can make thousands of lookups a minute). NetworkManager runs its own small dnsmasq on 127.0.0.1 and asks it first (`[main] dns=dnsmasq` in `/etc/NetworkManager/conf.d/bunny-dns.conf`); bunny installs `net-dns/dnsmasq`, marked "(from [network]: DNS cache)", and leaves dnsmasq's own service off. It counts once NetworkManager restarts. Needs NetworkManager in `services` (`bunny check` says so otherwise); the minimal install's dhcpcd and iwd aren't covered yet. `false` removes bunny's file again. |
 
-Tailscale's names (MagicDNS) keep working: Tailscale tells NetworkManager
-about its DNS server, and NetworkManager passes that on to dnsmasq.
+**With Tailscale's DNS on** (MagicDNS, or an exit node such as Mullvad),
+Tailscale writes `/etc/resolv.conf` itself, so lookups go to Tailscale's
+resolver (100.100.100.100) instead of the cache. That works, and with an
+exit node it's what keeps your lookups private; `bunny plan` says so. To use
+the cache instead, `tailscale set --accept-dns=false`, which also stops
+Tailscale's names and sending lookups through the exit node.
 
 ## Host files
 
