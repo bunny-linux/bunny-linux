@@ -113,6 +113,17 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
   install follows the file from the first package, compile everything
   included), and installing by hand with the Guide, tested on the G16
   until it's smooth. Part of the same whole-0.2 test.
+- **A practical Guide, part of the 0.2 manual install** (the maintainer,
+  December 12, after reinstalling the G16 by following the Guide): every
+  step is something to copy and paste, with what it does and what you
+  should see; the Guide never assumes you know Gentoo or NixOS and teaches
+  as it goes (Gentoo's Handbook for detail, NixOS's manual for working
+  examples, neither one's gaps). "Add a desktop" becomes a choice with a
+  full recipe for each (Plasma, Hyprland, Mango, Sway, …: packages, the
+  `bunny.toml` lines, first start, what to check), so not wanting Mango is
+  never a dead end. Common detours get the same treatment (NVIDIA, Wi-Fi,
+  Flatpak, gaming, a login screen), each with "If you see this" boxes for
+  the errors people actually hit.
 - **Binky (Bunny Desktop): not in 0.2, a later version** (moved December
   12). Still worked on slowly on the G16 once it runs alpha; when it's
   done it becomes the recommended choice, and vanilla Hyprland stays as
@@ -761,6 +772,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       2026-12-12"`). Keep a fixed link to the newest preview for the Guide.
       (Done in #286, December 12: booted from Ventoy on the G16, the name and
       `/etc/os-release` both say preview 2026-12-12.)
+- [ ] **Refuse usernames like `sudo`, `doas`, `root` and `wheel`** (found
+      December 12, reinstalling the G16: the installer accepted `sudo` as
+      the user's name). Both installers refuse names that are also commands
+      or system groups, and say why in plain words ("`sudo` is the name of
+      a command, so `sudo reboot` would look like it's about your account.
+      Pick another name.").
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the

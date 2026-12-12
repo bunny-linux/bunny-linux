@@ -27,6 +27,9 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   copy-paste commands, written for an experienced Linux user new to Gentoo's
   and NixOS's ideas. "Going further": exact behaviour and every option.
 - Describe what bunny does today; mark planned things as planned.
+- Teach, never assume: every step is copy-paste with what it does and what
+  you should see; explain new words where they first appear; when there's
+  a choice (which desktop), give each option its own full recipe.
 - Check it builds: `mdbook build docs/guide`.
 
 ## Code
