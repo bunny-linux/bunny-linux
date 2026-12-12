@@ -925,6 +925,16 @@ to-do list. Appearance work comes last and a little at a time.
     - Ready to install: a plain list with **Change** links to each step,
       bunny.toml folded behind "Show bunny.toml", one-click Install.
     - Still to draw: the "All done" screen (restart, take the USB out).
+  - [ ] **Installer: compile everything** (the maintainer, December 12). A
+        choice on the Advanced sheet (or the Ready screen): **Download
+        ready-made programs** (recommended, minutes) or **Compile everything
+        on this computer** (hours; tuned to this CPU), saying plainly how
+        long it takes. The terminal installer gets the same as
+        `--compile-all`. It writes `[build]` without `"getbinpkg"` and with
+        `-march=native`, and the install compiles from the first package
+        (today the base system always comes prebuilt, and a config's
+        `[build]` only applies from the first switch on). A `--config` whose
+        `[build] features` leaves out `"getbinpkg"` means the same thing.
   - [ ] **Installer: a separate disk password.** Using the same password for
         the disk and the user stays the default, with an option to set a
         different disk password.
