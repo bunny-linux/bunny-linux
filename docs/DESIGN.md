@@ -1346,7 +1346,7 @@ boot handling, boot theme, musl/BusyBox, systemd, sandboxes and dev shells.
    so Bunny Linux can be installed from scratch and learned from the Guide.
 7. Binary cache and `bunny serve`.
 8. Graphical installer, Baseline image, Bunny Desktop, full ISO.
-9. Secure Boot + gaming kernel.
+9. Secure Boot. (The gaming kernel for anti-cheat waits until there is news on games like Fortnite on Linux; decided December 11, 2026.)
 10. The look: boot experience (Plymouth, GRUB theme, greetd), polish.
 
 (Reordered November 2026: function first, and a minimal ISO early so the
