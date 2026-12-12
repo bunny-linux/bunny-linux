@@ -77,7 +77,13 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 
 - **One release, seen together**: the desktop choice (Plasma, vanilla
   Hyprland, none), the boot animation and the installer's new look land as
-  one visible step (0.2), not a little at a time.
+  one visible step (0.2), not a little at a time. How (the maintainer,
+  December 11): each piece is still its own PR, tested on its own, but
+  merged into a `next/0.2` branch instead of `main`. When all of them are
+  in, a USB image built from `next/0.2` is installed start to finish in the
+  VM (and on the G16) to see it as a whole, and only then does `next/0.2`
+  go into `main` as one PR. Fixes found along the way go into `next/0.2`
+  too; `main` keeps getting urgent fixes only.
 - **Binky (Bunny Desktop)**, worked on slowly on the G16 once it runs alpha.
   When it's done it becomes the recommended choice, and vanilla Hyprland
   stays as its own choice.
