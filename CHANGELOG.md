@@ -15,6 +15,9 @@ a minor version can change how things work).
   files you never changed, and asks about the ones you did (keep yours, use
   the new one, or see both). It also understands emerge's "config file …
   needs updating" for a single file.
+- The installer's last screen keeps Restart on the screen with the details
+  open: the steps fold into one line ("All 15 steps done", or where it
+  stopped).
 - `[build] features`: Portage's `FEATURES` can now live in bunny.toml. It's the
   whole list, like make.conf's line, so `bunny plan` warns in capitals when
   the new list leaves out `getbinpkg` and prebuilt packages would stop. `bunny

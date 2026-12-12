@@ -1314,7 +1314,11 @@ From the G16 on Sunday evening (doas, Steam, Heroic, the island; November 29):
 - [x] **A USE line for a package being removed.** Moving from sudo to doas
       showed "~ app-admin/sudo: -sendmail → (none)" next to sudo's removal.
       Leave USE changes out for packages the plan removes.
-- [ ] **bunny asks for admin rights itself.** `bunny add` / `switch` without
+- [x] **bunny asks for admin rights itself.** (Done earlier: `elevate` re-runs
+      bunny through the admin tool. Decided December 11 to keep asking for the
+      password before the plan, not after: as yourself bunny can't read /boot
+      or doas.conf, so a plan shown first could leave out steps root would
+      then do.) `bunny add` / `switch` without
       doas or sudo: show the plan as yourself, then run the changes through
       the tool `[security]` names (like paru on Arch), asking for the
       password only then.
@@ -1550,7 +1554,7 @@ From the VM test of #250 (December 9):
       without the user name as the subject.
 
 From the graphical install test of #230 (December 6):
-- [ ] **With "Show the details" open, the Restart button is pushed off the
+- [~] **With "Show the details" open, the Restart button is pushed off the
       bottom of the done screen.** Keep Restart visible (shorten the step
       list or the panel when the details are open, or put Restart above
       the panel).

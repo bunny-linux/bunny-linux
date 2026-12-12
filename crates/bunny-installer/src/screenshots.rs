@@ -62,6 +62,16 @@ pub fn draw_all(dir: &str) -> Result<()> {
             ui.set_show_log(false);
             ui.set_steps(steps(6, 6));
         }),
+        // A real install has about 15 steps: with the details open, Restart
+        // must still be on the screen.
+        (7, "8b-done-details", |ui| {
+            ui.set_steps(steps(15, 15));
+            ui.set_show_log(true);
+        }),
+        (8, "8c-stopped", |ui| {
+            ui.set_steps(steps(9, 8));
+            ui.set_show_log(false);
+        }),
         (6, "9-usb-removed", |ui| ui.set_usb_gone(true)),
     ];
     for (page, name, setup) in shots {
@@ -145,8 +155,17 @@ fn steps(count: usize, done: usize) -> ModelRc<StepItem> {
         "Creating the EFI partition's filesystem",
         "Encrypting the disk (LUKS2)",
         "Downloading Gentoo's base system",
+        "Unpacking it",
+        "Setting the time zone and language",
         "Installing packages",
+        "Setting up the console font",
+        "Making the startup image",
+        "Creating your account",
+        "Setting the host name and services",
+        "Setting up the network",
+        "Setting up undo in the boot menu",
         "Setting up the boot menu",
+        "Checking everything",
     ];
     ModelRc::new(VecModel::from(
         titles

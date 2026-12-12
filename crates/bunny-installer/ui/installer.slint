@@ -538,24 +538,48 @@ export component Installer inherits Window {
                         font-size: 15px;
                     }
                 }
-                for s[i] in root.steps: HorizontalLayout {
+                // Once it's done, with the details open (always when it
+                // stopped), one line stands for the steps, so the details
+                // and the button below still fit on the screen.
+                if root.page != 6 && (root.show-log || root.page == 8) && root.steps.length > 0: HorizontalLayout {
                     spacing: 10px;
                     Text {
                         width: 18px;
-                        text: s.done ? "✓" : (i == root.steps.length - 1 ? root.spinner-frame : "›");
+                        text: root.page == 7 ? "✓" : "✗";
                         color: Look.accent;
                         font-size: 15px;
                     }
                     Text {
-                        text: s.title;
-                        color: s.done ? Look.dim : Look.text;
+                        text: root.page == 7
+                            ? "All " + root.steps.length + " steps done"
+                            : "Stopped at: " + root.steps[root.steps.length - 1].title;
+                        color: Look.text;
                         font-size: 15px;
                         wrap: word-wrap;
                     }
                 }
+                if root.page == 6 || !(root.show-log || root.page == 8): VerticalLayout {
+                    spacing: 6px;
+                    for s[i] in root.steps: HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            width: 18px;
+                            text: s.done ? "✓" : (i == root.steps.length - 1 ? root.spinner-frame : "›");
+                            color: Look.accent;
+                            font-size: 15px;
+                        }
+                        Text {
+                            text: s.title;
+                            color: s.done ? Look.dim : Look.text;
+                            font-size: 15px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
             }
         }
-        HorizontalLayout {
+        // When it stopped, the details are always shown: no button.
+        if root.page != 8: HorizontalLayout {
             alignment: center;
             Quiet {
                 label: root.show-log ? "Hide the details" : "Show the details";
