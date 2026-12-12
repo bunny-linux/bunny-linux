@@ -107,9 +107,16 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
   VM (and on the G16) to see it as a whole, and only then does `next/0.2`
   go into `main` as one PR. Fixes found along the way go into `next/0.2`
   too; `main` keeps getting urgent fixes only.
-- **Binky (Bunny Desktop)**, worked on slowly on the G16 once it runs alpha.
-  When it's done it becomes the recommended choice, and vanilla Hyprland
-  stays as its own choice.
+- **The manual install, refined and stable, also in 0.2** (the maintainer,
+  December 12): the config-first install ("Config first, then install,
+  like NixOS" in phase 7: `--new-config`, edit with nano or vim, then the
+  install follows the file from the first package, compile everything
+  included), and installing by hand with the Guide, tested on the G16
+  until it's smooth. Part of the same whole-0.2 test.
+- **Binky (Bunny Desktop): not in 0.2, a later version** (moved December
+  12). Still worked on slowly on the G16 once it runs alpha; when it's
+  done it becomes the recommended choice, and vanilla Hyprland stays as
+  its own choice.
 - [ ] **Later, not important: install from any live Linux USB** (Arch's,
       Fedora's…), not just Bunny's or Gentoo's. bunny checks first that the
       tools it uses are there (cryptsetup, btrfs, sgdisk…) and says plainly
