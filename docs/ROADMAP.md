@@ -1074,6 +1074,23 @@ instead of assuming. btrfs stays required for undo.
 - [ ] **Bootloader choice**: GRUB (default), systemd-boot, Limine, EFI stub,
       the alternatives Gentoo documents. Each needs its own way to show the
       undo entry and earlier versions, so one at a time.
+  - [ ] **Limine first, in 0.2** (decided December 12): `[boot] loader =
+        "limine"`, with bunny writing `limine.conf` itself (the normal
+        entry, "Undo the last change", "Earlier versions", kernel options),
+        so there's no fragile `/etc/default/grub`. It goes into `next/0.2`
+        with the boot animation; if the whole-0.2 test on the VM and the
+        G16 goes well, **Limine becomes the default** for new installs, and
+        GRUB stays a choice. Existing GRUB systems are never switched
+        without asking.
+  - [ ] **Limine with Secure Boot (phase 8):** only Limine's own EFI file
+        is signed (with bunny's keys from sbctl); the kernels and startup
+        images are checked by their BLAKE2B hashes written in `limine.conf`,
+        and that file's own hash is enrolled into the signed Limine file
+        (`limine enroll-config`). So bunny must rewrite the hashes and
+        re-enroll after every kernel update, undo or rollback, and never
+        sign kernels with sbctl (that changes them and breaks the hashes).
+        Both copies of Limine's EFI file (its own and the fallback
+        `BOOTX64.EFI`) need the enrolled hash.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).
