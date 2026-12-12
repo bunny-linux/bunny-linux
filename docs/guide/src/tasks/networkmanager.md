@@ -101,3 +101,14 @@ Then in `/etc/bunny/bunny.toml`:
 `bunny switch` copies it in. It counts from the next time NetworkManager
 starts (`doas rc-service NetworkManager restart`, or restart the computer).
 `2` means off; `3` turns it back on. See [`[files]`](../reference/config.md#files).
+## A DNS cache
+
+Once you're on NetworkManager, one line keeps repeat name lookups on the
+computer (faster, and kinder to a Pi-hole):
+
+```toml
+[network]
+dns_cache = true
+```
+
+See [`[network]`](../reference/config.md#network).

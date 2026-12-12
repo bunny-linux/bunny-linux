@@ -27,6 +27,7 @@ mod interrupt;
 mod kernels;
 mod lock;
 mod make_conf;
+mod network;
 mod notes;
 mod overlays;
 mod plan;

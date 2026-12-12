@@ -27,6 +27,8 @@ a minor version can change how things work).
   yet.
 - `[desktop] dark = true`: apps start dark (Firefox, Signal, Flatpak, GTK and
   libadwaita apps), through the portal's color scheme and GTK's settings.
+- `[network] dns_cache = true`: a DNS cache through NetworkManager's own
+  dnsmasq, so repeat name lookups stay on the computer.
 - `[build] languages` and `[build] rustflags`: the languages packages install
   translations for (make.conf's `L10N`) and the Rust compiler's options
   (`RUSTFLAGS`) can now live in bunny.toml. `bunny plan` says which packages a

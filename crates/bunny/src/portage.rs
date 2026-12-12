@@ -98,6 +98,7 @@ pub fn wanted_world(config: &Config, root: &Path) -> BTreeSet<String> {
             .iter()
             .map(|p| p.to_string()),
     );
+    world.extend(config.network.packages().iter().map(|p| p.to_string()));
     if let Some(sec) = &config.security {
         world.insert(sec.privilege.package().to_string());
     }
