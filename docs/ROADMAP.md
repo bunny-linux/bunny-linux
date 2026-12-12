@@ -65,6 +65,15 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       the maintainer when the alpha release is being prepared. **Written
       before the tag** (decided December 11), even if the tag waits a day
       or two after the G16's week.
+- [ ] **A friendlier CONTRIBUTING page**, written with the maintainer
+      next to the statement (asked December 11: it reads cold and too
+      much at once, and could turn people away). A short, warm page in
+      the maintainer's voice: what Bunny Linux is for, ways to help that
+      aren't code (trying it, reporting what confused you, the Guide,
+      art), one easy first step, where to ask; the module map and the
+      rules move to a separate `docs/ARCHITECTURE.md` for people who
+      want to dig in. Also: "good first issue" labels on a few small
+      items, and issue templates (bug, idea).
 - [ ] **Two version numbers** (decided December 11): the distro is "Bunny
       Linux 0.1 alpha" (`/etc/os-release`, the USB image, the release's
       title); the bunny tool keeps counting from its own `v0.1.0`
