@@ -172,7 +172,14 @@ mounted=""
 say "Making the image"
 mv "$root/boot/vmlinuz-live" "$iso/boot/vmlinuz"
 mv "$root/boot/initramfs-live.img" "$iso/boot/initramfs.img"
-cp "$here/iso/grub.cfg" "$iso/boot/grub/grub.cfg"
+if [ -n "$installer" ]; then
+    cp "$here/iso/grub.cfg" "$iso/boot/grub/grub.cfg"
+else
+    # Without the graphical installer, the first entry already starts at the
+    # terminal, so its "(terminal)" twin would only be a confusing copy.
+    sed '/^menuentry "Bunny Linux live USB (terminal)"/,/^}/d' \
+        "$here/iso/grub.cfg" >"$iso/boot/grub/grub.cfg"
+fi
 version="$("$bunny" --version | awk '{print $NF}')"
 printf 'Bunny Linux %s live USB, bunny %s, built %s from %s\n' \
     "$distro_version" "$version" "$(date -u +%Y-%m-%d)" "$file" > "$iso/bunny-live.txt"

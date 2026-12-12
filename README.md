@@ -9,8 +9,8 @@ polished, quiet experience from power button to desktop.
 - **Rollback:** every change is a generation you can boot back into.
 - **Errors in plain English:** with suggested fixes instead of raw emerge output.
 
-> **Status:** pre-alpha. It installs from its own USB (a graphical installer
-> or the terminal), in a VM and on real laptops: a test machine that runs
+> **Status:** pre-alpha. It installs from its own USB (in the terminal; a
+> graphical installer comes back later), in a VM and on real laptops: a test machine that runs
 > nightly checks, and the maintainer's new laptop. It isn't ready for
 > everyday use yet: try it in a VM first (see "Testing in a VM" below). It
 > becomes 0.1 alpha when the "Stability first" checklist in the roadmap is
@@ -26,7 +26,7 @@ polished, quiet experience from power button to desktop.
 | 4. Same system everywhere (lockfile) | ✅ Done |
 | 5. Understandable errors | ✅ Done |
 | 6. Fast installs (package cache) | ⬜ |
-| 7. Installing Bunny Linux (installer, ISO) | 🟨 Works in the VM and on real hardware: live USB, graphical and terminal installers |
+| 7. Installing Bunny Linux (installer, ISO) | 🟨 Works in the VM and on real hardware: live USB with the terminal installer (the graphical one comes back later) |
 | 8. Security | ⬜ |
 | 9. The look (boot animation, GRUB, login) | ⬜ |
 

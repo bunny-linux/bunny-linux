@@ -17,7 +17,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 4. Same system everywhere | lockfile, `update` | ✅ Done, tested in the VM |
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
-| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with graphical and terminal installers; installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
+| 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with the terminal installer (the graphical one is off the USB until it's finished, decided December 12); installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
 | 8. Security | Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
@@ -89,8 +89,9 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 - [ ] **Release steps** from `docs/RELEASING.md`, with the image names from
       the "Names for the USB images" item.
 - [ ] **First tests after the tag:**
-  - [ ] A graphical install in the VM choosing **Hyprland**, to see it
-        start and work.
+  - [ ] A terminal install in the VM, then **Hyprland** added by
+        following the Guide, to see it start and work. (Was a graphical
+        install; the graphical installer is off the alpha USB.)
   - [ ] **The G16, installed by hand following only the Guide** (the
         maintainer's second time), to find what the Guide leaves out.
         Back up `/home` and `/etc/bunny` first; the laptop's own
@@ -99,7 +100,9 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
 **After alpha, in this order (the maintainer, December 11):**
 
 - **One release, seen together**: the desktop choice (Plasma, vanilla
-  Hyprland, none), the boot animation and the installer's new look land as
+  Hyprland, none), the boot animation and the installer's new look (the
+  graphical installer back on the USB, finished, with Wi-Fi; it may slip to
+  0.3, and that's fine) land as
   one visible step (0.2), not a little at a time. How (the maintainer,
   December 11): each piece is still its own PR, tested on its own, but
   merged into a `next/0.2` branch instead of `main`. When all of them are
@@ -784,6 +787,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       or system groups, and say why in plain words ("`sudo` is the name of
       a command, so `sudo reboot` would look like it's about your account.
       Pick another name.").
+- [~] **The graphical installer comes off the USB until it's finished**
+      (the maintainer, December 12, after the offline install below: it
+      can't join Wi-Fi, and Ctrl+Alt+F2 didn't get out of it). The USB
+      starts at the terminal (`bunny wifi`, then `bunny install`); the
+      boot menu loses its "(terminal)" twin. The finished installer, with
+      Wi-Fi, comes back in 0.2 or later, whenever it's ready (no rush).
 - [~] **An offline install erased the disk, then waited forever** (December
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
@@ -957,7 +966,9 @@ to-do list. Appearance work comes last and a little at a time.
       zone/city and keyboard-layout dropdown (plain text fields for now,
       noted in testing November 23, 2026)
 - [ ] **Graphical installer: next parts** (decided with the maintainer,
-      November 30, 2026; after the "Stability first" gate, **mockups first**):
+      November 30, 2026; after the "Stability first" gate, **mockups first**).
+      **Off the USB from December 12 until all of this is done**, Wi-Fi
+      first; it comes back in 0.2 or a later version, whenever it's ready:
   - [~] **Mockups** of everything below, for the maintainer to choose from
         before any of it is built. **Near done** (November 30, 2026; the
         maintainer may still move things around, then we revisit): a Design

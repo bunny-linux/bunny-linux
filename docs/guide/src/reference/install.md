@@ -171,6 +171,13 @@ it after you restart. See
 
 ## The graphical installer
 
+> **Not on the USB for now** (decided December 12, 2026). It couldn't join
+> Wi-Fi, and an install started without a network got stuck, so the USB
+> starts at the terminal until the finished installer (with Wi-Fi, in a
+> later version) is ready. The program is still in the repository, and what
+> follows describes it for when it comes back; `tools/build-iso.sh` adds it
+> with `INSTALLER=…`.
+
 On the live USB, the graphical installer is a window over `bunny install`:
 it asks the questions, and `bunny install` checks the answers, shows the
 preview and does the work. It draws straight to the screen, so while it's

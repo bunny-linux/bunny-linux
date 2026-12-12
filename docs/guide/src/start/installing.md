@@ -83,22 +83,17 @@ A menu appears and starts its first entry, **Install Bunny Linux**, by
 itself after 5 seconds. It starts quietly: only errors are shown on the
 way. To watch every start-up message instead (handy when something doesn't
 start), pick **Bunny Linux live USB (show start-up messages)** in that menu.
-A minute later the **graphical installer** opens: one question per screen
-(the disk, the setup, you and this computer, a password), then exactly what
-will happen, and the install itself. It asks the same things as
-`bunny install` below, which does the work behind it.
+A minute later you're at the live USB's terminal.
 
 Keep the USB drive plugged in until the install is done: Bunny Linux runs from
-it. If it comes out, the installer and the console say "The USB drive was
+it. If it comes out, the console says "The USB drive was
 removed": put it back and restart the computer. The live USB also has
 `lspci` and `lsusb`, to see what hardware Linux finds.
 
-The graphical installer is new and being tested, and it can't connect to
-Wi-Fi yet. If you start it without being online, it stops before erasing
-anything and says so. On Wi-Fi, or if you'd rather type, pick **Use the
-terminal instead** on its first screen (or **Bunny Linux live USB (terminal)** in
-the menu). The rest of this page follows the terminal. You're at a
-terminal with a welcome:
+Everything happens in the terminal: you get online with `bunny wifi` (or a
+cable), then run `bunny install`. (A graphical installer comes back in a
+later version, once it's finished and can join Wi-Fi itself.) You start at
+a welcome:
 
 ```
   Bunny Linux  ·  live USB
