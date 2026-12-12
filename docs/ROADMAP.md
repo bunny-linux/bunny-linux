@@ -1268,7 +1268,7 @@ From the Saturday evening test session (November 28; #163–#170 and
       reconnect afterwards: `nmcli device wifi connect "<name>" --ask`. (#194)
 
 From the G16 (December 3, 2026):
-- [~] **Waiting config files (dispatch-conf) are left to the user.** After a
+- [x] **Waiting config files (dispatch-conf) are left to the user.** (#274) After a
       switch, emerge said "config file '/etc/default/grub' needs updating"; the
       explainer only knows the plural wording ("N config files in /etc"), and
       nothing helps merge them. Plan: (1) recognise both wordings; (2) files
