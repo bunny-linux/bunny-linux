@@ -87,9 +87,12 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       OpenRC-only.
 - [ ] **Bare-metal tests on the desktop's spare SSD** (the maintainer's
       idea, December 11, if Windows moves into a VM with GPU passthrough):
-      real AMD hardware next to the G16's Intel + NVIDIA. Pick the disk by
-      model and size in the installer, and expect the firmware to start
-      the new install first afterwards.
+      real AMD hardware next to the G16's Intel + NVIDIA. The spare is the
+      **Samsung PM981 NVMe** (Windows today, freed once Windows is a VM).
+      Never the Lexar NS100 SATA SSD (Fedora, which stays) or the Samsung
+      MZVLB512 NVMe (the desktop's Gentoo); all three are 512 GB, so pick
+      by model in the installer. Expect the firmware to start the new
+      install first afterwards.
 - [ ] **The maintainer's desktop PC**: first `bunny import` on its existing
       Gentoo (version 1's job: nothing is reinstalled, and the VMs and the
       4 TB drive stay as they are), once the G16 has run alpha for a few
