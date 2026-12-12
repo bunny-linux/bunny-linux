@@ -770,8 +770,9 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       (`/var/db/repos/gentoo/metadata/timestamp.chk`) and, if it was within
       the last few hours, skips it and says "The package tree was synced
       at 14:52, so bunny uses that." `--sync` syncs anyway.
-- [~] **vim on the live USB**, next to nano (the maintainer, December 12;
-      split out of "Pick your editor" so it's on the alpha USB).
+- [x] **vim on the live USB**, next to nano (the maintainer, December 12;
+      split out of "Pick your editor" so it's on the alpha USB). (Done in
+      #293: vim 9.2 runs on the USB, booted from Ventoy on the G16.)
 - [ ] **The USB's boot menu entry "load everything into memory, then the USB
       can be removed" is cut off** on the G16's screen. Shorter: "Bunny
       Linux live USB (run from memory)", with the rest in the Guide.
