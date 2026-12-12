@@ -8,6 +8,13 @@
 #       (adds the graphical installer: the USB starts in it, and the terminal
 #       is a boot menu choice)
 #
+# The image's version, in its /etc/os-release and its file name: a release
+# image takes Bunny Linux's version from tools/iso/distro-version ("0.1
+# alpha" → bunny-linux-0.1-alpha-x86_64.iso); a preview image is named after
+# the day it's built ("preview 2026-12-12" →
+# bunny-linux-preview-2026-12-12-x86_64.iso). DISTRO_VERSION="…" sets it by
+# hand. The bunny tool counts its own versions (`bunny --version`).
+#
 # A preview image records every bunny command (developer mode, without
 # sending anything), and bunny install copies its recording into the new
 # system so `bunny report` can send it from there. Release images don't.
@@ -41,8 +48,21 @@ fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 
 [ $# -ge 1 ] || fail "Usage: $0 <bunny binary> [output.iso]"
 bunny="$1"
-out="${2:-bunny-linux-live.iso}"
 preview="${PREVIEW:-0}"
+if [ -n "${DISTRO_VERSION:-}" ]; then
+    distro_version="$DISTRO_VERSION"
+elif [ "$preview" = 1 ]; then
+    distro_version="preview $(date -u +%Y-%m-%d)"
+else
+    distro_version="$(head -n 1 "$here/iso/distro-version")"
+fi
+case "$distro_version" in
+    ""|*[!A-Za-z0-9.\ -]*)
+        fail "The version \"$distro_version\" can only have letters, numbers, dots, dashes and spaces." ;;
+esac
+# "0.1 alpha" → "0.1-alpha" for the file name and VERSION_ID.
+distro_id="$(printf '%s' "$distro_version" | tr 'A-Z ' 'a-z-')"
+out="${2:-bunny-linux-$distro_id-x86_64.iso}"
 installer="${INSTALLER:-}"
 [ "$(id -u)" = 0 ] || fail "Run this as root (doas $0 …): it unpacks a system and uses chroot."
 [ -x "$bunny" ] || fail "$bunny isn't a bunny binary you can run. Build one first (cargo build --release)."
@@ -120,7 +140,9 @@ mount --rbind /dev "$root/dev"; mount --make-rslave "$root/dev"; mounted="dev $m
 mount --bind /run "$root/run"; mount --make-slave "$root/run"; mounted="run $mounted"
 
 say "Installing the USB's packages inside it (prebuilt; takes a while)"
-chroot "$root" /bin/bash /root/build-inside.sh \
+# inside.sh writes these into /etc/os-release.
+DISTRO_VERSION="$distro_version" DISTRO_VERSION_ID="$distro_id" \
+    chroot "$root" /bin/bash /root/build-inside.sh \
     || fail "Building inside the image failed (the message is above)."
 say "Removing what the USB doesn't need"
 chroot "$root" /bin/bash /root/build-smaller.sh \
@@ -152,10 +174,8 @@ mv "$root/boot/vmlinuz-live" "$iso/boot/vmlinuz"
 mv "$root/boot/initramfs-live.img" "$iso/boot/initramfs.img"
 cp "$here/iso/grub.cfg" "$iso/boot/grub/grub.cfg"
 version="$("$bunny" --version | awk '{print $NF}')"
-kind="live USB"
-[ "$preview" = 1 ] && kind="live USB (preview)"
-printf 'Bunny Linux %s, bunny %s, built %s from %s\n' \
-    "$kind" "$version" "$(date -u +%Y-%m-%d)" "$file" > "$iso/bunny-live.txt"
+printf 'Bunny Linux %s live USB, bunny %s, built %s from %s\n' \
+    "$distro_version" "$version" "$(date -u +%Y-%m-%d)" "$file" > "$iso/bunny-live.txt"
 cp "$iso/bunny-live.txt" "$root/etc/bunny-live"
 
 # What takes the space, for keeping the image small (CI shows it on the

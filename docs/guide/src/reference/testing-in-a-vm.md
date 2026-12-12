@@ -27,7 +27,7 @@ To try the installer the way a new user would, boot the live USB image
 built with `tools/build-iso.sh`) in a fresh VM:
 
 ```sh
-VM=fresh tools/bunny-vm.sh run ~/Downloads/bunny-linux-live-*.iso
+VM=fresh tools/bunny-vm.sh run ~/Downloads/bunny-linux-*-x86_64.iso
 ```
 
 (`ISO=… tools/bunny-vm.sh run` does the same.) Then follow

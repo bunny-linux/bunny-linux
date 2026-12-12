@@ -21,7 +21,7 @@ terminal, your account, encryption, and undo. A desktop is the
 - About 30 minutes.
 
 > **Try it in a virtual machine first** if you can:
-> `tools/bunny-vm.sh run bunny-linux-live-<version>.iso` from the
+> `tools/bunny-vm.sh run bunny-linux-<version>-x86_64.iso` from the
 > repository. See [Testing Bunny Linux in a virtual machine](../reference/testing-in-a-vm.md).
 
 ## 1. Download the USB image
@@ -30,14 +30,19 @@ No release has a USB image yet (the first release, bunny 0.1.0, came
 before the image), so for now use the
 [Preview](https://github.com/bunny-linux/bunny-linux/releases/tag/preview): the
 newest image, rebuilt whenever a change touches it. It's pre-alpha: for
-testing, not yet for a computer you depend on. Download
-`bunny-linux-live-preview.iso` and the `.sha256` file next to it. (Once a
-release has one, the [newest release](https://github.com/bunny-linux/bunny-linux/releases/latest)
-has `bunny-linux-live-<version>.iso`.)
+testing, not yet for a computer you depend on. That link always goes to the
+newest preview. Download the `.iso` file and the `.sha256` file next to it.
+The image is named after the day it was built, like
+`bunny-linux-preview-2026-12-12-x86_64.iso`, so several on one USB stick
+(with Ventoy, say) are easy to tell apart; the live system says the same
+date (`cat /etc/os-release`). (Once a release has one, the
+[newest release](https://github.com/bunny-linux/bunny-linux/releases/latest)
+has a USB image named after Bunny Linux's version, like
+`bunny-linux-0.1-alpha-x86_64.iso`.)
 Check that the download is complete:
 
 ```sh
-sha256sum -c bunny-linux-live-*.iso.sha256
+sha256sum -c bunny-linux-*.iso.sha256
 ```
 
 It should say `OK`.
@@ -48,7 +53,7 @@ It should say `OK`.
 your USB drive, like `sdb`). Then, with your USB drive's name instead of `sdX`:
 
 ```sh
-doas dd if=bunny-linux-live-<version>.iso of=/dev/sdX bs=4M status=progress oflag=sync
+doas dd if=bunny-linux-<version>-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 Use `sudo` instead of `doas` if that's what you have. Double-check the name:

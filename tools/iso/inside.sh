@@ -135,15 +135,18 @@ say "The name: Bunny Linux"
 # The stage3's /etc/os-release says Gentoo (fastfetch and `cat
 # /etc/os-release` showed it). Write Bunny Linux's, the same text as the
 # bunny-release package an installed system gets, beside Gentoo's, and
-# point the link at it.
+# point the link at it. The version comes from build-iso.sh: "0.1 alpha" on
+# a release image, "preview 2026-12-12" on a preview (the day it was built,
+# the same as in the image's file name).
+: "${DISTRO_VERSION:?build-iso.sh sets DISTRO_VERSION}" "${DISTRO_VERSION_ID:?build-iso.sh sets DISTRO_VERSION_ID}"
 mkdir -p /usr/lib/bunny-release
-cat > /usr/lib/bunny-release/os-release <<'OSRELEASE'
+cat > /usr/lib/bunny-release/os-release <<OSRELEASE
 NAME="Bunny Linux"
 ID=bunny
 ID_LIKE=gentoo
-PRETTY_NAME="Bunny Linux"
-VERSION="0.1"
-VERSION_ID=0.1
+PRETTY_NAME="Bunny Linux $DISTRO_VERSION"
+VERSION="$DISTRO_VERSION"
+VERSION_ID=$DISTRO_VERSION_ID
 HOME_URL="https://github.com/bunny-linux/bunny-linux"
 DOCUMENTATION_URL="https://bunny-linux.github.io/bunny-linux/"
 BUG_REPORT_URL="https://github.com/bunny-linux/bunny-linux/issues"

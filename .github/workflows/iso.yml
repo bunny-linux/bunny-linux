@@ -56,22 +56,29 @@ jobs:
       - name: Name the ISO
         id: name
         run: |
+          # Bunny Linux's own version, not the bunny tool's (the tag): a
+          # release is "0.1 alpha" (tools/iso/distro-version), a preview is
+          # named after today. The same text goes in /etc/os-release.
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "iso=bunny-linux-live-${GITHUB_REF_NAME#v}.iso" >> "$GITHUB_OUTPUT"
+            version="$(head -n 1 tools/iso/distro-version)"
             echo "preview=0" >> "$GITHUB_OUTPUT"
           else
-            echo "iso=bunny-linux-live-preview.iso" >> "$GITHUB_OUTPUT"
+            version="preview $(date -u +%Y-%m-%d)"
             echo "preview=1" >> "$GITHUB_OUTPUT"
           fi
+          id="$(printf '%s' "$version" | tr 'A-Z ' 'a-z-')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "iso=bunny-linux-$id-x86_64.iso" >> "$GITHUB_OUTPUT"
       - name: Build the image
         env:
           WORK: ${{ runner.temp }}/iso-work
           # Preview images record bunny install (see tools/build-iso.sh).
           PREVIEW: ${{ steps.name.outputs.preview }}
+          DISTRO_VERSION: ${{ steps.name.outputs.version }}
           INSTALLER: target/release/bunny-installer
         run: |
           mkdir -p dist
-          sudo --preserve-env=WORK,PREVIEW,INSTALLER tools/build-iso.sh \
+          sudo --preserve-env=WORK,PREVIEW,DISTRO_VERSION,INSTALLER tools/build-iso.sh \
             target/x86_64-unknown-linux-musl/release/bunny \
             "dist/${{ steps.name.outputs.iso }}"
           sudo chown -R "$(id -u):$(id -g)" dist
@@ -115,6 +122,8 @@ jobs:
                 sudo test -f "$WORK/root/etc/bunny-preview.toml" \
                   || { echo "✗ A preview image without /etc/bunny-preview.toml"; exit 1; }
               fi
+              sudo grep -qxF 'VERSION="${{ steps.name.outputs.version }}"' "$WORK/root/etc/os-release" \
+                || { echo "✗ /etc/os-release doesn't say ${{ steps.name.outputs.version }}"; kill "$qemu" 2>/dev/null; exit 1; }
               kill "$qemu" 2>/dev/null || true
               exit 0
             fi
@@ -138,7 +147,7 @@ jobs:
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: bunny-linux-live-preview
+          name: bunny-linux-preview
           path: dist/
           retention-days: 7
       - name: Publish the preview (main only)
@@ -150,7 +159,7 @@ jobs:
           cat > preview-notes.md <<EOF
           **Pre-alpha preview: for testing, not for everyday use yet.**
 
-          The newest live USB image, rebuilt from \`main\` ($(git rev-parse --short HEAD), $(date -u +%Y-%m-%d)) whenever a change touches it. It replaces the previous preview.
+          The newest live USB image, \`${ISO}\`, rebuilt from \`main\` ($(git rev-parse --short HEAD), $(date -u +%Y-%m-%d)) whenever a change touches it. It replaces the previous preview.
 
           - Try it in a virtual machine first: [Testing Bunny Linux in a virtual machine](https://bunny-linux.github.io/bunny-linux/reference/testing-in-a-vm.html).
           - Installing: [Install Bunny Linux](https://bunny-linux.github.io/bunny-linux/start/installing.html).
