@@ -240,6 +240,13 @@ preview and does the work. It draws straight to the screen, so while it's
 open the text console underneath is in graphics mode and its keyboard is
 off (otherwise every key would also land in the shell behind it).
 
+It opens at the right size for the screen. Before the window appears, it
+reads the screen's width in centimetres (from its EDID) and in pixels, and
+draws everything bigger on dense screens: twice as big on a 16" 2560×1600
+laptop, 1.5 times on a 15.6" 1920×1080 one, as it is on a normal monitor.
+Screens that don't report their size (most VMs, some TVs) get the normal
+size. To try another size, start it with `SLINT_SCALE_FACTOR=1.5`, say.
+
 **Use the terminal instead** closes it and gives both back, so you're at
 the live USB's terminal and can type straight away. After the installer
 closes, for whatever reason, the live USB also runs

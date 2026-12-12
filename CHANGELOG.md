@@ -77,6 +77,9 @@ a minor version can change how things work).
   your key too, and enroll checks for your key, not just any signature. It
   needs a TPM, and enroll refuses without one. Not yet with Limine or an
   NVIDIA card. See the Guide's Secure Boot page.
+- The graphical installer opens at the right size for the screen: twice as
+  big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
+  and as before on ordinary monitors and in VMs.
 - `bunny install` checks Gentoo's signature on the base system (stage3) it
   downloads, with Gentoo's key from the USB, before using it, and says which
   key signed it. A checksum from the same mirror could be changed along with

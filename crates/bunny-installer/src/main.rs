@@ -12,6 +12,7 @@
 
 mod answers;
 mod console;
+mod scale;
 mod screenshots;
 
 use std::io::{BufRead, BufReader, Write};
@@ -104,6 +105,12 @@ fn main() -> Result<()> {
         None
     };
 
+    // The right size for this screen, before the window exists, so it never
+    // jumps from tiny to big while you watch. Not for the demo window on a
+    // desktop, which has its own scaling.
+    if !opts.demo {
+        scale::set_from_screen();
+    }
     let ui = Installer::new()?;
     ui.set_demo(opts.demo);
     load_disks(&ui, &opts.bunny, lsblk.as_deref())?;

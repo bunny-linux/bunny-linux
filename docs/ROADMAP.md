@@ -1506,6 +1506,15 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       as you type? [y/N]" first, and after a failed try offers to type it
       again, shown. (Done December 13 in #299, #300 and #301, all tested
       on the G16.)
+- [~] **The graphical installer is tiny on sharp screens** (December 12,
+      the G16's 16" 2560×1600 panel). It now works out the size from the
+      screen's EDID before the window opens, so it never jumps while you
+      watch.
+- [ ] **The pointer lags on the "Erase and install?" popup** (December 12,
+      on the G16). Likely the full-screen see-through dimming layer over
+      everything, redrawn by the software renderer at 2560×1600 as the
+      pointer moves. Check in the VM at a high resolution, then try an
+      opaque backdrop or a smaller dimmed area.
 - [~] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
