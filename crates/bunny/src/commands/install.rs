@@ -128,6 +128,31 @@ pub(super) fn ask_secret(question: &str) -> anyhow::Result<String> {
     }
 }
 
+/// What bunny install says when the computer can't reach Gentoo's mirror.
+const OFFLINE: &str = "This computer isn't online, and bunny install downloads the system, \
+so nothing was changed.
+  Ethernet: plug in the cable; it connects by itself in a few seconds.
+  Wi-Fi:    run `bunny wifi` in the terminal, pick the network and type its password.
+            (In the graphical installer: \"Use the terminal instead\", then `bunny wifi`.)
+Then start the install again.";
+
+/// Whether Gentoo's mirror answers: a quick check (two tries, ten seconds
+/// each), since the install downloads everything from it.
+fn online() -> bool {
+    std::process::Command::new("wget")
+        .args([
+            "-q",
+            "--spider",
+            "--timeout=10",
+            "--tries=2",
+            "https://distfiles.gentoo.org/",
+        ])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 /// Lowercase letters, digits, `-` and `_`, starting with a letter or `_`.
 pub(crate) fn valid_username(name: &str) -> bool {
     let mut chars = name.chars();
@@ -572,6 +597,12 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
                  Restart, open the boot menu (often F12, F11 or Esc) and pick the USB entry\n  \
                  that starts with \"UEFI\"."
             );
+        }
+        // Before any question, so an offline install never erases a disk
+        // and then waits forever (December 12, the graphical installer on
+        // the G16, with no Wi-Fi joined).
+        if !online() {
+            bail!("{}", OFFLINE);
         }
     }
 

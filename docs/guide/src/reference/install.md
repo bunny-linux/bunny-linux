@@ -59,8 +59,10 @@ Sizes are written like `512M`, `2G` or `1.5G`.
 
 ## Step by step
 
-1. **Checks.** It must run as root, and the USB must have started in UEFI
-   mode (bunny says how to fix that if not). With `--config`, your config
+1. **Checks.** It must run as root, the USB must have started in UEFI
+   mode (bunny says how to fix that if not), and the computer must be
+   online: it checks that Gentoo's mirror answers, and if not, says how to
+   connect and stops before asking anything, so nothing is erased. With `--config`, your config
    is fetched and checked now; if it has a mistake, bunny says what and
    stops, before touching any disk.
 2. **The disk.** bunny lists the disks with their size and model. A disk

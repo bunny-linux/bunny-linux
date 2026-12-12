@@ -150,7 +150,15 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
         "Sets this computer's clock from the internet: secure downloads and\n\
          the prebuilt packages' signatures can only be checked with the right time.",
     );
-    let _ = runner.run(&s(&["chronyd", "-q", "server pool.ntp.org iburst"]));
+    // -t 60: give up after a minute instead of waiting forever (a network
+    // that blocks time servers). The downloads then say what's wrong.
+    let _ = runner.run(&s(&[
+        "chronyd",
+        "-q",
+        "-t",
+        "60",
+        "server pool.ntp.org iburst",
+    ]));
 
     say(
         runner,

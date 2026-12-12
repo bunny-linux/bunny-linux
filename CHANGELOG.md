@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny install` (and so the graphical installer) checks that the computer is
+  online before asking anything, and says how to connect if not. Before, an
+  install without a network erased the disk and then waited forever at
+  "Setting the clock". Setting the clock now gives up after a minute.
 - The Guide's "What to do first" explains where programs come from before
   adding any: Gentoo's tree, other repositories like GURU, testing versions,
   which ones bunny asks about, and the lines to write for the rest.
