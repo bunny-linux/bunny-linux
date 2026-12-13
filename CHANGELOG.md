@@ -28,6 +28,10 @@ a minor version can change how things work).
   Hyprland, Mango and Howdy). Adding GURU, hyproverlay or any other
   repository is your choice, in `bunny.toml`; when a package isn't found,
   bunny points to the Guide's "Add a repository" page.
+- New: `bunny repo add <name>`, `bunny repo list` and `bunny repo remove <name>`
+  add, show and take out package repositories (GURU, hyproverlay, …). `add`
+  checks the name against Gentoo's list and shows who runs the repository
+  first; `remove` warns about installed packages that came from it.
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,

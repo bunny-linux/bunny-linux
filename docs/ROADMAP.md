@@ -542,6 +542,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       stage3's default runlevel, and the starter config doesn't list them.
       Fix: list them in the starter config, or have bunny treat OpenRC's own
       default services as part of the base system.
+- [~] **`bunny repo add`, `list`, `remove`** (asked December 13, 2026):
+      add a repository you name yourself (checked against Gentoo's list,
+      with who runs it and a trust note), see them, take one out (with a
+      warning about packages installed from it). bunny still never adds one
+      on its own guess. Afterwards: lead the Hyprland and Mango pages with
+      `bunny repo add`.
 - [x] **Bug: `bunny report` swaps every "bunny" when your user name is
       `bunny`.** The report read `/etc/you/you.toml`, `you update`, `you
       rollback list`. Replace the user name only where it's a user name
