@@ -119,31 +119,12 @@ and asks whether to add that repository:
 Add the guru repository to your config, and install gui-wm/mangowm from it? [y/n]
 ```
 
-Answering `y` writes the same lines you'd write yourself (below).
+Answering `y` writes the same lines you'd write yourself.
 
-**For anything else, add the repository yourself.** If `bunny add` says
-there's no package by that name, look it up on
-[packages.gentoo.org](https://packages.gentoo.org) (Gentoo's tree) or
-[gpo.zugaina.org](https://gpo.zugaina.org) (every repository). When it's in
-a repository, add that repository's name near the top of `bunny.toml`,
-with the other top-level settings:
-
-```toml
-repositories = ["guru"]
-```
-
-If it only has testing versions, accept them for that one package at the
-end of the file:
-
-```toml
-[pkg."gui-wm/mangowm"]
-keywords = ["~amd64"]
-```
-
-Then `bunny add` it as usual: the next switch downloads the repository
-first, then installs the package. Every setting is explained in
-[`repositories`](../reference/config.md#repositories) and
-[`[pkg]`](../reference/config.md#pkgcategoryname).
+**For anything else, add the repository yourself.** It's two lines in
+`bunny.toml`; [Add a repository](../tasks/repositories.md) walks through it
+step by step (GURU, hyproverlay, testing versions, checking it worked, and
+taking a repository away again).
 
 ## Add a desktop
 

@@ -17,6 +17,7 @@
 - [Check that everything is in order](tasks/status.md)
 - [Install a program](tasks/install.md)
 - [Remove a program](tasks/remove.md)
+- [Add a repository (GURU, hyproverlay and others)](tasks/repositories.md)
 - [Finding and using USE flags](tasks/use-flags.md)
 - [Set up your graphics card](tasks/graphics-card.md)
 - [Graphics cards and CPU features](tasks/hardware.md)
