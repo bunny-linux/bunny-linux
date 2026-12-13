@@ -38,3 +38,9 @@ bunny rollback 3              # go back to one
 
 Every command that changes your system shows you what it's going to do and
 asks first. Every change can be undone.
+
+## Stuck, or want to talk?
+
+Come say hi on the **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**,
+a chat app a lot like Discord. Ask for help, share your setup, or tell us
+which page of this Guide left you guessing.

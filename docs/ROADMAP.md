@@ -59,13 +59,13 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       (every page matches what bunny does at that version; the front page
       says alpha), this roadmap's "Where we are" table, DESIGN.md, the
       CHANGELOG's `[0.1.0]` section, and the overlay's `bunny-bin` ebuild.
-- [ ] **The maintainer's personal statement** on the GitHub page, written
+- [~] **The maintainer's personal statement** on the GitHub page, written
       together as the finishing touch (asked December 11): their take on
       AI in this project, and looking for a community around it. Remind
       the maintainer when the alpha release is being prepared. **Written
       before the tag** (decided December 11), even if the tag waits a day
       or two after the G16's week.
-- [ ] **A friendlier CONTRIBUTING page**, written with the maintainer
+- [~] **A friendlier CONTRIBUTING page**, written with the maintainer
       next to the statement (asked December 11: it reads cold and too
       much at once, and could turn people away). A short, warm page in
       the maintainer's voice: what Bunny Linux is for, ways to help that
@@ -74,13 +74,15 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       rules move to a separate `docs/ARCHITECTURE.md` for people who
       want to dig in. Also: "good first issue" labels on a few small
       items, and issue templates (bug, idea).
-- [ ] **A community chat** (the maintainer, December 11; to revisit
+- [~] **A community chat** (the maintainer, December 11; to revisit
       together): a Bunny Linux server on fluxer.app (hosted, not
       self-hosted), with a simple layout (welcome and rules, announcements,
       general, help, show your setup, development) and layered spam
       protection (a wait for new accounts, filters for mass mentions and new
       members' links, slowmode, a few trusted moderators). The invite goes in
-      the README and CONTRIBUTING.
+      the README and CONTRIBUTING. (December 13: the server exists; its
+      never-expiring invite is in the README, CONTRIBUTING, the statement,
+      the Guide and the issue templates.)
 - [ ] **Two version numbers** (decided December 11): the distro is "Bunny
       Linux 0.1 alpha" (`/etc/os-release`, the USB image, the release's
       title); the bunny tool keeps counting from its own `v0.1.0`

@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
+  a community server on Fluxer, linked from the README, the Guide and
+  CONTRIBUTING.
+- CONTRIBUTING is now a short, friendly page about ways to help (most aren't
+  code); the code map and the rules moved to `docs/ARCHITECTURE.md`. New
+  issue templates: something went wrong, something was confusing, an idea.
 - The live USB starts at the terminal: the graphical installer is off the USB
   until it's finished and can join Wi-Fi itself (a later version). Install
   with `bunny wifi` (or a cable), then `bunny install`, as the Guide shows.

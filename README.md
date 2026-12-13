@@ -9,6 +9,13 @@ polished, quiet experience from power button to desktop.
 - **Rollback:** every change is a generation you can boot back into.
 - **Errors in plain English:** with suggested fixes instead of raw emerge output.
 
+**[Why I'm making Bunny Linux](STATEMENT.md)**, a note from the maintainer,
+including how AI was used to build it.
+
+**Community:** come say hi on the
+**[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**. Help,
+questions, sharing setups, and working on Bunny together.
+
 > **Status:** pre-alpha. It installs from its own USB (in the terminal; a
 > graphical installer comes back later), in a VM and on real laptops: a test machine that runs
 > nightly checks, and the maintainer's new laptop. It isn't ready for
@@ -44,8 +51,10 @@ full to-do list are in the [roadmap](docs/ROADMAP.md).
 - [Design](docs/DESIGN.md): what Bunny Linux is, every decision so far, and the
   version 1 scope.
 - [Roadmap](docs/ROADMAP.md): what's done and what's next.
-- [Contributing](CONTRIBUTING.md): a map of the code, how to run the tests
-  and the VM, and the rules.
+- [Helping with Bunny Linux](CONTRIBUTING.md): ways to help (most of them
+  aren't code) and where to start.
+- [How it's put together](docs/ARCHITECTURE.md): a map of the code, how to
+  run the tests and the VM, and the rules.
 
 ## Building `bunny`
 
@@ -74,8 +83,10 @@ live USB, and testing a build of bunny.
 
 ## How it's made
 
-Bunny Linux is designed by its maintainer and largely written with AI assistance.
-Everything is tested in a VM before it's considered working.
+Bunny Linux is designed by its maintainer and largely written with AI
+assistance; [the maintainer's note](STATEMENT.md) says why, and how they'd
+like that to change. Everything is tested in a VM before it's considered
+working.
 
 ## Licence
 

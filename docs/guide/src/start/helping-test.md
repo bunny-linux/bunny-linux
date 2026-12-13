@@ -65,8 +65,10 @@ with placeholders first. Every detail is in
 Recordings show what bunny printed, not what you expected. When something
 surprised you, a line or two helps a lot: what you were trying to do, what
 you expected, and which page of this Guide you were following. Add it as a
-comment on the report's issue, or open an issue on
-[github.com/bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux/issues).
+comment on the report's issue, open an issue on
+[github.com/bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux/issues)
+(the "Something was confusing" template asks the right questions), or say it
+on the [Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo).
 
 ## Turning it off
 
