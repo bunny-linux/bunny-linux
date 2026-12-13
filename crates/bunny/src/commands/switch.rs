@@ -604,7 +604,12 @@ pub(crate) fn lock_change_text(change: &lock::LockChange, list: bool) -> String 
     out
 }
 
-pub(crate) fn update_cmd(config: &Path, yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
+pub(crate) fn update_cmd(
+    config: &Path,
+    yes: bool,
+    force_sync: bool,
+    root: &Path,
+) -> anyhow::Result<ExitCode> {
     let real_system = root == Path::new("/");
     if let Some(code) = elevate(real_system)? {
         return Ok(code);
@@ -615,11 +620,23 @@ pub(crate) fn update_cmd(config: &Path, yes: bool, root: &Path) -> anyhow::Resul
         eprintln!("Fix these first, then run `bunny update` again.");
         return Ok(super::your_input());
     }
-    println!(
-        "\nThis will sync the Gentoo package tree, update everything to the newest\n\
-         versions, and record them in {}.",
-        lock::path_for(config).display()
-    );
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let skip_sync = crate::sync::skip(root, now, force_sync);
+    match skip_sync {
+        None => println!(
+            "\nThis will sync the Gentoo package tree, update everything to the newest\n\
+             versions, and record them in {}.",
+            lock::path_for(config).display()
+        ),
+        Some(synced) => println!(
+            "\nThis will update everything to the newest versions in the package tree,\n\
+             and record them in {}.\n{}",
+            lock::path_for(config).display(),
+            crate::sync::skip_message(synced, now)
+        ),
+    }
     let undoable = root.join(".snapshots").is_dir();
     if undoable {
         println!("A snapshot is taken first, so you can roll back if you don't like the result.");
@@ -643,18 +660,24 @@ pub(crate) fn update_cmd(config: &Path, yes: bool, root: &Path) -> anyhow::Resul
         confirm: ask,
     };
     let mut runner = runner_for(real_system);
-    let (outcome, change) =
-        match lock::update(&cfg, root, &lock::path_for(config), runner.as_mut(), &opts) {
-            Err(e) if e.is::<apply::Cancelled>() => {
-                println!("Nothing was changed.");
-                return Ok(ExitCode::SUCCESS);
-            }
-            Err(e) if e.is::<apply::Refused>() => {
-                eprintln!("✗ {e}");
-                return Ok(ExitCode::FAILURE);
-            }
-            result => result?,
-        };
+    let (outcome, change) = match lock::update(
+        &cfg,
+        root,
+        &lock::path_for(config),
+        skip_sync.is_none(),
+        runner.as_mut(),
+        &opts,
+    ) {
+        Err(e) if e.is::<apply::Cancelled>() => {
+            println!("Nothing was changed.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        Err(e) if e.is::<apply::Refused>() => {
+            eprintln!("✗ {e}");
+            return Ok(ExitCode::FAILURE);
+        }
+        result => result?,
+    };
 
     println!("\n✓ Updated.");
     if let (true, Some(snapshot)) = (real_system, &outcome.snapshot) {

@@ -40,6 +40,7 @@ mod repo;
 mod rollback;
 mod security;
 mod status;
+mod sync;
 mod use_check;
 mod wifi;
 mod words;
@@ -205,6 +206,9 @@ enum Command {
         /// Don't ask first (removing packages always asks)
         #[arg(short, long)]
         yes: bool,
+        /// Sync the package tree even if it was synced less than a day ago
+        #[arg(long)]
+        sync: bool,
         /// System root (for testing on a fake system; commands are only printed)
         #[arg(long, default_value = "/")]
         root: PathBuf,
@@ -516,9 +520,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             words::set_again(format!("bunny remove {}", names.join(" ")));
             remove_cmd(&names, &config, yes, &root)
         }
-        Command::Update { config, yes, root } => {
+        Command::Update {
+            config,
+            yes,
+            sync,
+            root,
+        } => {
             words::set_again("bunny update".into());
-            update_cmd(&config, yes, &root)
+            update_cmd(&config, yes, sync, &root)
         }
         Command::Install {
             disk,

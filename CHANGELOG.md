@@ -16,6 +16,10 @@ a minor version can change how things work).
 - `bunny wifi` shows the 10 strongest networks first, then "Type m for more
   (32 networks)." Type `m` to see them all; any number still works, even for
   a network that isn't shown yet.
+- `bunny update` syncs the package tree at most once a day, as Gentoo's
+  mirrors ask: if it was synced less than 24 hours ago, bunny says when
+  ("The package tree was synced at 2:52 PM, so bunny uses that.") and uses
+  it. `bunny update --sync` syncs anyway.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
