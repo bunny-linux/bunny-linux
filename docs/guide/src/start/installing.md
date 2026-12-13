@@ -94,8 +94,9 @@ removed": put it back and restart the computer. The live USB also has
 `lspci` and `lsusb`, to see what hardware Linux finds.
 
 The graphical installer is new and being tested, and it can't connect to
-Wi-Fi yet: on Wi-Fi, or if you'd rather type, pick **Use the terminal
-instead** on its first screen (or **Bunny Linux live USB (terminal)** in
+Wi-Fi yet. If you start it without being online, it stops before erasing
+anything and says so. On Wi-Fi, or if you'd rather type, pick **Use the
+terminal instead** on its first screen (or **Bunny Linux live USB (terminal)** in
 the menu). The rest of this page follows the terminal. You're at a
 terminal with a welcome:
 

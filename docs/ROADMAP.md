@@ -784,6 +784,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       or system groups, and say why in plain words ("`sudo` is the name of
       a command, so `sudo reboot` would look like it's about your account.
       Pick another name.").
+- [~] **An offline install erased the disk, then waited forever** (December
+      12, the graphical installer on the G16, no Wi-Fi joined): it stopped
+      at "Setting the clock". `bunny install` now checks it's online before
+      asking anything, and the clock step gives up after a minute.
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
