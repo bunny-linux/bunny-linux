@@ -783,7 +783,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       2026-12-12"`). Keep a fixed link to the newest preview for the Guide.
       (Done in #286, December 12: booted from Ventoy on the G16, the name and
       `/etc/os-release` both say preview 2026-12-12.)
-- [ ] **Refuse usernames like `sudo`, `doas`, `root` and `wheel`** (found
+- [~] **Refuse usernames like `sudo`, `doas`, `root` and `wheel`** (found
       December 12, reinstalling the G16: the installer accepted `sudo` as
       the user's name). Both installers refuse names that are also commands
       or system groups, and say why in plain words ("`sudo` is the name of

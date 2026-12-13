@@ -87,7 +87,12 @@ Sizes are written like `512M`, `2G` or `1.5G`.
    since it's named differently on each computer.
 5. **Confirming.** You type the disk's name (like `nvme0n1`). Anything else
    cancels, and nothing is changed.
-6. **Your account.** A user name, a name for the computer, the time zone
+6. **Your account.** A user name (lowercase letters, digits, `-` and `_`,
+   up to 32, starting with a letter or `_`; not a command that acts on
+   accounts or the whole system, like `sudo`, `doas`, `su`, `passwd` or
+   `reboot`, and not one of the system's own accounts or groups, like
+   `root`, `wheel`, `audio`, `video` or `users`: each is refused with the
+   reason), a name for the computer, the time zone
    (like `America/Toronto`; Enter for UTC), the keyboard layout (like `us`,
    `uk` or `de`; Enter for `us`), and a password (typed twice, not shown;
    it can't be empty). Under 8 characters gets a warning that it's easy to

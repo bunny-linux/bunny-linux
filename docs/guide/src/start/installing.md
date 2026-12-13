@@ -232,7 +232,9 @@ bunny asks a few things, one at a time:
    computer.
 4. **Confirm by typing the disk's name** (like `nvme0n1`). Anything else
    stops here, and nothing is changed.
-5. **Your user name**, in lowercase (like `you`).
+5. **Your user name**, in lowercase (like `you`). Names that are already a
+   command or part of the system, like `sudo`, `doas`, `root` or `wheel`,
+   are refused with the reason; pick another and type it again.
 6. **A name for this computer** (like `laptop`).
 7. **Your time zone**, like `America/Toronto` or `Europe/London` (Enter for
    UTC).
