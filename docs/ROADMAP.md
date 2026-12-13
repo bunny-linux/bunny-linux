@@ -214,6 +214,14 @@ nobody uses it day to day yet. At alpha: tag and release 0.1 (see
 `docs/RELEASING.md`), say "alpha" in the guide's introduction, and remind the
 maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
 
+- [ ] **GitHub tags releases itself** (the maintainer, December 13: the AI
+      workspace can't push tags, so 0.1 alpha needed the desktop for that
+      one step). A workflow on `main` notices when `Cargo.toml`'s version
+      changes, creates the tag `v<version>`, then runs the Release and ISO
+      jobs (as one workflow, since tags made with GITHUB_TOKEN don't start
+      other workflows). Merging the release PR becomes the only step;
+      docs/RELEASING.md updated to match.
+
 **After alpha: a two-week cycle** (decided December 9, 2026, like the
 Linux kernel's merge window). Until alpha, PRs are tested and merged as they
 come. From 0.1 on:
