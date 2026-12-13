@@ -456,15 +456,24 @@ fn back_up(root: &Path, efi_dir: &Path, files: &[String], backup: &Path) -> Resu
 
 /// Puts the backed-up boot code and modules back. Each file goes in under a
 /// temporary name first and is then renamed over the one grub-install may
-/// have half written, so it's never left half copied either.
+/// have half written, so it's never left half copied either. A full EFI
+/// partition (the usual reason grub-install fails) has no room for that
+/// second copy: then the old file is written straight over the half-written
+/// one, whose space it gets back.
 fn restore(root: &Path, efi_dir: &Path, files: &[String], backup: &Path) -> Result<()> {
     for file in files {
         let target = efi_dir.join(file);
+        let saved = backup.join("efi").join(file);
         let staged = with_suffix(&target, ".bunny-old");
-        std::fs::copy(backup.join("efi").join(file), &staged)
-            .with_context(|| format!("Couldn't copy the old {file} back"))?;
-        std::fs::rename(&staged, &target)
-            .with_context(|| format!("Couldn't put the old {file} back"))?;
+        let in_place = match std::fs::copy(&saved, &staged) {
+            Ok(_) => std::fs::rename(&staged, &target).is_err(),
+            Err(_) => true,
+        };
+        if in_place {
+            let _ = std::fs::remove_file(&staged);
+            std::fs::copy(&saved, &target)
+                .with_context(|| format!("Couldn't put the old {file} back"))?;
+        }
     }
     let saved = backup.join(MODULES);
     if saved.is_dir() {
