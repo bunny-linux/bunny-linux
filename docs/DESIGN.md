@@ -340,6 +340,28 @@ isolated = false       # compile inside a clean container
   one `grub-mkconfig`, if the switch's emerge undid it. If `10_linux` is
   executable anyway, `10_bunny` prints nothing, so nothing is listed twice.
   Everything changed is in `/etc`, so undo puts it back.
+- **GRUB's boot code after a GRUB update (current behaviour, decided
+  December 13, 2026):** emerge only installs GRUB under `/usr`; the code
+  the computer starts (`grubx64.efi` on the EFI partition, the modules in
+  `/boot/grub/x86_64-efi`) is only written by `grub-install`. When a switch
+  or update's emerge finished installing `sys-boot/grub` (its `>>> Completed`
+  lines, `emerge::completed`; also when emerge stopped later, since running
+  again wouldn't install GRUB again), `apply::boot_code` runs grub-install
+  with `inside.sh`'s options, once per copy that's there:
+  `--bootloader-id="Bunny Linux"` (or `GRUB_DISTRIBUTOR`'s name) and
+  `--removable` (`EFI/BOOT/BOOTX64.EFI`, only if it's GRUB and not shim's
+  fallback set), then the menu is rebuilt. Only copies that exist, so a
+  system set up another way stays that way; no copies and no `/boot/grub`
+  means another boot loader, left alone. The EFI partition is the vfat
+  mount at `/boot/efi`, `/efi` or `/boot` in mountinfo; unmounted, a note
+  says so (naming fstab's place) instead of guessing. The boot code and
+  modules are backed up to `<backup>/grub-boot-code/` first; a failed
+  grub-install (which can leave a half-written file) puts them back (copy
+  under a temporary name, then rename), and the menu isn't rebuilt, so the
+  computer starts with the old GRUB. bunny doesn't sign for Secure Boot
+  yet: with `sbctl` installed, a note gives the `sbctl sign -s` commands.
+  Through the `Runner`, so `--root` prints the commands (with
+  `--boot-directory` inside the root).
 
 ### Explaining and fixing errors
 

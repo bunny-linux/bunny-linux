@@ -17,6 +17,13 @@ a minor version can change how things work).
   mirrors ask: if it was synced less than 24 hours ago, bunny says when
   ("The package tree was synced at 2:52 PM, so bunny uses that.") and uses
   it. `bunny update --sync` syncs anyway.
+- When an update (or switch) installs a new GRUB, bunny now also runs
+  `grub-install`, with the options `bunny install` used, for both copies on
+  the EFI partition, then rebuilds the boot menu, and says so. Before, only
+  the menu was rebuilt, and GRUB's old boot code next to its new files could
+  stop the computer from starting. If grub-install fails, the old boot code
+  is put back. With `sbctl` on the computer, a note says how to sign the new
+  files for Secure Boot.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.

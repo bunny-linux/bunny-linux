@@ -84,6 +84,56 @@ updated, and explains what went wrong. `switch`, `add` and `remove` don't do
 this step; they don't sync the package tree, so Portage doesn't change
 under them.
 
+## When GRUB itself has an update
+
+GRUB is the boot loader: the first thing that runs when the computer
+starts, and what shows the boot menu. Installing a new GRUB package only
+puts its files in `/usr`. The part the computer actually starts, its
+**boot code**, lives on the **EFI partition** (the small FAT32 partition
+your computer's firmware reads, at `/boot` on a system made by
+`bunny install`) and is only written by `grub-install`. On plain Gentoo you'd
+see "Re-run grub-install to update installed boot code!" and have to run it
+yourself, with the right options, because old boot code next to a new GRUB
+can stop the computer from starting.
+
+When an update (or a switch) installs a new `sys-boot/grub`, bunny does that
+for you, with the same options `bunny install` used: once for GRUB's own
+copy (`EFI/Bunny Linux/grubx64.efi`) and once for the fallback copy that
+computers use when they forget their boot entries (`EFI/BOOT/BOOTX64.EFI`).
+Then it rebuilds the boot menu with the new GRUB. Before the update starts,
+the list says so:
+
+```text
+  GRUB itself is updated, so bunny then refreshes its boot code on the EFI
+  partition with grub-install (the old boot code goes to the backup folder).
+```
+
+and after it, under `✓ Updated.`:
+
+```text
+  Note: GRUB itself was updated, so bunny refreshed its boot code on the EFI
+        partition (/boot): EFI/Bunny Linux/grubx64.efi and the fallback copy
+        EFI/BOOT/BOOTX64.EFI. The old boot code is in
+        /var/lib/bunny/backups/20261213-160000/grub-boot-code.
+```
+
+Good to know:
+
+- **Only the copies that are there are refreshed**, so a system set up
+  another way (only the fallback copy, say) stays the way it was. A
+  computer that starts with another boot loader (systemd-boot, rEFInd) is
+  left alone.
+- **If grub-install fails** (a full EFI partition is the usual reason),
+  bunny puts the old boot code back, says so, and shows what grub-install
+  said and the commands to run once it's fixed. The computer starts with the
+  GRUB it had before.
+- **If the EFI partition isn't mounted**, bunny says so and doesn't guess
+  where it is; the note shows how to mount it and the commands to run.
+- **Secure Boot:** bunny doesn't sign boot files yet (planned). If the
+  computer has `sbctl`, bunny adds a note with the `doas sbctl sign -s …`
+  commands for the new files: with Secure Boot on, run them before
+  restarting.
+
 ## How long it takes
 
 Most packages come prebuilt from Gentoo, so an update is usually a few
