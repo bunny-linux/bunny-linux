@@ -221,6 +221,13 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       jobs (as one workflow, since tags made with GITHUB_TOKEN don't start
       other workflows). Merging the release PR becomes the only step;
       docs/RELEASING.md updated to match.
+- [ ] **Compact release notes** (the maintainer, December 13: 0.1 alpha's
+      notes were the whole CHANGELOG section and far too long). Each
+      release's CHANGELOG section starts with a short part (intro, how to
+      get it, highlights, known issues) and the release workflow puts only
+      that on the release page, with every change underneath in a
+      collapsed "All changes" section (`<details><summary>`), plus a link
+      to CHANGELOG.md.
 
 **After alpha: a two-week cycle** (decided December 9, 2026, like the
 Linux kernel's merge window). Until alpha, PRs are tested and merged as they
