@@ -38,7 +38,7 @@ idea; there are templates to help you fill it in.
 ## About AI
 
 Bunny's tool was largely written with AI, and the maintainer is open about
-that ([why](STATEMENT.md)). You're welcome to use AI in what you
+that ([why](README.md#why-im-making-bunny-linux)). You're welcome to use AI in what you
 contribute too. Two things we ask: say so in your pull request, and make
 sure you understand and have tested what you send. What we'd love most is
 people who review, rewrite and make the code their own.
