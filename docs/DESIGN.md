@@ -1346,7 +1346,7 @@ boot handling, boot theme, musl/BusyBox, systemd, sandboxes and dev shells.
 6. A first, minimal ISO: terminal installer (`bunny install`), no desktop,
    so Bunny Linux can be installed from scratch and learned from the Guide.
 7. Binary cache and `bunny serve`.
-8. Graphical installer, Baseline image, Bunny Desktop, full ISO.
+8. Graphical installer (off the USB from December 12, 2026 until it's finished and can join Wi-Fi; the USB starts at the terminal), Baseline image, Bunny Desktop, full ISO.
 9. Secure Boot. (The gaming kernel for anti-cheat waits until there is news on games like Fortnite on Linux; decided December 11, 2026.)
 10. The look: boot experience (Plymouth, GRUB theme, greetd), polish.
 

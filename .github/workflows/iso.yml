@@ -51,8 +51,6 @@ jobs:
             libinput-dev libudev-dev libxkbcommon-dev libfontconfig1-dev
       - name: Build bunny (static, runs on the USB)
         run: cargo build --release --locked --target x86_64-unknown-linux-musl
-      - name: Build the graphical installer (uses the USB's libinput, xkbcommon and fontconfig)
-        run: cargo build --release --locked -p bunny-installer
       - name: Name the ISO
         id: name
         run: |
@@ -75,10 +73,9 @@ jobs:
           # Preview images record bunny install (see tools/build-iso.sh).
           PREVIEW: ${{ steps.name.outputs.preview }}
           DISTRO_VERSION: ${{ steps.name.outputs.version }}
-          INSTALLER: target/release/bunny-installer
         run: |
           mkdir -p dist
-          sudo --preserve-env=WORK,PREVIEW,DISTRO_VERSION,INSTALLER tools/build-iso.sh \
+          sudo --preserve-env=WORK,PREVIEW,DISTRO_VERSION tools/build-iso.sh \
             target/x86_64-unknown-linux-musl/release/bunny \
             "dist/${{ steps.name.outputs.iso }}"
           sudo chown -R "$(id -u):$(id -g)" dist

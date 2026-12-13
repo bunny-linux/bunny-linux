@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB starts at the terminal: the graphical installer is off the USB
+  until it's finished and can join Wi-Fi itself (a later version). Install
+  with `bunny wifi` (or a cable), then `bunny install`, as the Guide shows.
 - `bunny install` (and so the graphical installer) checks that the computer is
   online before asking anything, and says how to connect if not. Before, an
   install without a network erased the disk and then waited forever at

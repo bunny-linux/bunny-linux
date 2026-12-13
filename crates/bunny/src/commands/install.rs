@@ -132,8 +132,7 @@ pub(super) fn ask_secret(question: &str) -> anyhow::Result<String> {
 const OFFLINE: &str = "This computer isn't online, and bunny install downloads the system, \
 so nothing was changed.
   Ethernet: plug in the cable; it connects by itself in a few seconds.
-  Wi-Fi:    run `bunny wifi` in the terminal, pick the network and type its password.
-            (In the graphical installer: \"Use the terminal instead\", then `bunny wifi`.)
+  Wi-Fi:    run `bunny wifi`, pick the network and type its password.
 Then start the install again.";
 
 /// Whether Gentoo's mirror answers: a quick check (two tries, ten seconds
