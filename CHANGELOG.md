@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a sync fails because the download didn't match Gentoo's signed list of
+  files (a mirror being updated), `bunny update` says so and to try again in a
+  few minutes, instead of blaming your internet connection.
 - `bunny install` refuses user names that are also a command or one of the
   system's own accounts or groups (`sudo`, `doas`, `wheel`, `audio` and the
   like), and says why in plain words, instead of accepting them.

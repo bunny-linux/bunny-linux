@@ -347,6 +347,21 @@ pub fn switch(
     Ok((outcome, change))
 }
 
+/// What to say when `emerge --sync` fails, from what it printed.
+fn sync_failed(said: &str) -> String {
+    if said.contains("Manifest verification failed") || said.contains("Manifest mismatch") {
+        "Couldn't sync the package tree, so nothing was changed.\n  \
+         The download didn't match Gentoo's signed list of files. That usually means\n  \
+         the mirror was being updated at that moment, and Portage refused it to keep\n  \
+         you safe. Try again in a few minutes: `bunny update`."
+            .to_string()
+    } else {
+        "Couldn't sync the package tree, so nothing was changed.\n  \
+         Check your internet connection and try again."
+            .to_string()
+    }
+}
+
 /// `bunny update`: sync the package tree (unless `sync` is false: it was
 /// synced less than a day ago, see [`crate::sync`]), lift the pins, update
 /// everything, and write the new versions to the lock.
@@ -364,11 +379,9 @@ pub fn update(
         None
     };
     if sync {
-        if !runner.run(&["emerge".to_string(), "--sync".to_string()])? {
-            anyhow::bail!(
-                "Couldn't sync the package tree, so nothing was changed.\n  \
-                 Check your internet connection and try again."
-            );
+        let (ok, said) = runner.run_captured(&["emerge".to_string(), "--sync".to_string()])?;
+        if !ok {
+            anyhow::bail!("{}", sync_failed(&said));
         }
         crate::sync::record(root)?;
     }
@@ -851,5 +864,24 @@ mod tests {
         .unwrap();
         assert!(ensure(root.path(), &lock_path).unwrap().is_empty());
         assert_eq!(load(&lock_path).unwrap().packages["app-misc/tmux"], "3.6a");
+    }
+}
+
+#[cfg(test)]
+mod sync_message_tests {
+    use super::sync_failed;
+
+    #[test]
+    fn a_manifest_mismatch_is_not_blamed_on_the_connection() {
+        let said =
+            "!!! Manifest verification failed:\nManifest mismatch for metadata/news/Manifest\n";
+        let text = sync_failed(said);
+        assert!(text.contains("mirror was being updated"), "{text}");
+        assert!(!text.contains("internet connection"), "{text}");
+    }
+
+    #[test]
+    fn other_failures_still_point_at_the_connection() {
+        assert!(sync_failed("rsync: connection refused").contains("internet connection"));
     }
 }

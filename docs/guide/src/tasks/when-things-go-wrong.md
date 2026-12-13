@@ -90,6 +90,22 @@ changing anything:
   ? app-misc/tmuxx
 ```
 
+## "The download didn't match Gentoo's signed list of files"
+
+`bunny update` downloads the package tree from one of Gentoo's mirrors and
+checks it against a list Gentoo signs. If a mirror is in the middle of
+updating, one file can be newer than the list, and Portage refuses the whole
+download to keep you safe:
+
+```text
+✗ Couldn't sync the package tree, so nothing was changed.
+  The download didn't match Gentoo's signed list of files. That usually means
+  the mirror was being updated at that moment, …
+```
+
+Nothing is wrong with your computer or your connection. Wait a few minutes
+and run `bunny update` again; it usually gets a finished mirror.
+
 ## When a big download slows everything down
 
 A big download (a Steam game, a large update) can use the whole connection.
