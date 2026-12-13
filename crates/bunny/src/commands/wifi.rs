@@ -64,7 +64,7 @@ pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     }
     println!();
-    print!("{}", wifi::render(&networks));
+    print!("{}", wifi::listing(&networks, false));
     println!();
     let Some(network) = pick(&networks)? else {
         println!("Nothing was changed.");
@@ -96,9 +96,12 @@ fn iwd_running(runner: &mut dyn Runner) -> bool {
         .unwrap_or(false)
 }
 
-/// "Which one? [1]": Enter takes the first (the strongest).
+/// "Which one? [1]": Enter takes the first (the strongest). A long list
+/// shows the strongest few first; `m` shows the rest, and any number works
+/// either way.
 fn pick(networks: &[wifi::Network]) -> anyhow::Result<Option<wifi::Network>> {
     use std::io::Write;
+    let mut all_shown = networks.len() <= wifi::SHOWN_FIRST;
     print!("Which one? [1] ");
     loop {
         std::io::stdout().flush()?;
@@ -106,23 +109,17 @@ fn pick(networks: &[wifi::Network]) -> anyhow::Result<Option<wifi::Network>> {
             println!();
             return Ok(None);
         };
-        let answer = answer.trim();
-        if answer.is_empty() {
-            return Ok(networks.first().cloned());
-        }
-        if let Ok(n) = answer.parse::<usize>() {
-            if (1..=networks.len()).contains(&n) {
-                return Ok(Some(networks[n - 1].clone()));
+        match wifi::choose(&answer, networks, all_shown) {
+            wifi::Choice::Network(i) => return Ok(Some(networks[i].clone())),
+            wifi::Choice::More => {
+                all_shown = true;
+                println!();
+                print!("{}", wifi::listing(networks, true));
+                println!();
+                print!("Which one? [1] ");
             }
+            wifi::Choice::Unclear => print!("{}", wifi::ask_again(networks.len(), all_shown)),
         }
-        // A name typed out works too.
-        if let Some(n) = networks.iter().find(|n| n.name == answer) {
-            return Ok(Some(n.clone()));
-        }
-        print!(
-            "Type a number from 1 to {} (or press Enter for 1): ",
-            networks.len()
-        );
     }
 }
 
