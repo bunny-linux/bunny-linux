@@ -2994,3 +2994,375 @@ fn a_failed_portage_update_stops_before_the_rest() {
     );
     assert!(!runner.commands.iter().any(|c| c.contains("@world")));
 }
+
+// ---- GRUB's boot code after emerge installs GRUB ----
+
+/// emerge's output when it updated GRUB (and something else).
+const GRUB_UPDATED: &str = ">>> Emerging binary (1 of 2) sys-boot/grub-2.12-r6::gentoo\n\
+                            >>> Completed (1 of 2) sys-boot/grub-2.12-r6::gentoo\n\
+                            >>> Emerging binary (2 of 2) app-editors/neovim-0.11.5::gentoo\n\
+                            >>> Completed (2 of 2) app-editors/neovim-0.11.5::gentoo\n";
+const NEOVIM_ONLY: &str = ">>> Emerging binary (1 of 1) app-editors/neovim-0.11.5::gentoo\n\
+                           >>> Completed (1 of 1) app-editors/neovim-0.11.5::gentoo\n";
+const NAMED_GRUB: &str = "boot/EFI/Bunny Linux/grubx64.efi";
+const FALLBACK_GRUB: &str = "boot/EFI/BOOT/BOOTX64.EFI";
+const GRUB_MODULE: &str = "boot/grub/x86_64-efi/normal.mod";
+
+/// A system set up by `bunny install`: the EFI partition is /boot, with
+/// GRUB named "Bunny Linux" and the fallback copy.
+fn installed_with_grub() -> tempfile::TempDir {
+    let dir = fake_system();
+    let r = dir.path();
+    write(
+        r,
+        "proc/self/mountinfo",
+        "30 1 0:30 /@ / rw - btrfs /dev/mapper/bunny-root rw\n\
+         40 30 254:1 / /boot rw,relatime - vfat /dev/vda1 rw,fmask=0077\n",
+    );
+    write(r, "boot/grub/grub.cfg", "old menu\n");
+    write(r, NAMED_GRUB, "old GRUB boot code");
+    write(r, FALLBACK_GRUB, "old GRUB boot code");
+    write(r, GRUB_MODULE, "old module");
+    dir
+}
+
+/// Records commands; emerge prints `emerge_output`, and grub-install
+/// writes new boot code (or, for a command containing `fail`, writes half
+/// of it and fails, as when the EFI partition is full).
+struct GrubRunner {
+    root: PathBuf,
+    commands: Vec<String>,
+    emerge_output: String,
+    fail: Option<&'static str>,
+    dry: bool,
+}
+
+impl GrubRunner {
+    fn new(root: &Path, emerge_output: &str) -> GrubRunner {
+        GrubRunner {
+            root: root.to_path_buf(),
+            commands: vec![],
+            emerge_output: emerge_output.to_string(),
+            fail: None,
+            dry: false,
+        }
+    }
+
+    fn grub_installs(&self) -> Vec<&String> {
+        self.commands
+            .iter()
+            .filter(|c| c.starts_with("grub-install"))
+            .collect()
+    }
+}
+
+impl Runner for GrubRunner {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        self.commands.push(cmd.join(" "));
+        Ok(true)
+    }
+
+    fn run_captured(&mut self, cmd: &[String]) -> Result<(bool, String)> {
+        self.commands.push(cmd.join(" "));
+        Ok((true, self.emerge_output.clone()))
+    }
+
+    fn run_quiet(&mut self, cmd: &[String], _: &mut dyn FnMut(&str)) -> Result<(bool, String)> {
+        let line = cmd.join(" ");
+        self.commands.push(line.clone());
+        if cmd[0] != "grub-install" {
+            return Ok((true, String::new()));
+        }
+        let file = if line.contains("--removable") {
+            FALLBACK_GRUB
+        } else {
+            NAMED_GRUB
+        };
+        write(&self.root, GRUB_MODULE, "new module");
+        if self.fail.is_some_and(|f| line.contains(f)) {
+            write(&self.root, file, "new GR");
+            return Ok((
+                false,
+                "Installing for x86_64-efi platform.\n\
+                 grub-install: error: cannot copy `/usr/lib/grub/x86_64-efi/core.efi': \
+                 No space left on device.\n"
+                    .into(),
+            ));
+        }
+        write(&self.root, file, "new GRUB boot code");
+        Ok((
+            true,
+            "Installing for x86_64-efi platform.\nInstallation finished.\n".into(),
+        ))
+    }
+
+    fn dry(&self) -> bool {
+        self.dry
+    }
+}
+
+#[test]
+fn a_grub_update_refreshes_both_copies_of_its_boot_code_then_the_menu() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, GRUB_UPDATED);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+
+    let efi = format!("--efi-directory={}", r.join("boot").display());
+    let boot = format!("--boot-directory={}", r.join("boot").display());
+    assert_eq!(
+        runner.grub_installs(),
+        vec![
+            &format!("grub-install --target=x86_64-efi {efi} {boot} --bootloader-id=Bunny Linux"),
+            &format!("grub-install --target=x86_64-efi {efi} {boot} --removable"),
+        ]
+    );
+    // The menu is rebuilt after, with the new GRUB.
+    let last_install = runner
+        .commands
+        .iter()
+        .rposition(|c| c.starts_with("grub-install"))
+        .unwrap();
+    let mkconfig = runner
+        .commands
+        .iter()
+        .position(|c| c.starts_with("grub-mkconfig -o "))
+        .expect("the menu is rebuilt");
+    assert!(last_install < mkconfig, "{:?}", runner.commands);
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        assert_eq!(
+            std::fs::read_to_string(r.join(file)).unwrap(),
+            "new GRUB boot code"
+        );
+    }
+    // The old boot code is kept in the backup folder.
+    let backup = outcome.backup_dir.join("grub-boot-code");
+    assert_eq!(
+        std::fs::read_to_string(backup.join("efi/EFI/BOOT/BOOTX64.EFI")).unwrap(),
+        "old GRUB boot code"
+    );
+    assert_eq!(
+        std::fs::read_to_string(backup.join("boot/grub/x86_64-efi/normal.mod")).unwrap(),
+        "old module"
+    );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.starts_with("GRUB itself was updated, so bunny refreshed its boot code"))
+        .unwrap_or_else(|| panic!("{:?}", outcome.notes));
+    assert!(
+        note.contains(
+            "(/boot): EFI/Bunny Linux/grubx64.efi and the fallback copy EFI/BOOT/BOOTX64.EFI"
+        ),
+        "{note}"
+    );
+    // No sbctl here: nothing about Secure Boot.
+    assert!(!outcome.notes.iter().any(|n| n.contains("sbctl")));
+}
+
+#[test]
+fn without_a_grub_update_nothing_extra_runs() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner.grub_installs().is_empty(), "{:?}", runner.commands);
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("grub-mkconfig")),
+        "{:?}",
+        runner.commands
+    );
+    assert!(!outcome.notes.iter().any(|n| n.contains("GRUB")));
+    assert_eq!(
+        std::fs::read_to_string(r.join(NAMED_GRUB)).unwrap(),
+        "old GRUB boot code"
+    );
+}
+
+#[test]
+fn another_boot_loader_is_left_alone_when_grub_updates() {
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        "proc/self/mountinfo",
+        "40 30 254:1 / /efi rw - vfat /dev/vda1 rw\n",
+    );
+    write(r, "efi/EFI/BOOT/BOOTX64.EFI", "systemd-boot");
+    write(r, "efi/EFI/systemd/systemd-bootx64.efi", "systemd-boot");
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, GRUB_UPDATED);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner.grub_installs().is_empty(), "{:?}", runner.commands);
+    assert!(!outcome.notes.iter().any(|n| n.contains("GRUB")));
+    assert_eq!(
+        std::fs::read_to_string(r.join("efi/EFI/BOOT/BOOTX64.EFI")).unwrap(),
+        "systemd-boot"
+    );
+}
+
+#[test]
+fn a_test_root_only_prints_grub_install() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner {
+        dry: true,
+        ..GrubRunner::new(r, GRUB_UPDATED)
+    };
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    // Run through the runner (which only prints them on a test root)...
+    assert_eq!(runner.grub_installs().len(), 2, "{:?}", runner.commands);
+    // ...and the system isn't touched.
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        assert_eq!(
+            std::fs::read_to_string(r.join(file)).unwrap(),
+            "old GRUB boot code"
+        );
+    }
+}
+
+#[test]
+fn a_failed_grub_install_puts_the_old_boot_code_back() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    // The named copy works, then the fallback copy is half written.
+    let mut runner = GrubRunner {
+        fail: Some("--removable"),
+        ..GrubRunner::new(r, GRUB_UPDATED)
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        assert_eq!(
+            std::fs::read_to_string(r.join(file)).unwrap(),
+            "old GRUB boot code",
+            "{file}"
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(r.join(GRUB_MODULE)).unwrap(),
+        "old module"
+    );
+    assert!(!r.join("boot/EFI/BOOT/BOOTX64.EFI.bunny-old").exists());
+    assert!(!r.join("boot/grub/x86_64-efi.bunny-failed").exists());
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("refreshing its boot code on the EFI partition (/boot) failed"))
+        .unwrap_or_else(|| panic!("{:?}", outcome.notes));
+    assert!(note.contains("No space left on device"), "{note}");
+    assert!(
+        note.contains(
+            "bunny put the old boot code back, so the computer starts with the GRUB it had before"
+        ),
+        "{note}"
+    );
+    assert!(
+        note.contains("grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=\"Bunny Linux\""),
+        "{note}"
+    );
+    // The menu isn't rebuilt by the new GRUB for the old boot code.
+    assert!(!runner
+        .commands
+        .iter()
+        .any(|c| c.starts_with("grub-mkconfig")));
+}
+
+#[test]
+fn secure_boot_signing_is_explained_when_sbctl_is_there() {
+    let root = installed_with_grub();
+    let r = root.path();
+    write(r, "usr/bin/sbctl", "");
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, GRUB_UPDATED);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("sbctl"))
+        .unwrap_or_else(|| panic!("{:?}", outcome.notes));
+    assert!(
+        note.contains("sbctl sign -s '/boot/EFI/Bunny Linux/grubx64.efi'"),
+        "{note}"
+    );
+    assert!(
+        note.contains("sbctl sign -s '/boot/EFI/BOOT/BOOTX64.EFI'"),
+        "{note}"
+    );
+}
+
+#[test]
+fn an_unmounted_efi_partition_is_explained_not_guessed() {
+    let root = installed_with_grub();
+    let r = root.path();
+    write(
+        r,
+        "proc/self/mountinfo",
+        "30 1 0:30 /@ / rw - btrfs /dev/vda2 rw\n",
+    );
+    write(r, "etc/fstab", "UUID=ABCD /boot vfat umask=0077 0 2\n");
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, GRUB_UPDATED);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner.grub_installs().is_empty());
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.contains("the EFI partition isn't mounted (/etc/fstab puts it at /boot)")),
+        "{:?}",
+        outcome.notes
+    );
+}
+
+#[test]
+fn grub_installed_before_emerge_stopped_still_gets_its_boot_code() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let stopped = format!(
+        "{}>>> Emerging (2 of 2) app-editors/neovim-0.11.5::gentoo\n\
+         something new and strange\n",
+        GRUB_UPDATED.lines().take(2).collect::<Vec<_>>().join("\n") + "\n"
+    );
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", false, stopped),
+        ],
+        ..Scripted::default()
+    };
+    let err = switch(&config, r, &plan, &mut runner, &quiet(true, true))
+        .unwrap_err()
+        .to_string();
+    assert!(err.starts_with("emerge stopped"), "{err}");
+    assert!(
+        err.contains("GRUB itself was updated, so bunny refreshed its boot code"),
+        "{err}"
+    );
+    assert_eq!(
+        runner
+            .commands
+            .iter()
+            .filter(|c| c.starts_with("grub-install"))
+            .count(),
+        2,
+        "{:?}",
+        runner.commands
+    );
+    assert!(runner.commands.last().unwrap().starts_with("grub-mkconfig"));
+}

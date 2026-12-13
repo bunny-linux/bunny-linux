@@ -25,6 +25,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/var/lib/bunny/boot-undo`, `boot-undo-done.toml` | The note an undo from the boot menu leaves for that service, and what the service did (for `bunny status`). |
 | `/boot/grub/custom.cfg` | The boot menu's undo entry, between `### BEGIN bunny` and `### END bunny`. The rest of the file is kept. |
 | `/var/lib/bunny/last-sync` | Touched after each sync `bunny update` runs; its time is when this computer last asked Gentoo's mirror, so the next update within a day can skip the sync. |
+| GRUB's boot code on the EFI partition (`/boot/EFI/Bunny Linux/grubx64.efi`, `/boot/EFI/BOOT/BOOTX64.EFI`) and its modules (`/boot/grub/x86_64-efi/`) | Only after a switch or update in which emerge installed `sys-boot/grub` (from emerge's `>>> Completed` lines, so also when emerge stopped later): bunny runs `grub-install` once for each copy that's there, with `bunny install`'s options, then rebuilds `grub.cfg`. The EFI partition is the FAT32 filesystem mounted at `/boot/efi`, `/efi` or `/boot` (from `/proc/self/mountinfo`); not mounted, bunny says so and changes nothing. A fallback copy that isn't GRUB (shim, systemd-boot) is left alone. The old files go to `grub-boot-code/` in the backup folder first, and go back if grub-install fails. See [Update your system](../tasks/update.md#when-grub-itself-has-an-update). |
 | `/var/lib/bunny/news-seen` | How many unread Gentoo news items bunny last told you about, so the tip only comes back when there's something new. |
 | `/var/lib/bunny/applied/` | A copy of the config and lock from the last successful switch, so undoing a later change can put them back. Part of the system, so each generation carries its own. |
 | `/var/log/bunny/<time>-emerge.log` | emerge's full output from each switch or update. |
@@ -73,6 +74,7 @@ config, nothing is lost:
 | Console font | `psfgettable` and `psfaddtable` (kbd) to copy eurlatgr with ⚠ added, `rc-update add consolefont boot`, `rc-service consolefont restart` |
 | Admin rights | `visudo -cf <file>` or `doas -C <file>` to check, `gpasswd -a <user> wheel` |
 | Update | `emerge --sync` first, unless the tree was synced less than a day ago (`--sync` syncs anyway) |
+| GRUB updated | `grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id="Bunny Linux"` and `grub-install --target=x86_64-efi --efi-directory=/boot --removable` (each only if that copy is there; `/boot` is wherever the EFI partition is mounted), then `grub-mkconfig -o /boot/grub/grub.cfg`. On a test root (`--root`) they're printed, with `--boot-directory` inside it |
 
 bunny asks emerge what it would do first (`--pretend`, which changes nothing),
 shows that as a short list, and asks. If emerge refuses at that point,

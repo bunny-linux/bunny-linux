@@ -17,6 +17,7 @@ use crate::plan::Plan;
 use crate::portage;
 
 mod admin;
+mod boot_code;
 mod boot_menu;
 mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
@@ -142,6 +143,8 @@ pub struct Outcome {
     pub messages: Vec<(String, Vec<String>)>,
     /// Where emerge's full output was saved (quiet mode).
     pub log: Option<PathBuf>,
+    /// Packages emerge finished installing in this run, by `category/name`.
+    pub installed: Vec<String>,
 }
 
 pub(super) fn cmd(parts: &[&str]) -> Vec<String> {
@@ -211,6 +214,9 @@ pub fn switch(
     write_package_files(config, root, &outcome)?;
     // 4. Install and update.
     install_and_update(root, plan, runner, opts, &mut outcome)?;
+    // 4b. GRUB was installed: its boot code on the EFI partition too (the
+    //     boot menu is rebuilt with the new GRUB in step 8).
+    let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
     // 5. Admin rights. After the install (so the tool and its checker exist)
     //    and before depclean (so the old tool is only removed once the new
     //    one works).
@@ -330,7 +336,15 @@ pub fn switch(
             .retain(|tip| !tip.contains("waiting to be merged"));
     }
     // 8. The boot menu's undo entry, pointing at this switch's snapshot.
-    update_boot_menu(config, root, plan, opts, runner, &mut outcome)?;
+    update_boot_menu(
+        config,
+        root,
+        plan,
+        opts,
+        runner,
+        grub_refreshed,
+        &mut outcome,
+    )?;
 
     notes::write_state(
         root,
@@ -472,19 +486,46 @@ fn install_and_update(
         emerge.push("@world".into());
         let (ok, output) = runner.run_captured(&emerge)?;
         let output = explain::strip_ansi(&output);
+        outcome.installed = crate::emerge::completed(&output);
         let explained = if ok {
             explain::explain(&output)
         } else {
             explain::explain_with_logs(root, &output)
         };
         if !ok {
-            bail!("{}", emerge_failed(&explained, outcome));
+            let text = emerge_failed(&explained, outcome);
+            bail!("{}", refresh_after_failure(root, runner, outcome, text)?);
         }
         outcome
             .tips
             .extend(explained.iter().filter(|e| is_tip(e)).map(|e| e.render()));
     }
     Ok(())
+}
+
+/// emerge stopped, but may have installed GRUB before it did: then its boot
+/// code is refreshed (and the menu rebuilt) anyway, since running the same
+/// command again wouldn't install GRUB again. Returns `text` (the
+/// explanation of why emerge stopped) with what happened added.
+pub(super) fn refresh_after_failure(
+    root: &Path,
+    runner: &mut dyn Runner,
+    outcome: &mut Outcome,
+    text: String,
+) -> Result<String> {
+    if !boot_code::grub_installed(outcome) {
+        return Ok(text);
+    }
+    let before = outcome.notes.len();
+    if boot_code::refresh(root, runner, outcome)? {
+        outcome.notes.extend(rebuild_menu(root, runner)?);
+    }
+    let mut text = text;
+    for note in outcome.notes.drain(before..) {
+        text.push_str("\n\n");
+        text.push_str(&note);
+    }
+    Ok(text)
 }
 
 /// Step 6: remove packages nothing needs anymore: ones taken out of the
@@ -647,17 +688,21 @@ fn enable_services(
 }
 
 /// Step 8: tidy the boot menu and point its undo entry at this switch's
-/// snapshot, or remove the entry if `undo_entry` was turned off.
+/// snapshot, or remove the entry if `undo_entry` was turned off. When
+/// `grub_refreshed` (GRUB's boot code was just refreshed), the menu is
+/// rebuilt with the new GRUB whatever else changed.
 fn update_boot_menu(
     config: &Config,
     root: &Path,
     plan: &Plan,
     opts: &Options,
     runner: &mut dyn Runner,
+    grub_refreshed: bool,
     outcome: &mut Outcome,
 ) -> Result<()> {
     // Kernel options first, so the grub-mkconfig below picks them up.
     let options_changed = !plan.boot.kernel_options.is_empty();
+    let rebuild = options_changed || grub_refreshed;
     if options_changed {
         crate::boot::options::apply(root, &config.boot.kernel_options, &outcome.backup_dir)
             .context("Couldn't write the kernel options")?;
@@ -668,14 +713,14 @@ fn update_boot_menu(
     if config.boot.undo_entry {
         // Gentoo's leftovers in the menu first, so the one grub-mkconfig
         // below picks them up.
-        let tidied = tidy_menu(root, plan, outcome)? || options_changed;
+        let tidied = tidy_menu(root, plan, outcome)? || rebuild;
         if plan.boot.problems.is_empty() {
             let notes = write_menu(root, opts, outcome, runner, tidied)?;
             outcome.notes.extend(notes);
         } else if tidied {
             outcome.notes.extend(rebuild_menu(root, runner)?);
         }
-    } else if options_changed && root.join("boot/grub/grub.cfg").is_file() {
+    } else if rebuild && root.join("boot/grub/grub.cfg").is_file() {
         outcome.notes.extend(rebuild_menu(root, runner)?);
     }
     if !config.boot.undo_entry && plan.boot.remove_entry {

@@ -27,6 +27,11 @@ Disk (GPT)
   before the disk is unlocked. Since `/boot` isn't inside `@`, bunny keeps a
   copy of each generation's kernel there, so undo still puts the kernel
   back (see [Generations](generations.md#when-boot-is-its-own-partition)).
+- **GRUB's boot code is on the EFI partition too**, in two copies:
+  `EFI/Bunny Linux/grubx64.efi` (with its own entry in the computer's boot
+  list) and the fallback `EFI/BOOT/BOOTX64.EFI`, for computers that forget
+  their boot entries. When an update brings a new GRUB, bunny refreshes both
+  (see [Update your system](../tasks/update.md#when-grub-itself-has-an-update)).
 - **The EFI partition is 2 GB**, more than the usual 512 MB, to leave room for
   those kernel copies (and a gaming kernel later).
 - **Swap is a file in its own subvolume** (`@swap`), because btrfs can't

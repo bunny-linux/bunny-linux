@@ -425,6 +425,30 @@ pub fn parse_progress(line: &str) -> Option<(usize, usize, String, String, bool)
     ))
 }
 
+/// Packages emerge finished installing, by `category/name`, from its
+/// `>>> Completed (3 of 9) sys-boot/grub-2.12-r6::gentoo` lines. Only these
+/// count as installed: a package that was in progress when emerge stopped
+/// has no such line.
+pub fn completed(output: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for line in output.lines() {
+        let Some(rest) = line.trim().strip_prefix(">>> Completed (") else {
+            continue;
+        };
+        let Some((_, rest)) = rest.split_once(')') else {
+            continue;
+        };
+        let Some(cpv) = rest.split_whitespace().next() else {
+            continue;
+        };
+        let (name, _) = split_cpv(cpv);
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
 /// Progress from `>>> Unmerging (1 of 9) app-text/tree-2.2.1...`.
 pub fn parse_unmerge_progress(line: &str) -> Option<(usize, usize, String)> {
     let rest = line.trim().strip_prefix(">>> Unmerging (")?;
@@ -941,6 +965,21 @@ Number to remove:     2
         );
         assert_eq!(depclean_count(out), Some(2));
         assert_eq!(parse_depclean("Nothing to remove.\n"), None);
+    }
+
+    #[test]
+    fn reads_which_packages_finished_installing() {
+        let out = "
+>>> Emerging binary (1 of 3) sys-boot/grub-2.12-r6::gentoo
+>>> Installing (1 of 3) sys-boot/grub-2.12-r6::gentoo
+>>> Completed (1 of 3) sys-boot/grub-2.12-r6::gentoo
+>>> Emerging (2 of 3) app-admin/sudo-1.9.17_p2::gentoo
+>>> Completed (2 of 3) app-admin/sudo-1.9.17_p2::gentoo
+>>> Emerging (3 of 3) www-client/firefox-134.0::gentoo
+";
+        // firefox started but never finished.
+        assert_eq!(completed(out), vec!["sys-boot/grub", "app-admin/sudo"]);
+        assert!(completed("emerge: there are no ebuilds to satisfy").is_empty());
     }
 
     #[test]

@@ -814,7 +814,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       as you type? [y/N]" first, and after a failed try offers to type it
       again, shown. (Done December 13 in #299, #300 and #301, all tested
       on the G16.)
-- [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
+- [~] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
       boot code on the EFI partition stays old, and old boot code with new

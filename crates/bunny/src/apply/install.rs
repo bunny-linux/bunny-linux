@@ -272,6 +272,14 @@ fn show_and_confirm(
         "\n{}",
         crate::emerge::render_merge_list(list, &plan.add_packages)
     );
+    if list.iter().any(|m| m.name == super::boot_code::GRUB)
+        && super::boot_code::has_boot_code(root)
+    {
+        println!(
+            "  GRUB itself is updated, so bunny then refreshes its boot code on the EFI\n  \
+             partition with grub-install (the old boot code goes to the backup folder)."
+        );
+    }
     // A big compile when a prebuilt version exists: say so before it starts.
     let available: std::collections::BTreeSet<String> =
         crate::repo::all(root).into_iter().map(|p| p.name).collect();
@@ -344,6 +352,9 @@ fn run_install(
     };
     let install_output = explain::strip_ansi(&install_output);
     progress.finish();
+    // What finished installing, even if emerge stopped later (GRUB's boot
+    // code is refreshed either way).
+    outcome.installed = crate::emerge::completed(&install_output);
     if !ok && crate::interrupt::happened() {
         outcome.log = save_log(
             root,
@@ -351,18 +362,19 @@ fn run_install(
             "emerge",
             &format!("{dry_run_log}\n$ {}\n{install_output}", install.join(" ")),
         );
+        let text = interrupted_message(
+            reached.as_ref(),
+            &plan.add_packages,
+            outcome,
+            if opts.update_all {
+                "bunny update"
+            } else {
+                "bunny switch"
+            },
+        );
         bail!(
             "{}",
-            interrupted_message(
-                reached.as_ref(),
-                &plan.add_packages,
-                outcome,
-                if opts.update_all {
-                    "bunny update"
-                } else {
-                    "bunny switch"
-                },
-            )
+            super::refresh_after_failure(root, runner, outcome, text)?
         );
     }
     let log_text = format!("{dry_run_log}\n$ {}\n{install_output}", install.join(" "));
@@ -390,7 +402,10 @@ fn run_install(
         if let Some(log) = &outcome.log {
             text.push_str(&format!("\nemerge's full output is in {}.", log.display()));
         }
-        bail!("{text}");
+        bail!(
+            "{}",
+            super::refresh_after_failure(root, runner, outcome, text)?
+        );
     }
     println!(
         "  ✓ Installed {} package{}.",

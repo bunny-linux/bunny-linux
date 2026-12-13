@@ -155,6 +155,11 @@ With `[boot] undo_entry = true`:
     reinstalled GRUB and put the files back anyway, it tidies them again
     and rebuilds `grub.cfg` ("GRUB was reinstalled in this switch…").
 
+    The same switch also refreshes GRUB's boot code on the EFI partition
+    with `grub-install` (both copies `bunny install` made) before the menu
+    is rebuilt, so the code that starts the computer matches the new GRUB.
+    See [Update your system](../tasks/update.md#when-grub-itself-has-an-update).
+
   Each file is copied to the switch's backup folder
   (`/var/lib/bunny/backups/<time>/etc/…`) first, then `grub-mkconfig` runs
   once. The files are in `/etc`, so undoing the switch puts them back. With
