@@ -28,95 +28,22 @@ hundred). bunny can add any repository on that list by its name.
 >   usually fine (hyproverlay is where Gentoo itself sends people for
 >   Hyprland), but you're trusting those people.
 
-## The easy way: let bunny offer it
+## bunny never adds one by itself
 
-For a few well-known packages, bunny already knows where they live: Mango
-and its effects library (GURU), Hyprland and Hyprshot (hyproverlay), and
-Howdy, face unlock (kcning). Ask for one with `bunny add` as usual:
+Adding a repository means trusting the people who run it, so bunny leaves
+it to you: it never adds one on its own guess. If `bunny add` can't find a
+package, it says so, suggests `bunny search`, and points here. The sections
+below show how to add one by hand; it's a line or two in `bunny.toml`.
 
-```sh
-bunny add hyprland
-```
-
-What it does: looks for Hyprland, finds it isn't in Gentoo's tree, and tells
-you where it is. You should see:
-
-```text
-· gui-wm/hyprland isn't in Gentoo's own package tree. It's in the hyproverlay repository.
-  It's run by people outside Gentoo, and Gentoo doesn't check its packages.
-  Packages run their build steps as root, so only add repositories you trust.
-  It only has testing versions there, so bunny also accepts those for:
-    gui-wm/hyprland
-Add the hyproverlay repository to your config, and install gui-wm/hyprland from it? [y/n]
-```
-
-Type `y` and press Enter. (Enter on its own doesn't count here: adding a
-repository is your decision, so bunny waits for `y` or `n`.)
-
-bunny then writes two things into `/etc/bunny/bunny.toml`. The repository's
-name goes into the `repositories` list near the top:
-
-```toml
-repositories = ["bunny", "hyproverlay"]
-```
-
-and a line that accepts the package's *testing versions* (explained below)
-goes at the end:
-
-```toml
-[pkg."gui-wm/hyprland"]
-keywords = ["~amd64"]
-```
-
-Then it shows the plan, which starts with:
-
-```text
-Repositories to add:
-  + hyproverlay
-
-  · Repositories besides Gentoo's own aren't checked by Gentoo's developers,
-    and their packages run build steps as root. Only add ones you trust.
-```
-
-and asks again before changing anything. Say yes, and bunny downloads the
-repository first (`✓ Downloaded hyproverlay · …`), then installs the package
-from it.
-
-## Testing versions, and why you accept them
-
-Every package version in Gentoo is marked either **stable** (Gentoo has
-tried it for a while and calls it ready) or **testing** (newer, works for
-most people, not declared ready yet). By default you only get stable
-versions. Gentoo's word for "testing on a normal 64-bit PC" is `~amd64`.
-
-Packages in other repositories often have only testing versions, so without
-saying you accept them there's nothing to install. The line for that, one
-block per package, goes at the **end** of `bunny.toml`:
-
-```toml
-[pkg."gui-wm/mangowm"]
-keywords = ["~amd64"]
-```
-
-You only need it for packages that have no stable version. If you forget one,
-bunny notices before installing anything and offers to add it for you:
-
-```text
-To install this, these settings need to change:
-
-  Testing versions
-    gui-libs/hyprutils  ~amd64  needed by gui-wm/hyprland
-
-Add them to /etc/bunny/bunny.toml and continue? [Y/n]
-```
-
-Press Enter to accept. (Hyprland needs several of its own libraries this way,
-so expect a short list the first time.) More on this in
+When you then add a package from it, bunny still helps with one thing: if
+the package needs testing versions of other packages from the same
+repository, it lists them under "Testing versions" and asks once. Press
+Enter to accept. More on this in
 [When emerge needs settings changed](install.md#when-emerge-needs-settings-changed).
 
 ## Add GURU by hand
 
-Do this when you want a package from GURU that bunny doesn't offer by itself.
+Do this when you want a package from GURU (Mango, for example).
 
 **1. Check the package really is in GURU.** Look it up on
 [gpo.zugaina.org](https://gpo.zugaina.org), which searches every repository on
@@ -194,8 +121,8 @@ Then `bunny add` the package with its full name, for example:
 bunny add gui-apps/hypridle
 ```
 
-(For Hyprland itself, `bunny add hyprland` does all of this for you, as
-above.)
+(For Hyprland, see [its page](../desktops/hyprland.md): the same steps with
+hyproverlay.)
 
 ## Just download it, without installing anything yet
 
