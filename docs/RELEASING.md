@@ -11,11 +11,33 @@ while, not on every merge. Versions follow semantic versioning: while bunny is
 0.x, bump the minor version (`0.1.0` → `0.2.0`) for new features or changed
 behaviour, and the patch version (`0.2.0` → `0.2.1`) for fixes only.
 
+## Two version numbers
+
+Bunny Linux (the distro, the live USB image) and bunny (the tool) each have
+their own number, and they count separately: Bunny Linux 0.1 alpha shipped
+with bunny 0.2.0. Both follow the same rule (decided December 13, 2026):
+
+- **Fixes only** bump the last number. Every new USB image with fixes gets
+  a new Bunny Linux number (`0.1` → `0.1.1` → `0.1.2`), so anyone can tell
+  which image they have, and a bug report says exactly what's running. A
+  fix-only bunny release goes `0.2.0` → `0.2.1`.
+- **New features** bump the middle number: Bunny Linux `0.2`, bunny `0.3.0`.
+- A serious bug (the system doesn't start, data loss) gets its fix-only
+  release right away, even in the middle of the two-week cycle (see the
+  roadmap).
+
+A new Bunny Linux number means changing `tools/iso/distro-version`
+(`0.1 alpha` → `0.1.1 alpha`) in the release PR. A bunny-only fix (no new
+image needed) leaves it alone. Release notes name both: "Bunny Linux 0.1.1
+alpha (bunny 0.2.1)".
+
 ## Steps
 
 1. On a branch `release/v0.2.0`:
    - Set `version = "0.2.0"` in the top-level `Cargo.toml` (under
      `[workspace.package]`), then run `cargo build` so `Cargo.lock` updates.
+   - If this release brings a new USB image, set the new Bunny Linux
+     number in `tools/iso/distro-version` (see "Two version numbers").
    - In `CHANGELOG.md`, rename `## [Unreleased]` to `## [0.2.0] - <date>`
      (dates as `2026-11-30`) and add a new empty `## [Unreleased]` above it.
 2. Open a PR titled "Release v0.2.0" and merge it once the checks pass.

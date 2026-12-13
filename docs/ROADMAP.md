@@ -252,7 +252,8 @@ come. From 0.1 on:
 - **End of week 2: a release** (version tag, release notes, a new live USB
   image).
 - A serious bug (the system doesn't start, data loss) is still merged right
-  away, with a fix-only release if needed.
+  away, with a fix-only release if needed (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
+  0.2.1; see `docs/RELEASING.md`, "Two version numbers").
 
 Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
 needs room for about two weeks of PRs, so stop at about ten instead), PRs
