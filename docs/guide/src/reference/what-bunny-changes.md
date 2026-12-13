@@ -24,6 +24,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/etc/init.d/bunny-finish-undo` | Added with the undo step, in the `boot` runlevel. After an undo from the boot menu on a system where `/boot` is its own partition, it puts `/boot`'s kernel back early in the first start. Does nothing otherwise. |
 | `/var/lib/bunny/boot-undo`, `boot-undo-done.toml` | The note an undo from the boot menu leaves for that service, and what the service did (for `bunny status`). |
 | `/boot/grub/custom.cfg` | The boot menu's undo entry, between `### BEGIN bunny` and `### END bunny`. The rest of the file is kept. |
+| `/var/lib/bunny/last-sync` | Touched after each sync `bunny update` runs; its time is when this computer last asked Gentoo's mirror, so the next update within a day can skip the sync. |
 | `/var/lib/bunny/news-seen` | How many unread Gentoo news items bunny last told you about, so the tip only comes back when there's something new. |
 | `/var/lib/bunny/applied/` | A copy of the config and lock from the last successful switch, so undoing a later change can put them back. Part of the system, so each generation carries its own. |
 | `/var/log/bunny/<time>-emerge.log` | emerge's full output from each switch or update. |
@@ -71,7 +72,7 @@ config, nothing is lost:
 | Services | `rc-update add <name> default` (`boot` for elogind), `rc-service <name> start` |
 | Console font | `psfgettable` and `psfaddtable` (kbd) to copy eurlatgr with ⚠ added, `rc-update add consolefont boot`, `rc-service consolefont restart` |
 | Admin rights | `visudo -cf <file>` or `doas -C <file>` to check, `gpasswd -a <user> wheel` |
-| Update | `emerge --sync` first |
+| Update | `emerge --sync` first, unless the tree was synced less than a day ago (`--sync` syncs anyway) |
 
 bunny asks emerge what it would do first (`--pretend`, which changes nothing),
 shows that as a short list, and asks. If emerge refuses at that point,

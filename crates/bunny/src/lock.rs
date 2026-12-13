@@ -347,12 +347,14 @@ pub fn switch(
     Ok((outcome, change))
 }
 
-/// `bunny update`: sync the package tree, lift the pins, update everything,
-/// and write the new versions to the lock.
+/// `bunny update`: sync the package tree (unless `sync` is false: it was
+/// synced less than a day ago, see [`crate::sync`]), lift the pins, update
+/// everything, and write the new versions to the lock.
 pub fn update(
     config: &Config,
     root: &Path,
     lock_path: &Path,
+    sync: bool,
     runner: &mut dyn Runner,
     opts: &Options,
 ) -> Result<(Outcome, LockChange)> {
@@ -361,11 +363,14 @@ pub fn update(
     } else {
         None
     };
-    if !runner.run(&["emerge".to_string(), "--sync".to_string()])? {
-        anyhow::bail!(
-            "Couldn't sync the package tree, so nothing was changed.\n  \
-             Check your internet connection and try again."
-        );
+    if sync {
+        if !runner.run(&["emerge".to_string(), "--sync".to_string()])? {
+            anyhow::bail!(
+                "Couldn't sync the package tree, so nothing was changed.\n  \
+                 Check your internet connection and try again."
+            );
+        }
+        crate::sync::record(root)?;
     }
     let plan = crate::plan::make(config, root)?;
     if !plan.unknown_packages.is_empty() {
@@ -675,7 +680,7 @@ mod tests {
             }
         }
         let mut runner = Upgrader(Recorder::default(), r.to_path_buf());
-        let (_, change) = update(&config, r, &lock_path, &mut runner, &opts()).unwrap();
+        let (_, change) = update(&config, r, &lock_path, true, &mut runner, &opts()).unwrap();
 
         let commands = &runner.0.commands;
         assert_eq!(commands[0], "emerge --sync");
@@ -702,7 +707,7 @@ mod tests {
             fail: Some("@world"),
             ..Default::default()
         };
-        assert!(update(&config, r, &lock_path, &mut runner, &opts()).is_err());
+        assert!(update(&config, r, &lock_path, true, &mut runner, &opts()).is_err());
         assert!(r.join(PIN_FILE).exists());
     }
 
@@ -735,6 +740,7 @@ mod tests {
             &config,
             r,
             &lock_path,
+            true,
             &mut Partway(r.to_path_buf()),
             &opts(),
         )
@@ -761,12 +767,43 @@ mod tests {
             &config,
             root.path(),
             &root.path().join("x.lock"),
+            true,
             &mut runner,
             &opts(),
         )
         .unwrap_err();
         assert!(err.to_string().contains("nothing was changed"));
         assert_eq!(runner.commands.len(), 1);
+        assert!(!root.path().join(crate::sync::RECORD).exists());
+    }
+
+    #[test]
+    fn update_records_the_sync() {
+        let root = fake_system();
+        let r = root.path();
+        std::fs::create_dir_all(r.join(".snapshots")).unwrap();
+        let config = Config::parse("").unwrap();
+        let mut runner = Recorder::default();
+        update(&config, r, &r.join("x.lock"), true, &mut runner, &opts()).unwrap();
+        assert_eq!(runner.commands[0], "emerge --sync");
+        assert!(r.join(crate::sync::RECORD).exists());
+    }
+
+    #[test]
+    fn update_without_sync_uses_the_tree_it_has() {
+        let root = fake_system();
+        let r = root.path();
+        std::fs::create_dir_all(r.join(".snapshots")).unwrap();
+        let config = Config::parse("").unwrap();
+        let mut runner = Recorder::default();
+        update(&config, r, &r.join("x.lock"), false, &mut runner, &opts()).unwrap();
+        assert!(
+            !runner.commands.iter().any(|c| c.contains("--sync")),
+            "{:?}",
+            runner.commands
+        );
+        assert!(runner.commands[0].starts_with("btrfs subvolume snapshot"));
+        assert!(!r.join(crate::sync::RECORD).exists());
     }
 
     #[test]

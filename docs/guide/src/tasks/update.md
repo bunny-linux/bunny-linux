@@ -10,7 +10,8 @@ versions in `bunny.lock`.
 
 `bunny update`:
 
-1. syncs the Gentoo package tree (downloads the latest list of packages)
+1. syncs the Gentoo package tree (downloads the latest list of packages),
+   unless it was synced less than a day ago (see below)
 2. saves a snapshot of your system
 3. updates Portage on its own first, when a new version of it is available
    (see below)
@@ -24,6 +25,40 @@ versions in `bunny.lock`.
     ~ www-client/firefox: 133.0 → 134.0
     ~ gentoo package tree: Mon, 16 Nov 2026 00:45:00 +0000 → Tue, 17 Nov 2026 06:45:00 +0000
 ```
+
+## Once a day: when bunny skips the sync
+
+Gentoo's mirrors (the servers the package list comes from) ask each computer
+to sync at most once a day, and a mirror can block a computer for a while if
+it asks much more often. So if the package tree was synced less than 24
+hours ago (by `bunny update`, by the installer, or by an `emerge --sync` you
+ran yourself), `bunny update` doesn't sync again. It uses the list it has,
+and says so before asking:
+
+```text
+This will update everything to the newest versions in the package tree,
+and record them in /etc/bunny/bunny.lock.
+The package tree was synced at 2:52 PM, so bunny uses that.
+  Gentoo's mirrors ask for at most one sync a day. To sync anyway: bunny update --sync
+```
+
+When the sync was on another day, it names the day: "synced on Dec 12,
+2:52 PM". Times are in your computer's time zone. The rest of the update
+goes on as usual.
+
+To sync anyway (say Gentoo just announced a security fix), add `--sync`:
+
+```sh
+bunny update --sync
+```
+
+You'll see the usual first line instead, "This will sync the Gentoo package
+tree, update everything…", and the sync runs first. Once in a while is fine;
+just don't make it a habit.
+
+The skip covers the whole sync step, so your other repositories (like GURU,
+or the bunny overlay that bunny itself comes from) also wait until the next
+day, or until `--sync`.
 
 ## When Portage itself has an update
 
