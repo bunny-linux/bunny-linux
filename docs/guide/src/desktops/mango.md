@@ -8,8 +8,8 @@ shadows, rounded corners).
 
 **Where it comes from:** Mango isn't in Gentoo's own package tree. It's in
 **GURU**, a repository Gentoo users look after together as a Gentoo project,
-and only as a testing version. bunny knows this and sets both up for you
-(step 2). More about repositories:
+and only as a testing version. You add GURU to your config yourself
+(step 2); bunny never adds a repository on its own. More about repositories:
 [Where programs come from](../start/after-installing.md#where-programs-come-from).
 
 What you'll install:
@@ -42,26 +42,36 @@ desktop? Skip this step.)
 
 ## 2. Install Mango
 
+**First, add GURU to your config.** Open it again (`sudo nano
+/etc/bunny/bunny.toml`). Near the top, above the first `[section]`, add
+(or add `"guru"` to the `repositories` line you already have):
+
+```toml
+repositories = ["guru"]
+```
+
+At the end, accept the testing versions of Mango and its effects library:
+
+```toml
+[pkg."gui-wm/mangowm"]
+keywords = ["~amd64"]
+
+[pkg."gui-libs/scenefx"]
+keywords = ["~amd64"]
+```
+
+Save and close. (More: [Add a repository](../tasks/repositories.md).)
+
+**Then add Mango,** with its full name (GURU isn't downloaded yet):
+
 ```sh
-bunny add mangowm gui-terms/foot media-fonts/dejavu
+bunny add gui-wm/mangowm gui-terms/foot media-fonts/dejavu
 ```
 
-bunny says Mango is in the GURU repository and asks:
-
-```text
-· gui-wm/mangowm isn't in Gentoo's own package tree. It's in the guru repository.
-  It's run by a Gentoo project, but its packages aren't checked the way Gentoo's own are.
-  Packages run their build steps as root, so only add repositories you trust.
-  It only has testing versions there, so bunny also accepts those for:
-    gui-wm/mangowm, gui-libs/scenefx
-Add the guru repository to your config, and install gui-wm/mangowm from it? [y/n]
-```
-
-Type `y` and press Enter. It adds three things to `bunny.toml`:
-`"guru"` in `repositories`, and `keywords = ["~amd64"]` for Mango and its
-effects library, which allows their testing versions. Then it shows the
-plan, with the elogind pieces marked "(from [desktop])", and asks again
-before changing anything. Press Enter.
+bunny says it'll check `gui-wm/mangowm` once GURU is downloaded, then shows
+the plan: GURU to add (with a note that Gentoo doesn't check its packages
+the way it checks its own), the three packages, and the elogind pieces
+marked "(from [desktop])". Press Enter.
 
 It downloads GURU (`✓ Downloaded guru · …`) and installs. Mango and scenefx
 compile on your computer (a few minutes); the rest downloads prebuilt.

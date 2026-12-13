@@ -12,9 +12,9 @@ screen) as you like.
 
 **Where it comes from:** Gentoo removed Hyprland from its own package tree in
 2026 (it was out of date). It now lives in **hyproverlay**, a repository run
-by Hyprland users outside Gentoo, and only as testing versions. bunny knows
-this and sets both up for you (step 2). What a repository is, and the trust
-it asks for: [Where programs come from](../start/after-installing.md#where-programs-come-from).
+by Hyprland users outside Gentoo, and only as testing versions. You add it
+to your config yourself (step 2); bunny never adds a repository on its own.
+What a repository is, and the trust it asks for: [Where programs come from](../start/after-installing.md#where-programs-come-from).
 
 What you'll install:
 
@@ -64,27 +64,47 @@ desktop? Skip this step.)
 
 ## 2. Install Hyprland
 
+**First, add hyproverlay to your config.** Open it again:
+
 ```sh
-bunny add hyprland x11-terms/kitty media-fonts/dejavu
+sudo nano /etc/bunny/bunny.toml
+```
+
+Near the top, with the other top-level settings (above the first
+`[section]`), add the repository. If there's already a `repositories` line,
+add `"hyproverlay"` inside it instead:
+
+```toml
+repositories = ["hyproverlay"]
+```
+
+And at the end of the file, accept Hyprland's testing version:
+
+```toml
+[pkg."gui-wm/hyprland"]
+keywords = ["~amd64"]
+```
+
+Save and close. (More on both lines, and how to remove a repository later:
+[Add a repository](../tasks/repositories.md).)
+
+**Then add Hyprland,** with its full name (hyproverlay isn't downloaded yet,
+so bunny can't look up the short one):
+
+```sh
+bunny add gui-wm/hyprland x11-terms/kitty media-fonts/dejavu
 ```
 
 What it does, in order:
 
-**a. It asks about the repository.** You should see:
+**a. It says it'll check the name after downloading.** You should see:
 
 ```text
-· gui-wm/hyprland isn't in Gentoo's own package tree. It's in the hyproverlay repository.
-  It's run by people outside Gentoo, and Gentoo doesn't check its packages.
-  Packages run their build steps as root, so only add repositories you trust.
-  It only has testing versions there, so bunny also accepts those for:
-    gui-wm/hyprland
-Add the hyproverlay repository to your config, and install gui-wm/hyprland from it? [y/n]
+· gui-wm/hyprland isn't in the repositories downloaded so far. hyproverlay is in your config but not downloaded yet; the switch downloads it first and checks the name before installing anything.
 ```
 
-Type `y` and press Enter. bunny adds `"hyproverlay"` to `repositories` and
-`keywords = ["~amd64"]` for Hyprland to `bunny.toml`.
-
-**b. It shows the plan and asks.** The plan lists the repository to add, the
+**b. It shows the plan and asks.** The plan lists the repository to add (with a
+note that Gentoo doesn't check its packages), the
 three packages, and the elogind pieces marked "(from [desktop])". Press
 Enter.
 

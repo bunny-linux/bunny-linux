@@ -109,22 +109,17 @@ Packages in these repositories are often only available as **testing
 versions**: newer versions Gentoo hasn't declared stable yet. Most work
 fine; you just have to say you accept them.
 
-**bunny asks for a few well-known ones.** For packages it knows live
-elsewhere (Mango and its effects library in GURU, Hyprland in its own
-repository, Howdy for face unlock), `bunny add` says where the package is
-and asks whether to add that repository:
+**bunny never adds a repository by itself.** Adding one means trusting the
+people who run it, so it's always your choice, written in your own
+`bunny.toml`.
 
-```text
-· gui-wm/mangowm isn't in Gentoo's own package tree. It's in the guru repository.
-Add the guru repository to your config, and install gui-wm/mangowm from it? [y/n]
-```
-
-Answering `y` writes the same lines you'd write yourself.
-
-**For anything else, add the repository yourself.** It's two lines in
-`bunny.toml`; [Add a repository](../tasks/repositories.md) walks through it
-step by step (GURU, hyproverlay, testing versions, checking it worked, and
-taking a repository away again).
+If `bunny add` says there's no package by that name, look it up on
+[packages.gentoo.org](https://packages.gentoo.org) (Gentoo's tree) or
+[gpo.zugaina.org](https://gpo.zugaina.org) (every repository). When it's in
+a repository, add that repository: it's two lines in `bunny.toml`, and
+[Add a repository](../tasks/repositories.md) walks through it step by step
+(GURU, hyproverlay, testing versions, checking it worked, and taking a
+repository away again).
 
 ## Add a desktop
 
