@@ -152,15 +152,6 @@ fn online() -> bool {
         .is_ok_and(|s| s.success())
 }
 
-/// Lowercase letters, digits, `-` and `_`, starting with a letter or `_`.
-pub(crate) fn valid_username(name: &str) -> bool {
-    let mut chars = name.chars();
-    matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c == '_')
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-        && name.len() <= 32
-        && name != "root"
-}
-
 /// Letters, digits and `-`, not starting or ending with `-`.
 pub(crate) fn valid_hostname(name: &str) -> bool {
     !name.is_empty()
@@ -499,14 +490,13 @@ fn answer(
     option: &str,
     question: &str,
     default: Option<&str>,
-    valid: impl Fn(&str) -> bool,
-    hint: &str,
+    problem: impl Fn(&str) -> Option<String>,
 ) -> anyhow::Result<String> {
     if let Some(value) = given {
-        if valid(value) {
-            return Ok(value.to_string());
+        match problem(value) {
+            None => return Ok(value.to_string()),
+            Some(why) => bail!("{option} \"{value}\": {why}"),
         }
-        bail!("{option} \"{value}\": {hint}");
     }
     if yes {
         return match default {
@@ -520,11 +510,22 @@ fn answer(
             (true, Some(d)) => d.to_string(),
             _ => name,
         };
-        if valid(&name) {
-            return Ok(name);
+        match problem(&name) {
+            None => return Ok(name),
+            Some(why) => println!(
+                "{}",
+                crate::progress::wrap(&why, "", "", crate::progress::MESSAGE_WIDTH)
+            ),
         }
-        println!("{hint}");
     }
+}
+
+/// A yes-or-no check as `answer`'s problem: `hint` when it says no.
+fn rule<'a>(
+    valid: impl Fn(&str) -> bool + 'a,
+    hint: &'a str,
+) -> impl Fn(&str) -> Option<String> + 'a {
+    move |name| (!valid(name)).then(|| hint.to_string())
 }
 
 /// The password, as one line on standard input (`--password-stdin`, used by
@@ -625,8 +626,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--user",
         "Your user name (lowercase, e.g. you): ",
         None,
-        valid_username,
-        "Use lowercase letters, digits, - and _, starting with a letter (and not root).",
+        crate::install::names::username_problem,
     )?;
     let hostname = answer(
         args.hostname.as_deref(),
@@ -634,8 +634,10 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--hostname",
         "A name for this computer (e.g. laptop): ",
         None,
-        valid_hostname,
-        "Use letters, digits and -, like laptop or my-desktop.",
+        rule(
+            valid_hostname,
+            "Use letters, digits and -, like laptop or my-desktop.",
+        ),
     )?;
     let zoneinfo = std::path::Path::new("/usr/share/zoneinfo");
     let timezone = answer(
@@ -644,8 +646,10 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--timezone",
         "Time zone (e.g. America/Toronto, Europe/London; Enter for UTC): ",
         Some("UTC"),
-        |name| valid_timezone(name, zoneinfo),
-        "That isn't a time zone name. Use Region/City, like America/Toronto.",
+        rule(
+            |name| valid_timezone(name, zoneinfo),
+            "That isn't a time zone name. Use Region/City, like America/Toronto.",
+        ),
     )?;
     let keymap = answer(
         args.keymap.as_deref(),
@@ -653,8 +657,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--keymap",
         "Keyboard layout (e.g. us, uk, de, fr; Enter for us): ",
         Some("us"),
-        valid_keymap,
-        "Use a layout name like us, uk, de or fr.",
+        rule(valid_keymap, "Use a layout name like us, uk, de or fr."),
     )?;
     let password = if args.password_stdin && !args.dry_run {
         password_from_stdin()?
@@ -804,7 +807,7 @@ mod tests {
     fn a_given_answer_is_checked_and_never_asked() {
         let ok = |n: &str| n == "you";
         assert_eq!(
-            answer(Some("you"), false, "--user", "?", None, ok, "hint").unwrap(),
+            answer(Some("you"), false, "--user", "?", None, rule(ok, "hint")).unwrap(),
             "you"
         );
         let err = answer(
@@ -813,8 +816,7 @@ mod tests {
             "--user",
             "?",
             None,
-            ok,
-            "Use lowercase.",
+            rule(ok, "Use lowercase."),
         )
         .unwrap_err()
         .to_string();
@@ -822,13 +824,33 @@ mod tests {
     }
 
     #[test]
-    fn yes_takes_defaults_and_needs_the_rest() {
-        let any = |_: &str| true;
+    fn a_given_user_name_gets_the_reason_it_is_refused() {
+        // What the graphical installer shows: bunny's own words.
+        let err = answer(
+            Some("sudo"),
+            true,
+            "--user",
+            "?",
+            None,
+            crate::install::names::username_problem,
+        )
+        .unwrap_err()
+        .to_string();
         assert_eq!(
-            answer(None, true, "--timezone", "?", Some("UTC"), any, "").unwrap(),
+            err,
+            "--user \"sudo\": `sudo` is the name of a command, so `sudo reboot` would look \
+             like it's about your account. Pick another name."
+        );
+    }
+
+    #[test]
+    fn yes_takes_defaults_and_needs_the_rest() {
+        let any = |_: &str| None;
+        assert_eq!(
+            answer(None, true, "--timezone", "?", Some("UTC"), any).unwrap(),
             "UTC"
         );
-        let err = answer(None, true, "--user", "?", None, any, "")
+        let err = answer(None, true, "--user", "?", None, any)
             .unwrap_err()
             .to_string();
         assert_eq!(err, "--yes needs --user too.");
@@ -891,12 +913,6 @@ mod tests {
 
     #[test]
     fn checks_names() {
-        assert!(valid_username("you"));
-        assert!(valid_username("_build-1"));
-        assert!(!valid_username("You"));
-        assert!(!valid_username("1you"));
-        assert!(!valid_username("root"));
-        assert!(!valid_username("a b"));
         assert!(valid_hostname("laptop"));
         assert!(valid_hostname("my-desktop2"));
         assert!(!valid_hostname("-laptop"));

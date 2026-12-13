@@ -16,6 +16,7 @@
 //! - `first_config`: your config in the new system, its first switch, and
 //!   its git history
 //! - `mounted`: `--mounted`, partitions you made and mounted yourself
+//! - `names`: which user names are accepted, and why not
 //! - `quiet`: a real install's runner: one line per step, the tools'
 //!   output in the install's log
 
@@ -23,6 +24,7 @@ pub mod disks;
 pub mod first_config;
 pub mod layout;
 pub mod mounted;
+pub mod names;
 pub mod questions;
 pub mod quiet;
 pub mod starter;

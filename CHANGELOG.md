@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny install` refuses user names that are also a command or one of the
+  system's own accounts or groups (`sudo`, `doas`, `wheel`, `audio` and the
+  like), and says why in plain words, instead of accepting them.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
