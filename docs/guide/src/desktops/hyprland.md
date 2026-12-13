@@ -1,11 +1,8 @@
 # Hyprland
 
-> **Written from the documentation, not yet tested on a real Bunny install.**
-> Every package name was checked against the repository it comes from, and
-> the steps follow Hyprland's own wiki and a working Hyprland setup on
-> Gentoo with OpenRC. If a step doesn't do what this page says,
-> [send a report](../start/helping-test.md): that's how this page gets
-> marked tested.
+> **Tested on a real Bunny install** (a laptop with Intel and NVIDIA
+> graphics, December 13, 2026), with the fixes found there in this page. If
+> a step doesn't do what this page says, [send a report](../start/helping-test.md).
 
 [Hyprland](https://hypr.land) is a tiling Wayland desktop: windows sit side
 by side instead of on top of each other, with smooth animations, and
@@ -46,6 +43,19 @@ Add these two lines at the very end of the file:
 ```toml
 [desktop]
 wayland = true
+```
+
+**And turn on Wayland for your apps.** Bunny Linux starts on Gentoo's
+minimal profile, which builds programs without Wayland support, so apps
+(kitty, the launcher, anything that draws with the graphics card) wouldn't
+open in Hyprland. Choose one, as explained in
+[Minimal or desktop](../start/after-installing.md#minimal-or-desktop-choose-your-starting-point):
+`profile = "desktop"` under `[system]`, or, to stay minimal, this in the
+same file:
+
+```toml
+[build]
+use = ["wayland"]
 ```
 
 Save (Ctrl+O, Enter) and close (Ctrl+X). Nothing changes yet: the next
@@ -311,9 +321,21 @@ __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia vkcube
 > **"There's no package called "gui-apps/hyprlauncher""**: hyproverlay isn't
 > downloaded yet. Do step 2 first (it downloads it), then add the launcher.
 
-> **Super+Q does nothing:** kitty isn't installed (`bunny add
-> x11-terms/kitty`), or your config opens another terminal: look for
-> `terminal` in `hyprland.lua`. Super+M still gets you out.
+> **Super+Q does nothing, or a window outline flashes and disappears:**
+> kitty starts and fails. To see why, from another computer over SSH:
+> `hyprctl -i 0 dispatch 'hl.dsp.exec_cmd("kitty > /tmp/kitty.log 2>&1")'`,
+> then `cat /tmp/kitty.log`. (Hyprland's commands use Lua now, so the old
+> `hyprctl dispatch exec kitty` gives "')' expected near 'kitty'".)
+>
+> - **"X11: The DISPLAY environment variable is missing"**: kitty was built
+>   without Wayland. Do step 1's Wayland part (`[build] use = ["wayland"]`
+>   or `profile = "desktop"`), then `sudo bunny switch`.
+> - **"EGL: Failed to initialize EGL … kitty requires working OpenGL"**:
+>   the graphics library (Mesa) was built without Wayland. Same fix: the
+>   switch rebuilds Mesa too (15–30 minutes), then kitty opens.
+> - **No log at all:** kitty isn't installed (`bunny add x11-terms/kitty`),
+>   or your config opens another terminal: look for `terminal` in
+>   `hyprland.lua`. Super+M still gets you out.
 
 > **All text shows as empty boxes:** there's no font. `bunny add
 > media-fonts/dejavu`, then leave and start Hyprland again.

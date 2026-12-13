@@ -150,10 +150,64 @@ the switch that turns it on, **restart once**: logins from before don't go
 through elogind. Each desktop's page includes this step, so you can't miss
 it.
 
+### Minimal or desktop: choose your starting point
+
+Gentoo builds every program with a set of features switched on or off
+(**USE flags**), and a **profile** decides the defaults. Bunny Linux starts
+on Gentoo's **minimal** profile: only what a system without a screen needs.
+That's on purpose, but it means features a desktop expects are off, the most
+important being **`wayland`**: without it, apps are built without Wayland
+support and won't open on a Wayland desktop (kitty, for example, fails with
+"The DISPLAY environment variable is missing" or "EGL: Failed to
+initialize"). Pick one of these before adding a desktop:
+
+**A. Switch to Gentoo's desktop profile** (simplest for a full desktop). In
+`bunny.toml`, under `[system]` (add the section if it isn't there):
+
+```toml
+[system]
+profile = "desktop"
+```
+
+What to expect when you `sudo bunny switch`:
+
+- The plan says `Profile: minimal → desktop` and a number of packages to
+  download again: they're rebuilt with the desktop's features. Gentoo
+  prebuilds packages for this profile, so it's mostly downloads, not
+  compiling, and takes minutes, not hours.
+- About 70 features come on at once: Wayland and X (for older apps, through
+  XWayland), sound (PulseAudio and PipeWire support), D-Bus, printing
+  (`cups`), Qt and GTK, and more.
+
+What not to worry about:
+
+- **"Will this install a printer system / KDE / things I don't want?"** No.
+  A USE flag only says "if you install this program, build it with that
+  feature". Nothing new is installed unless something you add needs it.
+- **Packages being downloaded again** is normal: same programs, built with
+  more features.
+- **Changing your mind** is safe: `profile = "minimal"` switches back, and
+  "Undo the last change" in the boot menu puts the old profile back too.
+
+**B. Stay minimal, and turn on only what you need.** For a small system, or
+if you'd rather know every flag. Start with Wayland, in `[build]`:
+
+```toml
+[build]
+use = ["wayland"]
+```
+
+Then add flags as recipes ask for them (`X` for XWayland apps, `pipewire`
+for sound, …). Each desktop's page says which ones it needs. The plan
+shows every change, and how many packages rebuild.
+
+Not sure? **A** for KDE Plasma or any desktop you'll use every day; **B** if
+you like a lean system and don't mind adding flags as you go.
+
 | Desktop | What it's like | Where it comes from | Tested on Bunny |
 |---|---|---|---|
 | [KDE Plasma](../desktops/plasma.md) | A full desktop: taskbar, start menu, settings app. Works with the mouse, nothing to set up by hand | Gentoo, stable | Not yet |
-| [Hyprland](../desktops/hyprland.md) | Tiling, with animations; you build it up from a bare start, in one Lua file | hyproverlay, testing versions | Not yet |
+| [Hyprland](../desktops/hyprland.md) | Tiling, with animations; you build it up from a bare start, in one Lua file | hyproverlay, testing versions | Yes |
 | [Mango](../desktops/mango.md) | Tiling, small and fast, with optional effects; one text file | GURU, testing versions | Yes |
 | [Sway](../desktops/sway.md) | Tiling, keyboard-driven, works like i3; changes slowly, so online guides stay right | Gentoo, stable | Yes |
 
