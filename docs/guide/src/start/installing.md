@@ -144,7 +144,22 @@ Connecting to Home-5G…
 ✓ Connected to Home-5G.
 ```
 
-Type the number (Enter picks the first). Then bunny asks whether to show
+Type the number (Enter picks the first). In a busy place, like an
+apartment building, bunny shows only the 10 strongest networks, then a line
+saying how many it found:
+
+```text
+   9. Cafe-Guest  ▂▄    open
+  10. Office      ▂     secured
+
+  Type m for more (32 networks).
+
+Which one? [1]
+```
+
+Type `m` to see all of them, numbered the same way. Any number works even
+before that (they're numbered by signal over the whole list), so `14` picks
+the 14th strongest whether it's shown or not. Then bunny asks whether to show
 the password as you type it: Enter keeps it hidden, `y` shows it (handy for
 a long password, if nobody's looking over your shoulder). If the connection
 fails, which usually means a typo in the password, bunny offers to let you

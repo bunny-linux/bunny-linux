@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny wifi` shows the 10 strongest networks first, then "Type m for more
+  (32 networks)." Type `m` to see them all; any number still works, even for
+  a network that isn't shown yet.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
