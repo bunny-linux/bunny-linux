@@ -208,8 +208,8 @@ it. Expect it to take most of a day. Back up `/home` and `/etc/bunny` first. Rem
 the maintainer when the month is up, and write down anything that didn't come
 back by itself.
 
-**When this gate is met, Bunny Linux is 0.1 alpha.** Until then it's
-pre-alpha: it installs and boots, but fresh installs still find bugs and
+**Met: Bunny Linux 0.1 alpha was released on December 13, 2026** (with
+bunny v0.2.0). Before that it was pre-alpha: it installs and boots, but fresh installs still find bugs and
 nobody uses it day to day yet. At alpha: tag and release 0.1 (see
 `docs/RELEASING.md`), say "alpha" in the guide's introduction, and remind the
 maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).

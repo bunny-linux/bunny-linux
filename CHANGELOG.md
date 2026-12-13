@@ -10,6 +10,38 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+**Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,
+with version 0.2.0 of its tool, bunny. They have two version numbers because
+bunny was released on its own first (0.1.0, November 17, for existing Gentoo
+systems); from now on each Bunny Linux release says which bunny it has.
+
+Alpha means it installs from its own USB and runs day to day on the
+maintainer's laptop, but it's young: try it in a VM or on a spare computer
+first, and tell us what confused you, on GitHub or the
+[Fluxer server](https://fluxer.gg/lsOH4EAo).
+
+The live USB image is `bunny-linux-0.1-alpha-x86_64.iso`, attached below. It
+starts at the terminal: connect with `bunny wifi` (or a cable), then run
+`bunny install`. The [Guide](https://bunny-linux.github.io/bunny-linux/)
+walks through it.
+
+**Known issues:**
+
+- On some laptops the console's font doesn't load at start-up ("consolefont
+  failed to start"), so ✓ and the Wi-Fi signal bars show as other
+  characters on the laptop's own screen. Over SSH and in a desktop's
+  terminal they look right.
+- The USB's boot menu entry "load everything into memory…" is cut off at
+  the edge of the screen.
+- The graphical installer isn't on the USB yet; it comes back once it's
+  finished and can join Wi-Fi itself.
+- The desktop pages in the Guide (Hyprland, KDE Plasma) are new and still
+  being tested on real hardware.
+
+**Changes since bunny 0.1.0:**
+
 - When a sync fails because the download didn't match Gentoo's signed list of
   files (a mirror being updated), `bunny update` says so and to try again in a
   few minutes, instead of blaming your internet connection.

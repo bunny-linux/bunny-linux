@@ -26,19 +26,18 @@ terminal, your account, encryption, and undo. A desktop is the
 
 ## 1. Download the USB image
 
-No release has a USB image yet (the first release, bunny 0.1.0, came
-before the image), so for now use the
-[Preview](https://github.com/bunny-linux/bunny-linux/releases/tag/preview): the
-newest image, rebuilt whenever a change touches it. It's pre-alpha: for
-testing, not yet for a computer you depend on. That link always goes to the
-newest preview. Download the `.iso` file and the `.sha256` file next to it.
-The image is named after the day it was built, like
-`bunny-linux-preview-2026-12-12-x86_64.iso`, so several on one USB stick
+Get **Bunny Linux 0.1 alpha** from the
+[Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest):
+`bunny-linux-0.1-alpha-x86_64.iso`. It's an alpha: try it in a VM or on a
+spare computer before one you depend on. (The
+[Preview](https://github.com/bunny-linux/bunny-linux/releases/tag/preview) is
+the newest image between releases, rebuilt whenever a change touches it, for
+testing what's coming next.) Download the `.iso` file and the `.sha256` file next to it.
+Releases are named after Bunny Linux's version
+(`bunny-linux-0.1-alpha-x86_64.iso`), previews after the day they were built
+(`bunny-linux-preview-2026-12-12-x86_64.iso`), so several on one USB stick
 (with Ventoy, say) are easy to tell apart; the live system says the same
-date (`cat /etc/os-release`). (Once a release has one, the
-[newest release](https://github.com/bunny-linux/bunny-linux/releases/latest)
-has a USB image named after Bunny Linux's version, like
-`bunny-linux-0.1-alpha-x86_64.iso`.)
+(`cat /etc/os-release`).
 Check that the download is complete:
 
 ```sh

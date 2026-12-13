@@ -16,12 +16,13 @@ including how AI was used to build it.
 **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**. Help,
 questions, sharing setups, and working on Bunny together.
 
-> **Status:** pre-alpha. It installs from its own USB (in the terminal; a
-> graphical installer comes back later), in a VM and on real laptops: a test machine that runs
-> nightly checks, and the maintainer's new laptop. It isn't ready for
-> everyday use yet: try it in a VM first (see "Testing in a VM" below). It
-> becomes 0.1 alpha when the "Stability first" checklist in the roadmap is
-> met.
+> **Status: 0.1 alpha** (December 13, 2026), with bunny 0.2.0. It installs
+> from its own USB (in the terminal; a graphical installer comes back
+> later) and runs day to day on the maintainer's laptop. It's young: try it
+> in a VM or on a spare computer first. Download it from the
+> [Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest),
+> and see the [Guide](https://bunny-linux.github.io/bunny-linux/start/installing.html)
+> to install it.
 
 ## Progress
 
