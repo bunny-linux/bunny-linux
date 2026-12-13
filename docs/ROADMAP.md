@@ -797,6 +797,16 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
       asking anything, and the clock step gives up after a minute.
+- [ ] **The console font doesn't load on the G16** (December 13): the live
+      USB shows "setfont: ERROR … Unable to load such font with such kernel
+      version" and "consolefont failed to start" at boot, and the installed
+      G16 also used the kernel's default font (fastfetch: "VGA default
+      kernel font 16x32"), so `bunny wifi`'s bars showed as `#▆#`. Fine in
+      the VM. Likely the service runs before the graphics driver's console
+      is ready; find out, then load it once that console is up (and on the
+      live USB at login too).
+- [ ] **`bunny wifi`: a shorter list** (December 13: 32 networks in an
+      apartment building). Show the 10 strongest, then "Type m for more".
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
