@@ -149,6 +149,11 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       guide` command shows the Guide's pages in the terminal from a copy
       built into the USB (a few MB of text); the graphical installer can
       open the same pages. Not urgent: a phone works for now.
+  - [~] **Guide: apps and GTK** (December 13): "Install a program" made
+        practical (in short, finding a package elsewhere, checking it worked,
+        Flatpak step by step) and a new page, "Make apps look right on a
+        Wayland desktop" (`[desktop] dark`, fonts, portals, themes; what
+        bunny does and what your dotfiles do). (PR open.)
 - [ ] **Later, not important: install from any live Linux USB** (Arch's,
       Fedora's…), not just Bunny's or Gentoo's. bunny checks first that the
       tools it uses are there (cryptsetup, btrfs, sgdisk…) and says plainly

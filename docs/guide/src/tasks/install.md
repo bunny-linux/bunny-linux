@@ -1,5 +1,16 @@
 # Install a program
 
+In short, three commands:
+
+```sh
+bunny search video player
+bunny add mpv
+mpv --version
+```
+
+Find it, add it, check it's there. The rest of this page is what each step
+shows and what to do when it asks something.
+
 ## Find it
 
 ```sh
@@ -15,6 +26,12 @@ To install one: bunny add <name>
 
 Search looks at names **and** descriptions, so you can search for what a
 program does. Installed ones are marked `(installed)`.
+
+`bunny search` looks in every repository that's downloaded: Gentoo's tree,
+Bunny Linux's own, and any you added. You can also look on
+[packages.gentoo.org](https://packages.gentoo.org), Gentoo's package site,
+which shows each package's versions, whether they're stable or testing, and
+its USE flags.
 
 If nothing matches a single word, bunny suggests close names:
 
@@ -100,6 +117,31 @@ shows those at the end under **Messages from installed packages**. A message
 that only says to turn on a service bunny turned on in the same change (like
 elogind's "not started from any runlevel … `rc-update add elogind boot`") is
 left out; it's still in the log in `/var/log/bunny/`.
+
+**Not found anywhere?** It may be in another repository (GURU, say). Look it
+up on [gpo.zugaina.org](https://gpo.zugaina.org), which searches every
+repository on Gentoo's list, then see
+[Where programs come from](../start/after-installing.md#where-programs-come-from).
+Or it may be a Flatpak (below).
+
+## Check it worked
+
+The program is now on the system like any other:
+
+```sh
+mpv --version
+```
+
+You should see its version. (A program with windows only opens inside a
+desktop; from the text console, asking for its version is the check.)
+
+```sh
+grep mpv /etc/bunny/bunny.toml
+```
+
+shows the line bunny added, `"media-video/mpv",`, so the same program comes
+along to any computer you install from this config. And `bunny status`
+should say everything is applied.
 
 ## Several at once
 
@@ -218,7 +260,60 @@ Saying yes adds `license = ["Spotify"]` to `[pkg."media-sound/spotify"]`
 If emerge still can't work it out, bunny says so, shows the end of emerge's
 message, and changes nothing.
 
-## Big programs with flatpak
+## Big programs with Flatpak
 
-Some big desktop programs are easier as Flatpaks (no compiling, sandboxed).
-bunny doesn't manage Flatpaks yet; install them with `flatpak` as usual.
+Some big desktop programs are easier as **Flatpaks**: ready-made bundles from
+[Flathub](https://flathub.org), the main Flatpak store, that download in
+minutes instead of compiling, run in a sandbox, and update on their own
+schedule. Steam, Spotify, Discord and OBS are common examples.
+
+**bunny doesn't manage Flatpaks yet** (planned: a list of them in
+`bunny.toml`). bunny installs Flatpak itself; the apps you install with the
+`flatpak` command, and on another computer you install them again.
+
+**1. Install Flatpak:**
+
+```sh
+bunny add sys-apps/flatpak
+```
+
+**2. Add Flathub, once:**
+
+```sh
+sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+Nothing is printed when it works. `flatpak remotes` should list `flathub`.
+
+**3. Find and install an app.** Search, then install by the app's ID (the
+long name in the "Application ID" column):
+
+```sh
+flatpak search vlc
+```
+
+```sh
+sudo flatpak install flathub org.videolan.VLC
+```
+
+It lists what it will download (the app and the *runtime*, the shared base
+many Flatpaks use) and asks; press Enter or type `y`.
+
+**4. Run it:**
+
+```sh
+flatpak run org.videolan.VLC
+```
+
+After you next log in, it's also in your desktop's launcher. Flatpak apps need
+a desktop, and for file pickers and links a *portal*: see
+[Make apps look right on a Wayland desktop](gtk-apps.md).
+
+Keep them up to date with:
+
+```sh
+sudo flatpak update
+```
+
+(`bunny update` doesn't update Flatpaks yet.) To remove one:
+`sudo flatpak uninstall org.videolan.VLC`.
