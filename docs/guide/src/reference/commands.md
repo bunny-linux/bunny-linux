@@ -28,7 +28,7 @@ That's useful for testing.
 | `bunny switch [config]` | Makes the system match the config. Keeps packages at their locked versions. |
 | `bunny add <names> [--config file]` | Adds packages to the config, then switches. |
 | `bunny remove <names> [--config file]` | Removes packages from the config, then switches. |
-| `bunny update [config]` | Syncs the package tree, updates Portage on its own first when a new version of it is available, updates everything else, records new versions in the lock. |
+| `bunny update [config] [--sync]` | Syncs the package tree, updates Portage on its own first when a new version of it is available, updates everything else, records new versions in the lock. Syncs at most once a day: if the tree was synced less than 24 hours ago (the newest of `/var/db/repos/gentoo/metadata/timestamp.chk`, `.git/FETCH_HEAD` and bunny's own note `/var/lib/bunny/last-sync`), it skips the sync for every repository and says "The package tree was synced at 2:52 PM, so bunny uses that." `--sync` syncs anyway. See [Update your system](../tasks/update.md#once-a-day-when-bunny-skips-the-sync). |
 | `bunny lock [config]` | Accepts the system as it is now: writes `bunny.lock` from the installed versions. |
 | `bunny rollback [number]` | Puts the system back to a generation (the last switch if no number). Takes effect after a reboot. |
 | `bunny clean [--keep N]` | Removes old generations and rollback leftovers. Keeps the newest 5 by default. |

@@ -208,7 +208,7 @@ fn kernel_check(root: &Path, separate_boot: bool, needs_root: bool) -> (Vec<Stri
 /// list, often the day before, not when it was downloaded. That's the age
 /// that matters for security fixes, so `status` shows it as the package
 /// list's age ("package list from 18 hours ago"), not as a last check.
-fn tree_synced(root: &Path) -> Option<i64> {
+pub(crate) fn tree_synced(root: &Path) -> Option<i64> {
     let repo = root.join("var/db/repos/gentoo");
     ["metadata/timestamp.chk", ".git/FETCH_HEAD", ".git/HEAD"]
         .iter()
