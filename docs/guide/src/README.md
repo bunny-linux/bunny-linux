@@ -1,6 +1,8 @@
 # Welcome
 
-This is the guide to **Bunny Linux** and its tool, **bunny**.
+This is the guide to **Bunny Linux** and its tool, **bunny**. Bunny Linux
+is an **alpha** (0.1, December 2026): it works, it's young, and it gets
+better with every person who tries it.
 
 It has two parts:
 
