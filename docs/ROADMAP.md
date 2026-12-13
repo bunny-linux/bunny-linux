@@ -229,6 +229,18 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       collapsed "All changes" section (`<details><summary>`), plus a link
       to CHANGELOG.md.
 
+- [ ] **`[desktop] wayland = true` turns on the `wayland` USE flag for
+      every package** (serious; December 13, the G16 with Hyprland: kitty
+      failed with "The DISPLAY environment variable is missing", then, built
+      with `wayland`, with "EGL: Failed to initialize", because Mesa was
+      built without it too). Bunny's minimal profile leaves `wayland` off,
+      so every Wayland app fails until the user finds `[build] use =
+      ["wayland"]`. Needs a design for global USE that bunny adds on top of
+      the user's own (package.use `*/*` lines aren't read back or imported
+      today; make.conf's USE is "the whole list"). The plan says how many
+      packages rebuild. Then check the other flags a desktop needs (`X`
+      for XWayland, `pipewire`, `dbus`, `vulkan`).
+
 **After alpha: a two-week cycle** (decided December 9, 2026, like the
 Linux kernel's merge window). Until alpha, PRs are tested and merged as they
 come. From 0.1 on:

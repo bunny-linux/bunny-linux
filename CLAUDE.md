@@ -30,6 +30,14 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - Teach, never assume: every step is copy-paste with what it does and what
   you should see; explain new words where they first appear; when there's
   a choice (which desktop), give each option its own full recipe.
+- Every recipe checks what a minimal Bunny system doesn't have: global USE
+  flags its profile leaves off (`wayland`, `X`, `pipewire`, `dbus`,
+  `vulkan`…), firmware, services, groups, a second repository, testing
+  keywords, rebuilds after kernel updates (`dist-kernel`). Test it on a
+  fresh install, not on a system that already has them, and put each one
+  in the recipe (or make bunny do it) before it bites someone. Real errors
+  that come from a missing one go in an "If you see this" box, with the
+  exact message and the fix.
 - Check it builds: `mdbook build docs/guide`.
 
 ## Code
