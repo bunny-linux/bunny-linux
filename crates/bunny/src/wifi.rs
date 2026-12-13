@@ -207,6 +207,71 @@ pub fn render(networks: &[Network]) -> String {
     out
 }
 
+/// How many networks the list shows at first: the strongest ones. An
+/// apartment building can have 30 or more; `m` shows the rest.
+pub const SHOWN_FIRST: usize = 10;
+
+/// The list as first shown (the strongest [`SHOWN_FIRST`], then "Type m for
+/// more (32 networks)."), or all of it when `all` is true or there are no
+/// more than that. Numbers are by strength over the whole list, so they
+/// stay the same either way.
+pub fn listing(networks: &[Network], all: bool) -> String {
+    if all || networks.len() <= SHOWN_FIRST {
+        return render(networks);
+    }
+    format!(
+        "{}\n  Type m for more ({} networks).\n",
+        render(&networks[..SHOWN_FIRST]),
+        networks.len()
+    )
+}
+
+/// What an answer to "Which one? [1]" means.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Choice {
+    /// The network at this place in the list (0 is the strongest).
+    Network(usize),
+    /// Show the whole list.
+    More,
+    /// Neither: ask again.
+    Unclear,
+}
+
+/// Reads an answer to "Which one? [1]": Enter is the first (the strongest);
+/// a number picks that network, even one not shown yet; `m` shows the rest
+/// while some are hidden; a name typed out works too.
+pub fn choose(answer: &str, networks: &[Network], all_shown: bool) -> Choice {
+    let answer = answer.trim();
+    if answer.is_empty() {
+        return if networks.is_empty() {
+            Choice::Unclear
+        } else {
+            Choice::Network(0)
+        };
+    }
+    if let Ok(n) = answer.parse::<usize>() {
+        if (1..=networks.len()).contains(&n) {
+            return Choice::Network(n - 1);
+        }
+    }
+    if let Some(i) = networks.iter().position(|n| n.name == answer) {
+        return Choice::Network(i);
+    }
+    if !all_shown && networks.len() > SHOWN_FIRST && answer.eq_ignore_ascii_case("m") {
+        return Choice::More;
+    }
+    Choice::Unclear
+}
+
+/// Asked again after an answer that isn't a network.
+pub fn ask_again(total: usize, all_shown: bool) -> String {
+    if !all_shown && total > SHOWN_FIRST {
+        format!("Type a number from 1 to {total}, m for more, or press Enter for 1: ")
+    } else {
+        format!("Type a number from 1 to {total} (or press Enter for 1): ")
+    }
+}
+
 /// iwd's file for a network's password: the name itself when it's only
 /// letters, digits, spaces, `-` and `_`, otherwise `=` and the name in hex
 /// (iwd.network(5)).
@@ -362,6 +427,86 @@ mod tests {
             "   1. Home-5G     ▂▄▆█  secured (connected)\n   \
              2. Café Wi-Fi  ▂▄    open\n   \
              3. Neighbours  ▂     secured\n"
+        );
+    }
+
+    fn many(count: usize) -> Vec<Network> {
+        (1..=count)
+            .map(|i| Network {
+                name: format!("Net-{i:02}"),
+                secured: true,
+                bars: 4,
+                connected: false,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_long_list_shows_the_strongest_ten_then_more() {
+        let networks = many(32);
+        let text = listing(&networks, false);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 12, "{text}");
+        assert_eq!(lines[0], "   1. Net-01  ▂▄▆█  secured");
+        assert_eq!(lines[9], "  10. Net-10  ▂▄▆█  secured");
+        assert_eq!(lines[10], "");
+        assert_eq!(lines[11], "  Type m for more (32 networks).");
+        assert!(!text.contains("Net-11"));
+        // m shows all of them, numbered the same.
+        let all = listing(&networks, true);
+        assert_eq!(all.lines().count(), 32);
+        assert!(all.contains("  32. Net-32"));
+        assert!(!all.contains("Type m"));
+    }
+
+    #[test]
+    fn ten_or_fewer_are_all_shown() {
+        for count in [1, 3, 10] {
+            let networks = many(count);
+            let text = listing(&networks, false);
+            assert_eq!(text, render(&networks));
+            assert!(!text.contains("Type m"));
+        }
+        assert!(listing(&many(11), false).contains("Type m for more (11 networks)."));
+    }
+
+    #[test]
+    fn any_number_picks_even_one_not_shown_yet() {
+        let networks = many(32);
+        assert_eq!(choose("", &networks, false), Choice::Network(0));
+        assert_eq!(choose("3", &networks, false), Choice::Network(2));
+        assert_eq!(choose(" 25 ", &networks, false), Choice::Network(24));
+        assert_eq!(choose("32", &networks, false), Choice::Network(31));
+        assert_eq!(choose("Net-17", &networks, false), Choice::Network(16));
+        assert_eq!(choose("m", &networks, false), Choice::More);
+        assert_eq!(choose("M", &networks, false), Choice::More);
+    }
+
+    #[test]
+    fn other_answers_ask_again() {
+        let networks = many(32);
+        for answer in ["0", "33", "-1", "x", "more", "Home"] {
+            assert_eq!(
+                choose(answer, &networks, false),
+                Choice::Unclear,
+                "{answer}"
+            );
+        }
+        // Once everything is shown, or when nothing was hidden, m isn't an answer.
+        assert_eq!(choose("m", &networks, true), Choice::Unclear);
+        assert_eq!(choose("m", &many(5), false), Choice::Unclear);
+        assert_eq!(choose("", &[], false), Choice::Unclear);
+        assert_eq!(
+            ask_again(32, false),
+            "Type a number from 1 to 32, m for more, or press Enter for 1: "
+        );
+        assert_eq!(
+            ask_again(32, true),
+            "Type a number from 1 to 32 (or press Enter for 1): "
+        );
+        assert_eq!(
+            ask_again(5, false),
+            "Type a number from 1 to 5 (or press Enter for 1): "
         );
     }
 

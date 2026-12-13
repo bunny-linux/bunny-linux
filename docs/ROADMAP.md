@@ -807,8 +807,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       the VM. Likely the service runs before the graphics driver's console
       is ready; find out, then load it once that console is up (and on the
       live USB at login too).
-- [ ] **`bunny wifi`: a shorter list** (December 13: 32 networks in an
+- [~] **`bunny wifi`: a shorter list** (December 13: 32 networks in an
       apartment building). Show the 10 strongest, then "Type m for more".
+      (PR open, December 13: "Type m for more (32 networks)."; `m` shows
+      all of them, and any number works, even one not shown yet.)
 - [x] **`bunny wifi`: see the password as you type** (the maintainer,
       December 12: "my only disappointment"). It asks "Show the password
       as you type? [y/N]" first, and after a failed try offers to type it

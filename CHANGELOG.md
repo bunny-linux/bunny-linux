@@ -13,6 +13,9 @@ a minor version can change how things work).
 - `bunny install` refuses user names that are also a command or one of the
   system's own accounts or groups (`sudo`, `doas`, `wheel`, `audio` and the
   like), and says why in plain words, instead of accepting them.
+- `bunny wifi` shows the 10 strongest networks first, then "Type m for more
+  (32 networks)." Type `m` to see them all; any number still works, even for
+  a network that isn't shown yet.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
