@@ -130,82 +130,46 @@ taking a repository away again).
 
 Bunny Linux starts with only a terminal on purpose: adding a desktop is the
 first thing you learn to do with bunny. Choosing a whole desktop in one line
-(Bunny Desktop, KDE Plasma, Xfce, Hyprland) is planned. Until then, you add
-the desktop yourself, and one line in `bunny.toml` sets up what it needs.
+(`[desktop] name = "plasma"`, Bunny Desktop) is planned. Until then, pick
+one below; each has its own page with every step.
 
-> **Being tested:** these steps are new, and some packages compile for a
-> while instead of downloading. If something fails, bunny explains what
-> happened; if it's still unclear, [send a report](helping-test.md).
-
-A Wayland desktop gets the screen and keyboard through **elogind**, which
-Bunny Linux's minimal system doesn't use yet. Open `bunny.toml`:
-
-```sh
-sudo nano /etc/bunny/bunny.toml
-```
-
-and add this at the end of the file:
+**Every Wayland desktop needs one setting first.** A Wayland desktop takes
+over the screen and keyboard through **elogind**, a small service that keeps
+track of who is logged in at the computer itself. Bunny Linux's minimal
+system doesn't run it until you ask, with two lines at the end of
+`bunny.toml`:
 
 ```toml
 [desktop]
 wayland = true
 ```
 
-Save (Ctrl+O, Enter) and close (Ctrl+X). That turns on elogind and D-Bus,
-and logins that go through elogind. (The exact settings are in
-[`[desktop]`](../reference/config.md#desktop).)
+That turns on elogind and D-Bus, and logins that go through elogind (the
+exact settings are in [`[desktop]`](../reference/config.md#desktop)). After
+the switch that turns it on, **restart once**: logins from before don't go
+through elogind. Each desktop's page includes this step, so you can't miss
+it.
 
-[Mango](https://mangowm.github.io) is a small, fast Wayland desktop, set up
-with one text file. It isn't in Gentoo's own package tree: it's in **GURU**,
-a repository Gentoo users look after together, and only as a testing
-version. bunny sets both up for you:
+| Desktop | What it's like | Where it comes from | Tested on Bunny |
+|---|---|---|---|
+| [KDE Plasma](../desktops/plasma.md) | A full desktop: taskbar, start menu, settings app. Works with the mouse, nothing to set up by hand | Gentoo, stable | Not yet |
+| [Hyprland](../desktops/hyprland.md) | Tiling, with animations; you build it up from a bare start, in one Lua file | hyproverlay, testing versions | Not yet |
+| [Mango](../desktops/mango.md) | Tiling, small and fast, with optional effects; one text file | GURU, testing versions | Yes |
+| [Sway](../desktops/sway.md) | Tiling, keyboard-driven, works like i3; changes slowly, so online guides stay right | Gentoo, stable | Yes |
 
-```sh
-bunny add mangowm gui-terms/foot media-fonts/dejavu
-```
+Not sure? **KDE Plasma** if you want a desktop that's ready when it starts;
+**Sway** if you want to try tiling with the least surprise; **Hyprland** or
+**Mango** if you like setting things up yourself.
 
-bunny says Mango is in the GURU repository and asks whether to add it. Type
-`y`. It adds three things to `bunny.toml`: `repositories = ["guru"]`, and
-`keywords = ["~amd64"]` for Mango and the effects library it uses, which
-allows their testing versions. Then it shows the plan, with the elogind
-pieces marked "(from [desktop])", and asks again before changing anything.
-
-(foot is the terminal Mango opens, and DejaVu is a font, since a fresh
-system has none.)
-
-It may say a font is no longer needed (the one something else pulled in
-before DejaVu); that's fine to remove.
-
-**Restart the computer once** (`sudo reboot`; bunny reminds you at the
-end), so your login goes through elogind and the desktop can take over the
-screen and keyboard. Logging out isn't enough the first time: started before
-a restart, Mango says "Could not take device". After it, `echo
-$XDG_RUNTIME_DIR` should print `/run/user/1000`. Then, at the computer itself (not over SSH, which has no
-screen), copy Mango's starting settings so you can change them, and start it:
-
-```sh
-mkdir -p ~/.config/mango
-cp /etc/mango/config.conf ~/.config/mango/
-mango
-```
-
-Alt+Enter opens a terminal, Alt+Q closes a window, and Super+M leaves Mango.
-Everything else is in `~/.config/mango/config.conf`; Super+R reloads it.
-
-> **Prefer something in Gentoo's own tree?** Sway works the same way without
-> a second repository: the same `[desktop]` lines, then `bunny add
-> gui-wm/sway gui-terms/foot media-fonts/dejavu`, log in again, and `sway`
-> (Super+Enter for a terminal, Super+Shift+E to leave).
-
-If `mango` says "XDG_RUNTIME_DIR must be set", your login isn't going through
-elogind yet: check that `[desktop]` has `wayland = true` (`bunny plan` should
-say nothing is left to do) and log in again. "No backend was able to open a
-seat" means the same, or that you started it over SSH.
+> **Being tested:** these steps are new, and some packages compile for a
+> while instead of downloading. If something fails, bunny explains what
+> happened; if it's still unclear, [send a report](helping-test.md).
 
 ### A login screen (optional)
 
-To log in to a screen instead of the text console, greetd is a small login
-manager. Gentoo's package only starts it under systemd, so Bunny Linux's
+KDE Plasma brings its own login screen (its page sets it up). For the tiling
+desktops, to log in to a screen instead of the text console, greetd is a
+small login manager. Gentoo's package only starts it under systemd, so Bunny Linux's
 repository has the OpenRC part (`gui-libs/greetd-openrc`):
 
 ```sh

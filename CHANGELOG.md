@@ -70,6 +70,11 @@ walks through it.
 - The Guide has a new page, "Add a repository (GURU, hyproverlay and others)":
   every step to copy and paste, with what you should see, including testing
   versions, checking it worked and taking a repository away again.
+- The Guide has a page per desktop (KDE Plasma, Hyprland, Mango and Sway),
+  each a full recipe: the bunny.toml lines, the exact `bunny add`, the
+  restart, how to start it, the first keys and what to do when it fails.
+  "Add a desktop" is now a short chooser, so not wanting Mango is never a
+  dead end.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.

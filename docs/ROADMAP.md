@@ -157,6 +157,10 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
       Wayland: Sway, niri, Mango; X11: Xfce, i3, Window Maker; maybe MATE or
       Cinnamon (they work with OpenRC and elogind). Not GNOME while bunny is
       OpenRC-only.
+  - [~] **Guide: a page per desktop** (December 13): a new "Desktops" part
+        with full recipes for KDE Plasma, Hyprland, Mango and Sway, and "Add a
+        desktop" as a short chooser. Plasma and Hyprland are written from
+        the documentation, not yet tested on Bunny. (PR open.)
 - [ ] **Bare-metal tests on the desktop's spare SSD** (the maintainer's
       idea, December 11, if Windows moves into a VM with GPU passthrough):
       real AMD hardware next to the G16's Intel + NVIDIA. The spare is the
