@@ -787,13 +787,13 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       or system groups, and say why in plain words ("`sudo` is the name of
       a command, so `sudo reboot` would look like it's about your account.
       Pick another name.").
-- [~] **The graphical installer comes off the USB until it's finished**
+- [x] **The graphical installer comes off the USB until it's finished**
       (the maintainer, December 12, after the offline install below: it
       can't join Wi-Fi, and Ctrl+Alt+F2 didn't get out of it). The USB
       starts at the terminal (`bunny wifi`, then `bunny install`); the
       boot menu loses its "(terminal)" twin. The finished installer, with
       Wi-Fi, comes back in 0.2 or later, whenever it's ready (no rush).
-- [~] **An offline install erased the disk, then waited forever** (December
+- [x] **An offline install erased the disk, then waited forever** (December
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
       asking anything, and the clock step gives up after a minute.
@@ -807,10 +807,11 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       live USB at login too).
 - [ ] **`bunny wifi`: a shorter list** (December 13: 32 networks in an
       apartment building). Show the 10 strongest, then "Type m for more".
-- [~] **`bunny wifi`: see the password as you type** (the maintainer,
+- [x] **`bunny wifi`: see the password as you type** (the maintainer,
       December 12: "my only disappointment"). It asks "Show the password
       as you type? [y/N]" first, and after a failed try offers to type it
-      again, shown.
+      again, shown. (Done December 13 in #299, #300 and #301, all tested
+      on the G16.)
 - [ ] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
