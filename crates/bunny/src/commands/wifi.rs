@@ -1,5 +1,6 @@
-//! `bunny wifi`: scan, pick a network by number, type the password (not
-//! shown), connected. On an installed system that uses iwd, it also offers
+//! `bunny wifi`: scan, pick a network by number, type the password (hidden,
+//! or shown if you say so; a failed try offers to type it again, shown),
+//! connected. On an installed system that uses iwd, it also offers
 //! to add iwd to the config's services, so the computer reconnects after a
 //! restart.
 
@@ -125,6 +126,39 @@ fn pick(networks: &[wifi::Network]) -> anyhow::Result<Option<wifi::Network>> {
     }
 }
 
+/// How a password is typed: hidden (the default) or shown, for long or
+/// fiddly passwords. Asked before the first try; a failed try offers to
+/// type it again, shown.
+fn ask_password(question: &str, shown: bool) -> anyhow::Result<String> {
+    if !shown {
+        return super::install::ask_secret(question);
+    }
+    use std::io::Write;
+    print!("{question}");
+    std::io::stdout().flush()?;
+    match crate::interrupt::read_line()? {
+        // Only the line ending goes: spaces can be part of a password.
+        Some(line) => Ok(line.trim_end_matches(['\n', '\r']).to_string()),
+        None => {
+            println!();
+            bail!("Cancelled. Nothing was changed.")
+        }
+    }
+}
+
+/// "Show the password as you type?" Enter means no.
+fn ask_show() -> anyhow::Result<bool> {
+    confirm("Show the password as you type?", Default::No)
+}
+
+/// After a failed try with a password: type it again, shown this time.
+fn ask_retry_shown() -> anyhow::Result<bool> {
+    confirm(
+        "Type the password again, showing it this time?",
+        Default::Yes,
+    )
+}
+
 fn connect_iwd(
     runner: &mut dyn Runner,
     root: &Path,
@@ -132,34 +166,60 @@ fn connect_iwd(
     network: &wifi::Network,
 ) -> anyhow::Result<bool> {
     let known = wifi::iwd_file(root, &network.name).exists();
-    let mut saved = None;
-    if network.secured && !(known && network.connected) {
-        let question = if known {
-            format!(
-                "Password for {} (Enter to use the saved one): ",
-                network.name
-            )
-        } else {
-            format!("Password for {}: ", network.name)
-        };
-        let password = super::install::ask_secret(&question)?;
-        if !password.is_empty() {
-            if password.len() < 8 {
-                println!("✗ Wi-Fi passwords are at least 8 characters, so that can't be it.");
+    let needs_password = network.secured && !(known && network.connected);
+    let mut shown = needs_password && ask_show()?;
+    loop {
+        let mut saved = None;
+        if needs_password {
+            let question = if known {
+                format!(
+                    "Password for {} (Enter to use the saved one): ",
+                    network.name
+                )
+            } else {
+                format!("Password for {}: ", network.name)
+            };
+            let password = ask_password(&question, shown)?;
+            if !password.is_empty() {
+                if password.len() < 8 {
+                    println!("✗ Wi-Fi passwords are at least 8 characters, so that can't be it.");
+                    if !shown && ask_retry_shown()? {
+                        shown = true;
+                        continue;
+                    }
+                    return Ok(false);
+                }
+                saved = Some(wifi::save_iwd_password(root, &network.name, &password)?);
+            } else if !known {
+                println!("✗ This network needs a password. Nothing was changed.");
                 return Ok(false);
             }
-            saved = Some(wifi::save_iwd_password(root, &network.name, &password)?);
-        } else if !known {
-            println!("✗ This network needs a password. Nothing was changed.");
-            return Ok(false);
         }
+        if try_iwd(runner, device, network)? {
+            return Ok(true);
+        }
+        // A wrong password shouldn't be remembered.
+        let typed = saved.is_some();
+        if let Some(path) = saved {
+            let _ = std::fs::remove_file(path);
+        }
+        if typed && !shown && ask_retry_shown()? {
+            shown = true;
+            continue;
+        }
+        println!("Run `bunny wifi` to try again.");
+        return Ok(false);
     }
+}
+
+/// One try at joining with iwd, waiting for the handshake; explains a
+/// failure.
+fn try_iwd(runner: &mut dyn Runner, device: &str, network: &wifi::Network) -> anyhow::Result<bool> {
     println!("Connecting to {}…", network.name);
     let (ok, said) = runner.run_quiet(
         &s(&["iwctl", "station", device, "connect", &network.name]),
         &mut |_| {},
     )?;
-    let mut connected = false;
     if ok {
         // iwd can take a moment to finish the handshake.
         for _ in 0..10 {
@@ -167,37 +227,30 @@ fn connect_iwd(
                 .output(&s(&["iwctl", "station", device, "show"]))?
                 .unwrap_or_default();
             if wifi::iwd_connected(&show) {
-                connected = true;
-                break;
+                return Ok(true);
             }
             std::thread::sleep(std::time::Duration::from_secs(1));
         }
     }
-    if !connected {
-        // A wrong password shouldn't be remembered.
-        if let Some(path) = saved {
-            let _ = std::fs::remove_file(path);
-        }
-        let said = crate::explain::strip_ansi(&said);
-        let why = if network.secured {
-            "the password may be wrong, or the network is too far away"
-        } else {
-            "the network may be too far away, or it wants a sign-in page iwd can't show"
-        };
-        println!(
-            "{}",
-            crate::progress::say(&format!(
-                "✗ Couldn't connect to {}: {why}. Run `bunny wifi` to try again.{}",
-                network.name,
-                if said.trim().is_empty() {
-                    String::new()
-                } else {
-                    format!(" (iwd said: {})", said.trim())
-                }
-            ))
-        );
-    }
-    Ok(connected)
+    let said = crate::explain::strip_ansi(&said);
+    let why = if network.secured {
+        "the password may be wrong, or the network is too far away"
+    } else {
+        "the network may be too far away, or it wants a sign-in page iwd can't show"
+    };
+    println!(
+        "{}",
+        crate::progress::say(&format!(
+            "✗ Couldn't connect to {}: {why}.{}",
+            network.name,
+            if said.trim().is_empty() {
+                String::new()
+            } else {
+                format!(" (iwd said: {})", said.trim())
+            }
+        ))
+    );
+    Ok(false)
 }
 
 fn connect_nm(
@@ -205,30 +258,40 @@ fn connect_nm(
     device: &str,
     network: &wifi::Network,
 ) -> anyhow::Result<bool> {
-    // nmcli asks for the password itself (--ask, without showing it), so
-    // it never appears on a command line.
-    println!("Connecting to {} (NetworkManager)…", network.name);
-    let ok = runner.run(&s(&[
-        "nmcli",
-        "--ask",
-        "device",
-        "wifi",
-        "connect",
-        &network.name,
-        "ifname",
-        device,
-    ]))?;
-    if !ok {
+    let mut shown = network.secured && !network.connected && ask_show()?;
+    loop {
+        // nmcli asks for the password itself (--ask), so it never appears
+        // on a command line; --show-secrets makes it show what's typed.
+        println!("Connecting to {} (NetworkManager)…", network.name);
+        let ok = runner.run(&nm_connect(device, &network.name, shown))?;
+        if ok {
+            return Ok(true);
+        }
         println!(
             "{}",
             crate::progress::say(&format!(
                 "✗ Couldn't connect to {}: the password may be wrong, or the network is too \
-                 far away. Run `bunny wifi` to try again.",
+                 far away.",
                 network.name
             ))
         );
+        if network.secured && !shown && ask_retry_shown()? {
+            shown = true;
+            continue;
+        }
+        println!("Run `bunny wifi` to try again.");
+        return Ok(false);
     }
-    Ok(ok)
+}
+
+/// nmcli's command to join a network, asking for the password itself.
+fn nm_connect(device: &str, name: &str, shown: bool) -> Vec<String> {
+    let mut cmd = s(&["nmcli", "--ask"]);
+    if shown {
+        cmd.push("--show-secrets".into());
+    }
+    cmd.extend(s(&["device", "wifi", "connect", name, "ifname", device]));
+    cmd
 }
 
 /// On an installed system whose config doesn't start iwd at boot, offers
@@ -263,4 +326,25 @@ fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
         new = crate::edit::add_packages(&new, &["net-wireless/iwd".to_string()])?.text;
     }
     super::packages::edit_then_switch(config, &text, &new, false, root, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn networkmanager_shows_the_password_only_when_asked() {
+        let hidden = nm_connect("wlan0", "Home-5G", false).join(" ");
+        assert_eq!(
+            hidden,
+            "nmcli --ask device wifi connect Home-5G ifname wlan0"
+        );
+        let shown = nm_connect("wlan0", "Home-5G", true).join(" ");
+        assert_eq!(
+            shown,
+            "nmcli --ask --show-secrets device wifi connect Home-5G ifname wlan0"
+        );
+        // The password itself is never on the command line.
+        assert!(!shown.contains("password"));
+    }
 }
