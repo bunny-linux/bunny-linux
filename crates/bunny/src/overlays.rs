@@ -153,39 +153,11 @@ pub struct Home {
     pub testing: &'static [&'static str],
 }
 
-const KNOWN_HOMES: &[Home] = &[
-    Home {
-        package: "gui-wm/hyprland",
-        repository: "hyproverlay",
-        official: false,
-        testing: &["gui-wm/hyprland"],
-    },
-    Home {
-        package: "gui-wm/mangowm",
-        repository: "guru",
-        official: true,
-        testing: &["gui-wm/mangowm", "gui-libs/scenefx"],
-    },
-    Home {
-        package: "gui-libs/scenefx",
-        repository: "guru",
-        official: true,
-        testing: &["gui-libs/scenefx"],
-    },
-    // Face unlock (the G16's IR camera); only kcning has it.
-    Home {
-        package: "sys-auth/howdy",
-        repository: "kcning",
-        official: false,
-        testing: &["sys-auth/howdy"],
-    },
-    Home {
-        package: "gui-apps/hyprshot",
-        repository: "hyproverlay",
-        official: false,
-        testing: &["gui-apps/hyprshot"],
-    },
-];
+// Empty on purpose (the maintainer, December 13, 2026): bunny doesn't
+// add repositories on its own guess. Adding GURU or hyproverlay is a
+// choice you make knowingly, with the Guide's "Add a repository" page.
+// The planned search across Gentoo's repository list will ask instead.
+const KNOWN_HOMES: &[Home] = &[];
 
 /// Where a package bunny couldn't find lives, if it's a well-known one.
 /// Takes a full or a short name.
@@ -208,6 +180,13 @@ pub fn trust_note(official: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bunny_never_guesses_a_repository() {
+        for name in ["hyprland", "gui-wm/hyprland", "mangowm", "sys-auth/howdy"] {
+            assert_eq!(known_home(name), None, "{name}");
+        }
+    }
 
     /// Starts the way Gentoo's real list does, with a DOCTYPE line.
     const XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -251,21 +230,6 @@ mod tests {
         assert!(!list[1].official);
         assert_eq!(list[2].git, None);
         assert!(parse_list("<not xml").is_err());
-    }
-
-    #[test]
-    fn knows_where_some_packages_went() {
-        assert_eq!(
-            known_home("gui-wm/hyprland").unwrap().repository,
-            "hyproverlay"
-        );
-        let mango = known_home("mangowm").unwrap();
-        assert_eq!(
-            (mango.package, mango.repository),
-            ("gui-wm/mangowm", "guru")
-        );
-        assert!(mango.testing.contains(&"gui-libs/scenefx"));
-        assert_eq!(known_home("app-misc/tmux"), None);
     }
 
     #[test]

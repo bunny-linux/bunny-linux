@@ -837,9 +837,12 @@ the install script's own emerge only sees Gentoo's tree. `[pkg] keywords` go in
 `package.accept_keywords/zz-bunny`. `[pkg] license` and `[system] licenses`
 go in `package.license/zz-bunny` (the system-wide list as a `*/* -* …` line,
 so make.conf, where `bunny install` writes `-* @FREE @BINARY-REDISTRIBUTABLE`,
-is never changed). `bunny add` has a short list of
-well-known packages outside `::gentoo` (Mango in GURU, Hyprland in
-hyproverlay) and offers their repository and keywords. Custom repository
+is never changed). `bunny add` never adds a
+repository on its own guess (decided December 13, 2026: it used to offer
+GURU for Mango and hyproverlay for Hyprland); adding one is the user's
+choice in `repositories`, guided by the Guide's "Add a repository". When a
+package isn't found, bunny points there. A search across Gentoo's
+repository list that asks first is planned. Custom repository
 addresses (not in Gentoo's list) are later work.
 
 ### Relationship to Gentoo (towards a fork, one step at a time)
