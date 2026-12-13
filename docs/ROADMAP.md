@@ -823,7 +823,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       the same options the install used (both EFI copies), then the menu,
       and says so in plain words. With Secure Boot, the new file is signed
       again. Works with `--root`.
-- [ ] **Don't sync more than once a day** (the maintainer, December 12).
+- [~] **Don't sync more than once a day** (the maintainer, December 12).
       Gentoo's mirrors ask for at most one sync a day and can ban for a
       while. `bunny update` checks the tree's last sync
       (`/var/db/repos/gentoo/metadata/timestamp.chk`) and, if it was within

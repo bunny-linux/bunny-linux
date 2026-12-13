@@ -150,7 +150,30 @@ that drifted newer is put back. After the switch it rewrites the lock from the
 system (creating it if there was none) and shows what changed.
 `bunny update` is the only way forward: it runs `emerge --sync`, removes the
 pins, takes a snapshot, runs the full world update, then writes the new lock
-and pins. If the update fails, the old pins are put back. Limit: a locked
+and pins. If the update fails, the old pins are put back.
+
+**Sync at most once a day.** Gentoo's mirrors ask for at most one sync a day
+and can ban a computer for a while. `bunny update` skips `emerge --sync`
+when the last sync was less than 24 hours ago (`sync::ONCE_A_DAY`), says
+"The package tree was synced at 2:52 PM, so bunny uses that." (local time
+via `rollback`'s time helpers; the date too when it was another day) and
+points to `bunny update --sync`, which syncs anyway. 24 hours because it is
+the mirrors' own rule and Gentoo makes its snapshots daily, so an earlier
+sync rarely brings anything; a shorter limit would allow several syncs a
+day. "Last sync" is the newest of the tree files a sync touches (the same
+ones `bunny status` reads: `metadata/timestamp.chk`, `.git/FETCH_HEAD`,
+`.git/HEAD`) and `/var/lib/bunny/last-sync`, which bunny touches after
+each successful sync. The tree files alone aren't enough: rsync and
+emerge-webrsync keep the mirror's time on `timestamp.chk` (up to a day old
+for webrsync), and a sync that finds nothing new changes no file, so only
+bunny's own note says when this computer really contacted the mirror. The
+tree files still count, so a sync by the installer or a hand-run
+`emerge --sync` is respected. A time more than 10 minutes in the future
+(wrong clock) isn't trusted: bunny syncs. The skip covers the whole
+`emerge --sync` step, overlays included (GURU and the bunny overlay are git
+and not under the mirrors' rule, but syncing them separately would add a
+second path for little gain; `--sync` gets a new bunny release the same
+day). `bunny status` keeps showing the package list's age, not this. Limit: a locked
 version that Gentoo has since removed from its tree can't be reinstalled on a
 new machine; `bunny update` moves past it.
 

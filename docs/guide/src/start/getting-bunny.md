@@ -56,7 +56,9 @@ bunny --version
 ## Update bunny itself
 
 bunny updates with the rest of your system. `bunny update` syncs every
-repository, the overlay included, and installs the newest release.
+repository, the overlay included, and installs the newest release. It syncs
+at most once a day; to get a release that came out since, run
+`bunny update --sync`.
 
 ## Other ways to get bunny
 

@@ -54,11 +54,41 @@ fn stamp_epoch(name: &str) -> Option<i64> {
 /// `bunny-YYYYMMDD-HHMMSS…` (UTC) in local time, like `Nov 18, 7:03 PM`.
 pub fn local_time(name: &str) -> Option<String> {
     let epoch = stamp_epoch(name)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(epoch, |d| d.as_secs() as i64);
+    epoch_local_time(epoch, now)
+}
+
+/// `epoch` (seconds since 1970) in local time, the same way as
+/// [`local_time`]: `Nov 18, 7:03 PM`, with the year when it isn't `now`'s.
+pub fn epoch_local_time(epoch: i64, now: i64) -> Option<String> {
     let local = local_tm(epoch)?;
-    // SAFETY: time(NULL) only returns the current time.
-    let now = unsafe { libc::time(std::ptr::null_mut()) };
     let this_year = local_tm(now).map_or(local.tm_year, |t| t.tm_year);
     format_tm(&local, this_year)
+}
+
+/// Like [`epoch_local_time`], but only the clock (`7:03 PM`) when `epoch`
+/// is on the same local day as `now`.
+pub fn epoch_local_time_today(epoch: i64, now: i64) -> Option<String> {
+    let local = local_tm(epoch)?;
+    match local_tm(now) {
+        Some(n) if n.tm_year == local.tm_year && n.tm_yday == local.tm_yday => Some(clock(&local)),
+        _ => epoch_local_time(epoch, now),
+    }
+}
+
+/// `7:03 PM`.
+fn clock(t: &libc::tm) -> String {
+    let hour = match t.tm_hour % 12 {
+        0 => 12,
+        h => h,
+    };
+    format!(
+        "{hour}:{:02} {}",
+        t.tm_min,
+        if t.tm_hour < 12 { "AM" } else { "PM" }
+    )
 }
 
 /// `epoch` broken down in this computer's time zone.
@@ -81,22 +111,16 @@ fn format_tm(t: &libc::tm, this_year: i32) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
-    let hour = match t.tm_hour % 12 {
-        0 => 12,
-        h => h,
-    };
     let year = if t.tm_year == this_year {
         String::new()
     } else {
         format!(" {}", t.tm_year + 1900)
     };
     Some(format!(
-        "{} {}{year}, {}:{:02} {}",
+        "{} {}{year}, {}",
         MONTHS.get(usize::try_from(t.tm_mon).ok()?)?,
         t.tm_mday,
-        hour,
-        t.tm_min,
-        if t.tm_hour < 12 { "AM" } else { "PM" }
+        clock(t)
     ))
 }
 
@@ -579,6 +603,25 @@ mod tests {
         assert_eq!(format_tm(&t, 126).unwrap(), "Nov 18, 12:03 AM");
         t.tm_hour = 12;
         assert_eq!(format_tm(&t, 126).unwrap(), "Nov 18, 12:03 PM");
+    }
+
+    #[test]
+    fn the_same_day_is_just_the_clock() {
+        let now = 1_794_906_900; // Nov 17 2026, 09:15 UTC
+        let earlier = now - 60;
+        let today = epoch_local_time_today(earlier, now).unwrap();
+        // Whatever the zone, a minute earlier is the same local day unless
+        // it's just past midnight there.
+        let full = epoch_local_time(earlier, now).unwrap();
+        assert!(
+            today == full || full.ends_with(&format!(", {today}")),
+            "{today} / {full}"
+        );
+        let week_ago = epoch_local_time_today(now - 7 * 86_400, now).unwrap();
+        assert!(
+            week_ago.starts_with("Nov ") && week_ago.contains(", "),
+            "{week_ago}"
+        );
     }
 
     #[derive(Default)]
