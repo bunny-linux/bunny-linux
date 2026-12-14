@@ -70,6 +70,14 @@ comment on the report's issue, open an issue on
 (the "Something was confusing" template asks the right questions), or say it
 on the [Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo).
 
+> **Found a security problem?** Something that lets someone get root, read
+> what they shouldn't, or change your system without asking: please don't
+> post it in an issue or on Fluxer. Report it privately with the
+> **Report a vulnerability** button on the repository's
+> [Security tab](https://github.com/bunny-linux/bunny-linux/security).
+> [SECURITY.md](https://github.com/bunny-linux/bunny-linux/blob/main/SECURITY.md)
+> explains what counts and what happens next.
+
 ## Turning it off
 
 Remove the `[dev]` section, or set `report = false`. Nothing is recorded or

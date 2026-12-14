@@ -97,6 +97,8 @@ full to-do list in the [roadmap](docs/ROADMAP.md).
 ## Documentation
 
 - **[Changelog](CHANGELOG.md)** and **[how releases work](docs/RELEASING.md)**.
+- **[Security](SECURITY.md)**: how to report a security problem privately,
+  and which versions get fixes.
 - **[The Bunny Linux Guide](https://bunny-linux.github.io/bunny-linux/)**: how to use
   bunny, from first steps to every setting. Source in `docs/guide/`.
 

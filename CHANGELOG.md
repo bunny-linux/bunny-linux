@@ -15,6 +15,11 @@ a minor version can change how things work).
   own system files in the config. Also: setting up your graphics card
   (Intel, AMD, NVIDIA), the kernel, and reading Gentoo's wiki the Bunny way,
   plus friendlier openings on a few older pages.
+- Security: a SECURITY.md that says how to report a security problem
+  privately (GitHub's "Report a vulnerability" button), what counts, and
+  that only the latest release gets fixes. Every change is now checked for
+  known security problems and licences in the crates bunny is built from
+  (cargo-deny); `serde_json` moved to 1.0.157 to fix three advisories.
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,
