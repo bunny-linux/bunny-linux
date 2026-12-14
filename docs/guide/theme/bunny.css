@@ -204,3 +204,4 @@ table td, table th { border: none; border-block-end: 1px solid var(--table-borde
 /* The top bar keeps only the menu toggle and the site links */
 #mdbook-search-toggle { display: none; }
 html.sidebar-visible .bunny-brand { visibility: hidden; }
+#mdbook-searchbar-outer { display: none; }
