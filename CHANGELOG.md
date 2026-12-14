@@ -75,6 +75,10 @@ walks through it.
   restart, how to start it, the first keys and what to do when it fails.
   "Add a desktop" is now a short chooser, so not wanting Mango is never a
   dead end.
+- The Guide's "Install a program" is more practical (what to do when a
+  package isn't found, how to check it worked, Flatpak step by step), and a
+  new page, "Make apps look right on a Wayland desktop", covers dark mode,
+  fonts, portals and themes.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
