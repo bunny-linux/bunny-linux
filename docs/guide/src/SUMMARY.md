@@ -12,6 +12,13 @@
 - [Already on Gentoo? Getting bunny](start/getting-bunny.md)
 - [Your first five minutes (on an existing Gentoo)](start/first-five-minutes.md)
 
+# Desktops
+
+- [KDE Plasma](desktops/plasma.md)
+- [Hyprland](desktops/hyprland.md)
+- [Mango](desktops/mango.md)
+- [Sway](desktops/sway.md)
+
 # Everyday tasks
 
 - [Check that everything is in order](tasks/status.md)

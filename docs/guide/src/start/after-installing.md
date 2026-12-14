@@ -109,103 +109,116 @@ Packages in these repositories are often only available as **testing
 versions**: newer versions Gentoo hasn't declared stable yet. Most work
 fine; you just have to say you accept them.
 
-**bunny asks for a few well-known ones.** For packages it knows live
-elsewhere (Mango and its effects library in GURU, Hyprland in its own
-repository, Howdy for face unlock), `bunny add` says where the package is
-and asks whether to add that repository:
+**bunny never adds a repository by itself.** Adding one means trusting the
+people who run it, so it's always your choice, written in your own
+`bunny.toml`.
 
-```text
-· gui-wm/mangowm isn't in Gentoo's own package tree. It's in the guru repository.
-Add the guru repository to your config, and install gui-wm/mangowm from it? [y/n]
-```
-
-Answering `y` writes the same lines you'd write yourself.
-
-**For anything else, add the repository yourself.** It's two lines in
-`bunny.toml`; [Add a repository](../tasks/repositories.md) walks through it
-step by step (GURU, hyproverlay, testing versions, checking it worked, and
-taking a repository away again).
+If `bunny add` says there's no package by that name, look it up on
+[packages.gentoo.org](https://packages.gentoo.org) (Gentoo's tree) or
+[gpo.zugaina.org](https://gpo.zugaina.org) (every repository). When it's in
+a repository, add that repository: it's two lines in `bunny.toml`, and
+[Add a repository](../tasks/repositories.md) walks through it step by step
+(GURU, hyproverlay, testing versions, checking it worked, and taking a
+repository away again).
 
 ## Add a desktop
 
 Bunny Linux starts with only a terminal on purpose: adding a desktop is the
 first thing you learn to do with bunny. Choosing a whole desktop in one line
-(Bunny Desktop, KDE Plasma, Xfce, Hyprland) is planned. Until then, you add
-the desktop yourself, and one line in `bunny.toml` sets up what it needs.
+(`[desktop] name = "plasma"`, Bunny Desktop) is planned. Until then, pick
+one below; each has its own page with every step.
 
-> **Being tested:** these steps are new, and some packages compile for a
-> while instead of downloading. If something fails, bunny explains what
-> happened; if it's still unclear, [send a report](helping-test.md).
-
-A Wayland desktop gets the screen and keyboard through **elogind**, which
-Bunny Linux's minimal system doesn't use yet. Open `bunny.toml`:
-
-```sh
-sudo nano /etc/bunny/bunny.toml
-```
-
-and add this at the end of the file:
+**Every Wayland desktop needs one setting first.** A Wayland desktop takes
+over the screen and keyboard through **elogind**, a small service that keeps
+track of who is logged in at the computer itself. Bunny Linux's minimal
+system doesn't run it until you ask, with two lines at the end of
+`bunny.toml`:
 
 ```toml
 [desktop]
 wayland = true
 ```
 
-Save (Ctrl+O, Enter) and close (Ctrl+X). That turns on elogind and D-Bus,
-and logins that go through elogind. (The exact settings are in
-[`[desktop]`](../reference/config.md#desktop).)
+That turns on elogind and D-Bus, and logins that go through elogind (the
+exact settings are in [`[desktop]`](../reference/config.md#desktop)). After
+the switch that turns it on, **restart once**: logins from before don't go
+through elogind. Each desktop's page includes this step, so you can't miss
+it.
 
-[Mango](https://mangowm.github.io) is a small, fast Wayland desktop, set up
-with one text file. It isn't in Gentoo's own package tree: it's in **GURU**,
-a repository Gentoo users look after together, and only as a testing
-version. bunny sets both up for you:
+### Minimal or desktop: choose your starting point
 
-```sh
-bunny add mangowm gui-terms/foot media-fonts/dejavu
+Gentoo builds every program with a set of features switched on or off
+(**USE flags**), and a **profile** decides the defaults. Bunny Linux starts
+on Gentoo's **minimal** profile: only what a system without a screen needs.
+That's on purpose, but it means features a desktop expects are off, the most
+important being **`wayland`**: without it, apps are built without Wayland
+support and won't open on a Wayland desktop (kitty, for example, fails with
+"The DISPLAY environment variable is missing" or "EGL: Failed to
+initialize"). Pick one of these before adding a desktop:
+
+**A. Switch to Gentoo's desktop profile** (simplest for a full desktop). In
+`bunny.toml`, under `[system]` (add the section if it isn't there):
+
+```toml
+[system]
+profile = "desktop"
 ```
 
-bunny says Mango is in the GURU repository and asks whether to add it. Type
-`y`. It adds three things to `bunny.toml`: `repositories = ["guru"]`, and
-`keywords = ["~amd64"]` for Mango and the effects library it uses, which
-allows their testing versions. Then it shows the plan, with the elogind
-pieces marked "(from [desktop])", and asks again before changing anything.
+What to expect when you `sudo bunny switch`:
 
-(foot is the terminal Mango opens, and DejaVu is a font, since a fresh
-system has none.)
+- The plan says `Profile: minimal → desktop` and a number of packages to
+  download again: they're rebuilt with the desktop's features. Gentoo
+  prebuilds packages for this profile, so it's mostly downloads, not
+  compiling, and takes minutes, not hours.
+- About 70 features come on at once: Wayland and X (for older apps, through
+  XWayland), sound (PulseAudio and PipeWire support), D-Bus, printing
+  (`cups`), Qt and GTK, and more.
 
-It may say a font is no longer needed (the one something else pulled in
-before DejaVu); that's fine to remove.
+What not to worry about:
 
-**Restart the computer once** (`sudo reboot`; bunny reminds you at the
-end), so your login goes through elogind and the desktop can take over the
-screen and keyboard. Logging out isn't enough the first time: started before
-a restart, Mango says "Could not take device". After it, `echo
-$XDG_RUNTIME_DIR` should print `/run/user/1000`. Then, at the computer itself (not over SSH, which has no
-screen), copy Mango's starting settings so you can change them, and start it:
+- **"Will this install a printer system / KDE / things I don't want?"** No.
+  A USE flag only says "if you install this program, build it with that
+  feature". Nothing new is installed unless something you add needs it.
+- **Packages being downloaded again** is normal: same programs, built with
+  more features.
+- **Changing your mind** is safe: `profile = "minimal"` switches back, and
+  "Undo the last change" in the boot menu puts the old profile back too.
 
-```sh
-mkdir -p ~/.config/mango
-cp /etc/mango/config.conf ~/.config/mango/
-mango
+**B. Stay minimal, and turn on only what you need.** For a small system, or
+if you'd rather know every flag. Start with Wayland, in `[build]`:
+
+```toml
+[build]
+use = ["wayland"]
 ```
 
-Alt+Enter opens a terminal, Alt+Q closes a window, and Super+M leaves Mango.
-Everything else is in `~/.config/mango/config.conf`; Super+R reloads it.
+Then add flags as recipes ask for them (`X` for XWayland apps, `pipewire`
+for sound, …). Each desktop's page says which ones it needs. The plan
+shows every change, and how many packages rebuild.
 
-> **Prefer something in Gentoo's own tree?** Sway works the same way without
-> a second repository: the same `[desktop]` lines, then `bunny add
-> gui-wm/sway gui-terms/foot media-fonts/dejavu`, log in again, and `sway`
-> (Super+Enter for a terminal, Super+Shift+E to leave).
+Not sure? **A** for KDE Plasma or any desktop you'll use every day; **B** if
+you like a lean system and don't mind adding flags as you go.
 
-If `mango` says "XDG_RUNTIME_DIR must be set", your login isn't going through
-elogind yet: check that `[desktop]` has `wayland = true` (`bunny plan` should
-say nothing is left to do) and log in again. "No backend was able to open a
-seat" means the same, or that you started it over SSH.
+| Desktop | What it's like | Where it comes from | Tested on Bunny |
+|---|---|---|---|
+| [KDE Plasma](../desktops/plasma.md) | A full desktop: taskbar, start menu, settings app. Works with the mouse, nothing to set up by hand | Gentoo, stable | Not yet |
+| [Hyprland](../desktops/hyprland.md) | Tiling, with animations; you build it up from a bare start, in one Lua file | hyproverlay, testing versions | Yes |
+| [Mango](../desktops/mango.md) | Tiling, small and fast, with optional effects; one text file | GURU, testing versions | Yes |
+| [Sway](../desktops/sway.md) | Tiling, keyboard-driven, works like i3; changes slowly, so online guides stay right | Gentoo, stable | Yes |
+
+Not sure? **KDE Plasma** if you want a desktop that's ready when it starts;
+**Sway** if you want to try tiling with the least surprise; **Hyprland** or
+**Mango** if you like setting things up yourself.
+
+> **Being tested:** these steps are new, and some packages compile for a
+> while instead of downloading. If something fails, bunny explains what
+> happened; if it's still unclear, [send a report](helping-test.md).
 
 ### A login screen (optional)
 
-To log in to a screen instead of the text console, greetd is a small login
-manager. Gentoo's package only starts it under systemd, so Bunny Linux's
+KDE Plasma brings its own login screen (its page sets it up). For the tiling
+desktops, to log in to a screen instead of the text console, greetd is a
+small login manager. Gentoo's package only starts it under systemd, so Bunny Linux's
 repository has the OpenRC part (`gui-libs/greetd-openrc`):
 
 ```sh
