@@ -10,21 +10,34 @@ you'll do it without thinking.
 
 ## The translation table
 
-When a Gentoo page says... | On Bunny Linux, write... | In
----|---|---
-`emerge --ask www-client/firefox` | `bunny add firefox` | the terminal
-`emerge --deselect` / `--depclean` a package | `bunny remove firefox` | the terminal
-`emerge --sync` and `emerge -uDN @world` | `bunny update` | the terminal
-`/etc/portage/package.use/…`: `media-video/mpv vaapi` | `[pkg."media-video/mpv"]` `use = ["vaapi"]` | `bunny.toml`
-`/etc/portage/package.accept_keywords/…`: `gui-wm/hyprland ~amd64` | `[pkg."gui-wm/hyprland"]` `keywords = ["~amd64"]` | `bunny.toml`
-`/etc/portage/package.license/…`: `www-client/google-chrome google-chrome` | `[pkg."www-client/google-chrome"]` `license = ["google-chrome"]` | `bunny.toml`
-`USE="wayland -X"` in `make.conf` | `[build]` `use = ["wayland", "-X"]` | `bunny.toml`
-`MAKEOPTS`, `COMMON_FLAGS` in `make.conf` | `[build]` `makeopts`, `cflags` | the host file
-`VIDEO_CARDS="intel nvidia"` in `make.conf` | `[hardware]` `video_cards = ["intel", "nvidia"]` | the host file
-`rc-update add sshd default` | `services = ["sshd"]` | `bunny.toml`
-`eselect repository enable guru` | `repositories = ["guru"]` (soon also `bunny repo add guru`) | `bunny.toml`
-A kernel option in `/etc/default/grub` | `[boot]` `kernel_options = [...]` | `bunny.toml` or the host file
-A file Gentoo tells you to create in `/etc` | `[files]` | `bunny.toml`
+Each pair: what Gentoo's page says, then what you do on Bunny Linux.
+
+- **Gentoo:** `emerge --ask www-client/firefox`
+  **Bunny:** `bunny add www-client/firefox` (or just `bunny add firefox`), in the terminal
+- **Gentoo:** `emerge --deselect` and `--depclean` a package
+  **Bunny:** `bunny remove www-client/firefox`, in the terminal
+- **Gentoo:** `emerge --sync` and `emerge -uDN @world`
+  **Bunny:** `bunny update`, in the terminal
+- **Gentoo:** In `/etc/portage/package.use/…`: `media-video/mpv vaapi`
+  **Bunny:** `[pkg."media-video/mpv"]` with `use = ["vaapi"]`, in `bunny.toml`
+- **Gentoo:** In `package.accept_keywords/…`: `gui-wm/hyprland ~amd64`
+  **Bunny:** `[pkg."gui-wm/hyprland"]` with `keywords = ["~amd64"]`, in `bunny.toml`
+- **Gentoo:** In `package.license/…`: `www-client/google-chrome google-chrome`
+  **Bunny:** `[pkg."www-client/google-chrome"]` with `license = ["google-chrome"]`, in `bunny.toml`
+- **Gentoo:** `USE="wayland -X"` in `make.conf`
+  **Bunny:** `[build]` with `use = ["wayland", "-X"]`, in `bunny.toml`
+- **Gentoo:** `MAKEOPTS` or `COMMON_FLAGS` in `make.conf`
+  **Bunny:** `[build]` with `makeopts` or `cflags`, in the host file
+- **Gentoo:** `VIDEO_CARDS="intel nvidia"` in `make.conf`
+  **Bunny:** `[hardware]` with `video_cards = ["intel", "nvidia"]`, in the host file
+- **Gentoo:** `rc-update add sshd default`
+  **Bunny:** `services = ["sshd"]`, in `bunny.toml`
+- **Gentoo:** `eselect repository enable guru`
+  **Bunny:** `repositories = ["guru"]` (soon also `bunny repo add guru`), in `bunny.toml`
+- **Gentoo:** A kernel option in `/etc/default/grub`
+  **Bunny:** `[boot]` with `kernel_options = [...]`, in `bunny.toml` or the host file
+- **Gentoo:** A file Gentoo tells you to create in `/etc`
+  **Bunny:** `[files]`, in `bunny.toml`
 
 After any change to `bunny.toml`, run `sudo bunny switch`. The plan shows
 what will happen before anything does.

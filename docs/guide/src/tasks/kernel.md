@@ -55,22 +55,78 @@ cat /proc/cmdline
 
 ## Compiling your own
 
-There are two steps up from the ready-made kernel, if you want them:
+> **Not tested on Bunny Linux yet.** The ready-made kernel is what every
+> Bunny install uses. These steps follow Gentoo's own, and they're here so
+> you can try; tell us how it goes.
 
-- **`sys-kernel/gentoo-kernel`** builds the same kernel on your computer
-  instead of downloading it, so your compiler settings apply. It updates
-  exactly like the ready-made one, just slower (expect an hour or more).
-  Swap `gentoo-kernel-bin` for `gentoo-kernel` in the host file and switch.
-- **Configuring a kernel yourself** (`gentoo-sources` and `make
-  menuconfig`) is the classic Gentoo way. It works on Bunny Linux, but
-  bunny doesn't manage your kernel's configuration, and you'd have to make
-  sure the start-up image and boot menu stay right yourself. Only for
-  people who already know they want it. Gentoo's
-  [Kernel guide](https://wiki.gentoo.org/wiki/Kernel) covers it.
+### Step 1: the same kernel, built on your computer
 
-> **Not tested on Bunny Linux yet:** switching to `gentoo-kernel` or
-> `gentoo-sources`. The ready-made kernel is what every Bunny install uses
-> and what's been tested.
+**`sys-kernel/gentoo-kernel`** is the same kernel as the ready-made one,
+compiled on your computer with your compiler settings. It updates exactly
+like the ready-made one, just slower (expect an hour or more each time).
+
+Open this computer's host file (`sudo nano /etc/bunny/hosts/<computer name>.toml`)
+and change one line in `packages`:
+
+```toml
+packages = [
+    # "sys-kernel/gentoo-kernel-bin",   ← the ready-made one, take it out
+    "sys-kernel/gentoo-kernel",         # ← built on this computer
+    # …the rest stays…
+]
+```
+
+Then `sudo bunny switch`. The plan shows the ready-made kernel going and the
+other one being compiled. Restart when it's done.
+
+### Step 2: change the kernel's settings
+
+`gentoo-kernel` starts from Gentoo's settings and then adds **your own
+pieces**: small files in `/etc/kernel/config.d/`, each with a few lines.
+Every update applies them again, so your changes are never lost.
+
+Keep them in your config with [`[files]`](files.md), so they come with you.
+Say you want the kernel to always use the faster BBR network setting. Make
+the file:
+
+```sh
+sudo mkdir -p /etc/bunny/files
+sudo nano /etc/bunny/files/kernel-bbr.config
+```
+
+```text
+CONFIG_TCP_CONG_BBR=y
+CONFIG_DEFAULT_BBR=y
+```
+
+and tell bunny where it goes, in the host file:
+
+```toml
+[files]
+"/etc/kernel/config.d/bbr.config" = "files/kernel-bbr.config"
+```
+
+Switch, and the kernel is rebuilt with it. To find setting names, search
+Gentoo's wiki or the kernel's own help (`CONFIG_…` names are the same
+everywhere).
+
+> **The `savedconfig` way.** If you'd rather start from a whole kernel
+> configuration of your own, `gentoo-kernel` can use one: add
+> `use = ["savedconfig"]` to `[pkg."sys-kernel/gentoo-kernel"]` and keep the
+> file at `/etc/portage/savedconfig/sys-kernel/gentoo-kernel` (with
+> `[files]`, like above). Gentoo's
+> [Distribution Kernel](https://wiki.gentoo.org/wiki/Project:Distribution_Kernel)
+> page explains both ways.
+
+### Step 3: configure everything yourself
+
+**`sys-kernel/gentoo-sources`** with `make menuconfig` is the classic Gentoo
+way: you pick every setting. It works on Bunny Linux, but bunny doesn't
+manage your kernel then, and you'd build and install each new version
+yourself, and make sure the start-up image and boot menu stay right. Only
+for people who already know they want it. Gentoo's
+[Kernel guide](https://wiki.gentoo.org/wiki/Kernel) covers it. Making this
+path smoother is on the plan.
 
 ## If you see this
 

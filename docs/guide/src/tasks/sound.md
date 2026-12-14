@@ -46,6 +46,9 @@ use = ["sound-server"]
 bunny add media-video/pipewire media-video/wireplumber
 ```
 
+(PipeWire usually brings WirePlumber along by itself; naming it just makes
+sure it's in your config.)
+
 The plan lists the two packages and, because of step 1, some programs
 being rebuilt with PipeWire support. That's expected. Press Enter.
 
@@ -53,7 +56,10 @@ being rebuilt with PipeWire support. That's expected. Press Enter.
 
 PipeWire runs as **you**, not as a system service, so it doesn't go in
 `services`. Gentoo gives you a small helper, `gentoo-pipewire-launcher`,
-that starts PipeWire and WirePlumber together. Start it from your desktop's
+that starts PipeWire, WirePlumber and PipeWire's PulseAudio part together, so
+you only start one thing. (On systemd distros all of this starts by itself;
+on OpenRC, this one line is how. Newer OpenRC versions can start programs
+for each user too, and once that works on Bunny, this step goes away.) Start it from your desktop's
 autostart:
 
 - **Mango:** add `exec-once=gentoo-pipewire-launcher` to

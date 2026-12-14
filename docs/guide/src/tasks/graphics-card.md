@@ -66,6 +66,26 @@ The same as Intel, with AMD's names:
 video_cards = ["amdgpu", "radeonsi"]
 ```
 
+**Why two names?** They're two halves of the same driver, not "integrated"
+and "dedicated":
+
+- **`amdgpu`** is the part in the kernel that talks to the hardware.
+- **`radeonsi`** is the part in Mesa that draws 3D (OpenGL) for programs.
+
+Every AMD graphics chip from about 2012 on needs both, whether it's built
+into a Ryzen processor (the graphics in most AMD laptops and many
+desktops) or a separate Radeon card. So it's the same two names either way.
+
+- **A Ryzen laptop with only its built-in graphics:** `["amdgpu", "radeonsi"]`.
+- **A desktop with a Radeon card:** the same.
+- **A Ryzen processor with built-in graphics *and* a Radeon card:** still the
+  same two names, once. They cover both chips.
+- **AMD built-in graphics with an NVIDIA card:** `["amdgpu", "radeonsi", "nvidia"]`,
+  then follow the NVIDIA recipe below for the NVIDIA part.
+
+(Much older Radeon cards, from before 2012, use other drivers. Bunny Linux
+doesn't cover those.)
+
 Switch, and check. On Gentoo's ready-made kernel (the one Bunny installs)
 there's nothing else to do: AMD's driver is part of the kernel, and its
 firmware comes with `linux-firmware`, which a Bunny install already has.
@@ -127,6 +147,51 @@ restart, and after every update of the driver too.
 > **A laptop with Intel and NVIDIA** keeps both in `video_cards`. The Intel
 > chip draws the screen and saves battery; the NVIDIA card is there for
 > games and heavy work.
+
+## CUDA (NVIDIA, for AI tools, Blender and video work)
+
+> **Not tested on Bunny Linux yet.** This follows Gentoo's packages; try it
+> and tell us how it went.
+
+**CUDA** lets programs use an NVIDIA card for heavy maths: rendering in
+Blender, running AI models, some video tools. Games don't need it. It's a
+big download (several GB), so only add it if a program you use asks for it.
+
+Two parts. The toolkit itself, in `packages`:
+
+```toml
+packages = [
+    # …
+    "dev-util/nvidia-cuda-toolkit",
+]
+```
+
+and the `cuda` USE flag, so programs that can use it are built with it.
+For just one program (Blender here), in that program's entry:
+
+```toml
+[pkg."media-gfx/blender"]
+use = ["cuda"]
+```
+
+or for every program that has it, in `[build]`:
+
+```toml
+[build]
+use = ["cuda"]
+```
+
+CUDA has its own licence too. If the plan says it isn't accepted, add it
+to the toolkit's entry:
+
+```toml
+[pkg."dev-util/nvidia-cuda-toolkit"]
+license = ["NVIDIA-CUDA"]
+```
+
+> **Recording or streaming with OBS?** That's a different feature,
+> **NVENC** (the card's video encoder), and it doesn't need CUDA's toolkit.
+> Add `nvenc` to the `use` list of `media-video/obs-studio` or `media-video/ffmpeg`.
 
 ## Check it works
 

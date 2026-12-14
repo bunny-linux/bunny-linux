@@ -26,6 +26,11 @@ languages = ["en-CA"]
   prints it), but each job can use about 2 GB of memory, so on a computer
   with 16 GB, stay at `-j8` or below. Too high, and big programs run out of
   memory halfway through.
+  You can add a second option, **`-l`** ("load"), like `makeopts = "-j8 -l8"`.
+  It means: don't start another job while the computer is already this busy.
+  It keeps the computer usable while it compiles (your browser and music
+  don't stutter), at the cost of compiling a little slower. Set it to the
+  same number as `-j`.
 - **`cflags`: how the compiler optimises.** `-O2 -pipe` is Gentoo's safe
   default. Adding `-march=native` means "build for exactly this processor",
   which can make programs a little faster, and means they may not run on a
@@ -39,6 +44,67 @@ languages = ["en-CA"]
 
 Change them, then `sudo bunny switch`. The plan shows each change, like
 `~ compile jobs (MAKEOPTS): not set → -j8`, before anything happens.
+
+## What to pick for your computer
+
+Find your **threads** (`nproc`) and **memory** (`free -g`, the "total"
+under "Mem"). Then take whichever is **smaller**: the threads, or the
+memory in GB divided by 2.
+
+| Your computer | Example | `makeopts` |
+|---|---|---|
+| Older or small laptop | 4 threads, 8 GB | `"-j4 -l4"` |
+| Typical laptop | 8 threads, 16 GB | `"-j8 -l8"` |
+| Gaming laptop or desktop | 16 threads, 32 GB | `"-j16 -l16"` |
+| Big desktop | 32 threads, 32 GB | `"-j16 -l16"` (memory is the limit) |
+| Big desktop | 32 threads, 64 GB | `"-j32 -l32"` |
+
+**On a low-end computer,** lean on prebuilt packages: leave `prebuilt`
+alone, don't turn global USE flags on and off for fun (each change
+recompiles things), and leave out `cpu_flags` (see
+[Graphics cards and CPU features](hardware.md)), which make more packages
+compile. Firefox or LibreOffice from source can take most of a day on four
+threads.
+
+**On a high-end computer,** compiling is quick, so it's your call: compile
+the things you care about with your own options (`prebuilt = false`), and
+download the rest.
+
+## Your processor's exact name instead of `-march=native`
+
+`-march=native` asks the compiler to look at the processor at compile time.
+That's usually what you want. You'd write the exact name instead when you
+want the config to say which processor it's for, or when you'll build on
+one computer for another one later.
+
+To find the name the compiler uses for your processor:
+
+```sh
+gcc -march=native -Q --help=target | grep -- '-march='
+```
+
+You should see something like:
+
+```text
+  -march=                     	alderlake
+```
+
+Then write that name in this computer's host file:
+
+```toml
+[build]
+cflags = "-march=alderlake -O2 -pipe"
+```
+
+Common names: `alderlake`, `raptorlake` (Intel 12th–14th gen), `znver3`
+(Ryzen 5000), `znver4` (Ryzen 7000), `znver5` (Ryzen 9000), `x86-64-v3`
+(any processor from the last ten years or so; slower than the exact name,
+but runs almost anywhere). Gentoo's
+[Safe CFLAGS](https://wiki.gentoo.org/wiki/Safe_CFLAGS) page lists them by
+processor.
+
+> **Stay with `-O2 -pipe`.** `-O3` and fancier options rarely make a
+> difference you'd notice, and sometimes break programs.
 
 ## What gets rebuilt (and what doesn't)
 
