@@ -1997,8 +1997,9 @@ From the unhappy-path tests (December 14, `daily/unhappy-paths`):
       manages are written whole (never half a file), and a rollback with a
       missing kept kernel file no longer leaves a new kernel with an old
       startup image.
-- [ ] **A write that fails while a switch writes the package files isn't
-      put back.** If the disk fills up while bunny writes package.use,
+- [~] **A write that fails while a switch writes the package files isn't
+      put back.** (PR open, December 14: all the copies are taken first,
+      then a failure puts everything back like a cancelled switch.) If the disk fills up while bunny writes package.use,
       package.accept_keywords, package.license or the world file, the switch
       stops with what it had already done still done: your package.use
       files moved to the backup folder, make.conf and the profile changed,

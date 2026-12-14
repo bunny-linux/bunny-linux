@@ -66,10 +66,17 @@ Free some space (`bunny clean`, or `df -h /` to see what's full), then run the
 same command again. A read-only disk is explained the same way ("the disk is
 mounted read-only"); restarting usually fixes that.
 
-> **Known issue:** if the disk fills up while bunny writes the package files
-> (package.use, the world file), the switch stops with the ones it already
-> changed still changed. None is half-written, and the snapshot is there: run
-> the same command again once there's space, or `bunny rollback`.
+If the disk fills up part-way through the files a switch writes before it
+installs anything (make.conf, the profile, package.use,
+package.accept_keywords, package.license, the world file), bunny puts back
+the ones it had already changed, as if you'd said no, and removes the
+snapshot it took for this switch. `bunny add` and `bunny remove` put
+`bunny.toml` back too. Nothing has changed, so free some space and run the
+same command again.
+
+If even putting them back fails (the disk is still full), bunny says so and
+where the copies from before the switch are. Free some space, then run
+`bunny rollback` to go back to the snapshot taken just before.
 
 ## Messages from outside bunny
 

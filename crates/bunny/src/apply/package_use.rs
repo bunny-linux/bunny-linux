@@ -154,7 +154,12 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
     let world = portage::world_path(root);
     let saved = backup.join("world");
     if saved.exists() {
-        crate::atomic::copy(&saved, &world).context("Couldn't put the world file back")?;
+        // Left alone when it's already the same (a write that failed left
+        // it as it was): nothing to put back, and nothing to fill a full
+        // disk with.
+        if std::fs::read(&saved).ok() != std::fs::read(&world).ok() {
+            crate::atomic::copy(&saved, &world).context("Couldn't put the world file back")?;
+        }
     } else {
         let _ = std::fs::remove_file(&world);
     }
@@ -170,6 +175,40 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
     }
     put_back(root, backup, portage::KEYWORDS_DIR, KEYWORDS_BEFORE)?;
     put_back(root, backup, portage::LICENSE_DIR, LICENSE_BEFORE)?;
+    Ok(())
+}
+
+/// Takes the "before" copies of package.use, package.accept_keywords,
+/// package.license and the world file, all of them before any is written.
+/// `restore_files` reads a missing copy as "there was none" (and removes
+/// what's there), so a copy that's missing only because the switch stopped
+/// before reaching it would lose your files.
+pub(super) fn back_up_package_files(root: &Path, backup: &Path) -> Result<()> {
+    std::fs::create_dir_all(backup)
+        .with_context(|| format!("Couldn't create {}", backup.display()))?;
+    let copies = [
+        (portage::PACKAGE_USE_DIR, USE_BEFORE),
+        (portage::KEYWORDS_DIR, KEYWORDS_BEFORE),
+        (portage::LICENSE_DIR, LICENSE_BEFORE),
+        (portage::WORLD_FILE, "world"),
+    ];
+    for (from, to) in copies {
+        let (from, to) = (root.join(from), backup.join(to));
+        // A copy left from an earlier try with the same name never counts.
+        if to.is_dir() {
+            std::fs::remove_dir_all(&to)?;
+        } else if to.exists() {
+            std::fs::remove_file(&to)?;
+        }
+        if from.exists() {
+            copy_tree(&from, &to).with_context(|| {
+                format!(
+                    "Couldn't back up {} before changing it, so nothing was changed",
+                    from.display()
+                )
+            })?;
+        }
+    }
     Ok(())
 }
 
@@ -194,16 +233,14 @@ fn put_back(root: &Path, backup: &Path, dir: &str, before: &str) -> Result<()> {
 /// files there are left alone; a package.accept_keywords that's a single
 /// file moves into the folder unchanged (`00-yours`), so bunny's file can sit
 /// next to it.
-pub(super) fn write_keywords(config: &Config, root: &Path, backup: &Path) -> Result<()> {
+pub(super) fn write_keywords(config: &Config, root: &Path) -> Result<()> {
     let text = (!config.keywords().is_empty()).then(|| portage::render_keywords(config));
     write_owned(
         root,
-        backup,
         Owned {
             dir: portage::KEYWORDS_DIR,
             ours: portage::BUNNY_KEYWORDS_FILE,
             kept: portage::KEPT_KEYWORDS_FILE,
-            before: KEYWORDS_BEFORE,
         },
         text,
     )
@@ -211,16 +248,14 @@ pub(super) fn write_keywords(config: &Config, root: &Path, backup: &Path) -> Res
 
 /// Writes bunny's package.license file from `[pkg] license` and `[system]
 /// licenses`, the same way: other files there are left alone.
-pub(super) fn write_licenses(config: &Config, root: &Path, backup: &Path) -> Result<()> {
+pub(super) fn write_licenses(config: &Config, root: &Path) -> Result<()> {
     let text = (!config.licenses().is_empty()).then(|| portage::render_licenses(config));
     write_owned(
         root,
-        backup,
         Owned {
             dir: portage::LICENSE_DIR,
             ours: portage::BUNNY_LICENSE_FILE,
             kept: portage::KEPT_LICENSE_FILE,
-            before: LICENSE_BEFORE,
         },
         text,
     )
@@ -234,23 +269,12 @@ struct Owned {
     ours: &'static str,
     /// What a single file there is renamed to when it becomes a folder.
     kept: &'static str,
-    /// The copy in the backup folder, taken first.
-    before: &'static str,
 }
 
-/// Backs the folder up, then writes bunny's file (or removes it, for
-/// `None`).
-fn write_owned(root: &Path, backup: &Path, owned: Owned, text: Option<String>) -> Result<()> {
+/// Writes bunny's file (or removes it, for `None`). The folder was backed
+/// up first, by `back_up_package_files`.
+fn write_owned(root: &Path, owned: Owned, text: Option<String>) -> Result<()> {
     let dir = root.join(owned.dir);
-    let saved = backup.join(owned.before);
-    if saved.is_dir() {
-        std::fs::remove_dir_all(&saved)?;
-    } else if saved.exists() {
-        std::fs::remove_file(&saved)?;
-    }
-    if dir.exists() {
-        copy_tree(&dir, &saved)?;
-    }
     let ours = dir.join(owned.ours);
     let Some(text) = text else {
         if ours.is_file() {

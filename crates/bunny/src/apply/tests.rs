@@ -1,4 +1,5 @@
 use super::install::interrupted_message;
+use super::package_use::copy_tree;
 use super::*;
 
 #[test]
