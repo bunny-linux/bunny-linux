@@ -18,6 +18,11 @@ a minor version can change how things work).
 - Undoing a change when `/boot` is its own partition never puts back half a
   kernel: if a kept kernel file is missing, `/boot` is left as it is and
   bunny names the missing file.
+- Guide: a new page, "What bunny promises (and what it doesn't)": exactly
+  what bunny.lock pins and what it doesn't, what "the same system on
+  another computer" means, what undo brings back, how a switch differs from
+  NixOS's, and step-by-step recovery when a switch stops halfway, the power
+  goes out or the system won't start.
 - Guide: new everyday pages on how programs are built (make.conf, CPU,
   USE flags), services, sound, the firewall, sudo or doas, and keeping your
   own system files in the config. Also: setting up your graphics card
