@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide has the Bunny Linux look: black, Geist fonts shipped with the
+  site (no requests to other sites), calmer code blocks and note boxes, and a
+  lighter warm-paper theme for people who choose it.
 - A full or read-only disk never leaves half a file: bunny writes make.conf,
   its package.use, package.accept_keywords and repos.conf files, and the
   world file beside the old one and swaps it in, like it already did for

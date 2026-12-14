@@ -1,0 +1,143 @@
+/* The Bunny Linux look for the Guide: true black, warm white text, Geist
+   for words, Geist Mono for anything that is "the system". The fonts ship
+   with the Guide (theme/fonts), no requests to other sites. */
+
+:root {
+  --mono-font: "Geist Mono", ui-monospace, "SFMono-Regular", monospace;
+  --code-font-size: 0.875em;
+  --content-max-width: 760px;
+}
+
+/* Dark: the default */
+.navy, .coal, .ayu {
+  --bg: #000000;
+  --fg: #c9c8c4;
+  --sidebar-bg: #0b0b0d;
+  --sidebar-fg: #9a9aa0;
+  --sidebar-non-existant: #5c5c63;
+  --sidebar-active: #f2f1ee;
+  --sidebar-spacer: #1c1c1f;
+  --sidebar-header-border-color: #1c1c1f;
+  --scrollbar: #26262a;
+  --icons: #9a9aa0;
+  --icons-hover: #f2f1ee;
+  --links: #f2f1ee;
+  --inline-code-color: #f2f1ee;
+  --theme-popup-bg: #0b0b0d;
+  --theme-popup-border: #26262a;
+  --theme-hover: #111113;
+  --quote-bg: #0b0b0d;
+  --quote-border: #26262a;
+  --warning-border: #f5b85c;
+  --table-border-color: #1c1c1f;
+  --table-header-bg: #0b0b0d;
+  --table-alternate-bg: #050506;
+  --searchbar-border-color: #26262a;
+  --searchbar-bg: #0b0b0d;
+  --searchbar-fg: #f2f1ee;
+  --searchbar-shadow-color: transparent;
+  --searchresults-header-fg: #9a9aa0;
+  --searchresults-border-color: #1c1c1f;
+  --searchresults-li-bg: #0b0b0d;
+  --search-mark-bg: #f5b85c;
+  --blockquote-note-color: #9a9aa0;
+  --blockquote-tip-color: #9a9aa0;
+  --blockquote-important-color: #f2f1ee;
+  --blockquote-warning-color: #f5b85c;
+  --blockquote-caution-color: #f5b85c;
+}
+
+/* Light: warm paper, for people who pick it */
+.light, .rust {
+  --bg: #faf9f5;
+  --fg: #2a2a2e;
+  --sidebar-bg: #f2f1ee;
+  --sidebar-fg: #5c5c63;
+  --sidebar-active: #000000;
+  --sidebar-spacer: #e2e0da;
+  --links: #000000;
+  --inline-code-color: #000000;
+  --quote-bg: #f2f1ee;
+  --quote-border: #e2e0da;
+  --table-border-color: #e2e0da;
+  --table-header-bg: #f2f1ee;
+  --table-alternate-bg: #f6f5f1;
+  --warning-border: #b26a00;
+}
+
+/* Words */
+html { font-family: "Geist", system-ui, sans-serif; }
+body { font-size: 1.7rem; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+.content main { padding-block-end: 4rem; }
+.content h1, .content h2, .content h3 {
+  color: var(--sidebar-active);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.content h1 { font-size: 3.6rem; margin-block: 2.4rem 1.6rem; }
+.content h2 { font-size: 2.4rem; margin-block-start: 4rem; }
+.content h3 { font-size: 1.9rem; margin-block-start: 2.8rem; }
+.content a { text-decoration: underline; text-decoration-color: var(--quote-border); text-underline-offset: 3px; }
+.content a:hover { text-decoration-color: currentColor; }
+.content .header:link, .content .header:visited { text-decoration: none; color: inherit; }
+strong { color: var(--sidebar-active); font-weight: 600; }
+
+/* Code: "the system" */
+code { font-family: var(--mono-font); }
+:not(pre) > code {
+  background: var(--quote-bg);
+  border: 1px solid var(--quote-border);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+}
+pre {
+  border: 1px solid var(--quote-border);
+  border-radius: 12px;
+}
+pre > code.hljs, pre > code { background: var(--quote-bg); padding: 1.4rem 1.6rem; line-height: 1.65; }
+.hljs { color: var(--fg); }
+.hljs-keyword, .hljs-built_in, .hljs-section, .hljs-attr { color: var(--sidebar-active); }
+.hljs-string, .hljs-number, .hljs-literal { color: #c9c8c4; }
+.light .hljs-string, .light .hljs-number, .light .hljs-literal { color: #3a3a3e; }
+.hljs-comment, .hljs-meta { color: #6b6b73; font-style: normal; }
+
+/* Notes and "If you see this" boxes */
+blockquote {
+  border: 1px solid var(--quote-border);
+  border-radius: 12px;
+  background: var(--quote-bg);
+  padding: 0.4rem 1.8rem;
+  margin: 2rem 0;
+}
+.warning, .blockquote-tag-warning { border-color: var(--warning-border); }
+
+/* Tables */
+table { border-radius: 10px; overflow: hidden; border-collapse: separate; border-spacing: 0; border: 1px solid var(--table-border-color); }
+table thead td, table thead th { font-weight: 600; color: var(--sidebar-active); }
+table td, table th { border: none; border-block-end: 1px solid var(--table-border-color); padding: 0.8rem 1.2rem; }
+
+/* Sidebar */
+.sidebar { font-size: 1.5rem; }
+.sidebar .sidebar-scrollbox { padding: 1.6rem 1.2rem; }
+.chapter li.chapter-item { line-height: 1.5; margin-block-start: 0.2rem; }
+.chapter li a { border-radius: 8px; padding: 0.4rem 0.8rem; }
+.chapter li a:hover { background: var(--theme-hover); color: var(--sidebar-active); }
+.chapter li a.active { background: var(--theme-hover); color: var(--sidebar-active); font-weight: 500; }
+.chapter li.part-title {
+  font-family: var(--mono-font);
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sidebar-non-existant);
+  margin: 2rem 0.8rem 0.6rem;
+}
+
+/* Top bar */
+#menu-bar, #menu-bar.bordered { border-block-end-color: var(--sidebar-spacer); background: var(--bg); }
+.menu-title { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.01em; color: var(--sidebar-active); }
+#searchbar { border-radius: 10px; padding: 0.9rem 1.2rem; font-family: inherit; }
+
+/* Previous/next */
+.nav-chapters { color: var(--icons); }
+.nav-chapters:hover { color: var(--icons-hover); background: transparent; }
