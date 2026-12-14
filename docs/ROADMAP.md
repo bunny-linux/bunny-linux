@@ -133,6 +133,11 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
         (December 13): what a repository is and the trust warning, bunny's
         own offer, adding GURU and hyproverlay by hand, testing versions,
         checking it worked, removing one. (PR open.)
+  - [~] **Guide: "Software that isn't in Gentoo"** (December 13): the
+        order to try things in (a package or another repository, Flatpak,
+        AppImage, `/opt`, distrobox, pipx and npm), what each one means for
+        `bunny.toml` and rollback, and keeping a note of what's outside it.
+        AppImage and distrobox not tested on Bunny yet. (PR open.)
 - **Binky (Bunny Desktop): not in 0.2, a later version** (moved December
   12). Still worked on slowly on the G16 once it runs alpha; when it's
   done it becomes the recommended choice, and vanilla Hyprland stays as

@@ -15,6 +15,10 @@ a minor version can change how things work).
   own system files in the config. Also: setting up your graphics card
   (Intel, AMD, NVIDIA), the kernel, and reading Gentoo's wiki the Bunny way,
   plus friendlier openings on a few older pages.
+- Guide: a new everyday page, "Software that isn't in Gentoo": checking
+  other repositories first, then Flatpak, AppImages, vendor downloads in
+  `/opt`, Ubuntu or Arch tools with distrobox, and Python and Node tools in
+  your home folder, with a way to keep a note of what isn't in bunny.toml.
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,
