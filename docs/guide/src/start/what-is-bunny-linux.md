@@ -1,7 +1,9 @@
 # What Bunny Linux is
 
-Bunny Linux is a Linux system built on **Gentoo**, with a tool called **bunny**
-that makes it easier and safer to use.
+Bunny Linux is Gentoo, with a tool called **bunny** that makes it easier
+and safer to live with. You keep everything people love about Gentoo: the
+control, the speed, compiling things your way. bunny adds the part Gentoo
+never had: your whole system written down in one file, and an undo button.
 
 ## What it keeps from Gentoo
 

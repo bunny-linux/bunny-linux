@@ -1,5 +1,9 @@
 # Update your system
 
+Updating is one command, and you can run it whenever you like. Once a week
+is a good habit. Everything is saved first, so if an update breaks
+something, you can go back.
+
 ```sh
 bunny update
 ```
