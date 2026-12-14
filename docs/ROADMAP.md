@@ -129,6 +129,10 @@ The **whole vision** (all 9 phases) is roughly **two fifths done**.
   never a dead end. Common detours get the same treatment (NVIDIA, Wi-Fi,
   Flatpak, gaming, a login screen), each with "If you see this" boxes for
   the errors people actually hit.
+  - [~] **Guide: "Add a repository (GURU, hyproverlay and others)"**
+        (December 13): what a repository is and the trust warning, bunny's
+        own offer, adding GURU and hyproverlay by hand, testing versions,
+        checking it worked, removing one. (PR open.)
 - **Binky (Bunny Desktop): not in 0.2, a later version** (moved December
   12). Still worked on slowly on the G16 once it runs alpha; when it's
   done it becomes the recommended choice, and vanilla Hyprland stays as

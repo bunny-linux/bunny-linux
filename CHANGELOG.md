@@ -67,6 +67,9 @@ walks through it.
 - `bunny wifi` shows the 10 strongest networks first, then "Type m for more
   (32 networks)." Type `m` to see them all; any number still works, even for
   a network that isn't shown yet.
+- The Guide has a new page, "Add a repository (GURU, hyproverlay and others)":
+  every step to copy and paste, with what you should see, including testing
+  versions, checking it worked and taking a repository away again.
 - A note from the maintainer, [Why I'm making Bunny Linux](STATEMENT.md), and
   a community server on Fluxer, linked from the README, the Guide and
   CONTRIBUTING.
