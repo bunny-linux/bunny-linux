@@ -185,3 +185,22 @@ table td, table th { border: none; border-block-end: 1px solid var(--table-borde
 /* The search box: a quiet field, like the mockup's sidebar search */
 #mdbook-search-wrapper { padding: 1.2rem 0 0; }
 .bunny-site-nav a[aria-current="page"] { color: var(--sidebar-active); }
+
+/* Like the mockup: the brand and a search box at the top of the sidebar,
+   so the top bar only holds the site links. */
+.sidebar { display: flex; flex-direction: column; }
+.bunny-side-brand {
+  display: flex; align-items: center; gap: 1rem; padding: 2rem 2rem 1.2rem;
+  font-weight: 600; font-size: 1.7rem; color: var(--sidebar-active); text-decoration: none;
+}
+.bunny-search { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.4rem 2rem 1.6rem; border-block-end: 1px solid var(--sidebar-spacer); }
+.bunny-search label { font-family: var(--mono-font); font-size: 1.2rem; color: var(--sidebar-non-existant); }
+.bunny-search input {
+  background: var(--bg); border: 1px solid var(--searchbar-border-color); border-radius: 10px;
+  padding: 1rem 1.2rem; color: var(--sidebar-active); font: inherit; font-size: 1.4rem;
+}
+.bunny-search-note { font-size: 1.2rem; line-height: 1.4; color: var(--sidebar-non-existant); }
+.sidebar .sidebar-scrollbox { position: relative; flex: 1; top: auto; }
+/* The top bar keeps only the menu toggle and the site links */
+#mdbook-search-toggle { display: none; }
+html.sidebar-visible .bunny-brand { visibility: hidden; }

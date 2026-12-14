@@ -127,6 +127,12 @@
 
         <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
             <!-- populated by js -->
+            <a class="bunny-side-brand" href="{{ path_to_root }}../index.html"><span class="bunny-mark" aria-hidden="true"></span>Bunny Linux</a>
+            <form class="bunny-search" action="{{ path_to_root }}index.html" method="get" role="search">
+                <label for="bunny-search-box">Search the Guide</label>
+                <input id="bunny-search-box" type="search" name="search" placeholder="firewall, sound, NVIDIA…">
+                <span class="bunny-search-note">Searches the Guide on your computer; nothing is sent anywhere.</span>
+            </form>
             <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
             <noscript>
                 <iframe class="sidebar-iframe-outer" src="{{ path_to_root }}toc.html"></iframe>
