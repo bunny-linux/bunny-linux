@@ -87,10 +87,12 @@ If that sounds like you, come say hi.
 | 8. Security | ⬜ |
 | 9. The look (boot animation, GRUB, login) | ⬜ |
 
-Version 1 (phases 1–5) is done and tested in the VM, and the live USB with
-its installers works in the VM and on real hardware. Next: making everything stable on real
-hardware (the "Stability first" checklist), then 0.1 alpha. Details and the
-full to-do list are in the [roadmap](docs/ROADMAP.md).
+Version 1 (phases 1–5) is done. 0.1 alpha came out on December 13, 2026:
+the live USB with its terminal installer works in the VM and on real
+hardware. Next is 0.2 (around January 10, 2027): a refined manual install,
+then the graphical installer in 0.3. The plan is in
+[issue #321](https://github.com/bunny-linux/bunny-linux/issues/321) and the
+full to-do list in the [roadmap](docs/ROADMAP.md).
 
 ## Documentation
 
