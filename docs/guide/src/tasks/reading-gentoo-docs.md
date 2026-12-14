@@ -33,7 +33,7 @@ Each pair: what Gentoo's page says, then what you do on Bunny Linux.
 - **Gentoo:** `rc-update add sshd default`
   **Bunny:** `services = ["sshd"]`, in `bunny.toml`
 - **Gentoo:** `eselect repository enable guru`
-  **Bunny:** `repositories = ["guru"]` (soon also `bunny repo add guru`), in `bunny.toml`
+  **Bunny:** `bunny repo add guru`, or `repositories = ["guru"]`, in `bunny.toml`
 - **Gentoo:** A kernel option in `/etc/default/grub`
   **Bunny:** `[boot]` with `kernel_options = [...]`, in `bunny.toml` or the host file
 - **Gentoo:** A file Gentoo tells you to create in `/etc`
