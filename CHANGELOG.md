@@ -24,6 +24,10 @@ a minor version can change how things work).
   VirtualBox, Broadcom Wi-Fi) gets the `dist-kernel` USE flag by itself when
   the system uses Gentoo's ready-made kernel, so it's rebuilt with every
   kernel update. Before, a kernel update could leave NVIDIA with no driver.
+- `bunny add` no longer offers to add a repository by itself (it used to for
+  Hyprland, Mango and Howdy). Adding GURU, hyproverlay or any other
+  repository is your choice, in `bunny.toml`; when a package isn't found,
+  bunny points to the Guide's "Add a repository" page.
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,
