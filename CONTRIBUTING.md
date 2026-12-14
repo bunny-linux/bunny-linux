@@ -33,7 +33,9 @@ Come say hi on our **[Fluxer server](https://fluxer.gg/lsOH4EAo)** (a chat
 app a lot like Discord). Tell us what you'd like to try or help with, and
 we'll point you somewhere good to start. You can also open an
 [issue](https://github.com/bunny-linux/bunny-linux/issues) for a bug or an
-idea; there are templates to help you fill it in.
+idea; there are templates to help you fill it in. If you've found a **security
+problem**, please report it privately instead: [SECURITY.md](SECURITY.md)
+says how.
 
 ## About AI
 

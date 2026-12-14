@@ -18,7 +18,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
 | 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with the terminal installer (the graphical one is off the USB until it's finished, decided December 12); installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
-| 8. Security | Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
+| 8. Security | SECURITY.md and a dependency check (December 14); signed releases (0.2); Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
 **Version 1** (phases 1–5, running on an existing Gentoo install) is **done**.
@@ -970,6 +970,16 @@ so the maintainer's time goes to testing and decisions.
 - [x] `main` protected from force pushes and deletion
 - [x] GitHub Actions check that runs `cargo fmt --check`, `clippy` and
       `cargo test` on every pull request; then require it in the ruleset
+- [~] **SECURITY.md and private reporting** (the maintainer, December 13):
+      how to report a security problem privately, what counts (bunny, the
+      installers, the USB image build, release files) and what goes to
+      Gentoo's Bugzilla; only the latest release gets fixes. Private
+      vulnerability reporting turned on in Settings → Security. Linked from
+      the README, CONTRIBUTING and the Guide's "Helping test" page.
+- [~] **Dependency check in CI** (December 13): `cargo deny check` on every
+      pull request, on `main` and once a week (`deny.toml`): RustSec
+      advisories, GPL-3.0-compatible licences, crates.io only; duplicate
+      crate versions are warnings only.
 
 ## After version 1
 
@@ -1156,6 +1166,14 @@ to-do list. Appearance work comes last and a little at a time.
       releases a new version
 
 ### Phase 8: security + gaming
+- [ ] **Signed releases (0.2)**: sign the binaries, USB images and their
+      checksums with minisign or Sigstore, so the proof that a download is
+      genuine isn't only a checksum on the same page as the download. The
+      Guide's install page shows how to check the signature.
+- [ ] **An outside review of the parts that run as root (later)**: a person
+      outside the project reviews install, switch, rollback, the boot menu
+      and the files bunny writes, starting from the list in issue #321's
+      "Trust" section. Findings fixed and published.
 - [ ] `secure_boot = true`: sbctl keys (keeping Microsoft's), automatic signing
 - [ ] `bunny doctor secureboot` / `gaming` checklists
 - [ ] Gaming kernel boot entry (lockdown, IOMMU, BPF LSM)

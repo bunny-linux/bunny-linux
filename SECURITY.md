@@ -1,0 +1,58 @@
+# Security
+
+bunny runs as root. It installs systems, erases disks when you ask it to,
+writes to `/etc` and `/boot`, and changes what your computer starts. So a
+mistake in bunny isn't just a bug: it can matter to everyone who uses it.
+If you've found one, thank you for taking the time. Here's how to tell us.
+
+## How to report a problem privately
+
+Please **don't open a public issue** for a security problem. Use GitHub's
+private reporting instead:
+
+1. Go to the [Security tab](https://github.com/bunny-linux/bunny-linux/security)
+   of this repository.
+2. Click **Report a vulnerability**.
+3. Tell us what you found, how to make it happen, and what someone could do
+   with it. Rough notes are fine; you don't need a polished write-up or a
+   working exploit.
+
+Only you and the maintainers can see the report. We'll talk it through
+with you there, fix it, and credit you when the fix is out (unless you'd
+rather we didn't).
+
+## What counts
+
+- **bunny itself**: the `bunny` command and everything it does as root
+  (`install`, `switch`, `rollback`, `clean`, the boot menu entries, the
+  files it writes).
+- **The installers**: `bunny install`, the graphical installer, and the
+  install scripts in `tools/`.
+- **The USB image build**: `tools/build-iso.sh` and what ends up on the
+  live USB.
+- **Release files**: the binaries, USB images and checksums on the
+  [Releases page](https://github.com/bunny-linux/bunny-linux/releases), and
+  the GitHub Actions workflows that build them.
+
+## What doesn't
+
+- **Problems in Gentoo's packages** (the kernel, OpenSSH, a desktop, any
+  program bunny installs for you) belong to Gentoo and the program's own
+  developers. Please report them on
+  [Gentoo's Bugzilla](https://bugs.gentoo.org/) (choose the "Gentoo Security"
+  product). Gentoo's security team publishes fixes as GLSAs, and
+  `bunny status` tells you when one affects your system.
+- If you're not sure which side a problem is on, report it here anyway.
+  We'll help work out where it goes.
+
+## Which versions get fixes
+
+Only the **latest release**. Bunny Linux is young and moves quickly, so a
+fix goes into the next release rather than back into older ones. If you're
+on an older version, updating is the fix.
+
+## What to expect
+
+Bunny Linux is a small project run by volunteers, so we can't promise
+response times. But every report is read, and a real security problem comes
+before anything else we're working on.
