@@ -109,6 +109,12 @@ full to-do list in the [roadmap](docs/ROADMAP.md).
   aren't code) and where to start.
 - [How it's put together](docs/ARCHITECTURE.md): a map of the code, how to
   run the tests and the VM, and the rules.
+- [Where bunny changes the system as root](docs/ROOT-PATHS.md): the map for
+  reviewers, with each part's safety net.
+- [Tested on](docs/guide/src/reference/tested-hardware.md): every computer
+  Bunny Linux has been installed on, and what works there.
+- [How the project is run](GOVERNANCE.md): who decides, and how to become a
+  reviewer or maintainer.
 
 ## Building `bunny`
 

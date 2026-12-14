@@ -26,6 +26,10 @@ code.
 - **Write code.** Pick something from the [roadmap](docs/ROADMAP.md), or
   ask on Fluxer for a good first task. The map of the code, the tests and
   the rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Review.** Read a pull request, run its "How to test in the VM" steps,
+  and say what you saw. [docs/ROOT-PATHS.md](docs/ROOT-PATHS.md) is the map
+  for reviewers: every part of bunny that changes a system as root, and
+  what to look at first.
 
 ## Your first step
 
@@ -44,6 +48,13 @@ that ([why](README.md#why-im-making-bunny-linux)). You're welcome to use AI in w
 contribute too. Two things we ask: say so in your pull request, and make
 sure you understand and have tested what you send. What we'd love most is
 people who review, rewrite and make the code their own.
+
+## Who decides
+
+Today one maintainer decides, after talking it over on Fluxer or in an
+issue. [GOVERNANCE.md](GOVERNANCE.md) says how that works, what happens if
+the maintainer steps away, and how someone becomes a reviewer or
+maintainer.
 
 ## What to expect
 

@@ -78,6 +78,9 @@ on the [Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo).
 > [SECURITY.md](https://github.com/bunny-linux/bunny-linux/blob/main/SECURITY.md)
 > explains what counts and what happens next.
 
+Trying it on a computer that isn't on the [Tested on](../reference/tested-hardware.md)
+page yet? Say what it is too, so it can be added.
+
 ## Turning it off
 
 Remove the `[dev]` section, or set `report = false`. Nothing is recorded or

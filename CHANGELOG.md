@@ -129,6 +129,11 @@ a minor version can change how things work).
   goes out or the system won't start.
 - `bunny repo add` no longer repeats the repository's name or the trust note
   (the plan already shows it).
+- New: a "Tested on" page in the Guide (every computer Bunny Linux has run
+  on, what works and what doesn't, and how to add yours), a map of every
+  place bunny changes the system as root for reviewers
+  (`docs/ROOT-PATHS.md`), and `GOVERNANCE.md` (who decides, and how to
+  become a reviewer or maintainer).
 - Guide: new everyday pages on how programs are built (make.conf, CPU,
   USE flags), services, sound, the firewall, sudo or doas, and keeping your
   own system files in the config. Also: setting up your graphics card

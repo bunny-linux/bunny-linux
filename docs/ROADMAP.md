@@ -520,6 +520,16 @@ Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
 needs room for about two weeks of PRs, so stop at about ten instead), PRs
 kept independent so they merge in any order (rebased by Claude before the
 merge session), the daily task's instructions, and `docs/RELEASING.md`.
+- [~] `CLAUDE.md`: "ten or more" open PRs, and the two-week cycle in "Daily
+      work sessions" (December 14, with the trust docs; PR open). The
+      scheduled daily task's own prompt is the maintainer's to change.
+      `docs/RELEASING.md` already mentions the cycle.
+- [~] **Docs that help people trust the project** (the maintainer, December
+      13): "Tested on" in the Guide (every machine and what works there),
+      `docs/ROOT-PATHS.md` (every place bunny changes a system as root, its
+      safety net, and what a reviewer should read first), and
+      `GOVERNANCE.md` (who decides, a second person for each key: planned,
+      looking for people). (PR open.)
 
 **Before alpha (moved December 6, 2026; first decided November 23 for
 right after alpha): `make.conf` in `bunny.toml`.** Global USE flags, CFLAGS/CXXFLAGS, MAKEOPTS and the like are
