@@ -1019,6 +1019,31 @@ room for the user to override one. The cost: packages added later that
 also have an `elogind` flag don't get it automatically; the list can grow
 as real desktops need more (and `name = "plasma"` will bring its own).
 
+**The one global flag: `wayland` (decided December 14, 2026, after the G16
+with Hyprland).** Unlike `elogind`, Wayland support is needed by every app
+that draws (Mesa, GTK, Qt, terminals), so a per-package list can't keep up:
+kitty failed with "The DISPLAY environment variable is missing", then, built
+with `wayland`, with "EGL: Failed to initialize" because Mesa lacked it too.
+So `wayland = true` also adds `wayland` to the global USE flags
+(`Config::wanted_build`, `Build::added_use`), with these rules:
+
+- The user's own `[build] use` wins: `wayland` is appended to it unless the
+  list names the flag (`"wayland"` or `"-wayland"`).
+- Without a `[build] use` list, bunny's make.conf block says
+  `USE="${USE} wayland"`, on top of make.conf's own line instead of
+  replacing it (Portage expands `${USE}` to what make.conf said before the
+  line), so a hand edit to that line keeps counting and nothing is copied
+  out of it. The plan compares make.conf's own USE plus `wayland` with what
+  make.conf says now; already on means no change and nothing written.
+- With `[system] profile = "desktop"` nothing is added (that profile has it).
+- The plan shows it as a `[build]` change marked "from [desktop]", with the
+  usual rebuild estimate; `diff` suggests `"-wayland"` to match a system
+  without it. Taking `wayland = true` out drops bunny's line like any other
+  `[build]` setting.
+
+`X`, `pipewire`, `dbus` and `vulkan` are not added: each desktop page
+says when it needs them (a roadmap item checks them next).
+
 ## Look and feel
 
 Decided November 2026. Mockups: "Bunny Linux: boot and installer mockups"

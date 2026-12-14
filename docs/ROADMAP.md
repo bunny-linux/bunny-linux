@@ -242,7 +242,7 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       collapsed "All changes" section (`<details><summary>`), plus a link
       to CHANGELOG.md.
 
-- [ ] **`[desktop] wayland = true` turns on the `wayland` USE flag for
+- [~] **`[desktop] wayland = true` turns on the `wayland` USE flag for
       every package** (serious; December 13, the G16 with Hyprland: kitty
       failed with "The DISPLAY environment variable is missing", then, built
       with `wayland`, with "EGL: Failed to initialize", because Mesa was
@@ -253,6 +253,9 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       today; make.conf's USE is "the whole list"). The plan says how many
       packages rebuild. Then check the other flags a desktop needs (`X`
       for XWayland, `pipewire`, `dbus`, `vulkan`).
+      (PR open, December 14: `wayland` added on top of the user's own
+      flags, `USE="${USE} wayland"` when `[build] use` isn't set; see
+      DESIGN.md "Desktop". Still to do: the other flags.)
 
 **After alpha: a two-week cycle** (decided December 9, 2026, like the
 Linux kernel's merge window). Until alpha, PRs are tested and merged as they

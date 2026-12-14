@@ -45,18 +45,15 @@ Add these two lines at the very end of the file:
 wayland = true
 ```
 
-**And turn on Wayland for your apps.** Bunny Linux starts on Gentoo's
+That also turns on Wayland for your apps. Bunny Linux starts on Gentoo's
 minimal profile, which builds programs without Wayland support, so apps
 (kitty, the launcher, anything that draws with the graphics card) wouldn't
-open in Hyprland. Choose one, as explained in
-[Minimal or desktop](../start/after-installing.md#minimal-or-desktop-choose-your-starting-point):
-`profile = "desktop"` under `[system]`, or, to stay minimal, this in the
-same file:
-
-```toml
-[build]
-use = ["wayland"]
-```
+open in Hyprland; `wayland = true` turns on the `wayland` **USE flag** (a
+feature switch Gentoo builds every program with) for every package. The
+plan in the next step shows it under "How packages are compiled", marked
+"from [desktop]". (Switched to `profile = "desktop"`, as explained in
+[Minimal or desktop](../start/after-installing.md#minimal-or-desktop-choose-your-starting-point)?
+That has it on already, and bunny adds nothing.)
 
 Save (Ctrl+O, Enter) and close (Ctrl+X). Nothing changes yet: the next
 command applies it together with Hyprland. (Already did this for another
@@ -105,8 +102,9 @@ What it does, in order:
 
 **b. It shows the plan and asks.** The plan lists the repository to add (with a
 note that Gentoo doesn't check its packages), the
-three packages, and the elogind pieces marked "(from [desktop])". Press
-Enter.
+three packages, the elogind pieces marked "(from [desktop])", and
+`global USE flags (USE): … → … wayland` with the packages rebuilt for it
+(Mesa among them, which compiles for 15–30 minutes). Press Enter.
 
 **c. It downloads hyproverlay** (`✓ Downloaded hyproverlay · …`).
 
@@ -348,8 +346,10 @@ __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia vkcube
 > `hyprctl dispatch exec kitty` gives "')' expected near 'kitty'".)
 >
 > - **"X11: The DISPLAY environment variable is missing"**: kitty was built
->   without Wayland. Do step 1's Wayland part (`[build] use = ["wayland"]`
->   or `profile = "desktop"`), then `sudo bunny switch`.
+>   without Wayland. Check `bunny.toml` has `[desktop]` and
+>   `wayland = true` (and no `"-wayland"` in `[build] use`), then
+>   `sudo bunny switch`. (bunny 0.2.0 and older don't turn the flag on by
+>   themselves: there, add `use = ["wayland"]` under `[build]`.)
 > - **"EGL: Failed to initialize EGL … kitty requires working OpenGL"**:
 >   the graphics library (Mesa) was built without Wayland. Same fix: the
 >   switch rebuilds Mesa too (15–30 minutes), then kitty opens.

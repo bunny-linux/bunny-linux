@@ -549,6 +549,15 @@ impl Plan {
                     crate::make_conf::show(&change.from),
                     change.render_to()
                 );
+                if !change.added.is_empty() {
+                    let _ = writeln!(
+                        out,
+                        "    {} from [desktop]: Wayland apps need it, and the minimal profile\n    \
+                         leaves it off. To keep it off, put \"-{}\" in [build] use.",
+                        change.added.join(", "),
+                        change.added[0]
+                    );
+                }
             }
             if self
                 .build_changes
@@ -1142,7 +1151,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         Vec::new()
     };
 
-    let build_changes = crate::make_conf::changes(&config.build, root);
+    let build_changes = crate::make_conf::changes(&config.wanted_build(), root);
     Ok(Plan {
         init_name: init.name(),
         network_takes_over_from,
@@ -1623,6 +1632,8 @@ mod tests {
             "app-editors/neovim\nsys-apps/dbus\nsys-auth/elogind\n",
         )
         .unwrap();
+        // The wayland USE flag for every package, in make.conf by hand.
+        std::fs::write(r.join(crate::make_conf::MAKE_CONF), "USE=\"wayland\"\n").unwrap();
         let by_hand = Config::parse(
             "packages = [\"app-editors/neovim\", \"sys-apps/dbus\", \"sys-auth/elogind\"]\n\
              services = [\"elogind\", \"dbus\"]\n\
@@ -1638,6 +1649,20 @@ mod tests {
         let plan = make(&desktop, r).unwrap();
         assert!(plan.is_empty(), "{plan:#?}");
         assert!(plan.extra_services.is_empty());
+
+        // Without it, [desktop] turns it on and says so.
+        std::fs::write(r.join(crate::make_conf::MAKE_CONF), "USE=\"X\"\n").unwrap();
+        let plan = make(&desktop, r).unwrap();
+        let text = plan.render();
+        assert!(
+            text.contains("~ global USE flags (USE): X → X wayland\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("wayland from [desktop]: Wayland apps need it"),
+            "{text}"
+        );
+        assert!(text.contains("put \"-wayland\" in [build] use"), "{text}");
     }
 
     #[test]

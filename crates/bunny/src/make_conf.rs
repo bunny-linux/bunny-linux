@@ -72,6 +72,12 @@ pub struct Build {
     /// packages; the plan says so.
     #[serde(default)]
     pub features: Option<Vec<String>>,
+    /// Global USE flags another section turns on (`[desktop] wayland = true`
+    /// adds `wayland`), never written in `[build]` itself. A flag your own
+    /// `use` names, on or off, is yours and wins. Without a `use` list they
+    /// go on top of make.conf's own line (`USE="${USE} wayland"`).
+    #[serde(skip)]
+    pub added_use: Vec<String>,
 }
 
 /// One of the settings `[build]` manages.
@@ -204,7 +210,11 @@ impl Build {
         match setting {
             Setting::Makeopts => self.makeopts.clone(),
             Setting::Cflags => self.cflags.clone(),
-            Setting::Use => self.use_flags.as_ref().map(|flags| flags.join(" ")),
+            Setting::Use => self.use_flags.as_ref().map(|flags| {
+                let mut all = flags.clone();
+                all.extend(self.added().iter().map(|f| f.to_string()));
+                all.join(" ")
+            }),
             Setting::Languages => self.languages.as_ref().map(|l| l.join(" ")),
             Setting::Rustflags => self.rustflags.clone(),
             Setting::Features => self.features.as_ref().map(|f| f.join(" ")),
@@ -229,7 +239,22 @@ impl Build {
     }
 
     pub fn is_empty(&self) -> bool {
-        Setting::ALL.iter().all(|s| self.get(*s).is_none())
+        Setting::ALL.iter().all(|s| self.get(*s).is_none()) && self.added().is_empty()
+    }
+
+    /// The flags in `added_use` your own `use` doesn't name (on or off).
+    pub fn added(&self) -> Vec<&str> {
+        let yours = |name: &str| {
+            self.use_flags.iter().flatten().any(|f| {
+                let f = f.strip_prefix('-').unwrap_or(f);
+                f == name
+            })
+        };
+        self.added_use
+            .iter()
+            .map(String::as_str)
+            .filter(|f| !yours(f))
+            .collect()
     }
 
     /// A host file's `[build]` on top: each setting it has wins.
@@ -428,8 +453,12 @@ impl Build {
         if let Some(opts) = &self.makeopts {
             out.push_str(&format!("MAKEOPTS=\"{}\"\n", tidy(opts)));
         }
-        if let Some(flags) = &self.use_flags {
-            out.push_str(&format!("USE=\"{}\"\n", tidy(&flags.join(" "))));
+        if let Some(flags) = self.get(Setting::Use) {
+            out.push_str(&format!("USE=\"{}\"\n", tidy(&flags)));
+        } else if !self.added().is_empty() {
+            // On top of make.conf's own line: Portage reads `${USE}` as
+            // what make.conf said before this line.
+            out.push_str(&format!("USE=\"${{USE}} {}\"\n", self.added().join(" ")));
         }
         if let Some(languages) = &self.languages {
             out.push_str(&format!("L10N=\"{}\"\n", tidy(&languages.join(" "))));
@@ -718,6 +747,9 @@ pub struct Change {
     /// The setting was taken out of `[build]`: bunny's line goes, and the
     /// rest of make.conf counts again (that's `to`).
     pub dropped: bool,
+    /// Flags in `to` that another section turns on (`[desktop]`), not
+    /// `[build]` itself.
+    pub added: Vec<String>,
 }
 
 impl Change {
@@ -740,6 +772,10 @@ pub fn changes(wanted: &Build, root: &Path) -> Vec<Change> {
         .into_iter()
         .filter_map(|setting| {
             let from = setting.read(&state.all);
+            let added: Vec<String> = match setting {
+                Setting::Use => wanted.added().iter().map(|f| f.to_string()).collect(),
+                _ => Vec::new(),
+            };
             match wanted.get(setting) {
                 Some(value) => {
                     let to = Some(Value::Is(setting.normal(&value)));
@@ -748,6 +784,19 @@ pub fn changes(wanted: &Build, root: &Path) -> Vec<Change> {
                         from,
                         to,
                         dropped: false,
+                        added,
+                    })
+                }
+                None if !added.is_empty() => {
+                    // On top of make.conf's own line.
+                    let own = state.without_bunny.get("USE").cloned().unwrap_or_default();
+                    let to = Some(Value::Is(use_key(&format!("{own} {}", added.join(" ")))));
+                    (from != to).then_some(Change {
+                        setting,
+                        from,
+                        to,
+                        dropped: false,
+                        added,
                     })
                 }
                 None => state.block.contains_key(setting.portage()).then(|| Change {
@@ -755,6 +804,7 @@ pub fn changes(wanted: &Build, root: &Path) -> Vec<Change> {
                     from,
                     to: setting.read(&state.without_bunny),
                     dropped: true,
+                    added,
                 }),
             }
         })
@@ -1064,6 +1114,93 @@ mod tests {
         let c = changes(&Build::default(), r);
         assert!(c[0].dropped);
         assert!(c[0].render_to().starts_with("X -wayland (no longer"));
+    }
+
+    fn desktop_build(flags: Option<&[&str]>) -> Build {
+        Build {
+            use_flags: flags.map(|f| f.iter().map(|f| f.to_string()).collect()),
+            added_use: vec!["wayland".into()],
+            ..Build::default()
+        }
+    }
+
+    #[test]
+    fn desktop_flags_go_on_top_of_make_confs_own_use() {
+        let own = format!("{STAGE3}USE=\"X pipewire\"\n");
+        let dir = system(&own);
+        let r = dir.path();
+        let wanted = desktop_build(None);
+        let c = changes(&wanted, r);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].setting, Setting::Use);
+        assert_eq!(show(&c[0].from), "X pipewire");
+        assert_eq!(c[0].render_to(), "X pipewire wayland");
+        assert_eq!(c[0].added, ["wayland"]);
+        assert!(!c[0].dropped);
+
+        apply(r, &wanted, &r.join("backup")).unwrap();
+        // Your line stays; bunny's adds to it instead of replacing it.
+        assert!(text(r).starts_with(&own), "{}", text(r));
+        assert!(
+            text(r).contains("\nUSE=\"${USE} wayland\"\n"),
+            "{}",
+            text(r)
+        );
+        assert_eq!(vars(&text(r))["USE"], "X pipewire wayland");
+        assert!(changes(&wanted, r).is_empty());
+
+        // Editing your own line later still counts, with no switch needed.
+        let edited = text(r).replace("USE=\"X pipewire\"", "USE=\"X pipewire dbus\"");
+        std::fs::write(r.join(MAKE_CONF), &edited).unwrap();
+        assert_eq!(vars(&edited)["USE"], "X pipewire dbus wayland");
+        assert!(changes(&wanted, r).is_empty());
+
+        // [desktop] wayland taken out: bunny's line goes, yours counts again.
+        let c = changes(&Build::default(), r);
+        assert!(c[0].dropped);
+        assert_eq!(show(&c[0].to), "X dbus pipewire");
+    }
+
+    #[test]
+    fn desktop_flags_on_a_make_conf_without_use() {
+        let dir = system(STAGE3);
+        let r = dir.path();
+        let c = changes(&desktop_build(None), r);
+        assert_eq!(show(&c[0].from), "not set");
+        assert_eq!(c[0].render_to(), "wayland");
+        installed(r, "media-libs/mesa-25.1", "wayland X", "X");
+        installed(r, "app-misc/tmux-3.6a", "debug", "");
+        assert_eq!(rebuilds(&c[0], r), ["media-libs/mesa"]);
+        apply(r, &desktop_build(None), &r.join("backup")).unwrap();
+        assert_eq!(vars(&text(r))["USE"], " wayland");
+        assert!(changes(&desktop_build(None), r).is_empty());
+    }
+
+    #[test]
+    fn desktop_flags_already_on_or_said_by_you_change_nothing() {
+        // make.conf has it on already: nothing to write.
+        let dir = system(&format!("{STAGE3}USE=\"wayland\"\n"));
+        assert!(changes(&desktop_build(None), dir.path()).is_empty());
+
+        // With your own list: added to it, unless the list says it.
+        let dir = system(&format!("{STAGE3}USE=\"X\"\n"));
+        let r = dir.path();
+        let c = changes(&desktop_build(Some(&["X"])), r);
+        assert_eq!(c[0].render_to(), "X wayland");
+        assert_eq!(c[0].added, ["wayland"]);
+        apply(r, &desktop_build(Some(&["X"])), &r.join("backup")).unwrap();
+        assert!(text(r).contains("\nUSE=\"X wayland\"\n"), "{}", text(r));
+
+        let off = desktop_build(Some(&["X", "-wayland"]));
+        assert!(off.added().is_empty());
+        let c = changes(&off, r);
+        assert_eq!(c[0].render_to(), "X -wayland");
+        assert!(c[0].added.is_empty());
+        assert!(!Build {
+            added_use: vec!["wayland".into()],
+            ..Build::default()
+        }
+        .is_empty());
     }
 
     #[test]
@@ -1388,6 +1525,7 @@ mod languages_and_rust {
             from: Some(Value::Is("en-CA".into())),
             to: Some(Value::Is("en-CA fr".into())),
             dropped: false,
+            added: Vec::new(),
         };
         assert_eq!(rebuilds(&change, r), ["app-office/libreoffice"]);
     }
@@ -1420,6 +1558,7 @@ mod features {
             from: Some(Value::Is(use_key(from))),
             to: Some(Value::Is(use_key(to))),
             dropped: false,
+            added: Vec::new(),
         }
     }
 

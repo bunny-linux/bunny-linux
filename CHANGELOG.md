@@ -22,6 +22,12 @@ a minor version can change how things work).
   `--hostname`, `--timezone`, `--keymap`, and what `--yes` needs) before
   showing the disks, so a name like `--user sudo` is refused at the start,
   not after you've confirmed the erase.
+- `[desktop] wayland = true` now also turns on the `wayland` USE flag for
+  every package, so apps open on a Wayland desktop instead of failing with
+  "The DISPLAY environment variable is missing" or "EGL: Failed to
+  initialize". It's added on top of your own flags (make.conf's `USE=` line
+  or `[build] use`), the plan shows it marked "from [desktop]" with the
+  packages it rebuilds, and `"-wayland"` in `[build] use` keeps it off.
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.
