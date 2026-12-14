@@ -100,7 +100,7 @@ packages = [
 ]
 
 [pkg."x11-drivers/nvidia-drivers"]
-use = ["kernel-open", "dist-kernel"]
+use = ["kernel-open"]
 
 [hardware]
 video_cards = ["intel", "nvidia"]
@@ -114,8 +114,13 @@ cpu_flags = ["aes", "avx", "avx2"]   # paste the full list from `bunny hardware`
   (Blackwell) and newer **need** it, and that drivers from version 595 use
   it whether the flag is on or not. Older cards (GTX 10-series and before)
   leave it out.
-- **`dist-kernel`** rebuilds the driver whenever Gentoo's ready-made kernel
-  (the one Bunny Linux installs) is updated.
+- **`dist-kernel`** (bunny adds it for you) rebuilds the driver whenever
+  Gentoo's ready-made kernel (the one Bunny Linux installs) is updated.
+  Without it, a kernel update can leave you with no NVIDIA driver after the
+  next restart. The plan shows it as "(dist-kernel: rebuilt with each kernel
+  update)". bunny does the same for other drivers that live outside the
+  kernel (ZFS, VirtualBox's modules, Broadcom Wi-Fi). To turn it off, put
+  `"-dist-kernel"` in the package's `use`.
 
 Check the current flags on the package's page,
 <https://packages.gentoo.org/packages/x11-drivers/nvidia-drivers>, before you

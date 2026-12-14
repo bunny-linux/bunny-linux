@@ -494,6 +494,10 @@ impl Plan {
                     format!("   {FROM_DESKTOP}")
                 } else if self.from_hardware.contains(&change.atom) {
                     format!("   {FROM_HARDWARE}")
+                } else if change.to.iter().any(|f| f == "dist-kernel")
+                    && !change.from.iter().any(|f| f == "dist-kernel")
+                {
+                    "   (dist-kernel: rebuilt with each kernel update)".to_string()
                 } else if self.use_not_installed.contains(&change.atom) {
                     "   (not installed; applies when it is)".to_string()
                 } else {
