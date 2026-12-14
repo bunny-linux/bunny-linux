@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Guide: new everyday pages on how programs are built (make.conf, CPU,
+  USE flags), services, sound, the firewall, sudo or doas, and keeping your
+  own system files in the config. Also: setting up your graphics card
+  (Intel, AMD, NVIDIA), the kernel, and reading Gentoo's wiki the Bunny way,
+  plus friendlier openings on a few older pages.
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,
