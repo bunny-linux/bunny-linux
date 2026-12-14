@@ -141,3 +141,46 @@ table td, table th { border: none; border-block-end: 1px solid var(--table-borde
 /* Previous/next */
 .nav-chapters { color: var(--icons); }
 .nav-chapters:hover { color: var(--icons-hover); background: transparent; }
+
+/* Site chrome: the same top bar and footer as bunnylinux.org */
+#mdbook-menu-bar { gap: 1.2rem; padding-inline: 0.8rem 1.6rem; }
+#mdbook-theme-toggle, #mdbook-theme-list { display: none; }
+.bunny-brand {
+  display: flex; align-items: center; gap: 1rem;
+  font-weight: 600; font-size: 1.7rem; color: var(--sidebar-active);
+  text-decoration: none; margin-inline-start: 0.4rem; flex: 1;
+}
+.bunny-brand:hover { color: var(--sidebar-active); }
+.bunny-brand-sub { font-weight: 400; color: var(--sidebar-fg); }
+.bunny-mark {
+  width: 2.6rem; height: 2.6rem; border-radius: 8px;
+  background: var(--sidebar-bg); border: 1px solid var(--quote-border);
+}
+.bunny-site-nav { display: flex; gap: 2.4rem; align-items: center; font-size: 1.5rem; }
+.bunny-site-nav a { color: var(--sidebar-fg); text-decoration: none; }
+.bunny-site-nav a:hover { color: var(--sidebar-active); }
+@media (max-width: 620px) { .bunny-site-nav { display: none; } .bunny-brand-sub { display: none; } }
+
+/* Previous / edit / next, under every page */
+.nav-wide-wrapper, .nav-wrapper { display: none; }
+.bunny-page-foot {
+  max-width: var(--content-max-width); margin: 4rem auto 0; padding: 2rem 15px 0;
+  border-block-start: 1px solid var(--sidebar-spacer);
+  display: flex; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; font-size: 1.5rem;
+}
+.bunny-page-foot a { color: var(--sidebar-fg); text-decoration: none; }
+.bunny-page-foot a[rel="next"] { color: var(--sidebar-active); }
+.bunny-page-foot a:hover { color: var(--sidebar-active); }
+.bunny-footer {
+  margin-block-start: 6rem; padding: 2.4rem 1.6rem;
+  border-block-start: 1px solid var(--sidebar-spacer);
+  display: flex; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap;
+  font-family: var(--mono-font); font-size: 1.3rem; color: var(--sidebar-non-existant);
+}
+
+/* "If you see this": every box after that heading is amber, like the mockup */
+.content h2#if-you-see-this ~ blockquote { border-color: var(--warning-border); }
+.content h2#if-you-see-this ~ blockquote > p:first-child strong { color: var(--warning-border); }
+
+/* The search box: a quiet field, like the mockup's sidebar search */
+#mdbook-search-wrapper { padding: 1.2rem 0 0; }
