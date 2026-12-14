@@ -13,7 +13,7 @@ code.
 
 - **Try it and tell us what confused you.** This is the most useful thing
   right now. Install it in a VM or on a spare computer, follow
-  [the Guide](https://bunny-linux.github.io/bunny-linux/), and every time
+  [the Guide](https://bunny-linux.github.io/bunny-linux/guide/), and every time
   you had to guess, search elsewhere, or got surprised, tell us. "I didn't
   know what to type here" is a great bug report.
 - **Make the Guide better.** It should never assume you know Gentoo or

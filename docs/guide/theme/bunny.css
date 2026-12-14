@@ -184,3 +184,4 @@ table td, table th { border: none; border-block-end: 1px solid var(--table-borde
 
 /* The search box: a quiet field, like the mockup's sidebar search */
 #mdbook-search-wrapper { padding: 1.2rem 0 0; }
+.bunny-site-nav a[aria-current="page"] { color: var(--sidebar-active); }

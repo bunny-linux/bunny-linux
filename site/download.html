@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Bunny Linux</title>
+<meta name="description" content="Bunny Linux: Gentoo, described the way NixOS does it. One file for your whole computer, a plan before every change, and undo from the boot menu.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Bunny Linux</a>
+<nav class="site" aria-label="Main">
+<a href="guide/">Guide</a>
+<a href="download.html" aria-current="page">Download</a>
+<a href="https://fluxer.gg/lsOH4EAo">Community</a>
+<a href="https://github.com/bunny-linux/bunny-linux">GitHub</a>
+</nav>
+</header>
+</div>
+<main class="wrap narrow stack" style="gap:40px;padding-top:72px;padding-bottom:96px">
+<div class="stack" style="gap:16px">
+<h1 class="hero" style="font-size:52px">Download</h1>
+<p class="lead" style="font-size:18px;max-width:640px">A live USB that installs Bunny Linux from the terminal. It's an alpha: try it in a virtual machine or on a spare computer first.</p>
+</div>
+<div class="card" style="display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between;border-color:var(--edge);border-radius:20px;padding:36px">
+<div class="stack" style="gap:8px"><span class="num mono" style="color:var(--soft)">Latest · December 13, 2026</span><span style="font-size:30px;font-weight:600">Bunny Linux 0.1 alpha</span><span class="mono" style="font-size:14px;color:var(--soft)">with bunny 0.2.0 · x86-64</span></div>
+<a class="btn primary" href="https://github.com/bunny-linux/bunny-linux/releases/latest">Download the ISO</a>
+</div>
+<div class="grid3">
+<div class="card stack"><span class="num mono">1 · Check it</span><p style="font-size:15px">Make sure the download wasn't damaged on the way. The output should end in <b style="color:var(--text);font-weight:400">OK</b>.</p><pre class="box">sha256sum -c bunny-linux-*.iso.sha256</pre></div>
+<div class="card stack"><span class="num mono">2 · Put it on a USB stick</span><p style="font-size:15px">Copy the file onto a Ventoy stick, or write it with any USB tool you like.</p><pre class="box">sudo cp bunny-linux-*.iso /mnt/ventoy/</pre></div>
+<div class="card stack"><span class="num mono">3 · Install</span><p style="font-size:15px">Start from the stick, join Wi-Fi, and run the installer. The Guide walks you through every question.</p><a href="guide/start/installing.html" style="font-size:15px">Install Bunny Linux, step by step →</a></div>
+</div>
+<div class="card stack" style="background:transparent;gap:14px">
+<h2 style="font-size:20px">Before you start</h2>
+<ul class="soft">
+<li>Installing erases the disk you choose. Back up first.</li>
+<li>Turn Secure Boot off in the firmware settings. Support for it is planned.</li>
+<li>A wired connection or Wi-Fi is needed during the install.</li>
+<li>The graphical installer comes back in a later version; this one uses the terminal.</li>
+</ul>
+</div>
+<div class="links"><a href="https://github.com/bunny-linux/bunny-linux/releases">Older versions</a><a href="https://github.com/bunny-linux/bunny-linux/blob/main/CHANGELOG.md">What changed</a><a href="guide/start/getting-bunny.html">Already on Gentoo? Get just bunny</a></div>
+</main>
+<footer class="bottom"><div class="wrap mono"><span>Bunny Linux · GPL-3.0</span><span>Not affiliated with Gentoo. Built on its work, with thanks.</span></div></footer>
+</body>
+</html>
