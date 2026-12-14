@@ -277,13 +277,15 @@ schedule. Steam, Spotify, Discord and OBS are common examples.
 bunny add sys-apps/flatpak
 ```
 
-**2. Add Flathub, once:**
+**2. Add Flathub, once.** Flatpak apps can go in your home folder, just
+for you, with **no sudo** (`--user`). That's what this page uses:
 
 ```sh
-sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
-Nothing is printed when it works. `flatpak remotes` should list `flathub`.
+Nothing is printed when it works. `flatpak remotes` should list `flathub`
+with `user` next to it.
 
 **3. Find and install an app.** Search, then install by the app's ID (the
 long name in the "Application ID" column):
@@ -293,7 +295,7 @@ flatpak search vlc
 ```
 
 ```sh
-sudo flatpak install flathub org.videolan.VLC
+flatpak install --user flathub org.videolan.VLC
 ```
 
 It lists what it will download (the app and the *runtime*, the shared base
@@ -312,8 +314,15 @@ a desktop, and for file pickers and links a *portal*: see
 Keep them up to date with:
 
 ```sh
-sudo flatpak update
+flatpak update --user
 ```
 
-(`bunny update` doesn't update Flatpaks yet.) To remove one:
-`sudo flatpak uninstall org.videolan.VLC`.
+To remove one: `flatpak uninstall --user org.videolan.VLC`.
+
+> **For everyone on the computer instead?** Leave out `--user` and put
+> `sudo` in front (`sudo flatpak install flathub …`). The apps then go in
+> `/var/lib/flatpak` and every user sees them. On a full desktop with a
+> password pop-up (polkit), Flatpak can ask for your password itself
+> instead of needing `sudo`.
+
+(`bunny update` doesn't update Flatpaks yet.)

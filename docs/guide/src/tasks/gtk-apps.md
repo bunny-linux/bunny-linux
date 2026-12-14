@@ -186,6 +186,14 @@ git repository of your own (your *dotfiles*), if you want the same look on
 every computer: `bunny.toml` brings the packages, your dotfiles bring the
 choices.
 
+> **On an X11 desktop instead of Wayland?** Every desktop in this Guide
+> runs on Wayland, so this page is written for it. Most of it works the
+> same on X11: `~/.config/gtk-3.0/settings.ini` and Qt settings are read
+> either way. Two differences: on X11, GTK 4 apps and the dark setting
+> follow `gsettings` only if a settings helper is running (your desktop's
+> own, or `xsettingsd`); and the cursor is set in `~/.icons/default/index.theme`
+> instead of the desktop's config. Not tested on Bunny yet.
+
 ## What bunny does, and what you do
 
 | | bunny (`bunny.toml`) | You (your home folder) |
