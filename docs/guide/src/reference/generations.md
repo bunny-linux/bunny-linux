@@ -220,7 +220,13 @@ might not have. bunny makes up for that:
   `The kernel goes back too: 6.12.60 → 6.12.58`, or, when only one kernel
   comes or goes, `The kernels go back too: this removes kernel 6.12.60`. If
   the kernel copy can't be
-  made, nothing is changed.
+  made, nothing is changed. If one of the generation's kept files is missing
+  from `/boot/bunny/files/` (deleted by hand, say), `/boot` is left exactly as
+  it is, never the old kernel with the new startup image, and bunny names
+  the missing file: "Couldn't put the kernel back as it was (the copy bunny
+  kept of vmlinuz-6.12.58 for bunny-… is missing from /boot/bunny/files, so
+  /boot was left as it is)". The boot-menu undo records the same for `bunny
+  status`.
 - **Older generations** (saved before bunny kept kernels) can still be rolled
   back to; `/boot` just keeps its current kernel, and bunny says so.
 - **The boot-menu undo** boots the generation's kernel straight from

@@ -578,6 +578,30 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_kernel_copy_is_recorded_and_boot_is_left_alone() {
+        let dir = undone_system();
+        let r = dir.path();
+        // The old startup image's copy is gone; the kernel's is there.
+        std::fs::remove_file(r.join("boot/bunny/files/initramfs-6.12.58.img")).unwrap();
+        let mut runner = recorder();
+        let done = finish(r, &mut runner, "x").unwrap();
+        let Finished::Failed(record) = &done else {
+            panic!("{done:?}");
+        };
+        let problem = record.problem.as_deref().unwrap();
+        assert!(problem.contains("initramfs-6.12.58.img"), "{problem}");
+        assert!(problem.contains("/boot was left as it is"), "{problem}");
+        // Not the old kernel without its startup image: /boot is as it was,
+        // and the menu wasn't rebuilt for a half-restored /boot.
+        assert_eq!(
+            crate::kernels::current_files(r),
+            ["initramfs-6.12.60.img", "vmlinuz-6.12.60"]
+        );
+        assert!(runner.commands.is_empty(), "{:?}", runner.commands);
+        assert!(r.join(MARKER).exists());
+    }
+
+    #[test]
     fn a_rebuilt_startup_image_for_the_same_kernel_is_put_back() {
         let dir = undone_system();
         let r = dir.path();

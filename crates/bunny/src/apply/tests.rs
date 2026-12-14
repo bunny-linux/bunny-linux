@@ -3366,3 +3366,5 @@ fn grub_installed_before_emerge_stopped_still_gets_its_boot_code() {
     );
     assert!(runner.commands.last().unwrap().starts_with("grub-mkconfig"));
 }
+
+mod unhappy;

@@ -316,12 +316,28 @@ pub fn restore_plan(root: &Path, generation: &str) -> Option<Restore> {
     })
 }
 
-/// Puts `/boot`'s kernel files back as they were for `generation`. Copies
-/// everything in first and only then removes what wasn't there, so a failure
+/// Puts `/boot`'s kernel files back as they were for `generation`. Checks
+/// every stored copy is there before changing anything (a kernel from one
+/// version with the startup image of another wouldn't start), copies
+/// everything in, and only then removes what wasn't there, so a failure
 /// part-way never leaves `/boot` without a kernel.
 pub fn restore(root: &Path, generation: &str) -> Result<Restore> {
     let plan = restore_plan(root, generation).unwrap_or_default();
     let saved = load(root, generation).unwrap_or_default();
+    let missing: Vec<&str> = plan
+        .put_back
+        .iter()
+        .filter(|name| !files_dir(root).join(&saved[*name]).is_file())
+        .map(|name| name.as_str())
+        .collect();
+    if !missing.is_empty() {
+        anyhow::bail!(
+            "the copy bunny kept of {} for {generation} is missing from /boot/{}/files, \
+             so /boot was left as it is",
+            missing.join(", "),
+            STORE.trim_start_matches("boot/")
+        );
+    }
     for name in &plan.put_back {
         let stored = &saved[name];
         copy_keeping_time(&files_dir(root).join(stored), &root.join("boot").join(name))?;
@@ -595,6 +611,60 @@ mod tests {
         write(root, "boot/vmlinuz-6.2", "k");
         std::fs::create_dir_all(root.join("lib/modules/6.1")).unwrap();
         assert_eq!(missing_modules(root, root), vec!["6.2"]);
+    }
+
+    #[test]
+    fn each_generation_gets_its_own_startup_image_back() {
+        // Two generations share a kernel; the startup image was rebuilt in
+        // between (so the second copy is stored as `…img~2`).
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "boot/vmlinuz-6.1", "kernel 6.1");
+        write(root, "boot/initramfs-6.1.img", "image 6.1");
+        save(root, "bunny-1").unwrap();
+        write(root, "boot/initramfs-6.1.img", "image 6.1 rebuilt");
+        save(root, "bunny-2").unwrap();
+        // Then a kernel update.
+        write(root, "boot/vmlinuz-6.2", "kernel 6.2");
+        write(root, "boot/initramfs-6.2.img", "image 6.2");
+
+        let image = || std::fs::read_to_string(root.join("boot/initramfs-6.1.img")).unwrap();
+        restore(root, "bunny-1").unwrap();
+        assert_eq!(current_files(root), ["initramfs-6.1.img", "vmlinuz-6.1"]);
+        assert_eq!(image(), "image 6.1");
+        restore(root, "bunny-2").unwrap();
+        assert_eq!(current_files(root), ["initramfs-6.1.img", "vmlinuz-6.1"]);
+        assert_eq!(image(), "image 6.1 rebuilt");
+        // The stored file's name (`~2`) never shows up in /boot.
+        assert!(!root.join("boot/initramfs-6.1.img~2").exists());
+    }
+
+    #[test]
+    fn a_missing_stored_copy_leaves_boot_alone_and_says_which() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "boot/vmlinuz-6.1", "kernel 6.1");
+        write(root, "boot/initramfs-6.1.img", "image 6.1");
+        save(root, "bunny-1").unwrap();
+        // The kernel and its image were rebuilt, then the old kernel's copy
+        // went missing (deleted by hand, a damaged /boot).
+        write(root, "boot/vmlinuz-6.1", "kernel 6.1 rebuilt");
+        write(root, "boot/initramfs-6.1.img", "image 6.1 rebuilt");
+        std::fs::remove_file(root.join("boot/bunny/files/vmlinuz-6.1")).unwrap();
+
+        let err = restore(root, "bunny-1").unwrap_err();
+        let text = format!("{err:#}");
+        assert!(text.contains("vmlinuz-6.1"), "{text}");
+        assert!(text.contains("/boot was left as it is"), "{text}");
+        // Not the new kernel with the old startup image: nothing changed.
+        assert_eq!(
+            std::fs::read_to_string(root.join("boot/vmlinuz-6.1")).unwrap(),
+            "kernel 6.1 rebuilt"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("boot/initramfs-6.1.img")).unwrap(),
+            "image 6.1 rebuilt"
+        );
     }
 
     #[test]

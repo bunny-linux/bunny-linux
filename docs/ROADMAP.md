@@ -1489,6 +1489,37 @@ switch); Wi-Fi checked on its own now and then.
       newest USB image built by the ISO workflow, both installers in turn,
       checking the result (zram, `bunny status`, no compiles), and posting
       a summary the daily session reads.
+- [ ] **Nightly job, part 3: the unhappy paths in a VM** (from the outside
+      reviews, December 14). `cargo test` covers them against fake roots
+      (crates/bunny/src/apply/tests/unhappy.rs); this runs the same cases on a
+      real system, where emerge, btrfs and GRUB are real. The plan, not built
+      yet:
+      - A script, `tools/test-box/unhappy-vm.sh`, on the test machine, driving
+        the VM with tools/bunny-vm.sh (`VM=unhappy`, so the everyday test VM
+        isn't touched). Each case starts from `restore clean-install`, runs
+        headless (a `-display none` option for bunny-vm.sh, the one change it
+        needs), and ends with `stop`.
+      - **Ctrl+C during emerge:** `bunny add app-misc/tmux --yes` over `ssh -tt`,
+        send SIGINT to bunny's process group once `>>> Emerging` shows in
+        /var/log/emerge.log. Check: exit code isn't 0, the output starts
+        "Stopped with Ctrl+C while installing.", `bunny status` says the config
+        isn't applied and has no "last switch", the snapshot is in `bunny
+        rollback list`, and `bunny switch --yes` then finishes.
+      - **emerge killed:** the same with `kill -9` on emerge: "emerge stopped",
+        same checks.
+      - **A full disk:** fill the root filesystem with `fallocate` (leaving a
+        few MB), then `bunny switch` with a `[build]` change. Check: the error
+        says "the disk is full", make.conf is byte-for-byte as before, no
+        `.bunny-new` file in /etc/portage, exit code 1. Remove the filler.
+      - **GRUB:** reinstall `sys-boot/grub` with a filled EFI partition (or a
+        `grub-install` wrapper in /usr/local/sbin that fails), then check the
+        old boot code is back, the note says so, and the VM still boots.
+      - **Rollback with /boot separate:** on the encrypted VM layout, roll back
+        across a kernel update and boot into it; then delete one kept file in
+        /boot/bunny/files and check the rollback leaves /boot alone and names
+        it.
+      - Results as a short summary posted where the daily session reads them
+        (like part 1). Nightly at most; each case is about 10 minutes.
 - [ ] **Nightly job, part 2: the machine itself**: `bunny update`, `bunny
       switch`, a reboot, `bunny status`, and now and then `bunny rollback`,
       so updates are tried on real hardware first. Problems arrive as
@@ -1919,3 +1950,26 @@ From the VM test of the December 3 PRs (December 5):
       the stage3's, so fastfetch and `cat /etc/os-release` say Gentoo.
       Write Bunny Linux's os-release in the USB build (same text as
       `bunny-release`).
+
+From the unhappy-path tests (December 14, `daily/unhappy-paths`):
+- [~] **Tests for switch and rollback when things go wrong** (from the
+      outside reviews): Ctrl+C or a killed emerge, a write that fails (full
+      or read-only disk), GRUB's tools failing after a GRUB update, rollback
+      with /boot separate. Found and fixed in the same PR: files bunny
+      manages are written whole (never half a file), and a rollback with a
+      missing kept kernel file no longer leaves a new kernel with an old
+      startup image.
+- [ ] **A write that fails while a switch writes the package files isn't
+      put back.** If the disk fills up while bunny writes package.use,
+      package.accept_keywords, package.license or the world file, the switch
+      stops with what it had already done still done: your package.use
+      files moved to the backup folder, make.conf and the profile changed,
+      the snapshot kept, and the error not marked "nothing changed" (so
+      `bunny add` keeps its edit to the config). Each file is whole and
+      backed up, so nothing is lost, but it should be put back like a
+      cancelled switch. Not a one-line fix: `restore_files` reads a missing
+      "before" copy as "there was none" (and removes the folder), so all the
+      backups have to be taken before anything is written, then the same
+      put-back as a cancel can run. Test:
+      `a_full_disk_while_writing_the_package_files_puts_everything_back`
+      (ignored until then).
