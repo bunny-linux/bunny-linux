@@ -33,6 +33,11 @@ a minor version can change how things work).
   everything it had already changed, make.conf and the profile included,
   like a switch you said no to. Before, those stayed changed until you ran
   the command again or `bunny rollback`.
+- `bunny update` keeps going when one package fails: everything else is
+  updated, and it says which packages were held back and why (the step that
+  failed and the command to read its log, or the package it needed). They
+  stay at the versions you had. `bunny switch`, `add` and `remove` still
+  stop at the first failure.
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.

@@ -243,6 +243,12 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       to CHANGELOG.md.
 
 - [~] **`[desktop] wayland = true` turns on the `wayland` USE flag for
+- [~] **`bunny update` keeps going when one package fails** (0.2, issue
+      #321; NixOS's top complaint): `emerge --keep-going=y`, then "⚠ Updated,
+      except N packages" and which were held back and why. (PR open,
+      December 14.) Still to do: the same for `bunny switch`, if wanted.
+
+- [ ] **`[desktop] wayland = true` turns on the `wayland` USE flag for
       every package** (serious; December 13, the G16 with Hyprland: kitty
       failed with "The DISPLAY environment variable is missing", then, built
       with `wayland`, with "EGL: Failed to initialize", because Mesa was

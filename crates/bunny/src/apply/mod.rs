@@ -145,6 +145,9 @@ pub struct Outcome {
     pub log: Option<PathBuf>,
     /// Packages emerge finished installing in this run, by `category/name`.
     pub installed: Vec<String>,
+    /// `bunny update` kept going past these: they failed (or needed one
+    /// that did) and stay at the versions there were.
+    pub held_back: Vec<crate::keep_going::HeldBack>,
 }
 
 pub(super) fn cmd(parts: &[&str]) -> Vec<String> {
@@ -520,6 +523,9 @@ fn install_and_update(
         install_quietly(root, plan, runner, opts, outcome)?;
     } else if needs_emerge {
         let mut emerge = cmd(&["emerge", "--update", "--deep", "--newuse", "--verbose"]);
+        if opts.update_all {
+            emerge.push("--keep-going=y".into());
+        }
         if !opts.yes {
             emerge.push("--ask".into());
         }
@@ -530,6 +536,9 @@ fn install_and_update(
         let (ok, output) = runner.run_captured(&emerge)?;
         let output = explain::strip_ansi(&output);
         outcome.installed = crate::emerge::completed(&output);
+        if !ok && opts.update_all && install::kept_going(&output, outcome) {
+            return Ok(());
+        }
         let explained = if ok {
             explain::explain(&output)
         } else {

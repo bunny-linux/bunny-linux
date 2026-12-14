@@ -103,7 +103,7 @@ pub enum Action {
 /// Splits `cat/pkg-1.2.3-r1::gentoo` into (`cat/pkg`, `1.2.3-r1`).
 /// Prebuilt packages from a binary host can carry a build number at the end
 /// (`app-editors/vim-9.2.1202-6`); it's dropped, since it isn't the version.
-fn split_cpv(cpv: &str) -> (String, String) {
+pub(crate) fn split_cpv(cpv: &str) -> (String, String) {
     use crate::import::strip_version;
     let cpv = cpv.split("::").next().unwrap_or(cpv);
     let Some(mut name) = strip_version(cpv) else {

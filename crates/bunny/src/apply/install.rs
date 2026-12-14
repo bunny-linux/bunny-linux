@@ -322,6 +322,10 @@ fn run_install(
 ) -> Result<()> {
     let mut install = cmd(update);
     install.push("--quiet-build=y".into());
+    // `bunny update`: one package that fails doesn't stop the rest.
+    if opts.update_all {
+        install.push("--keep-going=y".into());
+    }
     install.push("@world".into());
     // How long each package took last time, for the progress line.
     let usually = std::fs::read_to_string(root.join("var/log/emerge.log"))
@@ -380,6 +384,21 @@ fn run_install(
     let log_text = format!("{dry_run_log}\n$ {}\n{install_output}", install.join(" "));
     outcome.log = save_log(root, &opts.stamp, "emerge", &log_text);
 
+    if !ok && opts.update_all && kept_going(&install_output, outcome) {
+        println!(
+            "  ✓ Installed {} of {}. ⚠ {} held back (below).",
+            outcome.installed.len(),
+            crate::words::count(list.len(), "package", "packages"),
+            outcome.held_back.len()
+        );
+        outcome.tips.extend(
+            explain::explain(&install_output)
+                .iter()
+                .filter(|e| is_tip(e))
+                .map(|e| e.render()),
+        );
+        return Ok(());
+    }
     let explained = if ok {
         explain::explain(&install_output)
     } else {
@@ -417,6 +436,20 @@ fn run_install(
         .tips
         .extend(explained.iter().filter(|e| is_tip(e)).map(|e| e.render()));
     Ok(())
+}
+
+/// emerge stopped with `--keep-going`'s list of packages it couldn't
+/// install, after installing others: the update goes on without them
+/// (`outcome.held_back`). False when nothing was installed or emerge
+/// stopped for another reason; then it's a failed update, as before.
+pub(super) fn kept_going(output: &str, outcome: &mut Outcome) -> bool {
+    let held = crate::keep_going::held_back(output);
+    if held.is_empty() || outcome.installed.is_empty() {
+        return false;
+    }
+    outcome.messages = crate::emerge::parse_messages(output);
+    outcome.held_back = held;
+    true
 }
 
 /// Shows which packages aren't needed anymore and asks before removing them

@@ -26,6 +26,7 @@ mod import;
 mod init;
 mod install;
 mod interrupt;
+mod keep_going;
 mod kernels;
 mod lock;
 mod make_conf;
