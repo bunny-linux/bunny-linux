@@ -86,6 +86,47 @@ const DEFAULT_CONFIG: &str = "/etc/bunny/bunny.toml";
 static VERBOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Subcommand)]
+enum RepoAction {
+    /// Add a repository from Gentoo's list to your config and download it (shows the changes and asks first)
+    Add {
+        /// The repository's name in Gentoo's list, e.g. guru or hyproverlay
+        name: String,
+        /// Path to the config
+        #[arg(long, default_value = "/etc/bunny/bunny.toml")]
+        config: PathBuf,
+        /// Don't ask before applying
+        #[arg(short, long)]
+        yes: bool,
+        /// System root (for testing on a fake system; commands are only printed)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Show the repositories in your config, and whether each is downloaded (changes nothing)
+    List {
+        /// Path to the config
+        #[arg(long, default_value = "/etc/bunny/bunny.toml")]
+        config: PathBuf,
+        /// System root (for testing against another system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Take a repository out of your config (shows the changes and asks first)
+    Remove {
+        /// The repository's name, e.g. guru
+        name: String,
+        /// Path to the config
+        #[arg(long, default_value = "/etc/bunny/bunny.toml")]
+        config: PathBuf,
+        /// Don't ask before applying
+        #[arg(short, long)]
+        yes: bool,
+        /// System root (for testing on a fake system; commands are only printed)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
 // Parsed once at start-up; boxing `install`'s options would only add noise.
 #[allow(clippy::large_enum_variant)]
 enum Command {
@@ -230,6 +271,11 @@ enum Command {
         /// System root (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
+    },
+    /// Add, list or remove package repositories (GURU, hyproverlay, …)
+    Repo {
+        #[command(subcommand)]
+        action: RepoAction,
     },
     /// Add packages to your config and install them (shows the changes and asks first)
     Add {
@@ -502,6 +548,27 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Explain { file } => explain_cmd(file.as_deref()),
         Command::Search { query, root } => search_cmd(&query.join(" "), &root),
         Command::Wifi { config, root } => commands::wifi_cmd(&config, &root),
+        Command::Repo { action } => match action {
+            RepoAction::Add {
+                name,
+                config,
+                yes,
+                root,
+            } => {
+                words::set_again(format!("bunny repo add {name}"));
+                commands::repo_add(&name, &config, yes, &root)
+            }
+            RepoAction::List { config, root } => commands::repo_list(&config, &root),
+            RepoAction::Remove {
+                name,
+                config,
+                yes,
+                root,
+            } => {
+                words::set_again(format!("bunny repo remove {name}"));
+                commands::repo_remove(&name, &config, yes, &root)
+            }
+        },
         Command::Add {
             names,
             config,

@@ -89,6 +89,21 @@ pub fn add_repository(text: &str, name: &str) -> Result<String> {
     Ok(doc.to_string())
 }
 
+/// Takes a repository out of `repositories` (the line stays, even if the
+/// list is now empty). Returns the text unchanged if it isn't listed.
+pub fn remove_repository(text: &str, name: &str) -> Result<String> {
+    let mut doc = parse(text)?;
+    let Some(array) = doc.get_mut("repositories").and_then(|r| r.as_array_mut()) else {
+        return Ok(text.to_string());
+    };
+    let before = array.len();
+    array.retain(|v| v.as_str() != Some(name));
+    if array.len() == before {
+        return Ok(text.to_string());
+    }
+    Ok(doc.to_string())
+}
+
 /// Sets `keywords` for a package (`[pkg."category/name"]`), keeping its
 /// other settings.
 pub fn set_keywords(text: &str, atom: &str, keywords: &[&str]) -> Result<String> {
@@ -332,6 +347,16 @@ pub fn remove_packages(text: &str, names: &[String]) -> Result<Edited> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn removes_a_repository_and_keeps_the_rest() {
+        let text = "repositories = [\"guru\", \"hyproverlay\"]\npackages = [\"app-misc/tmux\"]\n";
+        let out = super::remove_repository(text, "guru").unwrap();
+        let c = crate::config::Config::parse(&out).unwrap();
+        assert_eq!(c.repositories, ["hyproverlay"]);
+        assert!(out.contains("tmux"));
+        assert_eq!(super::remove_repository(&out, "guru").unwrap(), out);
+    }
+
     use super::*;
 
     #[test]
