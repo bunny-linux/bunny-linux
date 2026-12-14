@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website has a home page and a download page, in the same look, with
+  no scripts. The Guide moved to `/guide/`; old Guide links still work and
+  move you to the new address.
 - The Guide has the same top bar and footer as the website mockups (Download,
   Community, GitHub), "Previous page / Edit this page on GitHub / Next page"
   under every page, and amber "If you see this" boxes.

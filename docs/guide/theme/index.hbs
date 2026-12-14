@@ -127,6 +127,12 @@
 
         <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
             <!-- populated by js -->
+            <a class="bunny-side-brand" href="{{ path_to_root }}../index.html"><span class="bunny-mark" aria-hidden="true"></span>Bunny Linux</a>
+            <form class="bunny-search" action="{{ path_to_root }}index.html" method="get" role="search">
+                <label for="bunny-search-box">Search the Guide</label>
+                <input id="bunny-search-box" type="search" name="search" placeholder="firewall, sound, NVIDIA…">
+                <span class="bunny-search-note">Searches the Guide on your computer; nothing is sent anywhere.</span>
+            </form>
             <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
             <noscript>
                 <iframe class="sidebar-iframe-outer" src="{{ path_to_root }}toc.html"></iframe>
@@ -164,10 +170,11 @@
                         {{/if}}
                     </div>
 
-                    <a class="bunny-brand" href="{{ path_to_root }}index.html"><span class="bunny-mark" aria-hidden="true"></span>Bunny Linux <span class="bunny-brand-sub">Guide</span></a>
+                    <a class="bunny-brand" href="{{ path_to_root }}../index.html"><span class="bunny-mark" aria-hidden="true"></span>Bunny Linux <span class="bunny-brand-sub">Guide</span></a>
 
                     <nav class="right-buttons bunny-site-nav" aria-label="Bunny Linux">
-                        <a href="https://github.com/bunny-linux/bunny-linux/releases/latest">Download</a>
+                        <a href="{{ path_to_root }}index.html" aria-current="page">Guide</a>
+                        <a href="{{ path_to_root }}../download.html">Download</a>
                         <a href="https://fluxer.gg/lsOH4EAo">Community</a>
                         <a href="https://github.com/bunny-linux/bunny-linux">GitHub</a>
                     </nav>
