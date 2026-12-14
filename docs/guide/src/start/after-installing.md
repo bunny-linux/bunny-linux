@@ -116,8 +116,17 @@ people who run it, so it's always your choice, written in your own
 If `bunny add` says there's no package by that name, look it up on
 [packages.gentoo.org](https://packages.gentoo.org) (Gentoo's tree) or
 [gpo.zugaina.org](https://gpo.zugaina.org) (every repository). When it's in
-a repository, add that repository: it's two lines in `bunny.toml`, and
-[Add a repository](../tasks/repositories.md) walks through it step by step
+a repository, add it with bunny:
+
+```sh
+bunny repo add guru
+```
+
+It checks the name is on Gentoo's list, shows who runs it, and asks before
+changing anything. `bunny repo list` shows what you have, and
+`bunny repo remove guru` takes one out. You can also write the line in
+`bunny.toml` yourself; [Add a repository](../tasks/repositories.md) walks
+through both ways step by step
 (GURU, hyproverlay, testing versions, checking it worked, and taking a
 repository away again).
 
