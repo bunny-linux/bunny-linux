@@ -2,6 +2,7 @@
 
 mod applied;
 mod apply;
+mod atomic;
 mod boot;
 mod commands;
 mod config;

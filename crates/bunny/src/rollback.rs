@@ -990,4 +990,60 @@ mod tests {
         let before = crate::kernels::load(r, "bunny-X-before-rollback").unwrap();
         assert!(before.contains_key("vmlinuz-6.2"), "{before:?}");
     }
+
+    #[test]
+    fn a_missing_kernel_copy_keeps_the_kernel_and_says_so() {
+        let root = system_with(&["bunny-old"]);
+        let r = root.path();
+        let write = |path: &str, text: &str| {
+            let p = r.join(path);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        write("boot/vmlinuz-6.1", "kernel 6.1");
+        write("boot/initramfs-6.1.img", "image 6.1");
+        write("boot/grub/grub.cfg", "menu");
+        crate::kernels::save(r, "bunny-old").unwrap();
+        // A kernel update replaced 6.1 with 6.2, and 6.1's kept kernel was
+        // deleted by hand.
+        std::fs::remove_file(r.join("boot/vmlinuz-6.1")).unwrap();
+        std::fs::remove_file(r.join("boot/initramfs-6.1.img")).unwrap();
+        write("boot/vmlinuz-6.2", "kernel 6.2");
+        write("boot/initramfs-6.2.img", "image 6.2");
+        std::fs::remove_file(r.join("boot/bunny/files/vmlinuz-6.1")).unwrap();
+
+        let mountinfo = "\
+22 1 0:21 /@ / rw shared:1 - btrfs /dev/mapper/root rw,subvol=/@
+24 22 259:1 / /boot rw shared:3 - vfat /dev/vda1 rw
+";
+        let mut runner = Recorder::default();
+        let out = rollback(r, "bunny-old", mountinfo, &mut runner, "X").unwrap();
+        // /boot keeps the kernel it had, whole: never 6.1's startup image
+        // with no 6.1 kernel.
+        assert_eq!(
+            crate::kernels::current_files(r),
+            ["initramfs-6.2.img", "vmlinuz-6.2"]
+        );
+        assert!(out.kernel_restored.is_none());
+        let note = out.kernel_note.expect("you're told");
+        assert!(
+            note.starts_with("Couldn't put the kernel back as it was"),
+            "{note}"
+        );
+        assert!(note.contains("vmlinuz-6.1"), "{note}");
+        assert!(note.contains("/boot was left as it is"), "{note}");
+        assert!(
+            note.contains("`bunny rollback` to the newest version"),
+            "{note}"
+        );
+        // The menu isn't rebuilt for kernels that didn't change.
+        assert!(
+            !runner
+                .commands
+                .iter()
+                .any(|c| c.starts_with("grub-mkconfig")),
+            "{:?}",
+            runner.commands
+        );
+    }
 }

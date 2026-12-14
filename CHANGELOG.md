@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A full or read-only disk never leaves half a file: bunny writes make.conf,
+  its package.use, package.accept_keywords and repos.conf files, and the
+  world file beside the old one and swaps it in, like it already did for
+  `[files]` and the sudo or doas file. The error says in plain words that
+  the disk is full (or read-only) and what to do.
+- Undoing a change when `/boot` is its own partition never puts back half a
+  kernel: if a kept kernel file is missing, `/boot` is left as it is and
+  bunny names the missing file.
 - Guide: new everyday pages on how programs are built (make.conf, CPU,
   USE flags), services, sound, the firewall, sudo or doas, and keeping your
   own system files in the config. Also: setting up your graphics card

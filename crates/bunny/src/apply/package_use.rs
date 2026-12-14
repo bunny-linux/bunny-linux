@@ -99,11 +99,12 @@ pub(super) fn adopt_package_use(config: &Config, root: &Path, backup: &Path) -> 
             };
             text.push_str(&format!("# from {from}\n{line}\n"));
         }
-        std::fs::write(&kept_path, text)?;
+        crate::atomic::write(&kept_path, text)
+            .with_context(|| format!("Couldn't write {}", kept_path.display()))?;
     }
 
-    std::fs::write(
-        dir.join(portage::BUNNY_USE_FILE),
+    crate::atomic::write(
+        &dir.join(portage::BUNNY_USE_FILE),
         portage::render_package_use(config),
     )
     .context("Couldn't write bunny's package.use file")?;
@@ -153,7 +154,7 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
     let world = portage::world_path(root);
     let saved = backup.join("world");
     if saved.exists() {
-        std::fs::copy(&saved, &world).context("Couldn't put the world file back")?;
+        crate::atomic::copy(&saved, &world).context("Couldn't put the world file back")?;
     } else {
         let _ = std::fs::remove_file(&world);
     }
@@ -265,6 +266,6 @@ fn write_owned(root: &Path, backup: &Path, owned: Owned, text: Option<String>) -
         std::fs::rename(&tmp, dir.join(owned.kept))?;
     }
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(&ours, text).with_context(|| format!("Couldn't write {name}"))?;
+    crate::atomic::write(&ours, text).with_context(|| format!("Couldn't write {name}"))?;
     Ok(())
 }

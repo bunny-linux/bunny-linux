@@ -47,6 +47,30 @@ It's safe to stop bunny at any point:
     • Finish it later: `bunny switch` picks up where this stopped.
   ```
 
+## If the disk is full
+
+bunny writes each file it manages (make.conf, its package.use and
+repos.conf files, the world file, the sudo or doas file, your `[files]`)
+beside the old one first and only then swaps it in. So a full disk never
+leaves half a file: the old one stays as it was, and its copy is in the
+switch's backup folder (`/var/lib/bunny/backups/<time>/`). bunny says what
+happened:
+
+```
+✗ Couldn't write /etc/portage/make.conf: the disk is full, so the file was
+  left as it was. Free some space (`bunny clean` removes old versions you
+  don't need), then run the same command again
+```
+
+Free some space (`bunny clean`, or `df -h /` to see what's full), then run the
+same command again. A read-only disk is explained the same way ("the disk is
+mounted read-only"); restarting usually fixes that.
+
+> **Known issue:** if the disk fills up while bunny writes the package files
+> (package.use, the world file), the switch stops with the ones it already
+> changed still changed. None is half-written, and the snapshot is there: run
+> the same command again once there's space, or `bunny rollback`.
+
 ## Messages from outside bunny
 
 If you ran `emerge` yourself and got something confusing, paste it into
