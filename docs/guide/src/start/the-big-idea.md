@@ -58,6 +58,9 @@ switch.
 - **Nothing drifts silently.** If someone changes the system by hand,
   `bunny plan` shows it.
 
+Exactly what "the same system" and "undo" cover, and what they don't, is
+spelled out in [What bunny promises (and what it doesn't)](../reference/promises.md).
+
 > **Coming from NixOS?** Same idea, with TOML instead of the Nix language,
 > normal file paths, OpenRC, and Gentoo's USE flags. Undo works on the whole
 > system (btrfs snapshots) rather than per package.

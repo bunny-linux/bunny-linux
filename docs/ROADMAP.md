@@ -356,6 +356,11 @@ everything. Bunny's likely shape, to be designed properly first:
       file), backed up and restored separately, never put in the config. A
       Guide page on moving to a new computer: copy the config, install,
       restore `/home` from a backup.
+  - [~] **Guide: "What bunny promises (and what it doesn't)"** (December
+        14, for outside reviewers): what the lock pins and doesn't, what a
+        generation holds, that a switch isn't atomic, and recovery steps for
+        a stopped switch, Ctrl+C, a power cut and a system that won't start.
+        (PR open.)
 - [ ] **Publish the reproducibility test**: one config installed twice
       (two VMs), `bunny plan` on each says they match, then an update and a
       rollback on both. The home test machine's nightly job can run it.
