@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide has the same top bar and footer as the website mockups (Download,
+  Community, GitHub), "Previous page / Edit this page on GitHub / Next page"
+  under every page, and amber "If you see this" boxes.
 - The Guide has the Bunny Linux look: black, Geist fonts shipped with the
   site (no requests to other sites), calmer code blocks and note boxes, and a
   lighter warm-paper theme for people who choose it.
