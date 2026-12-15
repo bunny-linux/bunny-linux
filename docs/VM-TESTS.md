@@ -58,7 +58,7 @@ same tests on its own, through `.github/workflows/pr-tests.yml`:
    use = ["qemu_softmmu_targets_x86_64"]
    ```
 
-   then `doas bunny switch`. QEMU builds no PC emulator unless that flag asks
+   then `sudo bunny switch` (or `doas`, if the test machine uses it). QEMU builds no PC emulator unless that flag asks
    for one; its own networking (`slirp`, which the VM's SSH uses) is on by
    default.
 2. **On the computer with the VM**, if you haven't yet:
@@ -71,8 +71,8 @@ same tests on its own, through `.github/workflows/pr-tests.yml`:
 
    It makes a compressed copy of the VM's `clean-install-auto` state (with
    the firmware it was installed with, its TPM and SSH key), sends it, and
-   runs `tools/test-box/setup-vm.sh` on the test machine with doas (type your
-   password there). That one checks KVM, QEMU and swtpm, lets the runner use
+   runs `tools/test-box/setup-vm.sh` on the test machine with sudo or doas,
+   whichever it has (type your password there). That one checks KVM, QEMU and swtpm, lets the runner use
    KVM (kvm group; the runner service restarts), puts the VM in
    `~runner/bunny-vm`, and starts it once to check it boots and answers.
    It ends with "✓ Done." Your own VM isn't changed.
