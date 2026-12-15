@@ -109,6 +109,20 @@ else
 	ok "hottest sensor ${hottest} °C ($hottest_name)"
 fi
 
+# The test VM for the PR tests (.github/workflows/pr-tests.yml). Only a
+# note: until it's set up, the PR tests skip.
+missing=""
+command -v qemu-system-x86_64 >/dev/null 2>&1 || missing="$missing QEMU,"
+command -v swtpm >/dev/null 2>&1 || missing="$missing swtpm,"
+[ -e /dev/kvm ] || missing="$missing /dev/kvm (VT-x in the BIOS),"
+id -nG | tr ' ' '\n' | grep -qx kvm || missing="$missing the kvm group for $(id -un),"
+[ -f "$HOME/bunny-vm/disk.qcow2" ] || missing="$missing the VM itself,"
+if [ -z "$missing" ]; then
+	ok "the test VM for PR tests is ready"
+else
+	note "the test VM for PR tests isn't ready; missing:${missing%,}. Setting it up: docs/VM-TESTS.md"
+fi
+
 # Memory and swap, just for the record.
 note "memory: $(free -h | awk '/^Mem:/ {print $3 " used of " $2}'), swap: $(free -h | awk '/^Swap:/ {print $2}')"
 
