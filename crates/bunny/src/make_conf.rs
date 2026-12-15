@@ -787,7 +787,7 @@ pub fn apply(root: &Path, wanted: &Build, backup: &Path) -> Result<()> {
         return std::fs::remove_file(&path)
             .with_context(|| format!("Couldn't remove {}", path.display()));
     }
-    std::fs::write(&path, new).with_context(|| format!("Couldn't write {}", path.display()))
+    crate::atomic::write(&path, new).with_context(|| format!("Couldn't write {}", path.display()))
 }
 
 /// Puts make.conf back from a switch's backup, if that switch changed it.
@@ -795,7 +795,7 @@ pub fn restore(root: &Path, backup: &Path) -> Result<()> {
     let path = own_file(root);
     let before = backup.join(BEFORE);
     if before.exists() {
-        std::fs::copy(&before, &path).context("Couldn't put make.conf back")?;
+        crate::atomic::copy(&before, &path).context("Couldn't put make.conf back")?;
     } else if backup.join(WAS_MISSING).exists() && path.exists() {
         std::fs::remove_file(&path).context("Couldn't put make.conf back")?;
     }

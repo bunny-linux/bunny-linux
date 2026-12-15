@@ -1,0 +1,198 @@
+# Tests open daily pull requests in a VM on the home test machine
+# (tools/test-prs.sh) and puts each result on its PR as a comment.
+#
+# Safety: this repository is public, so this never runs for `pull_request`
+# events, which anyone can start, nor for pushes (a pushed branch could carry
+# its own version of this file, which would then run on the test machine).
+# It runs on a schedule and by hand, always as main has it. PRs from forks
+# are skipped. Each PR's bunny is built on GitHub's machines;
+# on the test machine the PR's code only ever runs inside the test VM, and
+# the scripts that drive the VM come from main. The test machine's job has
+# a read-only token; the comments are posted from GitHub's machines.
+#
+# The VM is set up once with tools/test-box/send-vm.sh (docs/VM-TESTS.md).
+name: PR tests in the VM
+
+on:
+  schedule:
+    # Every night at 3:37 UTC: 10:37 PM in Toronto in winter, 11:37 PM in
+    # summer, before the night's work sessions, so they see the results.
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      prs:
+        description: PR numbers separated by spaces (empty = every open daily PR)
+        default: ""
+
+permissions:
+  contents: read
+
+# No concurrency group: GitHub keeps only one waiting run per group and
+# cancels the one before it. Runs queue on the runner instead, which takes
+# one job at a time.
+
+jobs:
+  list:
+    name: Which PRs
+    runs-on: ubuntu-latest
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+      numbers: ${{ steps.list.outputs.numbers }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WANTED: ${{ inputs.prs }}
+        run: |
+          gh api "repos/$REPO/pulls?state=open&per_page=100" > pulls.json
+          python3 - <<'PY'
+          import json, os
+          wanted = os.environ.get("WANTED", "").split()
+          prs = []
+          for p in json.load(open("pulls.json")):
+              head = p["head"]
+              if (head["repo"] or {}).get("full_name") != os.environ["REPO"]:
+                  continue  # never a fork's
+              if not head["ref"].startswith("daily/"):
+                  continue
+              if wanted and str(p["number"]) not in wanted:
+                  continue
+              title = " ".join(p["title"].split())
+              prs.append({"number": p["number"], "branch": head["ref"],
+                          "sha": head["sha"], "title": title})
+          prs.sort(key=lambda p: p["number"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("prs=" + json.dumps(prs) + "\n")
+              out.write("numbers=" + " ".join(str(p["number"]) for p in prs) + "\n")
+          print("PRs to test:", " ".join(f"#{p['number']}" for p in prs) or "none")
+          PY
+
+  build:
+    name: "Build bunny for #${{ matrix.number }}"
+    needs: list
+    if: needs.list.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.list.outputs.prs) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        id: build
+        # A PR that doesn't build still gets a comment saying so.
+        continue-on-error: true
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl -p bunny
+      - name: Pack
+        env:
+          BUILT: ${{ steps.build.outcome }}
+          BRANCH: ${{ matrix.branch }}
+          TITLE: ${{ matrix.title }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          mkdir -p out
+          printf '%s\t%s\t%s\n' "$BRANCH" "$TITLE" "$SHA" > out/info
+          if [ "$BUILT" = success ]; then
+            cp target/x86_64-unknown-linux-musl/release/bunny out/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bunny-${{ matrix.number }}
+          path: out
+          retention-days: 3
+
+  test:
+    name: Test in the VM
+    needs: [list, build]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.prs != '[]' }}
+    # Any runner with the bunny-vm label (tools/test-box/setup-runner.sh).
+    runs-on: [self-hosted, bunny-vm]
+    timeout-minutes: 300
+    outputs:
+      ran: ${{ steps.vm.outputs.ran }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The scripts that drive the VM always come from main.
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bunny-*
+          path: builds
+      - name: Each PR in a fresh VM
+        id: vm
+        env:
+          BUNNY_BUILDS: ${{ github.workspace }}/builds
+          TEST_OUT: ${{ github.workspace }}/results
+          PRS: ${{ needs.list.outputs.numbers }}
+          # Three PRs at a time, each in its own VM. The runner (for now the
+          # maintainer's desktop: 16 threads, 30 GB, unused at night) gives
+          # each VM 5 threads and 7 GB.
+          JOBS: "3"
+          MEM: 7G
+          CPUS: 5
+          # Its own name and SSH port, so it never clashes with a test VM
+          # of the computer's owner (port 2222).
+          VM_NAME: bunny-runner-vm
+          PORT: "2299"
+        run: |
+          # Until the VM is set up (docs/VM-TESTS.md), skip without turning red.
+          if [ ! -f "$HOME/bunny-vm/disk.qcow2" ]; then
+            echo "::warning title=No test VM yet::The test machine has no test VM yet, so nothing was tested. Set it up once: docs/VM-TESTS.md, \"Setting it up\"."
+            exit 0
+          fi
+          echo "ran=yes" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2086 # one PR number per word
+          tools/test-prs.sh $PRS
+          cat "$TEST_OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.vm.outputs.ran == 'yes' }}
+        with:
+          name: vm-test-results
+          path: results
+          retention-days: 14
+
+  comment:
+    name: Results on the PRs
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.ran == 'yes' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: vm-test-results
+          path: results
+      - name: One comment per PR, updated each time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for md in results/*.md; do
+            [ "$(basename "$md")" = report.md ] && continue
+            pr=$(basename "$md" .md)
+            sh tools/test-box/pr-comment.sh results "$pr" "$RUN_URL" > body.md
+            id=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
+              --jq '.[] | select(.body | startswith("<!-- bunny-vm-test -->")) | .id' | tail -n 1)
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md --silent
+            else
+              gh api "repos/$REPO/issues/$pr/comments" -F body=@body.md --silent
+            fi
+            echo "✓ #$pr"
+          done

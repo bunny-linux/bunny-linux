@@ -46,7 +46,7 @@ cat <<'EOF'
   All the options:            bunny install --help
 
   The Guide (the install chapter walks through every step):
-    https://bunny-linux.github.io/bunny-linux/
+    https://bunny-linux.github.io/bunny-linux/guide/
 
 EOF
 

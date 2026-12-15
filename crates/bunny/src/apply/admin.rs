@@ -13,7 +13,6 @@ pub(super) fn apply_security(
     runner: &mut dyn Runner,
     outcome: &Outcome,
 ) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let (Some(privilege), Some((path, text))) = (plan.security.privilege, &plan.security.file)
     else {
         return add_admins(plan, runner);
@@ -25,9 +24,9 @@ pub(super) fn apply_security(
     let mut staged = path.clone().into_os_string();
     staged.push(".bunny-new");
     let staged = std::path::PathBuf::from(staged);
-    std::fs::write(&staged, text)
-        .with_context(|| format!("Couldn't write {}", staged.display()))?;
-    std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(privilege.mode()))?;
+    // Written whole (never half a file), then checked, then moved in.
+    crate::atomic::write_with_mode(&staged, text, privilege.mode())
+        .with_context(|| format!("Couldn't write {}", path.display()))?;
 
     let (ok, said) = runner.run_quiet(&privilege.check_command(&staged), &mut |_| {})?;
     if !ok {

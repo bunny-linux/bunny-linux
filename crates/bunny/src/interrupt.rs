@@ -75,7 +75,23 @@ impl Drop for Careful {
 
 /// Whether Ctrl+C was pressed during a careful stretch.
 pub fn happened() -> bool {
+    #[cfg(test)]
+    if PRESSED_IN_THIS_TEST.with(|p| p.get()) {
+        return true;
+    }
     INTERRUPTED.load(Ordering::SeqCst)
+}
+
+#[cfg(test)]
+thread_local! {
+    static PRESSED_IN_THIS_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// For tests: Ctrl+C was pressed, as far as this test's thread can tell
+/// (other tests running at the same time don't see it).
+#[cfg(test)]
+pub fn press_ctrl_c_in_this_test() {
+    PRESSED_IN_THIS_TEST.with(|p| p.set(true));
 }
 
 /// Reads one line from the terminal. Returns None at the end of input, or

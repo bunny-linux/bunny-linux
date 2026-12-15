@@ -1,11 +1,11 @@
-name: Guide
+name: Website and Guide
 
 on:
   pull_request:
-    paths: ["docs/guide/**"]
+    paths: ["docs/guide/**", "site/**", "tools/build-site.sh"]
   push:
     branches: [main]
-    paths: ["docs/guide/**", ".github/workflows/guide.yml"]
+    paths: ["docs/guide/**", "site/**", "tools/build-site.sh", ".github/workflows/guide.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,11 +26,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
-      - run: mdbook build docs/guide
+      - run: tools/build-site.sh
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
-          path: docs/guide/book
+          path: _site
 
   deploy:
     name: Publish to GitHub Pages

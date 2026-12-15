@@ -18,7 +18,7 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
 | 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
 | 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with the terminal installer (the graphical one is off the USB until it's finished, decided December 12); installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
-| 8. Security | Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
+| 8. Security | SECURITY.md and a dependency check (December 14); signed releases (0.2); Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
 **Version 1** (phases 1–5, running on an existing Gentoo install) is **done**.
@@ -343,6 +343,18 @@ everything. Bunny's likely shape, to be designed properly first:
   schedule on OpenRC (cron or a bunny service; NixOS uses systemd timers).
   Flatpak's dependencies (dbus, xdg-desktop-portal, elogind) and how
   `[desktop]` covers them.
+- **Answered December 15** (the maintainer: "look into what we should do for
+  Flatpak … I trust your judgement"); the design is in DESIGN.md, "Flatpak
+  in bunny.toml". Ready to build, in this order, one PR each:
+  - [ ] `[flatpak] apps` / `remotes`: parsed and checked (`bunny check`:
+        an app ID looks like `org.videolan.VLC`), shown in `bunny plan`,
+        installed and removed (asking) by `bunny switch`, system-wide.
+  - [ ] `bunny update` updates them after Portage; `bunny.lock` records
+        each app's commit; `bunny status`/`diff` show drift.
+  - [ ] `bunny import` writes the system's Flatpak apps into `[flatpak]`;
+        `bunny add --flatpak <id>` (and `remove`).
+  - [ ] The plan warns when no portal backend is installed (file pickers
+        and screen sharing need one); Guide page updates (#328's recipe 2).
 - Fits docs/DESIGN.md's order for apps (Gentoo packages first, Flatpak for
   large GUI apps such as Steam).
 
@@ -361,6 +373,11 @@ everything. Bunny's likely shape, to be designed properly first:
       file), backed up and restored separately, never put in the config. A
       Guide page on moving to a new computer: copy the config, install,
       restore `/home` from a backup.
+  - [~] **Guide: "What bunny promises (and what it doesn't)"** (December
+        14, for outside reviewers): what the lock pins and doesn't, what a
+        generation holds, that a switch isn't atomic, and recovery steps for
+        a stopped switch, Ctrl+C, a power cut and a system that won't start.
+        (PR open.)
 - [ ] **Publish the reproducibility test**: one config installed twice
       (two VMs), `bunny plan` on each says they match, then an update and a
       rollback on both. The home test machine's nightly job can run it.
@@ -547,6 +564,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       stage3's default runlevel, and the starter config doesn't list them.
       Fix: list them in the starter config, or have bunny treat OpenRC's own
       default services as part of the base system.
+- [~] **`bunny repo add`, `list`, `remove`** (asked December 13, 2026):
+      add a repository you name yourself (checked against Gentoo's list,
+      with who runs it and a trust note), see them, take one out (with a
+      warning about packages installed from it). bunny still never adds one
+      on its own guess. Afterwards: lead the Hyprland and Mango pages with
+      `bunny repo add`.
 - [x] **Bug: `bunny report` swaps every "bunny" when your user name is
       `bunny`.** The report read `/etc/you/you.toml`, `you update`, `you
       rollback list`. Replace the user name only where it's a user name
@@ -975,6 +998,16 @@ so the maintainer's time goes to testing and decisions.
 - [x] `main` protected from force pushes and deletion
 - [x] GitHub Actions check that runs `cargo fmt --check`, `clippy` and
       `cargo test` on every pull request; then require it in the ruleset
+- [~] **SECURITY.md and private reporting** (the maintainer, December 13):
+      how to report a security problem privately, what counts (bunny, the
+      installers, the USB image build, release files) and what goes to
+      Gentoo's Bugzilla; only the latest release gets fixes. Private
+      vulnerability reporting turned on in Settings → Security. Linked from
+      the README, CONTRIBUTING and the Guide's "Helping test" page.
+- [~] **Dependency check in CI** (December 13): `cargo deny check` on every
+      pull request, on `main` and once a week (`deny.toml`): RustSec
+      advisories, GPL-3.0-compatible licences, crates.io only; duplicate
+      crate versions are warnings only.
 
 ## After version 1
 
@@ -1161,6 +1194,14 @@ to-do list. Appearance work comes last and a little at a time.
       releases a new version
 
 ### Phase 8: security + gaming
+- [ ] **Signed releases (0.2)**: sign the binaries, USB images and their
+      checksums with minisign or Sigstore, so the proof that a download is
+      genuine isn't only a checksum on the same page as the download. The
+      Guide's install page shows how to check the signature.
+- [ ] **An outside review of the parts that run as root (later)**: a person
+      outside the project reviews install, switch, rollback, the boot menu
+      and the files bunny writes, starting from the list in issue #321's
+      "Trust" section. Findings fixed and published.
 - [ ] `secure_boot = true`: sbctl keys (keeping Microsoft's), automatic signing
 - [ ] `bunny doctor secureboot` / `gaming` checklists
 - [ ] Gaming kernel boot entry (lockdown, IOMMU, BPF LSM)
@@ -1466,10 +1507,52 @@ switch); Wi-Fi checked on its own now and then.
       space, snapshots, battery health, temperatures), `bunny diff`, and `bunny status --check`, which
       only warns, since a week-old package list or an advisory isn't
       breakage. Changes nothing; a red run means the machine needs a look.
+- [~] **Nightly job: every open PR's VM test** (the maintainer, December 14:
+      "I thought the runner will just do all the VM"):
+      .github/workflows/pr-tests.yml runs tools/test-prs.sh on the test
+      machine every night, with bunny built on GitHub's machines, and
+      comments each result on its PR. The Dell kept crashing while building
+      QEMU (December 14), so for now the runner (label `bunny-vm`) is the
+      maintainer's desktop, as a separate `runner` user
+      (tools/test-box/setup-runner.sh, then send-vm.sh local), testing three
+      PRs side by side (`JOBS=3`), until a small PC replaces the Dell. The
+      Dell is removed as a runner and test-box.yml's nightly schedule is off
+      until then. See docs/VM-TESTS.md.
 - [ ] **Nightly job, part 1: a full install in a VM** (QEMU/KVM) from the
       newest USB image built by the ISO workflow, both installers in turn,
       checking the result (zram, `bunny status`, no compiles), and posting
       a summary the daily session reads.
+- [ ] **Nightly job, part 3: the unhappy paths in a VM** (from the outside
+      reviews, December 14). `cargo test` covers them against fake roots
+      (crates/bunny/src/apply/tests/unhappy.rs); this runs the same cases on a
+      real system, where emerge, btrfs and GRUB are real. The plan, not built
+      yet:
+      - A script, `tools/test-box/unhappy-vm.sh`, on the test machine, driving
+        the VM with tools/bunny-vm.sh (`VM=unhappy`, so the everyday test VM
+        isn't touched). Each case starts from `restore clean-install`, runs
+        headless (a `-display none` option for bunny-vm.sh, the one change it
+        needs), and ends with `stop`.
+      - **Ctrl+C during emerge:** `bunny add app-misc/tmux --yes` over `ssh -tt`,
+        send SIGINT to bunny's process group once `>>> Emerging` shows in
+        /var/log/emerge.log. Check: exit code isn't 0, the output starts
+        "Stopped with Ctrl+C while installing.", `bunny status` says the config
+        isn't applied and has no "last switch", the snapshot is in `bunny
+        rollback list`, and `bunny switch --yes` then finishes.
+      - **emerge killed:** the same with `kill -9` on emerge: "emerge stopped",
+        same checks.
+      - **A full disk:** fill the root filesystem with `fallocate` (leaving a
+        few MB), then `bunny switch` with a `[build]` change. Check: the error
+        says "the disk is full", make.conf is byte-for-byte as before, no
+        `.bunny-new` file in /etc/portage, exit code 1. Remove the filler.
+      - **GRUB:** reinstall `sys-boot/grub` with a filled EFI partition (or a
+        `grub-install` wrapper in /usr/local/sbin that fails), then check the
+        old boot code is back, the note says so, and the VM still boots.
+      - **Rollback with /boot separate:** on the encrypted VM layout, roll back
+        across a kernel update and boot into it; then delete one kept file in
+        /boot/bunny/files and check the rollback leaves /boot alone and names
+        it.
+      - Results as a short summary posted where the daily session reads them
+        (like part 1). Nightly at most; each case is about 10 minutes.
 - [ ] **Nightly job, part 2: the machine itself**: `bunny update`, `bunny
       switch`, a reboot, `bunny status`, and now and then `bunny rollback`,
       so updates are tried on real hardware first. Problems arrive as
@@ -1900,3 +1983,26 @@ From the VM test of the December 3 PRs (December 5):
       the stage3's, so fastfetch and `cat /etc/os-release` say Gentoo.
       Write Bunny Linux's os-release in the USB build (same text as
       `bunny-release`).
+
+From the unhappy-path tests (December 14, `daily/unhappy-paths`):
+- [~] **Tests for switch and rollback when things go wrong** (from the
+      outside reviews): Ctrl+C or a killed emerge, a write that fails (full
+      or read-only disk), GRUB's tools failing after a GRUB update, rollback
+      with /boot separate. Found and fixed in the same PR: files bunny
+      manages are written whole (never half a file), and a rollback with a
+      missing kept kernel file no longer leaves a new kernel with an old
+      startup image.
+- [ ] **A write that fails while a switch writes the package files isn't
+      put back.** If the disk fills up while bunny writes package.use,
+      package.accept_keywords, package.license or the world file, the switch
+      stops with what it had already done still done: your package.use
+      files moved to the backup folder, make.conf and the profile changed,
+      the snapshot kept, and the error not marked "nothing changed" (so
+      `bunny add` keeps its edit to the config). Each file is whole and
+      backed up, so nothing is lost, but it should be put back like a
+      cancelled switch. Not a one-line fix: `restore_files` reads a missing
+      "before" copy as "there was none" (and removes the folder), so all the
+      backups have to be taken before anything is written, then the same
+      put-back as a cancel can run. Test:
+      `a_full_disk_while_writing_the_package_files_puts_everything_back`
+      (ignored until then).

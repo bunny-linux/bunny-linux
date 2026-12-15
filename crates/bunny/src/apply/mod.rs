@@ -437,7 +437,7 @@ fn write_package_files(config: &Config, root: &Path, outcome: &Outcome) -> Resul
     } else if let Some(parent) = world.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(&world, portage::render_world(config, root))
+    crate::atomic::write(&world, portage::render_world(config, root))
         .context("Couldn't write the world file")?;
     Ok(())
 }

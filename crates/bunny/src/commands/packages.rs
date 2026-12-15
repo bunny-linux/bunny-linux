@@ -202,6 +202,14 @@ pub(crate) fn resolve_all(
                 }
                 let short = name.rsplit('/').next().unwrap_or(name);
                 eprintln!("  Search for it with: bunny search {short}");
+                eprintln!(
+                    "{}",
+                    crate::progress::say(
+                        "  If it's in another repository (GURU, hyproverlay, …), add that \
+                         repository to your config first: see \"Add a repository\" in the Guide, \
+                         https://bunny-linux.github.io/bunny-linux/guide/tasks/repositories.html"
+                    )
+                );
                 if !pending.is_empty() {
                     eprintln!(
                         "{}",
@@ -410,41 +418,6 @@ mod tests {
     }
 
     #[test]
-    fn offers_the_repository_a_known_package_lives_in() {
-        let root = fake_repo();
-        let names = vec!["tmux".to_string(), "mangowm".to_string()];
-        let mut asked = Vec::new();
-        let mut yes = |q: &str| {
-            asked.push(q.to_string());
-            Ok(true)
-        };
-        let found = resolve_all(root.path(), &names, &[], &mut yes)
-            .unwrap()
-            .unwrap();
-        assert_eq!(found.names, ["app-misc/tmux", "gui-wm/mangowm"]);
-        assert_eq!(found.homes[0].repository, "guru");
-        assert!(asked[0].contains("Add the guru repository"), "{asked:?}");
-
-        // Saying no changes nothing.
-        let mut no = |_: &str| Ok(false);
-        assert!(resolve_all(root.path(), &names, &[], &mut no)
-            .unwrap()
-            .is_none());
-
-        // Already in `repositories` (not downloaded yet): no question.
-        let mut never = |_: &str| -> anyhow::Result<bool> { panic!("asked") };
-        let found = resolve_all(
-            root.path(),
-            &["mangowm".into()],
-            &["guru".into()],
-            &mut never,
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(found.names, ["gui-wm/mangowm"]);
-    }
-
-    #[test]
     fn a_full_name_waits_for_a_repository_not_downloaded_yet() {
         // nwg-displays on the G16: GURU was in the config but not on disk
         // yet, so the first `bunny add` said the package doesn't exist.
@@ -488,28 +461,5 @@ mod tests {
         assert!(packages.iter().any(|p| p.name == "app-misc/jq"));
         let tmux = packages.iter().find(|p| p.name == "app-misc/tmux").unwrap();
         assert_eq!(tmux.description.as_deref(), Some("Terminal multiplexer"));
-    }
-
-    #[test]
-    fn a_downloaded_repository_not_in_the_config_is_still_offered() {
-        // An earlier `bunny add mangowm` downloaded GURU, then stopped, so
-        // bunny.toml has no `repositories = ["guru"]` (found on the G16).
-        let root = fake_repo();
-        let cache = root
-            .path()
-            .join("var/db/repos/guru/metadata/md5-cache/gui-wm");
-        std::fs::create_dir_all(&cache).unwrap();
-        std::fs::write(cache.join("mangowm-0.18.6"), "DESCRIPTION=Mango\n").unwrap();
-        let mut asked = Vec::new();
-        let mut yes = |q: &str| {
-            asked.push(q.to_string());
-            Ok(true)
-        };
-        let found = resolve_all(root.path(), &["mangowm".into()], &[], &mut yes)
-            .unwrap()
-            .unwrap();
-        assert_eq!(found.names, ["gui-wm/mangowm"]);
-        assert_eq!(found.homes[0].repository, "guru");
-        assert!(asked[0].contains("Add the guru repository"), "{asked:?}");
     }
 }

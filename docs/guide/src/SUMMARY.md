@@ -47,6 +47,7 @@
 
 # Going further
 
+- [What bunny promises (and what it doesn't)](reference/promises.md)
 - [bunny.toml, every setting](reference/config.md)
 - [Every command](reference/commands.md)
 - [The lockfile and version pins](reference/lock-and-pins.md)

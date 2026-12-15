@@ -14,11 +14,19 @@
 #   ./bunny-vm.sh ssh [user]       SSH into the running VM (default: the VM's user)
 #   ./bunny-vm.sh put <file>...    Copy files into the running VM (to the user's
 #                                  home), one after another
+#   ./bunny-vm.sh exec <command>   run one command in the VM over SSH, without
+#                                  a terminal (for scripts like test-prs.sh);
+#                                  INTERACTIVE=1 gives it one, for passwords
+#   ./bunny-vm.sh wait-ssh [secs]  wait until the VM answers on SSH (default 240)
 #   ./bunny-vm.sh forget-key       forget the VM's SSH key (after reinstalling it)
 #   ./bunny-vm.sh port             show the VM's SSH port
+#   ./bunny-vm.sh firmware         show the UEFI firmware file the VM starts with
 #
 # Options (environment variables):
 #   MEM=8G CPUS=4 DISK_SIZE=60G GL=1   (GL=0 if 3D graphics won't start)
+#   HEADLESS=1  no window (for test-prs.sh); log in with ssh
+#   VM_DIR=...  where the VM's files are (default ~/bunny-vm); a file
+#               OVMF_CODE.fd there is used instead of the system's firmware
 #   VM=laptop   a second, separate VM (its own disk, snapshots and SSH
 #               port), for testing with the laptop's disk layout:
 #               VM=laptop ./bunny-vm.sh run
@@ -44,7 +52,9 @@ if [ -n "$VM" ]; then
     NAME="bunny-$VM"
 else
     VM_DIR="${VM_DIR:-$HOME/bunny-vm}"
-    NAME="bunnyos-test"
+    # VM_NAME: another name for the main VM's process, so a second copy (the
+    # PR-test runner's, with its own PORT) can run beside yours.
+    NAME="${VM_NAME:-bunnyos-test}"
     PORT="${PORT:-2222}"
 fi
 DISK="$VM_DIR/disk.qcow2"
@@ -130,6 +140,11 @@ fi
 
 # Find a matching Secure Boot firmware pair (code + vars must come from the same set)
 find_firmware() {
+    # A VM copied from another computer (tools/test-box/send-vm.sh) brings
+    # the firmware it was installed with, so its saved settings still match.
+    if [ -f "$VM_DIR/OVMF_CODE.fd" ] && [ -f "$VARS" ]; then
+        CODE="$VM_DIR/OVMF_CODE.fd"; VARS_TEMPLATE="$VARS"; return 0
+    fi
     for pair in \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.4m.fd /usr/share/edk2/OvmfX64/OVMF_VARS.4m.fd" \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd /usr/share/edk2/OvmfX64/OVMF_VARS.fd" \
@@ -187,7 +202,9 @@ run() {
         --ctrl type=unixio,path="$TPM_DIR/sock" --terminate &
     sleep 1
 
-    if [ "$GL" = "1" ]; then
+    if [ "${HEADLESS:-0}" = "1" ]; then
+        GFX="-device virtio-vga -display none"
+    elif [ "$GL" = "1" ]; then
         GFX="-device virtio-vga-gl -display gtk,gl=on"
     else
         GFX="-device virtio-vga -display gtk"
@@ -228,13 +245,21 @@ run() {
 # inside the option keep a folder name with spaces in one piece.
 vm_ssh() {
     mkdir -p "$VM_DIR"
+    # shellcheck disable=SC2046 # key_option is empty or one -o word
     ssh -p "$PORT" -o "UserKnownHostsFile=\"$KNOWN_HOSTS\"" \
-        -o StrictHostKeyChecking=accept-new "$@"
+        -o StrictHostKeyChecking=accept-new $(key_option) "$@"
+}
+
+# The VM's own SSH key, if test-prs.sh made one (tools/test-prs.sh --setup),
+# so scripts can log in without a password. Interactive logins still work.
+key_option() {
+    [ -f "$VM_DIR/test-key" ] && printf '%s' "-o IdentityFile=$VM_DIR/test-key"
 }
 vm_scp() {
     mkdir -p "$VM_DIR"
+    # shellcheck disable=SC2046 # key_option is empty or one -o word
     scp -P "$PORT" -o "UserKnownHostsFile=\"$KNOWN_HOSTS\"" \
-        -o StrictHostKeyChecking=accept-new "$@"
+        -o StrictHostKeyChecking=accept-new $(key_option) "$@"
 }
 
 # Runs ssh or scp; if it fails because of the key, says what to do.
@@ -342,9 +367,21 @@ case "$CMD" in
     snaps)      qemu-img snapshot -l "$DISK" ;;
     reset-keys) check_off; find_firmware; cp "$VARS_TEMPLATE" "$VARS"; echo "✓ Secure Boot keys wiped (Setup Mode)" ;;
     put)        shift; put "$@" ;;
+    exec)       shift; [ $# -gt 0 ] || { echo "✗ Say which command to run."; exit 1; }
+                if [ "${INTERACTIVE:-0}" = 1 ]; then
+                    TERM=xterm-256color vm_ssh -t "$VM_USER@localhost" "$*"
+                else
+                    vm_ssh -o BatchMode=yes -o ConnectTimeout=5 "$VM_USER@localhost" "$*"
+                fi ;;
+    wait-ssh)   secs="${2:-240}"; i=0
+                until vm_ssh -o BatchMode=yes -o ConnectTimeout=3 "$VM_USER@localhost" true >/dev/null 2>&1; do
+                    i=$((i + 3)); [ "$i" -lt "$secs" ] || { echo "✗ The VM didn't answer on SSH within ${secs}s."; exit 1; }
+                    sleep 3
+                done ;;
     # TERM: the VM may not know your terminal (e.g. kitty), so use a common one
     ssh)        TERM=xterm-256color with_key_hint vm_ssh "${2:-$VM_USER}@localhost" ;;
     forget-key) forget_key ;;
     port)       echo "$PORT" ;;
-    *)          sed -n '2,36p' "$0" ;;
+    firmware)   find_firmware; echo "$CODE" ;;
+    *)          sed -n '2,44p' "$0" ;;
 esac

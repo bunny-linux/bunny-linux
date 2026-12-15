@@ -1,0 +1,173 @@
+# Automated VM tests
+
+Every pull request carries a test the maintainer can run without typing
+anything: `tests/vm/<branch name>.sh`, named after the branch without
+`daily/` (branch `daily/update-keep-going` → `tests/vm/update-keep-going.sh`).
+`tools/test-prs.sh` builds each open PR, restores the test VM to a fresh
+install, runs `tests/vm/smoke.sh` and the PR's own test, and writes one
+report (`~/bunny-test-report.md`). The manual "How to test in the VM" steps
+stay in the PR for whatever a script can't judge (how something looks or
+reads).
+
+## Running them (maintainer)
+
+```sh
+tools/test-prs.sh --setup     # once: asks the VM user's password 3 times
+tools/test-prs.sh             # every open daily PR
+tools/test-prs.sh 337 338     # just these
+```
+
+`--setup` makes a snapshot `clean-install-auto` of the fresh VM where the
+VM's user logs in with a key and uses doas without a password, and its boot
+menu goes on by itself after 2 seconds (tests run with no window). If the
+fresh VM's boot menu waits for a key, the setup can't get in without one:
+run `HEADLESS=0 tools/test-prs.sh --setup` and press Enter in its window. Only the
+snapshot changes; `clean-install` stays as it was.
+
+## On the test machine (every night, nobody needed)
+
+A self-hosted runner with the label `bunny-vm` runs the same tests on its
+own, through `.github/workflows/pr-tests.yml`. For now that's the
+maintainer's desktop, as a separate `runner` user
+(`tools/test-box/setup-runner.sh`); later, a small dedicated PC.
+
+- **When:** every night at 3:37 UTC (10:37 PM in Toronto in winter), and by
+  hand (Actions tab → "PR tests in the VM" → Run workflow, optionally with
+  PR numbers). Never on pushes: a pushed branch could carry its own version
+  of the workflow, which would then run on the runner's computer.
+- **How:** GitHub's machines build bunny for each PR; the test machine runs
+  `tools/test-prs.sh` with those builds (`BUNNY_BUILDS`), so nothing from a
+  PR runs on the test machine itself, only inside the VM. Three PRs are tested
+  side by side (`JOBS`), each in its own VM with 5 CPUs and 7 GB (`CPUS`
+  and `MEM`), so the whole pile takes about a third of the time.
+- **Results:** one comment on each PR, starting "Automated VM test", with the
+  commit it tested, PASS/FAIL counts, the FAIL and LOOK lines, and everything
+  the test printed. The next run updates the same comment. The whole report
+  is the run's summary, and its files are kept for 14 days
+  (`vm-test-results`).
+- **Safety:** the repository is public, so the workflow never runs for
+  `pull_request` events or pushes, and PRs from forks are skipped. The
+  runner's user has no doas or sudo, and only jobs labelled `bunny-vm` go to
+  it. Its VM has its own name and SSH port (2299), so it never clashes with
+  your own test VM. The test machine's
+  job has a read-only token; the comments are posted from GitHub's machines.
+  The scripts that drive the VM always come from main.
+
+### On a computer that already has the test VM (the desktop)
+
+As root, with a folder that has ~30 GB free for the runner:
+
+```sh
+doas sh tools/test-box/setup-runner.sh --home /path/with/room/bunny-runner
+```
+
+It asks for a runner token: GitHub → the repository's Settings → Actions →
+Runners → New self-hosted runner, the long code after `--token` (it lasts an
+hour). It makes the `runner` user, registers it with the `bunny-vm` label and
+starts the `bunny-runner` service. Then, as yourself:
+
+```sh
+TMPDIR=/path/with/room tools/test-box/send-vm.sh local
+```
+
+copies your VM's `clean-install-auto` state to the runner and starts it once
+to check. Undoing it all is at the top of `setup-runner.sh`.
+
+### Setting it up on another machine (once)
+
+1. **On the test machine**, QEMU and swtpm. Add to its `/etc/bunny/bunny.toml`:
+
+   ```toml
+   packages = [
+       # …what's already there…
+       "app-emulation/qemu",
+       "app-crypt/swtpm",
+   ]
+
+   [pkg."app-emulation/qemu"]
+   use = ["qemu_softmmu_targets_x86_64"]
+   ```
+
+   then `sudo bunny switch` (or `doas`, if the test machine uses it). QEMU builds no PC emulator unless that flag asks
+   for one; its own networking (`slirp`, which the VM's SSH uses) is on by
+   default.
+2. **On the computer with the VM**, if you haven't yet:
+   `tools/test-prs.sh --setup`. Then send the VM (`test-box` being however
+   you reach the test machine with ssh):
+
+   ```sh
+   tools/test-box/send-vm.sh you@test-box
+   ```
+
+   It makes a compressed copy of the VM's `clean-install-auto` state (with
+   the firmware it was installed with, its TPM and SSH key), sends it, and
+   runs `tools/test-box/setup-vm.sh` on the test machine with sudo or doas,
+   whichever it has (type your password there). That one checks KVM, QEMU and swtpm, lets the runner use
+   KVM (kvm group; the runner service restarts), puts the VM in
+   `~runner/bunny-vm`, and starts it once to check it boots and answers.
+   It ends with "✓ Done." Your own VM isn't changed.
+3. **Try it:** Actions tab → "PR tests in the VM" → Run workflow. Each open
+   daily PR gets its comment within about ten minutes per PR.
+
+### If the copied VM doesn't start
+
+`setup-vm.sh` says so, with QEMU's or the VM's own words. "Illegal
+instruction" means the VM's programs were compiled for the other computer's
+processor (`-march=native`). Then make the test VM on the test machine
+itself, as yourself after adding yourself to the kvm group: install it
+(`tools/bunny-vm.sh run <Bunny Linux image>`, at the test machine's screen),
+`tools/bunny-vm.sh snap clean-install`, `tools/test-prs.sh --setup`, and
+`tools/test-box/send-vm.sh localhost`, which hands it to the runner.
+
+## Writing one
+
+A test is a plain `sh` script that sources the helpers and prints one line
+per check:
+
+```sh
+#!/bin/sh
+# What this PR changes, in one line.
+. "$HOME/lib.sh"
+
+section "The plan says it"
+config                                   # ~/bunny.toml from `bunny import`
+config_add desktop 'wayland = true'      # a line under [desktop]
+b plan bunny.toml                        # bunny's output in $out, status in $code
+status_is "plan works" 0
+expect "wayland is turned on" "+wayland"
+refuse "no panic" "panicked at"
+
+section "Switching"
+ANSWERS='y' b switch bunny.toml          # answers to its questions, one per line
+expect "it finished" "Done"
+
+finish
+```
+
+| Helper | What it does |
+|--------|--------------|
+| `b <args>` | Runs `~/bunny <args>`, answers from `$ANSWERS` (cleared after each use; without it bunny gets no input, which it takes as "no"); output in `$out`, exit status in `$code`. |
+| `expect "what" "text"` | PASS if the output contains the text. |
+| `refuse "what" "text"` | PASS if it doesn't. |
+| `status_is "what" N` | PASS if the exit status is N. |
+| `failed_with_error "what"` | PASS if it exited with anything but 0. |
+| `pass`, `fail "what" "why"` | For your own checks (files, `rc-status`, `grep` in /etc). |
+| `look "what"` | Something a person should glance at in the report. |
+| `config`, `config_add section line` | A bunny.toml from the VM's system, and lines added to it. |
+| `finish` | Prints the summary and exits 1 if anything failed. |
+
+Rules:
+
+- Start the test with `# shellcheck disable=SC2154` if it reads `$out` or
+  `$code` (they come from `lib.sh`).
+- It runs as the VM's user; bunny re-runs itself with doas, which needs no
+  password in the test snapshot. Use `doas` directly for checks that need
+  root (reading `/etc/portage`, `rc-service`).
+- Never wait for a person. Answer questions through `ANSWERS`; to test
+  Ctrl+C, use `timeout -s INT <seconds>` around the command.
+- Prefer quick checks: `bunny plan`, `diff`, `status` and fake failures over
+  compiling big packages. A test should finish in a few minutes.
+- Check bunny's words, not just its exit status: the plain-English message is
+  part of what's being tested.
+- One test per PR, in the PR. The smoke test (`tests/vm/smoke.sh`) runs for
+  every PR as well; add to it only what every build must do.

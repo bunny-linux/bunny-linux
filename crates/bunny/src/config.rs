@@ -322,6 +322,18 @@ impl Config {
                 }
             }
         }
+        // Added even next to the package's own flags (kernel-open, say):
+        // leaving it out isn't a choice anyone means to make. `-dist-kernel`
+        // in `[pkg]` still turns it off.
+        for (atom, extra) in self.dist_kernel_use() {
+            let entry = flags.entry(atom.to_string()).or_default();
+            for flag in extra {
+                let off = format!("-{flag}");
+                if !entry.iter().any(|f| f == flag || *f == off) {
+                    entry.push(flag.to_string());
+                }
+            }
+        }
         if let Some(sec) = &self.security {
             let mut defaults_for: Vec<_> = sec.privilege.default_use(sec.persist).to_vec();
             // sudo kept in `packages` next to doas still gets its default
@@ -368,6 +380,33 @@ impl Config {
 
     /// Whether a package or package's USE flags are in effect only because
     /// of `[hardware]`'s video decoding, for "(from [hardware])".
+    /// Kernel modules that live outside the kernel (NVIDIA's driver, ZFS…)
+    /// have to be rebuilt for each new kernel. With Gentoo's distribution
+    /// kernels, the `dist-kernel` USE flag does that on every kernel update;
+    /// without it, a kernel update can leave NVIDIA with no driver. Added
+    /// for the ones the config installs, when it uses a distribution kernel.
+    pub fn dist_kernel_use(&self) -> Vec<(&'static str, &'static [&'static str])> {
+        const DIST_KERNELS: &[&str] = &["sys-kernel/gentoo-kernel-bin", "sys-kernel/gentoo-kernel"];
+        const MODULES: &[&str] = &[
+            "x11-drivers/nvidia-drivers",
+            "sys-fs/zfs-kmod",
+            "app-emulation/virtualbox-modules",
+            "net-wireless/broadcom-sta",
+        ];
+        if !self
+            .packages
+            .iter()
+            .any(|p| DIST_KERNELS.contains(&p.as_str()))
+        {
+            return Vec::new();
+        }
+        MODULES
+            .iter()
+            .filter(|m| self.packages.iter().any(|p| p == *m))
+            .map(|m| (*m, &["dist-kernel"][..]))
+            .collect()
+    }
+
     pub fn added_by_hardware(&self, name: &str) -> bool {
         let package = self.hardware.decoding_packages().contains(&name)
             && !self.packages.iter().any(|p| p == name);
@@ -1047,6 +1086,37 @@ mod tests {
         assert!(!is_package_name("firefox"));
         assert!(!is_package_name("a/b/c"));
         assert!(!is_package_name("/firefox"));
+    }
+
+    #[test]
+    fn nvidia_rebuilds_with_each_distribution_kernel() {
+        let c = Config::parse(
+            "packages = [\"sys-kernel/gentoo-kernel-bin\", \"x11-drivers/nvidia-drivers\"]\n\
+             [pkg.\"x11-drivers/nvidia-drivers\"]\nuse = [\"kernel-open\"]\n",
+        )
+        .unwrap();
+        // Added next to the package's own flags.
+        assert_eq!(
+            c.use_flags()["x11-drivers/nvidia-drivers"],
+            ["kernel-open", "dist-kernel"]
+        );
+        let c = Config::parse(
+            "packages = [\"sys-kernel/gentoo-kernel-bin\", \"x11-drivers/nvidia-drivers\"]\n\
+             [pkg.\"x11-drivers/nvidia-drivers\"]\nuse = [\"-dist-kernel\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            c.use_flags()["x11-drivers/nvidia-drivers"],
+            ["-dist-kernel"]
+        );
+        let c = Config::parse(
+            "packages = [\"sys-kernel/gentoo-kernel-bin\", \"x11-drivers/nvidia-drivers\"]\n",
+        )
+        .unwrap();
+        assert_eq!(c.use_flags()["x11-drivers/nvidia-drivers"], ["dist-kernel"]);
+        // A kernel compiled by hand: nothing added.
+        let c = Config::parse("packages = [\"x11-drivers/nvidia-drivers\"]\n").unwrap();
+        assert!(!c.use_flags().contains_key("x11-drivers/nvidia-drivers"));
     }
 
     #[test]

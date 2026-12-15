@@ -729,7 +729,14 @@ mod tests {
         // Bunny Linux's own packages come with the first switch, once its
         // repository is set up: the install script's emerge can't see them.
         assert!(!env.contains("bunny-release"), "{env}");
-        assert!(env.contains("SERVICES=\"dhcpcd sysklogd sshd\""), "{env}");
+        // iwd joins when the computer running the test has Wi-Fi (the real
+        // install looks at the live USB's own hardware).
+        let services = if super::super::starter::has_wifi(Path::new("/")) {
+            "SERVICES=\"dhcpcd sysklogd sshd iwd\""
+        } else {
+            "SERVICES=\"dhcpcd sysklogd sshd\""
+        };
+        assert!(env.contains(services), "{env}");
         assert!(env.contains("BOOT_SERVICES=\"zram swapfiles\""), "{env}");
         assert!(read("etc/init.d/zram").contains("swapon --priority 100"));
         assert!(read("etc/init.d/swapfiles").contains("need localmount"));

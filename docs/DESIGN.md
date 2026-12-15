@@ -16,7 +16,7 @@ renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
 redirects old repository and git links, so existing installs keep syncing;
 `bunny switch` also rewrites the bunny overlay's old sync address in
 `repos.conf` to the new one. The Guide moved to
-<https://bunny-linux.github.io/bunny-linux/> and its old address does not
+<https://bunny-linux.github.io/bunny-linux/guide/> and its old address does not
 redirect.
 
 ## The idea
@@ -823,6 +823,44 @@ just needs fewer settings. Bunny's own profiles are fork step 3.
    track.
 3. **Flatpak** for large GUI apps.
 
+**Flatpak in bunny.toml (designed December 15, 2026; not built yet).**
+
+```toml
+[flatpak]
+apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
+# remotes = { flathub = "https://dl.flathub.org/repo/flathub.flatpakrepo" }   (the default)
+```
+
+- **System-wide, convergent.** bunny runs as root and installs to
+  `/var/lib/flatpak` (`flatpak install --system --noninteractive`). It only
+  installs and removes the apps it lists (removing asks, like packages);
+  apps you install yourself, and every `--user` app in your home folder, are
+  left alone. A non-empty `apps` adds `sys-apps/flatpak` (stable 1.18.x on
+  amd64; Polkit isn't needed, since bunny installs as root) and the Flathub
+  remote (`remote-add --if-not-exists`).
+- **Undo includes them.** `/var/lib/flatpak` is inside `@` (it isn't one of
+  the layout's own subvolumes), so a generation holds the Flatpak apps as
+  they were and a rollback puts them back with everything else, as "every
+  change is undoable as a whole" promises. The cost is space: an old
+  generation keeps old runtimes alive until it's cleaned, which auto clean
+  (`[generations] keep`) bounds. Said plainly in the Guide.
+- **Updates only with `bunny update`.** Flatpak's own update timer is
+  systemd-only; on Bunny nothing changes behind your back, so `bunny update`
+  runs `flatpak update --system --noninteractive` after Portage, and
+  `bunny.lock` records each app's commit (`flatpak list --system --app
+  --columns=application,active`). `bunny status`/`diff` show drift. A switch
+  doesn't downgrade an app to the locked commit by itself: Flathub doesn't
+  keep every old build, so the lock records, and says so, rather than
+  promising a pin. (Pinning, `flatpak update --commit`, can come later.)
+- **What a desktop needs.** Flatpak pulls in `xdg-desktop-portal`; apps'
+  file pickers and screen sharing also need a backend (gtk, kde or
+  hyprland), which the desktop recipes add. `bunny plan` warns when a
+  `[flatpak]` list exists and no backend is installed. `[desktop] wayland`
+  already turns on D-Bus and elogind.
+- **Later:** permission overrides (`[flatpak.overrides."org.x.Y"]`, written
+  with `flatpak override --system`), per-user apps with the planned
+  `[users]`.
+
 **Current behaviour (repositories and testing versions, November 2026):**
 `repositories = ["guru"]` in `bunny.toml` names repositories from Gentoo's
 list (`api.gentoo.org/overlays/repositories.xml`). A switch writes
@@ -837,9 +875,12 @@ the install script's own emerge only sees Gentoo's tree. `[pkg] keywords` go in
 `package.accept_keywords/zz-bunny`. `[pkg] license` and `[system] licenses`
 go in `package.license/zz-bunny` (the system-wide list as a `*/* -* …` line,
 so make.conf, where `bunny install` writes `-* @FREE @BINARY-REDISTRIBUTABLE`,
-is never changed). `bunny add` has a short list of
-well-known packages outside `::gentoo` (Mango in GURU, Hyprland in
-hyproverlay) and offers their repository and keywords. Custom repository
+is never changed). `bunny add` never adds a
+repository on its own guess (decided December 13, 2026: it used to offer
+GURU for Mango and hyproverlay for Hyprland); adding one is the user's
+choice in `repositories`, guided by the Guide's "Add a repository". When a
+package isn't found, bunny points there. A search across Gentoo's
+repository list that asks first is planned. Custom repository
 addresses (not in Gentoo's list) are later work.
 
 ### Relationship to Gentoo (towards a fork, one step at a time)
@@ -903,10 +944,11 @@ up with it.
 
 Decided November 2026. The installer offers, in this order:
 
-1. **Bunny Desktop** (the selling point, recommended): Hyprland with
-   Bunny Linux's own Quickshell shell that works like a full desktop (settings,
-   app launcher, notifications, file and Wi-Fi panels), so someone who never
-   wants to open a terminal doesn't have to.
+1. **Bunny Desktop** (the selling point, recommended): Binky, Bunny Linux's
+   own shell, on **Mango or Hyprland** (the installer asks which). It works
+   like a full desktop (settings, app launcher, notifications, file and
+   Wi-Fi panels), so someone who never wants to open a terminal doesn't
+   have to.
 2. **KDE Plasma**: a full, familiar desktop (works on OpenRC with elogind).
 3. **Xfce**: light and classic.
 4. **Hyprland, set it up yourself**: plain Hyprland and a terminal.
@@ -923,6 +965,30 @@ stays available. Plasma comes from Gentoo's prebuilt packages over the
 network during the install, so the live USB doesn't grow. The boot
 animation (Plymouth) stays a priority: it's the first thing everyone sees,
 whatever desktop they pick.
+
+**Binky and both compositors (decided December 14, 2026).** Binky is
+written in Rust (iced on a Wayland layer-shell surface), not Quickshell, and
+lives in its own repo, `bunny-linux/binky` (GPL-3.0). It supports Mango and
+Hyprland equally, because neither clearly wins:
+
+- *Mango* (GURU): small, builds in seconds, built on wlroots so standard
+  tools work, and what the maintainer uses daily. Young project, small
+  community, little funding.
+- *Hyprland* (hyproverlay; dropped from ::gentoo in 2026): big community
+  and ecosystem, and its lead developer is funded full-time for at least
+  three years. Heavy to compile, has its own backend, and updates have often
+  broken configs.
+
+Everything Binky draws uses layer-shell, which both support. The few things
+that need the compositor itself (workspaces, the active window, knowing a
+game is fullscreen) go behind one small interface with a Mango version and a
+Hyprland version, the same way OpenRC sits behind `InitSystem`. Mango gets
+tested every day on the maintainer's desktop; Hyprland in a VM when a
+compositor-specific feature changes. Binky never changes the system: it
+reads bunny's status file (`/run/bunny/status`, format in Binky's
+`docs/STATUS-FORMAT.md`), so bunny never depends on Binky and other bars
+can show the same thing. Planned config: `[desktop] name = "bunny"` with
+`compositor = "mango" | "hyprland"`.
 
 GNOME leans heavily on systemd, so it isn't offered while OpenRC is the only
 init system. Bunny Desktop is the one that gets the polish and testing;

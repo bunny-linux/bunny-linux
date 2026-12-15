@@ -65,30 +65,19 @@ looking after it. `bunny add games-util/heroic-bin` and you're done.
 **Search the other repositories.** If `bunny search` finds nothing, look
 the program up on [gpo.zugaina.org](https://gpo.zugaina.org), which searches
 every repository on Gentoo's list. If it's in one (often **GURU**, Gentoo's
-user-run repository), add that repository to `bunny.toml`:
+user-run repository), add that repository:
 
 ```sh
-sudo nano /etc/bunny/bunny.toml
+bunny repo add guru
 ```
 
-Find the `repositories` line near the top and add its name:
-
-```toml
-repositories = ["bunny", "guru"]
-```
-
-Save (**Ctrl+O**, **Enter**), close (**Ctrl+X**), then:
-
-```sh
-sudo bunny switch
-```
-
-The plan shows the repository being downloaded. Press Enter. Now
-`bunny add` finds the package. The full story, with the trust warning
-you should read first, is on
-[Add a repository](repositories.md).
-
-(A `bunny repo add` command that does this edit for you is planned.)
+bunny checks the name is on Gentoo's list, shows what the repository is
+and who runs it, and asks before changing anything. Press Enter. It adds
+the line to `bunny.toml` and downloads the repository. Now `bunny add`
+finds the package. Read the trust warning on
+[Add a repository](repositories.md) before you add one; that page also
+shows how to write the line yourself, and how to take a repository away
+again (`bunny repo remove guru`).
 
 ## 2. A Flatpak
 

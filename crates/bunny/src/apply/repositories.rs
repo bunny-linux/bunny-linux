@@ -102,7 +102,7 @@ pub(super) fn set_up_repositories(
             };
             std::fs::create_dir_all(&conf_dir)?;
             let path = portage::repo_conf_path(root, name);
-            std::fs::write(&path, portage::render_repo_conf(name, &uri))
+            crate::atomic::write(&path, portage::render_repo_conf(name, &uri))
                 .with_context(|| format!("Couldn't write {}", path.display()))?;
         }
     }
@@ -152,7 +152,8 @@ fn move_own_repository(plan: &Plan, outcome: &mut Outcome) -> Result<()> {
         let backup = outcome.backup_dir.join("repos.conf");
         std::fs::create_dir_all(&backup)?;
         std::fs::copy(path, backup.join(path.file_name().unwrap_or_default()))?;
-        std::fs::write(path, new).with_context(|| format!("Couldn't write {}", path.display()))?;
+        crate::atomic::write(path, new)
+            .with_context(|| format!("Couldn't write {}", path.display()))?;
         outcome.notes.push(format!(
             "Bunny Linux's repository moved on GitHub, so {} now gets it from {}.",
             path.file_name().unwrap_or_default().to_string_lossy(),

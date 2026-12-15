@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunny Linux: your whole computer, in one file</title>
+<meta name="description" content="Bunny Linux: Gentoo, described the way NixOS does it. One file for your whole computer, a plan before every change, and undo from the boot menu.">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Bunny Linux</a>
+<nav class="site" aria-label="Main">
+<a href="guide/">Guide</a>
+<a href="download.html">Download</a>
+<a href="https://fluxer.gg/lsOH4EAo">Community</a>
+<a href="https://github.com/bunny-linux/bunny-linux">GitHub</a>
+</nav>
+</header>
+</div>
+<main>
+<section class="wrap split" style="padding-top:96px;padding-bottom:72px">
+<div class="stack" style="gap:24px">
+<span class="pill mono" style="align-self:flex-start">0.1 alpha · December 13, 2026</span>
+<h1 class="hero">Your whole computer,<br>in one file.</h1>
+<p class="lead">Bunny Linux is Gentoo, described the way NixOS does it. Write what you want in <code>bunny.toml</code>, see the plan, say yes. Every change is saved, so anything can be undone.</p>
+<div class="row" style="margin-top:8px"><a class="btn primary" href="download.html">Download 0.1 alpha</a><a class="btn" href="guide/">Read the Guide</a></div>
+</div>
+<div class="file">
+<div class="name mono">/etc/bunny/bunny.toml</div>
+<pre>packages = [
+    <b>"gui-wm/hyprland"</b>,
+    <b>"www-client/firefox"</b>,
+]
+services = [<b>"NetworkManager"</b>, <b>"sshd"</b>]
+
+[desktop]
+wayland = <b>true</b></pre>
+<div class="cmd mono">$ sudo bunny switch</div>
+</div>
+</section>
+
+<section class="wrap grid3">
+<div class="card stack"><span class="num mono">01</span><h2>One file describes it</h2><p>Copy your config and its lockfile to another computer and get the same system back. No more remembering what you changed in 2023.</p></div>
+<div class="card stack"><span class="num mono">02</span><h2>Undo anything</h2><p>Every switch saves the system first. Go back with one command, or from the boot menu if it won't start.</p></div>
+<div class="card stack"><span class="num mono">03</span><h2>Errors in plain English</h2><p>When emerge complains, bunny tells you what happened and what to do, instead of a wall of output.</p></div>
+</section>
+
+<section class="wrap split" style="align-items:flex-start;padding-top:72px">
+<div><h2 class="section">Gentoo underneath.</h2><p class="body">OpenRC, USE flags, compile what you want, download what you don't. Gentoo's packages, Gentoo's docs, nothing hidden. bunny just keeps it all in one place, and shows you the plan before it touches anything.</p></div>
+<div class="plan mono"><b>Packages to install:</b>
+  + gui-wm/hyprland <i>(from hyproverlay)</i>
+  + www-client/firefox
+<b>Services to start at boot (OpenRC):</b>
+  + sshd
+<b>Saved a version first, so you can go back.</b>
+Apply these changes? [Y/n]</div>
+</section>
+
+<section class="wrap" style="padding-top:72px">
+<div class="card quote stack" style="gap:18px">
+<span class="num mono">A note from the maintainer</span>
+<p class="q">“I've taken inspiration from almost every distro I've tried, because each one solves a problem the others don't. I've never had all of them in one place.”</p>
+<p>Why Bunny exists, and honestly, how AI helped build it.</p>
+<a href="https://github.com/bunny-linux/bunny-linux#why-im-making-bunny-linux">Read the whole statement →</a>
+</div>
+</section>
+
+<section class="wrap split" style="padding-top:72px;padding-bottom:96px">
+<div><h2 class="section" style="margin-bottom:12px">Come say hi.</h2><p class="body" style="max-width:560px">You don't need to code. Trying it, telling us what confused you, fixing the Guide or making art all help.</p></div>
+<div class="row" style="justify-content:flex-end;flex:0 1 auto"><a class="btn primary" href="https://fluxer.gg/lsOH4EAo">Join us on Fluxer</a><a class="btn" href="https://github.com/bunny-linux/bunny-linux">Contribute on GitHub</a></div>
+</section>
+</main>
+<footer class="bottom"><div class="wrap mono"><span>Bunny Linux · GPL-3.0</span><span>Not affiliated with Gentoo. Built on its work, with thanks.</span></div></footer>
+</body>
+</html>

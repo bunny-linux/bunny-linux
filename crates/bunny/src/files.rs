@@ -275,14 +275,8 @@ pub fn apply(changes: &[Change], root: &Path, backup: &Path) -> Result<()> {
         let bytes = std::fs::read(&change.source)
             .with_context(|| format!("Couldn't read {}", change.source.display()))?;
         // Written beside it, then moved in: never half a file.
-        let mut staged = target.clone().into_os_string();
-        staged.push(".bunny-new");
-        let staged = PathBuf::from(staged);
-        std::fs::write(&staged, bytes)
-            .with_context(|| format!("Couldn't write {}", staged.display()))?;
-        std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(change.mode))?;
-        std::fs::rename(&staged, &target)
-            .with_context(|| format!("Couldn't put {} in place", target.display()))?;
+        crate::atomic::write_with_mode(&target, bytes, change.mode)
+            .with_context(|| format!("Couldn't write {}", target.display()))?;
     }
     Ok(())
 }

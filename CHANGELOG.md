@@ -10,11 +10,50 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website has a home page and a download page, in the same look, with
+  no scripts. The Guide moved to `/guide/`; old Guide links still work and
+  move you to the new address.
+- The Guide has the same top bar and footer as the website mockups (Download,
+  Community, GitHub), "Previous page / Edit this page on GitHub / Next page"
+  under every page, and amber "If you see this" boxes.
+- The Guide has the Bunny Linux look: black, Geist fonts shipped with the
+  site (no requests to other sites), calmer code blocks and note boxes, and a
+  lighter warm-paper theme for people who choose it.
+- A full or read-only disk never leaves half a file: bunny writes make.conf,
+  its package.use, package.accept_keywords and repos.conf files, and the
+  world file beside the old one and swaps it in, like it already did for
+  `[files]` and the sudo or doas file. The error says in plain words that
+  the disk is full (or read-only) and what to do.
+- Undoing a change when `/boot` is its own partition never puts back half a
+  kernel: if a kept kernel file is missing, `/boot` is left as it is and
+  bunny names the missing file.
+- Guide: a new page, "What bunny promises (and what it doesn't)": exactly
+  what bunny.lock pins and what it doesn't, what "the same system on
+  another computer" means, what undo brings back, how a switch differs from
+  NixOS's, and step-by-step recovery when a switch stops halfway, the power
+  goes out or the system won't start.
 - Guide: new everyday pages on how programs are built (make.conf, CPU,
   USE flags), services, sound, the firewall, sudo or doas, and keeping your
   own system files in the config. Also: setting up your graphics card
   (Intel, AMD, NVIDIA), the kernel, and reading Gentoo's wiki the Bunny way,
   plus friendlier openings on a few older pages.
+- Security: a SECURITY.md that says how to report a security problem
+  privately (GitHub's "Report a vulnerability" button), what counts, and
+  that only the latest release gets fixes. Every change is now checked for
+  known security problems and licences in the crates bunny is built from
+  (cargo-deny); `serde_json` moved to 1.0.157 to fix three advisories.
+- NVIDIA's driver (and other kernel modules from outside the kernel: ZFS,
+  VirtualBox, Broadcom Wi-Fi) gets the `dist-kernel` USE flag by itself when
+  the system uses Gentoo's ready-made kernel, so it's rebuilt with every
+  kernel update. Before, a kernel update could leave NVIDIA with no driver.
+- `bunny add` no longer offers to add a repository by itself (it used to for
+  Hyprland, Mango and Howdy). Adding GURU, hyproverlay or any other
+  repository is your choice, in `bunny.toml`; when a package isn't found,
+  bunny points to the Guide's "Add a repository" page.
+- New: `bunny repo add <name>`, `bunny repo list` and `bunny repo remove <name>`
+  add, show and take out package repositories (GURU, hyproverlay, …). `add`
+  checks the name against Gentoo's list and shows who runs the repository
+  first; `remove` warns about installed packages that came from it.
 - Guide: a new everyday page, "Software that isn't in Gentoo": checking
   other repositories first, then Flatpak, AppImages, vendor downloads in
   `/opt`, Ubuntu or Arch tools with distrobox, and Python and Node tools in

@@ -149,7 +149,7 @@ PRETTY_NAME="Bunny Linux $DISTRO_VERSION"
 VERSION="$DISTRO_VERSION"
 VERSION_ID=$DISTRO_VERSION_ID
 HOME_URL="https://github.com/bunny-linux/bunny-linux"
-DOCUMENTATION_URL="https://bunny-linux.github.io/bunny-linux/"
+DOCUMENTATION_URL="https://bunny-linux.github.io/bunny-linux/guide/"
 BUG_REPORT_URL="https://github.com/bunny-linux/bunny-linux/issues"
 OSRELEASE
 ln -sfn ../usr/lib/bunny-release/os-release /etc/os-release

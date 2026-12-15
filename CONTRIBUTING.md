@@ -13,7 +13,7 @@ code.
 
 - **Try it and tell us what confused you.** This is the most useful thing
   right now. Install it in a VM or on a spare computer, follow
-  [the Guide](https://bunny-linux.github.io/bunny-linux/), and every time
+  [the Guide](https://bunny-linux.github.io/bunny-linux/guide/), and every time
   you had to guess, search elsewhere, or got surprised, tell us. "I didn't
   know what to type here" is a great bug report.
 - **Make the Guide better.** It should never assume you know Gentoo or
@@ -33,7 +33,9 @@ Come say hi on our **[Fluxer server](https://fluxer.gg/lsOH4EAo)** (a chat
 app a lot like Discord). Tell us what you'd like to try or help with, and
 we'll point you somewhere good to start. You can also open an
 [issue](https://github.com/bunny-linux/bunny-linux/issues) for a bug or an
-idea; there are templates to help you fill it in.
+idea; there are templates to help you fill it in. If you've found a **security
+problem**, please report it privately instead: [SECURITY.md](SECURITY.md)
+says how.
 
 ## About AI
 
