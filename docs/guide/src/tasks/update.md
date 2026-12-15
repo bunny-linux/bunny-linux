@@ -30,6 +30,42 @@ versions in `bunny.lock`.
     ~ gentoo package tree: Mon, 16 Nov 2026 00:45:00 +0000 → Tue, 17 Nov 2026 06:45:00 +0000
 ```
 
+## When one package fails
+
+On plain Gentoo, one package that fails to compile stops the whole update,
+and nothing after it is installed. `bunny update` keeps going instead
+(emerge's `--keep-going`): everything else is updated, and only the package
+that failed, and any package that needs it, stays at the version you had.
+bunny says which ones and why:
+
+```text
+⚠ Updated, except 2 packages (below).
+  The system before this update is saved in /.snapshots/bunny-20261215-091500.
+  Updated /etc/bunny/bunny.lock:
+    ~ app-misc/tmux: 3.5a → 3.6a
+
+⚠ 2 packages were held back; everything else is updated:
+    media-libs/foo 1.2: not installed, because compiling it went wrong.
+      Why, in the last lines of its log: tail -n 40 /var/tmp/portage/media-libs/foo-1.2/temp/build.log
+    app-misc/bar 2.0: not installed, because it needs >=media-libs/foo-1.2, which couldn't be installed.
+  They stay at the versions you had, and bunny.lock records those.
+  Often a newer version fixes it: run `bunny update` again in a few days.
+```
+
+What to do:
+
+1. Nothing urgent. Your system works with the older versions, and
+   `bunny.lock` records what's really installed.
+2. To see why, copy the `tail -n 40 …` line: the last lines of the log
+   usually name the problem.
+3. Run `bunny update` again in a few days. Gentoo often fixes a broken
+   package quickly, and the update tries the held-back ones again.
+
+If no package could be installed at all, the update stops as before and
+explains what went wrong. `bunny switch`, `bunny add` and `bunny remove`
+don't keep going: they install only what you asked for, so they stop at
+the first failure and explain it.
+
 ## Once a day: when bunny skips the sync
 
 Gentoo's mirrors (the servers the package list comes from) ask each computer

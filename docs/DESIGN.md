@@ -152,6 +152,18 @@ system (creating it if there was none) and shows what changed.
 pins, takes a snapshot, runs the full world update, then writes the new lock
 and pins. If the update fails, the old pins are put back.
 
+**`bunny update` keeps going** (decided December 13, 2026; NixOS users'
+top complaint is one broken package stopping an update). Only `bunny
+update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`
+install what you asked for and stop at the first failure. When emerge
+fails but installed something and printed its "failed to build, install,
+or execute postinst" list, the update goes on with the rest of the switch
+(services, boot menu, the lock from what's installed) and says which were
+held back and why (`keep_going`: the failed step from emerge's `ERROR: …
+failed (<phase> phase)` line, or "needs <atom>" from its "dropped because
+it requires" line). Exit status 0. Nothing installed, or no list: a failed
+update, as before.
+
 **Sync at most once a day.** Gentoo's mirrors ask for at most one sync a day
 and can ban a computer for a while. `bunny update` skips `emerge --sync`
 when the last sync was less than 24 hours ago (`sync::ONCE_A_DAY`), says

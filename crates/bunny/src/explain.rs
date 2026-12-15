@@ -1338,15 +1338,7 @@ fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
             continue;
         }
         seen.push(package.clone());
-        let what = match phase(&package) {
-            Some("compile") => "compiling it went wrong".to_string(),
-            Some("configure") => "getting it ready to compile went wrong".to_string(),
-            Some("install") | Some("preinst") | Some("postinst") => {
-                "installing it went wrong".to_string()
-            }
-            Some(p) => format!("its {p} step went wrong"),
-            None => "the reason is in its log".to_string(),
-        };
+        let what = what_went_wrong(phase(&package));
         let mut e = Explanation::new(
             Severity::Problem,
             format!("{} couldn't be installed ({what}).", short(&package)),
@@ -1370,6 +1362,20 @@ fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
         found.push(e.fix(fix));
     }
     found
+}
+
+/// A failed package's step in plain words, from emerge's "ERROR: cat/pkg-1.0
+/// failed (compile phase)".
+pub fn what_went_wrong(phase: Option<&str>) -> String {
+    match phase {
+        Some("compile") => "compiling it went wrong".to_string(),
+        Some("configure") => "getting it ready to compile went wrong".to_string(),
+        Some("install") | Some("preinst") | Some("postinst") => {
+            "installing it went wrong".to_string()
+        }
+        Some(p) => format!("its {p} step went wrong"),
+        None => "the reason is in its log".to_string(),
+    }
 }
 
 /// Explains a failed emerge, with the end of each failed package's log

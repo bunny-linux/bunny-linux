@@ -679,7 +679,14 @@ pub(crate) fn update_cmd(
         result => result?,
     };
 
-    println!("\n✓ Updated.");
+    if outcome.held_back.is_empty() {
+        println!("\n✓ Updated.");
+    } else {
+        println!(
+            "\n⚠ Updated, except {} (below).",
+            crate::words::count(outcome.held_back.len(), "package", "packages")
+        );
+    }
     if let (true, Some(snapshot)) = (real_system, &outcome.snapshot) {
         println!(
             "  The system before this update is saved in {}.",
@@ -691,6 +698,9 @@ pub(crate) fn update_cmd(
     }
     // An update's point is the new versions, so it lists them.
     report_lock_change(&change, true);
+    if !outcome.held_back.is_empty() {
+        print!("\n{}", crate::keep_going::render(&outcome.held_back));
+    }
     print_messages(&outcome);
     print_tips(root, &outcome.tips);
     review_config_updates(root, &outcome.backup_dir, yes);

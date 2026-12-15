@@ -3403,3 +3403,111 @@ fn grub_installed_before_emerge_stopped_still_gets_its_boot_code() {
 }
 
 mod unhappy;
+
+// ---- `bunny update` keeps going past a package that fails ----
+
+/// emerge with --keep-going: tmux installed, neovim failed to compile.
+const KEPT_GOING: &str = ">>> Emerging binary (1 of 2) app-misc/tmux-3.6a::gentoo\n\
+>>> Completed (1 of 2) app-misc/tmux-3.6a::gentoo\n\
+ * ERROR: app-editors/neovim-0.11.5::gentoo failed (compile phase):\n\
+>>> Failed to emerge app-editors/neovim-0.11.5, Log file:\n\
+>>>  '/var/tmp/portage/app-editors/neovim-0.11.5/temp/build.log'\n\
+ *\n\
+ * The following package has failed to build, install, or execute\n\
+ * postinst:\n\
+ *\n\
+ *  (app-editors/neovim-0.11.5:0/0.11::gentoo, ebuild scheduled for merge), Log file:\n\
+ *   '/var/tmp/portage/app-editors/neovim-0.11.5/temp/build.log'\n\
+ *\n";
+
+#[test]
+fn an_update_keeps_going_past_a_package_that_fails() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let update = Options {
+        update_all: true,
+        ..quiet(true, true)
+    };
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", false, KEPT_GOING.into()),
+        ],
+        ..Scripted::default()
+    };
+    let outcome = switch(&config, root.path(), &plan, &mut runner, &update).unwrap();
+    let install = runner
+        .commands
+        .iter()
+        .find(|c| c.contains("--quiet-build=y"))
+        .unwrap();
+    assert!(install.contains("--keep-going=y"), "{install}");
+    assert_eq!(outcome.installed, vec!["app-misc/tmux".to_string()]);
+    assert_eq!(outcome.held_back.len(), 1);
+    assert_eq!(outcome.held_back[0].name, "app-editors/neovim");
+    assert_eq!(outcome.held_back[0].why, "compiling it went wrong");
+    // The rest of the switch ran: it finished and recorded itself.
+    assert!(crate::notes::read_state(root.path()).is_some());
+}
+
+#[test]
+fn a_switch_still_stops_at_a_package_that_fails() {
+    // Only `bunny update` keeps going; `bunny add` and `bunny switch` stop
+    // and explain, as before.
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", false, KEPT_GOING.into()),
+        ],
+        ..Scripted::default()
+    };
+    let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap_err();
+    assert!(format!("{err:#}").contains("neovim"), "{err:#}");
+    assert!(!runner.commands.iter().any(|c| c.contains("--keep-going")));
+}
+
+#[test]
+fn an_update_that_installed_nothing_is_still_a_failure() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let update = Options {
+        update_all: true,
+        ..quiet(true, true)
+    };
+    let nothing = KEPT_GOING.replace(">>> Completed (1 of 2) app-misc/tmux-3.6a::gentoo\n", "");
+    let mut runner = Scripted {
+        replies: vec![
+            ("--pretend --update", true, PRETEND.into()),
+            ("--quiet-build=y", false, nothing),
+        ],
+        ..Scripted::default()
+    };
+    assert!(switch(&config, root.path(), &plan, &mut runner, &update).is_err());
+}
+
+#[test]
+fn a_verbose_update_keeps_going_too() {
+    let root = fake_system();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let update = Options {
+        update_all: true,
+        ..opts()
+    };
+    let mut runner = Recorder {
+        fail: Some("@world"),
+        emerge_output: KEPT_GOING.into(),
+        ..Recorder::default()
+    };
+    let outcome = switch(&config, root.path(), &plan, &mut runner, &update).unwrap();
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c.contains("--keep-going=y") && c.ends_with("@world")));
+    assert_eq!(outcome.held_back.len(), 1);
+}
