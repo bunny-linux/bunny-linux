@@ -17,6 +17,7 @@ use crate::install::system::Account;
 use crate::interrupt;
 
 /// What was given on the command line.
+#[derive(Default)]
 pub(crate) struct Args {
     pub disk: Option<String>,
     pub no_encrypt: bool,
@@ -520,7 +521,69 @@ fn answer(
     }
 }
 
+/// The time zone database the answers are checked against.
+const ZONEINFO: &str = "/usr/share/zoneinfo";
+
+fn hostname_problem(name: &str) -> Option<String> {
+    (!valid_hostname(name))
+        .then(|| "Use letters, digits and -, like laptop or my-desktop.".to_string())
+}
+
+fn timezone_problem(name: &str, zoneinfo: &std::path::Path) -> Option<String> {
+    (!valid_timezone(name, zoneinfo))
+        .then(|| "That isn't a time zone name. Use Region/City, like America/Toronto.".to_string())
+}
+
+fn keymap_problem(name: &str) -> Option<String> {
+    (!valid_keymap(name)).then(|| "Use a layout name like us, uk, de or fr.".to_string())
+}
+
+/// Checks the account's answers given as options (and what `--yes` needs)
+/// before anything else, so a refused `--user sudo` stops the install
+/// before the disk is chosen and its erase summary confirmed, not after
+/// (December 13). The same checks run again when the answers are used.
+fn check_given(args: &Args, zoneinfo: &std::path::Path) -> anyhow::Result<()> {
+    let timezone = |name: &str| timezone_problem(name, zoneinfo);
+    type Problem<'a> = &'a dyn Fn(&str) -> Option<String>;
+    // (the option's value, its name, whether it has a default, its check)
+    let checks: [(Option<&str>, &str, bool, Problem); 4] = [
+        (
+            args.user.as_deref(),
+            "--user",
+            false,
+            &crate::install::names::username_problem,
+        ),
+        (
+            args.hostname.as_deref(),
+            "--hostname",
+            false,
+            &hostname_problem,
+        ),
+        (args.timezone.as_deref(), "--timezone", true, &timezone),
+        (args.keymap.as_deref(), "--keymap", true, &keymap_problem),
+    ];
+    for (given, option, has_default, problem) in checks {
+        match given {
+            Some(value) => {
+                if let Some(why) = problem(value) {
+                    bail!("{option} \"{value}\": {why}");
+                }
+            }
+            None if args.yes && !has_default => bail!("--yes needs {option} too."),
+            None => {}
+        }
+    }
+    if args.yes && !args.dry_run && !args.password_stdin {
+        bail!("{}", YES_NEEDS_PASSWORD);
+    }
+    Ok(())
+}
+
+const YES_NEEDS_PASSWORD: &str =
+    "--yes needs the password too: give it on standard input with --password-stdin.";
+
 /// A yes-or-no check as `answer`'s problem: `hint` when it says no.
+#[cfg(test)]
 fn rule<'a>(
     valid: impl Fn(&str) -> bool + 'a,
     hint: &'a str,
@@ -584,6 +647,9 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         println!("{}", list_disks_json(&args)?);
         return Ok(ExitCode::SUCCESS);
     }
+    let zoneinfo = std::path::Path::new(ZONEINFO);
+    // The answers given as options, before any question or disk.
+    check_given(&args, zoneinfo)?;
     if !args.dry_run {
         if !is_root() {
             bail!(
@@ -634,22 +700,15 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--hostname",
         "A name for this computer (e.g. laptop): ",
         None,
-        rule(
-            valid_hostname,
-            "Use letters, digits and -, like laptop or my-desktop.",
-        ),
+        hostname_problem,
     )?;
-    let zoneinfo = std::path::Path::new("/usr/share/zoneinfo");
     let timezone = answer(
         args.timezone.as_deref(),
         args.yes,
         "--timezone",
         "Time zone (e.g. America/Toronto, Europe/London; Enter for UTC): ",
         Some("UTC"),
-        rule(
-            |name| valid_timezone(name, zoneinfo),
-            "That isn't a time zone name. Use Region/City, like America/Toronto.",
-        ),
+        |name| timezone_problem(name, zoneinfo),
     )?;
     let keymap = answer(
         args.keymap.as_deref(),
@@ -657,12 +716,12 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         "--keymap",
         "Keyboard layout (e.g. us, uk, de, fr; Enter for us): ",
         Some("us"),
-        rule(valid_keymap, "Use a layout name like us, uk, de or fr."),
+        keymap_problem,
     )?;
     let password = if args.password_stdin && !args.dry_run {
         password_from_stdin()?
     } else if args.yes && !args.dry_run {
-        bail!("--yes needs the password too: give it on standard input with --password-stdin.");
+        bail!("{}", YES_NEEDS_PASSWORD);
     } else {
         ask_password(args.dry_run, choices.encrypt, &mut ask_secret)?
     };
@@ -840,6 +899,67 @@ mod tests {
             err,
             "--user \"sudo\": `sudo` is the name of a command, so `sudo reboot` would look \
              like it's about your account. Pick another name."
+        );
+    }
+
+    #[test]
+    fn given_answers_are_refused_before_any_disk_is_shown() {
+        // December 13: `--user sudo` was refused only after the erase
+        // summary and typing the disk's name. Now install_cmd checks the
+        // options first, before lsblk or any question.
+        let zoneinfo = tempfile::tempdir().unwrap();
+        std::fs::write(zoneinfo.path().join("UTC"), "").unwrap();
+        let z = zoneinfo.path();
+        let args = |f: &dyn Fn(&mut Args)| {
+            let mut a = Args {
+                user: Some("you".into()),
+                hostname: Some("laptop".into()),
+                ..Args::default()
+            };
+            f(&mut a);
+            check_given(&a, z).map_err(|e| e.to_string())
+        };
+        assert_eq!(args(&|_| {}), Ok(()));
+        assert_eq!(
+            args(&|a| a.user = Some("sudo".into())).unwrap_err(),
+            "--user \"sudo\": `sudo` is the name of a command, so `sudo reboot` would look \
+             like it's about your account. Pick another name."
+        );
+        assert!(args(&|a| a.hostname = Some("my laptop".into()))
+            .unwrap_err()
+            .starts_with("--hostname \"my laptop\": Use letters"));
+        assert!(args(&|a| a.timezone = Some("Mars/Base".into()))
+            .unwrap_err()
+            .starts_with("--timezone \"Mars/Base\": That isn't a time zone"));
+        assert!(args(&|a| a.keymap = Some("u s".into()))
+            .unwrap_err()
+            .starts_with("--keymap \"u s\""));
+        // Not given and not --yes: asked later, nothing to check now.
+        assert_eq!(args(&|a| a.user = None), Ok(()));
+        // --yes needs the user, the computer's name and the password.
+        assert_eq!(
+            args(&|a| {
+                a.yes = true;
+                a.user = None;
+            })
+            .unwrap_err(),
+            "--yes needs --user too."
+        );
+        assert_eq!(args(&|a| a.yes = true).unwrap_err(), YES_NEEDS_PASSWORD);
+        assert_eq!(
+            args(&|a| {
+                a.yes = true;
+                a.password_stdin = true;
+            }),
+            Ok(())
+        );
+        // A dry run has no password.
+        assert_eq!(
+            args(&|a| {
+                a.yes = true;
+                a.dry_run = true;
+            }),
+            Ok(())
         );
     }
 

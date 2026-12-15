@@ -853,6 +853,13 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       or system groups, and say why in plain words ("`sudo` is the name of
       a command, so `sudo reboot` would look like it's about your account.
       Pick another name.").
+- [~] **A refused `--user` comes too late** (issue #321, 0.1.x): `bunny
+      install --user sudo` showed the erase summary and asked for the
+      disk's name before refusing the name. The options (`--user`,
+      `--hostname`, `--timezone`, `--keymap`, and what `--yes` needs) are
+      now checked first, before the disks are listed. (PR open, December
+      14.) Typed answers are still asked after the confirmation, and
+      re-asked until valid.
 - [x] **The graphical installer comes off the USB until it's finished**
       (the maintainer, December 12, after the offline install below: it
       can't join Wi-Fi, and Ctrl+Alt+F2 didn't get out of it). The USB
