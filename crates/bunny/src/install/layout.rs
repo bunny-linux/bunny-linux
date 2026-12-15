@@ -53,6 +53,8 @@ pub struct Choices {
     /// doesn't touch the disks, and fstab and the kernel settings come from
     /// what's mounted.
     pub mounted: Option<super::mounted::Mounted>,
+    /// Which licences, and ready-made programs or compile everything.
+    pub software: super::software::Software,
 }
 
 impl Default for Choices {
@@ -67,6 +69,7 @@ impl Default for Choices {
             home_disk: None,
             mnt: PathBuf::from("/mnt/bunny"),
             mounted: None,
+            software: Default::default(),
         }
     }
 }

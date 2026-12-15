@@ -109,7 +109,7 @@ grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id="Bunny Li
 grub-install --target=x86_64-efi --efi-directory=/boot --removable
 # The kernel was installed before cryptsetup and the dracut settings were in
 # place: rebuild its startup image so it can unlock and mount the disk.
-emerge -q --config sys-kernel/gentoo-kernel-bin
+emerge -q --config "$KERNEL"
 grub-mkconfig -o /boot/grub/grub.cfg
 
 say "Your account"

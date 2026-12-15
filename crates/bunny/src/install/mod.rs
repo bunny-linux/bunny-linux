@@ -17,6 +17,7 @@
 //!   its git history
 //! - `mounted`: `--mounted`, partitions you made and mounted yourself
 //! - `names`: which user names are accepted, and why not
+//! - `software`: the licence and prebuilt-or-compile questions
 //! - `quiet`: a real install's runner: one line per step, the tools'
 //!   output in the install's log
 
@@ -27,6 +28,7 @@ pub mod mounted;
 pub mod names;
 pub mod questions;
 pub mod quiet;
+pub mod software;
 pub mod starter;
 pub mod system;
 

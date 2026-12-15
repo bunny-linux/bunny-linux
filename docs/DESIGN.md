@@ -902,8 +902,29 @@ fastfetch logo); the first switch inside the new system installs it, since
 the install script's own emerge only sees Gentoo's tree. `[pkg] keywords` go in
 `package.accept_keywords/zz-bunny`. `[pkg] license` and `[system] licenses`
 go in `package.license/zz-bunny` (the system-wide list as a `*/* -* …` line,
-so make.conf, where `bunny install` writes `-* @FREE @BINARY-REDISTRIBUTABLE`,
-is never changed). `bunny add` never adds a
+so make.conf, where `bunny install` writes the install's answer, is never
+changed).
+
+**Two software questions at install (decided December 13, 2026: a must in
+every way of installing; current behaviour from December 15).** The terminal
+installer asks, after the keyboard layout, which licences may be installed
+(1 free software only, 2 free software and firmware (recommended), 3
+everything) and how programs are installed (1 Gentoo's ready-made packages,
+recommended, minutes; 2 compile everything on this computer, tuned to its
+CPU, hours). `--licenses free|firmware|all` and `--compile-all` answer them;
+`--yes` takes the recommended answers; `--recommended` (about the disk) still
+asks them. They're asked only for the starter config: your own `--config`
+already says both. Both apply from the very first package: make.conf gets
+`ACCEPT_LICENSE` from the answer, and for compiling `CFLAGS` (and C++,
+Fortran) `-march=native -O2 -pipe` and `FEATURES="-getbinpkg"`; the kernel is
+then `gentoo-kernel` instead of `gentoo-kernel-bin`. "Free software only"
+leaves `linux-firmware` out of the host file. In the config: `[system]
+licenses` in `bunny.toml` (always written, with a comment listing the three
+values), and for compiling a `[build]` section in the host file (`cflags`,
+and `features` without `getbinpkg`, which is what keeps bunny compiling; the
+plan says so if it changes). The graphical installer gets the same two
+choices on its Advanced panel (0.3); until then it installs with the
+recommended answers. `bunny add` never adds a
 repository on its own guess (decided December 13, 2026: it used to offer
 GURU for Mango and hyproverlay for Hyprland); adding one is the user's
 choice in `repositories`, guided by the Guide's "Add a repository". When a

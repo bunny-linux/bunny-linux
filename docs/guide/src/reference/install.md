@@ -48,9 +48,11 @@ minimal system. It runs from a live USB.
 | `--edit` | Stop before the config is applied, so you can change it first. Opens `$EDITOR` (or `nano`, or `vi`; the live USB has nano and vim, so `EDITOR=vim bunny install --edit` opens vim), checks the config when you close it, and asks you to edit again if something's wrong. |
 | `--dry-run` | Go through the questions (not the password, since nothing is encrypted and no account is made), then show each step and what it does, without erasing or changing anything. Doesn't need root. With `--verbose` (`--dry-run --verbose`), every command and file instead, each as a `(would run)` or `(would write)` line. |
 | `--recommended` | Take the recommended setup (encrypted, zram swap) without asking. |
+| `--licenses <which>` | Which licences to accept: `free` (free software only; `linux-firmware` is left out), `firmware` (free software and firmware: `@FREE @BINARY-REDISTRIBUTABLE`, the default) or `all` (every licence). Asked if not given. Written to `[system] licenses` in the starter `bunny.toml`. See [Licences](../tasks/licences.md). |
+| `--compile-all` | Compile everything on this computer, tuned to its CPU (`-march=native`), instead of downloading Gentoo's ready-made packages, from the very first package (the kernel too: `gentoo-kernel` instead of `gentoo-kernel-bin`). Asked if not given. Written to `[build]` in the computer's host file. |
 | `--user <name>`, `--hostname <name>`, `--timezone <zone>`, `--keymap <layout>` | The account's answers, given instead of asked. Checked the same way, first, before the disks are listed or anything is asked: a wrong one stops with the reason (like `--user "sudo": `sudo` is the name of a command, …`), so you never confirm the erase only to be refused afterwards. |
 | `--password-stdin` | Read the password as one line on standard input instead of asking. Used by the graphical installer. |
-| `--yes` | Ask nothing (needs `--disk`): no typing the disk's name, the recommended answer for anything not given, UTC and `us` unless given, and `--user`, `--hostname` and the password (`--password-stdin`, except on a dry run) must be given. A missing one stops the install right at the start ("--yes needs --user too."). |
+| `--yes` | Ask nothing (needs `--disk`): no typing the disk's name, the recommended answer for anything not given (free software and firmware, ready-made programs), UTC and `us` unless given, and `--user`, `--hostname` and the password (`--password-stdin`, except on a dry run) must be given. A missing one stops the install right at the start ("--yes needs --user too."). |
 | `--list-disks` | Print the disks as JSON (name, path, a description, what's on them, and why one can't be used) and stop. Used by the graphical installer. |
 
 | `--verbose` | On a real install, show everything the tools print as they run (it's kept in the log either way). With `--dry-run`, see above. |
@@ -201,7 +203,7 @@ answer, press Ctrl+Alt+F2 for a fresh login.
 | File | What it is |
 |---|---|
 | `/etc/fstab` | Where each subvolume, the EFI partition and the swapfile are mounted. |
-| `/etc/portage/make.conf` | Adds `FEATURES="getbinpkg binpkg-request-signature"`, the licences of prebuilt packages, and `GRUB_PLATFORMS="efi-64"`. |
+| `/etc/portage/make.conf` | Adds `FEATURES="getbinpkg binpkg-request-signature"` (or, with "compile everything", `FEATURES="-getbinpkg"` and `CFLAGS="-march=native -O2 -pipe"`), `ACCEPT_LICENSE` from the licence answer, and `GRUB_PLATFORMS="efi-64"`. |
 | `/etc/portage/package.use/bunny-install` | The kernel installer uses dracut and GRUB; sudo is built without a mail server. |
 | `/etc/dracut.conf.d/bunny.conf` | The startup image can mount btrfs, unlock the disk and resume from hibernation. |
 | `/etc/sudoers.d/bunny` | Admin rights for the `wheel` group, the same file [`[security]`](config.md#security) manages. |

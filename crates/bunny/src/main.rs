@@ -404,6 +404,12 @@ enum Command {
         /// Keyboard layout, like us or de (asks if not given)
         #[arg(long, value_name = "LAYOUT")]
         keymap: Option<String>,
+        /// Which licences to accept: free (free software only), firmware (free software and firmware, recommended) or all (asks if not given)
+        #[arg(long, value_enum, value_name = "WHICH")]
+        licenses: Option<install::software::Licences>,
+        /// Compile everything on this computer, tuned to its CPU, instead of downloading ready-made programs (asks if not given)
+        #[arg(long)]
+        compile_all: bool,
         /// Read the password from standard input (one line) instead of asking
         #[arg(long)]
         password_stdin: bool,
@@ -622,6 +628,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             hostname,
             timezone,
             keymap,
+            licenses,
+            compile_all,
             password_stdin,
             yes,
             list_disks,
@@ -645,6 +653,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             hostname,
             timezone,
             keymap,
+            licenses,
+            compile_all,
             password_stdin,
             yes,
             list_disks,

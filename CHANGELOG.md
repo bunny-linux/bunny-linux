@@ -58,6 +58,11 @@ a minor version can change how things work).
   one line saying how many (`[generations] keep` in bunny.toml changes the
   number; 0 turns it off). `bunny status` and switches warn when the disk is
   nearly full. `bunny apply` works as another name for `bunny switch`.
+- `bunny install` asks two more questions: which software may be installed
+  (free software only, free software and firmware, or everything) and
+  whether to download ready-made programs or compile everything on this
+  computer. Both are one line to change later. `--licenses` and
+  `--compile-all` answer them ahead of time. New Guide page: Licences.
 
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and

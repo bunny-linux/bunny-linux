@@ -1087,6 +1087,12 @@ to-do list. Appearance work comes last and a little at a time.
       switch, keep the newest 10 (`[generations] keep`, 0 = off) and say how
       many went; a warning in `bunny status` and after a switch when the disk
       is nearly full; `bunny apply` as another name for `switch`.
+- [~] **Licences and prebuilt-or-compile, asked at install** (the
+      maintainer, December 13: a must in every way of installing). The
+      terminal installer asks both; `--licenses free|firmware|all`,
+      `--compile-all`; written to `[system] licenses` and the host file's
+      `[build]`; applies from the first package (the kernel too). Guide page
+      "Licences". Still to do: the graphical installer's Advanced panel (0.3).
 - [ ] **`[disk]` section:** describe the disk layout in the config (like
       NixOS's disko), and `bunny install` partitions to match. Used only at
       install, never on a running system.
