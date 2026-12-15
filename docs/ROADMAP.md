@@ -1045,6 +1045,10 @@ to-do list. Appearance work comes last and a little at a time.
       setups still work; they just aren't tested by us.
 
 ### Phase 7: installing Bunny Linux
+- [~] **Tidier generations** (the maintainer, December 15): after each
+      switch, keep the newest 10 (`[generations] keep`, 0 = off) and say how
+      many went; a warning in `bunny status` and after a switch when the disk
+      is nearly full; `bunny apply` as another name for `switch`.
 - [ ] **`[disk]` section:** describe the disk layout in the config (like
       NixOS's disko), and `bunny install` partitions to match. Used only at
       install, never on a running system.

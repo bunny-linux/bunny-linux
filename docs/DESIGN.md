@@ -297,6 +297,15 @@ isolated = false       # compile inside a clean container
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` leftovers, never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.
+- **Tidying after each switch** (decided December 15): after a switch that
+  worked on the real system, generations older than the newest
+  `[generations] keep` (default 10; 0 = off) are removed without asking, with
+  one line saying how many. Only generations: rollback leftovers wait for
+  `bunny clean`, since you may want to look through them. A failure is a note,
+  never a failed switch. Then, and in `bunny status`, a warning when the disk
+  is ≥90% full or has <5 GB free (`statvfs` on `/`), pointing to
+  `bunny clean --keep 3` and the Guide. `bunny apply` is another name for
+  `bunny switch` (NixOS users look for it; the wording stays "switch" for now).
 - **Undo from the boot menu (current behaviour, opt-in with `[boot]
   undo_entry = true`):** a dracut module (`90bunny-rollback`, pre-mount hook)
   does the same swap in the initramfs when the kernel command line has

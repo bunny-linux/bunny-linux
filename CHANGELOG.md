@@ -41,6 +41,10 @@ a minor version can change how things work).
 - `bunny hardware` also suggests how many programs compile at once
   (`[build] makeopts`), worked out from the processor's threads and the
   memory, so a big compile can't freeze a computer with little memory.
+- After each switch, bunny removes generations older than the newest 10, with
+  one line saying how many (`[generations] keep` in bunny.toml changes the
+  number; 0 turns it off). `bunny status` and switches warn when the disk is
+  nearly full. `bunny apply` works as another name for `bunny switch`.
 
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and

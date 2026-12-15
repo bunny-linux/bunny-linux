@@ -42,6 +42,7 @@ mod repo;
 mod rollback;
 mod secureboot;
 mod security;
+mod space;
 mod status;
 mod sync;
 mod use_check;
@@ -182,6 +183,7 @@ enum Command {
         root: PathBuf,
     },
     /// Make this system match the config (shows the changes and asks first)
+    #[command(visible_alias = "apply")]
     Switch {
         /// Path to the config
         #[arg(default_value = "/etc/bunny/bunny.toml")]
@@ -517,7 +519,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 .unwrap_or(0);
             let status = status::gather(&config, &root, now);
             print!("{}", status.render());
-            Ok(if check && !status.all_good() {
+            let disk = space::check(&root);
+            if let Some(warning) = &disk {
+                println!("\n{}", progress::say(warning));
+            }
+            Ok(if check && (!status.all_good() || disk.is_some()) {
                 ExitCode::FAILURE
             } else {
                 ExitCode::SUCCESS

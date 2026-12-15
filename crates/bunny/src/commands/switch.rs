@@ -201,7 +201,32 @@ fn switch_with(
     print_tips(root, &outcome.tips);
     review_config_updates(root, &outcome.backup_dir, yes);
     keep_applied(root, config);
+    tidy_after(real_system, root, &cfg);
     Ok(Switched::Applied)
+}
+
+/// After a switch: old generations beyond `[generations] keep` go, and a
+/// warning if the disk is nearly full. Neither stops anything: the switch
+/// already worked.
+fn tidy_after(real_system: bool, root: &Path, cfg: &Config) {
+    if !real_system {
+        return;
+    }
+    if cfg.generations.keep > 0 {
+        if let Err(e) =
+            super::undo::clean_generations(cfg.generations.keep, root, super::undo::CleanMode::Auto)
+        {
+            println!(
+                "{}",
+                crate::progress::say(&format!(
+                    "  Note: couldn't remove old generations ({e:#}). `bunny clean` does it by hand."
+                ))
+            );
+        }
+    }
+    if let Some(warning) = crate::space::check(root) {
+        println!("{}", crate::progress::say(&format!("\n{warning}")));
+    }
 }
 
 /// Shows what the resolver found, and (if you agree) writes it into the
