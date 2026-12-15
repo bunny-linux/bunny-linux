@@ -12,6 +12,8 @@
 # and exits 1 if anything failed.
 #
 # shellcheck shell=sh
+# Tests that source this read $out and $code, which b sets:
+# shellcheck disable=SC2034
 
 BUNNY="${BUNNY:-$HOME/bunny}"
 failed=0
@@ -30,10 +32,28 @@ section() { echo; echo "== $1"; }
 # Runs bunny, keeping what it printed in $out and its exit status in $code.
 # Answers to its questions come from $ANSWERS, one per line, like
 #   ANSWERS='y' b switch bunny.toml
+# Without ANSWERS bunny gets no input at all, which it takes as "no" (never
+# as pressing Enter). ANSWERS is cleared afterwards, so it never carries over
+# to the next command.
 b() {
-    out=$(printf '%s\n' "${ANSWERS:-}" | "$BUNNY" "$@" 2>&1)
+    if [ -n "${ANSWERS:-}" ]; then
+        out=$(printf '%s\n' "$ANSWERS" | "$BUNNY" "$@" 2>&1)
+    else
+        out=$("$BUNNY" "$@" 2>&1 </dev/null)
+    fi
     code=$?
+    ANSWERS=""
     return 0
+}
+
+# Checks that the last command failed (any exit status but 0).
+failed_with_error() {
+    if [ "$code" != 0 ]; then
+        pass "$1"
+    else
+        fail "$1" "it exited with 0"
+        show
+    fi
 }
 
 # The end of bunny's last output, indented, for a failed check.
