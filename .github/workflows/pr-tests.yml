@@ -83,7 +83,7 @@ jobs:
           done
 
   build:
-    name: Build bunny for #${{ matrix.number }}
+    name: "Build bunny for #${{ matrix.number }}"
     needs: list
     if: needs.list.outputs.prs != '[]'
     runs-on: ubuntu-latest
