@@ -546,7 +546,14 @@ when nothing is set and both are installed).
    bunny says nothing was changed and to run the command again.
 2. Takes a read-only btrfs snapshot of `/` in `/.snapshots/bunny-<time>`. If
    that fails, nothing is changed.
-3. Backs up the world file and package.use to `/var/lib/bunny/backups/<time>/`.
+3. Backs up the world file, package.use, package.accept_keywords and
+   package.license to `/var/lib/bunny/backups/<time>/`, all before any of
+   them is written. If a write in steps 3–5 fails (a full or read-only
+   disk), everything the switch changed so far (make.conf, the profile,
+   these files) is put back from there and the snapshot is deleted, like a
+   cancelled switch, and the error counts as "nothing changed"
+   (`apply::put_back_after`). If putting back fails too, the error says
+   where the copies are and to use `bunny rollback`.
 4. **Takes over package.use:** the user's files move to the backup, and
    bunny writes `zz-bunny` (generated from the config, read last so it wins)
    plus `00-bunny-kept` (lines bunny can't manage yet, word for word).

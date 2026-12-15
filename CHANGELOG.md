@@ -28,6 +28,11 @@ a minor version can change how things work).
   initialize". It's added on top of your own flags (make.conf's `USE=` line
   or `[build] use`), the plan shows it marked "from [desktop]" with the
   packages it rebuilds, and `"-wayland"` in `[build] use` keeps it off.
+- A switch that stops because the disk is full (or read-only) while writing
+  package.use, the keyword and licence files or the world file now puts back
+  everything it had already changed, make.conf and the profile included,
+  like a switch you said no to. Before, those stayed changed until you ran
+  the command again or `bunny rollback`.
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.

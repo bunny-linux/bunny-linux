@@ -37,7 +37,7 @@ pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 use admin::apply_security;
 use boot_menu::{install_boot_module, rebuild_menu, tidy_menu, write_menu};
 use install::{drop_snapshot, emerge_failed, install_quietly, is_tip, remove_quietly};
-use package_use::{adopt_package_use, copy_tree, write_keywords, write_licenses, USE_BEFORE};
+use package_use::{adopt_package_use, back_up_package_files, write_keywords, write_licenses};
 use repositories::set_up_repositories;
 
 /// The user said no at a question, so the switch stopped and its file
@@ -203,16 +203,30 @@ pub fn switch(
             );
         }
     }
-    // 2. The Gentoo profile (`[system] profile`), before the package files,
-    //    so emerge plans with the new defaults. The old link is kept in the
-    //    backup, so a cancelled switch puts it back.
-    if let crate::profile::Wanted::Change(change) = &plan.profile {
-        crate::profile::apply(root, change, &outcome.backup_dir)?;
+    // 2. Copies of package.use, package.accept_keywords, package.license and
+    //    the world file, all taken before any of them is written, so a
+    //    switch that stops part-way can put every one back.
+    if let Err(err) = back_up_package_files(root, &outcome.backup_dir) {
+        let _ = crate::make_conf::restore(root, &outcome.backup_dir);
+        let _ = drop_snapshot(runner, &mut outcome);
+        return Err(nothing_changed(err));
     }
-    // 2–3. package.use, package.accept_keywords, package.license and the
-    //      world file, each
-    //      backed up first.
-    write_package_files(config, root, &outcome)?;
+    // 2b. The Gentoo profile (`[system] profile`), before the package files,
+    //     so emerge plans with the new defaults. The old link is kept in the
+    //     backup, so a cancelled switch puts it back.
+    // 3. Then the package files themselves. If anything here fails (a full
+    //    or read-only disk), everything this switch changed so far is put
+    //    back, like a cancelled switch: make.conf, the profile, the package
+    //    files, and the snapshot goes.
+    let written = (|| {
+        if let crate::profile::Wanted::Change(change) = &plan.profile {
+            crate::profile::apply(root, change, &outcome.backup_dir)?;
+        }
+        write_package_files(config, root, &outcome)
+    })();
+    if let Err(err) = written {
+        return Err(put_back_after(err, root, runner, &mut outcome));
+    }
     // 4. Install and update.
     install_and_update(root, plan, runner, opts, &mut outcome)?;
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
@@ -418,29 +432,57 @@ fn take_snapshot(
     Ok(())
 }
 
-/// Steps 2–3. USE flags: bunny takes over package.use. A full copy is kept
-/// first, so a cancelled switch can put everything back exactly. Then the
-/// world set, written from `packages`.
+/// Step 3. USE flags: bunny takes over package.use (the full copy taken in
+/// step 2 lets a cancelled switch put everything back exactly). Then
+/// keywords, licences and the world set, written from `packages`.
 fn write_package_files(config: &Config, root: &Path, outcome: &Outcome) -> Result<()> {
-    let use_dir = portage::package_use_dir(root);
-    if use_dir.exists() {
-        copy_tree(&use_dir, &outcome.backup_dir.join(USE_BEFORE))?;
-    }
     adopt_package_use(config, root, &outcome.backup_dir)?;
-    write_keywords(config, root, &outcome.backup_dir)?;
-    write_licenses(config, root, &outcome.backup_dir)?;
+    write_keywords(config, root)?;
+    write_licenses(config, root)?;
 
-    // 3. World set.
     let world = portage::world_path(root);
-    if world.exists() {
-        std::fs::copy(&world, outcome.backup_dir.join("world"))
-            .context("Couldn't back up the world file")?;
-    } else if let Some(parent) = world.parent() {
+    if let Some(parent) = world.parent() {
         std::fs::create_dir_all(parent)?;
     }
     crate::atomic::write(&world, portage::render_world(config, root))
         .context("Couldn't write the world file")?;
     Ok(())
+}
+
+/// A step that writes files failed after others had already changed
+/// something: put it all back like a cancelled switch, and say "nothing
+/// changed" (so `bunny add` puts its edit to bunny.toml back too). If even
+/// putting back fails, say so and where the copies are.
+fn put_back_after(
+    err: anyhow::Error,
+    root: &Path,
+    runner: &mut dyn Runner,
+    outcome: &mut Outcome,
+) -> anyhow::Error {
+    let backup = Path::new("/").join(
+        outcome
+            .backup_dir
+            .strip_prefix(root)
+            .unwrap_or(&outcome.backup_dir),
+    );
+    let had_snapshot = outcome.snapshot.is_some();
+    match install::discard(root, runner, outcome) {
+        Ok(()) => nothing_changed(err),
+        Err(why) => {
+            let way_back = if had_snapshot {
+                "Free some space, then run `bunny rollback` to go back to how things \
+                 were before this switch."
+            } else {
+                "Free some space, then copy them back by hand, or run the same command again."
+            };
+            anyhow::anyhow!(
+                "{err:#}\n  bunny then tried to put back what this switch had already \
+                 changed, and couldn't: {why:#}\n  The copies from before the switch are in \
+                 {}. {way_back}",
+                backup.display()
+            )
+        }
+    }
 }
 
 /// Whether the switch has to run emerge: something to install, other

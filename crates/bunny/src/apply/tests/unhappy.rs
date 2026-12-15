@@ -347,21 +347,22 @@ fn a_full_disk_while_writing_package_use_leaves_no_half_file() {
         std::fs::read_to_string(backup.join("package.use/mine")).unwrap(),
         "www-client/firefox pgo\n"
     );
+    // Put back like a cancelled switch: your files are where they were.
+    assert!(changed_nothing(&err), "{text}");
+    assert_eq!(
+        std::fs::read_to_string(r.join("etc/portage/package.use/mine")).unwrap(),
+        "www-client/firefox pgo\n"
+    );
     // emerge never ran, and nothing claims it worked.
     assert!(!runner.commands.iter().any(|c| c.contains("@world")));
     assert_eq!(crate::notes::read_state(r), None);
 }
 
-/// Known issue (docs/ROADMAP.md): a write that fails while the package files
-/// are being written (package.use, package.accept_keywords, package.license,
-/// world) stops the switch with what was already done still done: package.use
-/// moved to the backup, make.conf and the profile changed, the snapshot kept,
-/// and the error isn't marked "nothing changed". It should put them back like
-/// a cancelled switch does. Not a one-line fix: the "put back" code reads a
-/// missing backup as "there was nothing", so the backups have to be taken
-/// before anything is written first.
+/// A write that fails while the package files are being written (here the
+/// world file, the last of them) puts back everything the switch had already
+/// changed, like a cancelled switch: make.conf, package.use, and the snapshot
+/// goes.
 #[test]
-#[ignore = "known issue: a failed package-file write isn't put back (docs/ROADMAP.md)"]
 fn a_full_disk_while_writing_the_package_files_puts_everything_back() {
     let root = fake_system();
     let r = root.path();
@@ -636,4 +637,38 @@ fn a_failed_grub_mkconfig_after_a_grub_update_keeps_the_old_menu_and_says_so() {
         note.contains("grub-mkconfig -o /boot/grub/grub.cfg"),
         "{note}"
     );
+}
+
+#[test]
+fn a_full_disk_while_writing_package_use_keeps_your_keywords_and_licences() {
+    // The copies of package.accept_keywords and package.license are taken
+    // before package.use is written; before, a stop at package.use found no
+    // copy of them yet, and putting back would have removed them.
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        "etc/portage/package.accept_keywords/mine",
+        "app-misc/new ~amd64\n",
+    );
+    write(r, "etc/portage/package.license", "app-misc/new Mine\n");
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    fail_writes_to(portage::BUNNY_USE_FILE, libc::ENOSPC);
+    let mut runner = Recorder::default();
+    let err = switch(&config, r, &plan, &mut runner, &opts()).unwrap_err();
+    assert!(changed_nothing(&err), "{err:#}");
+    assert_eq!(
+        std::fs::read_to_string(r.join("etc/portage/package.accept_keywords/mine")).unwrap(),
+        "app-misc/new ~amd64\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(r.join("etc/portage/package.license")).unwrap(),
+        "app-misc/new Mine\n"
+    );
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c.contains("subvolume delete")));
+    no_half_written_files(&r.join("etc"));
 }
