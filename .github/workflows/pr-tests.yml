@@ -27,10 +27,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # One run at a time; a second waits.
-  group: pr-tests
-  cancel-in-progress: false
+# No concurrency group: GitHub keeps only one waiting run per group and
+# cancels the one before it. Runs queue on the runner instead, which takes
+# one job at a time.
 
 jobs:
   list:
