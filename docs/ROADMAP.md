@@ -28,12 +28,14 @@ unattended sessions.
    about this today"): the release workflow signs every download with
    GitHub's keyless attestations (Sigstore; no key to keep or lose), and the
    Guide's install page shows `gh attestation verify`. Done in the daytime.
-4. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
+4. **Secure Boot in the VM** (phase 8; moved first by the maintainer,
+   December 15): OVMF with Secure Boot, sbctl keys, signed GRUB or Limine
+   and kernel, `bunny status` says it's on. The G16 comes after. A signed
+   gaming kernel for anti-cheat is not planned for now (decided December 15).
+5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
    serve inside the VM and install from it.
-5. **Secure Boot in the VM** (phase 8): OVMF with Secure Boot, sbctl keys,
-   signed GRUB and kernel, `bunny status` says it's on. The G16 comes after.
 6. **A restart reminder** after a kernel or driver update (`bunny status`
    and the end of `bunny apply`/`update`: "Restart to use the new kernel").
 7. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
