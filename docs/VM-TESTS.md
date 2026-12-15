@@ -12,13 +12,16 @@ reads).
 ## Running them (maintainer)
 
 ```sh
-tools/test-prs.sh --setup     # once: asks the VM user's password twice
+tools/test-prs.sh --setup     # once: asks the VM user's password 3 times
 tools/test-prs.sh             # every open daily PR
 tools/test-prs.sh 337 338     # just these
 ```
 
 `--setup` makes a snapshot `clean-install-auto` of the fresh VM where the
-VM's user logs in with a key and uses doas without a password. Only the
+VM's user logs in with a key and uses doas without a password, and its boot
+menu goes on by itself after 2 seconds (tests run with no window). If the
+fresh VM's boot menu waits for a key, the setup can't get in without one:
+run `HEADLESS=0 tools/test-prs.sh --setup` and press Enter in its window. Only the
 snapshot changes; `clean-install` stays as it was.
 
 ## On the test machine (every night, nobody needed)

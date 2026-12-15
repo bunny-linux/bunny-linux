@@ -3,7 +3,8 @@
 # and writes one report, so a pile of PRs can be checked in one sitting.
 #
 #   tools/test-prs.sh --setup     once: prepare the test VM (asks the VM
-#                                 user's password twice, then never again)
+#                                 user's password 3 times, then never again;
+#                                 HEADLESS=0 shows the VM's window)
 #   tools/test-prs.sh             every open daily PR that has a test
 #   tools/test-prs.sh 335 337     just these PRs
 #   tools/test-prs.sh main        the main branch (the smoke test only)
@@ -39,7 +40,9 @@ if [ -n "${TEST_OUT:-}" ]; then report="$TEST_OUT/report.md"; else report="$HOME
 api="https://api.github.com/repos/bunny-linux/bunny-linux"
 vm_dir="${VM_DIR:-$HOME/bunny-vm}"
 snapshot="clean-install-auto"
-export HEADLESS=1
+# No window, unless HEADLESS=0 (for --setup, when the VM's boot menu waits
+# for a key).
+export HEADLESS="${HEADLESS:-1}"
 
 say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
@@ -67,23 +70,51 @@ setup() {
     has_snapshot clean-install || die "The VM has no clean-install snapshot yet. Install the test VM first (see tools/bunny-vm.sh)."
     [ -f "$vm_dir/test-key" ] || ssh-keygen -q -t ed25519 -N '' -C bunny-vm-test -f "$vm_dir/test-key" \
         || die "couldn't make an SSH key for the VM."
-    say "→ Starting the VM from clean-install (no window)"
+    if [ "$HEADLESS" = 1 ]; then
+        say "→ Starting the VM from clean-install (no window)"
+    else
+        say "→ Starting the VM from clean-install. If its boot menu waits, press"
+        say "  Enter in the VM's window."
+    fi
     "$vm" stop >/dev/null 2>&1
     "$vm" restore clean-install >/dev/null || die "couldn't restore clean-install."
     "$vm" run >"$work/vm.log" 2>&1 &
     # wait-ssh can't log in yet (no key), so wait for the port instead.
     i=0
-    until ssh-keyscan -p "$("$vm" port)" localhost >/dev/null 2>&1; do
-        i=$((i + 3)); [ "$i" -lt 300 ] || die "The VM didn't start SSH within 5 minutes."
+    until ssh-keyscan -p "$("$vm" port)" localhost 2>/dev/null | grep -q .; do
+        i=$((i + 3)); [ "$i" -lt 300 ] || die "The VM didn't start SSH within 5 minutes. If its boot menu
+  waits for a key, run this with a window and press Enter there:
+  HEADLESS=0 tools/test-prs.sh --setup"
         sleep 3
     done
     sleep 5
+    # What changes in the VM, in this snapshot only.
+    # One file, so its copy asks for the password only once.
+    printf "key='%s'\n" "$(cat "$vm_dir/test-key.pub")" >"$work/bunny-test-setup.sh"
+    cat >>"$work/bunny-test-setup.sh" <<'IN_VM'
+set -e
+mkdir -p ~/.ssh
+echo "$key" >> ~/.ssh/authorized_keys
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
+rm ~/bunny-test-setup.sh
+doas sh -s "$(id -un)" <<'AS_ROOT'
+set -e
+echo "permit nopass $1" >> /etc/doas.conf
+# Tests run with no window, so the boot menu must never wait for a key.
+if [ -f /etc/default/grub ]; then
+    sed -i -e '/^#\{0,1\}GRUB_TIMEOUT=/d' -e '/^#\{0,1\}GRUB_TIMEOUT_STYLE=/d' /etc/default/grub
+    printf 'GRUB_TIMEOUT=2\nGRUB_TIMEOUT_STYLE=menu\n' >> /etc/default/grub
+    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+fi
+AS_ROOT
+IN_VM
     say "→ Copying the test key into the VM (type the VM user's password)"
-    "$vm" put "$vm_dir/test-key.pub" || die "couldn't copy the key in."
-    say "→ Trusting that key and letting the VM user use doas without a"
-    say "  password, in this snapshot only (type the VM user's password for SSH,"
-    say "  then for doas)"
-    INTERACTIVE=1 "$vm" exec 'mkdir -p ~/.ssh && cat ~/test-key.pub >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys && rm ~/test-key.pub && u=$(id -un) && doas sh -c "echo permit nopass $u >> /etc/doas.conf"' \
+    "$vm" put "$work/bunny-test-setup.sh" || die "couldn't copy the key in."
+    say "→ Trusting that key, letting the VM user use doas without a password,"
+    say "  and making its boot menu go on by itself after 2 seconds, in this"
+    say "  snapshot only (type the VM user's password for SSH, then for doas)"
+    INTERACTIVE=1 "$vm" exec 'sh ~/bunny-test-setup.sh' \
         || die "couldn't set it up in the VM; nothing was saved."
     "$vm" exec 'doas -n true' >/dev/null 2>&1 || die "doas still asks for a password in the VM; nothing was saved."
     "$vm" stop >/dev/null 2>&1
