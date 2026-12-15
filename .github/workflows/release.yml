@@ -3,6 +3,8 @@ name: Release
 # Pushing a tag like v0.1.0 builds bunny and publishes a GitHub Release with
 # the binary and the notes from CHANGELOG.md. On pull requests that change
 # this file, and when run by hand, it builds everything without publishing.
+# Every build except a pull request's is signed with an attestation (see
+# docs/RELEASING.md).
 # Steps for the maintainer: docs/RELEASING.md.
 
 on:
@@ -16,6 +18,10 @@ on:
 
 permissions:
   contents: write
+  # Signing: GitHub's keyless attestations (Sigstore). No key to keep or lose;
+  # anyone can check a download with `gh attestation verify`.
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -56,6 +62,11 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/bunny dist/bunny-x86_64-linux
           (cd dist && sha256sum bunny-x86_64-linux > bunny-x86_64-linux.sha256)
           ./dist/bunny-x86_64-linux --version
+      - name: "Sign the build (an attestation: made here, from this commit)"
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/bunny-x86_64-linux
       - name: Keep the build (when not releasing)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4

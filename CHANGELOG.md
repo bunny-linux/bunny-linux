@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Downloads are signed: the bunny binary, every release's USB image and the
+  Preview carry a GitHub attestation, so you can check they were built by
+  Bunny Linux's own workflow, not only that they downloaded whole:
+  `gh attestation verify <file> --repo bunny-linux/bunny-linux`. The Guide's
+  install pages show how.
 - Repositories and git: the starter `bunny.toml` says why `dev-vcs/git` is
   there; `bunny check` and `bunny plan` warn when `repositories` lists one
   but git isn't in `packages`; a switch installs git first when the config

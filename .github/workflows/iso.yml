@@ -27,6 +27,9 @@ on:
 
 permissions:
   contents: write
+  # Signing the image: GitHub's keyless attestations (docs/RELEASING.md).
+  id-token: write
+  attestations: write
 
 # One preview at a time; a newer push to main replaces an older one in progress.
 concurrency:
@@ -147,6 +150,11 @@ jobs:
           name: bunny-linux-preview
           path: dist/
           retention-days: 7
+      - name: Sign the image (releases and the Preview)
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/${{ steps.name.outputs.iso }}
       - name: Publish the preview (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -161,7 +169,7 @@ jobs:
           - Try it in a virtual machine first: [Testing Bunny Linux in a virtual machine](https://bunny-linux.github.io/bunny-linux/reference/testing-in-a-vm.html).
           - Installing: [Install Bunny Linux](https://bunny-linux.github.io/bunny-linux/start/installing.html).
           - Preview images turn on developer mode in the system they install: bunny keeps a recording of its own commands on that computer, and sends nothing unless you run \`bunny report\`. See [Developer mode](https://bunny-linux.github.io/bunny-linux/reference/developer-mode.html).
-          - Check the download: \`sha256sum -c ${ISO}.sha256\`
+          - Check the download: \`sha256sum -c ${ISO}.sha256\`, and that it was built by this project: \`gh attestation verify ${ISO} --repo ${{ github.repository }}\` ([how](https://bunny-linux.github.io/bunny-linux/start/installing.html))
 
           What's changed since the last release: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md), under Unreleased.
           EOF
