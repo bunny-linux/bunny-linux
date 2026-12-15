@@ -32,7 +32,7 @@ Try them in this order; the first one that works is the best one:
 |---|---|---|---|
 | 1. A package | yes | it's part of the system | yes |
 | 2. Flatpak (`--user`) | not yet (planned) | yes (it's in your home folder) | see its page |
-| 3. AppImage | no | yes (home folder) | not yet |
+| 3. AppImage | no (FUSE is) | yes (home folder) | not yet |
 | 4. `/opt` | no | **no**: rolling back to before you installed it removes it | not yet |
 | 5. distrobox | no (the `podman` package is) | the boxes yes (home folder) | not yet |
 | 6. pipx, npm | no (`pipx` and `nodejs` are) | yes (home folder) | not yet |
@@ -152,19 +152,36 @@ chmod +x nvim-linux-x86_64.appimage
 
 Nothing is printed when it works.
 
-**4. Install FUSE 2, once.** An AppImage mounts itself like a little disk
+**4. Install FUSE, once.** An AppImage mounts itself like a little disk
 to run, using **FUSE** (*Filesystem in Userspace*, the kernel feature
-that lets programs provide a filesystem). Most AppImages still need the
-older FUSE version 2, which Gentoo keeps as `sys-fs/fuse` in *slot* `0`
-(a slot lets two versions of one package be installed side by side;
-slot `3` is FUSE 3, which some programs need too):
+that lets programs provide a filesystem). A fresh Bunny install doesn't
+have FUSE's tools, so the first try fails. On a fresh install in the
+test VM, Neovim's AppImage says:
+
+```
+Error: No suitable fusermount binary found on the $PATH
+Error: $FUSERMOUNT_PROG not set
+```
+
+Older AppImages say `dlopen(): error loading libfuse.so.2` instead.
+Both have the same fix. Gentoo keeps FUSE version 2 as `sys-fs/fuse` in
+*slot* `0` (a slot lets two versions of one package be installed side by
+side; slot `3` is FUSE 3). Slot `0` has both things AppImages look for:
+the `fusermount` helper that new AppImages need, and the `libfuse.so.2`
+library that older ones need:
 
 ```sh
 bunny add sys-fs/fuse:0
 ```
 
-Press Enter at the plan. This one *is* in `bunny.toml`, so your other
+bunny shows the plan and asks; press Enter. It then asks a second time,
+"Install these?", with emerge's full list (FUSE brings a small package it
+needs, `sys-fs/fuse-common`); press Enter again. This one *is* in `bunny.toml`, so your other
 computers get it too.
+
+> **If you see this:** `Nothing was changed.` after `bunny add`. One of
+> the two questions got a "no" (or no answer), so bunny put everything
+> back. Run the `bunny add` line again and press Enter at both.
 
 **5. Run it:**
 
@@ -175,7 +192,7 @@ computers get it too.
 You should see `NVIM v0.…` and a few more lines. (For a desktop app,
 leave out `--version` and its window opens.)
 
-> **If you see this:**
+> **If you see this:** `No suitable fusermount binary found`, or
 >
 > ```
 > dlopen(): error loading libfuse.so.2
@@ -183,7 +200,7 @@ leave out `--version` and its window opens.)
 > AppImages require FUSE to run.
 > ```
 >
-> FUSE 2 isn't installed: do step 4. If you can't install it, the
+> FUSE isn't installed yet: do step 4. If you can't install it, the
 > AppImage can unpack itself into a folder instead, which needs no FUSE:
 > `./nvim-linux-x86_64.appimage --appimage-extract` makes
 > `squashfs-root/`, and `squashfs-root/AppRun` starts the program.
