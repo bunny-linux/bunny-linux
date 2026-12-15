@@ -86,8 +86,11 @@ A minute later you're at the live USB's terminal.
 
 Keep the USB drive plugged in until the install is done: Bunny Linux runs from
 it. If it comes out, the console says "The USB drive was
-removed": put it back and restart the computer. The live USB also has
-`lspci` and `lsusb`, to see what hardware Linux finds.
+removed": put it back and restart the computer. (To free the USB port, pick
+**Bunny Linux live USB (load everything into memory, then the USB can be
+removed)** in the menu instead: it takes a little longer to start, and keeps
+the whole image, about 900 MB, in memory.) The live USB also has `lspci` and `lsusb`, to see what
+hardware Linux finds.
 
 Everything happens in the terminal: you get online with `bunny wifi` (or a
 cable), then run `bunny install`. (A graphical installer comes back in a
@@ -168,7 +171,8 @@ type it again, showing it this time:
 ✗ Couldn't connect to Home-5G: the password may be wrong, or the network is too far away.
 Type the password again, showing it this time? [Y/n]
 ```
- The installed system remembers this network and connects to it
+
+The installed system remembers this network and connects to it
 by itself at its first start. (Prefer iwd's own tool? `iwctl station wlan0
 connect "Network name"` still works.)
 
