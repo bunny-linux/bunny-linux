@@ -13,6 +13,7 @@ change() { echo "switch $1" > files/tidy.conf; }
 generations() { doas find /.snapshots -mindepth 1 -maxdepth 1 -type d -name 'bunny-[0-9]*' | wc -l; }
 
 section "The setting is read"
+change 0   # [files] needs its source to exist before bunny check
 b check bunny.toml
 status_is "a config with [generations] keep = 2 is fine" 0
 
