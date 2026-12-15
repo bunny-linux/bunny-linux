@@ -14,6 +14,9 @@ a minor version can change how things work).
   compiled or prebuilt, and, with your own config, that everything it lists
   (a desktop too) comes before you restart. It no longer says "with sudo"
   when your config picks doas.
+- The Guide's install page shows how to carry on from another computer over
+  SSH (and what to do about a changed host key or an unknown terminal type),
+  and why the long install itself runs on the new computer.
 - bunny itself is a package on a Bunny install now, so `bunny update` keeps
   it up to date: `app-admin/bunny-bin`, or `app-admin/bunny` (compiled) when
   you choose to compile everything. The installer's copy in `/usr/local/bin`

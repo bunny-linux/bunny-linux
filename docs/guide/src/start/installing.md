@@ -208,6 +208,88 @@ welcome
 
 It ends with "✓ You're online." when you are.
 
+### Optional: carry on from another computer (SSH)
+
+Typing a config into nano on the new computer is slow. You can do the rest
+from another computer instead, over **SSH** (a remote terminal), and copy and
+paste there: commands from this Guide, or a config you keep on that computer.
+
+**On the new computer**, give the USB's `root` account a password (it has
+none, and SSH won't log in without one), let root log in with it, and start
+the SSH server:
+
+```sh
+passwd
+```
+
+```sh
+echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
+```
+
+```sh
+rc-service sshd start
+```
+
+You should see `* Starting sshd ... [ ok ]`. Then find its address:
+
+```sh
+ip -br addr show wlan0
+```
+
+(`eth0`, or whatever `ip -br addr` lists, on a cable.) The address is the
+number before the `/`, like `192.168.1.42`.
+
+**On the other computer:**
+
+```sh
+ssh root@192.168.1.42
+```
+
+Answer `yes` to the question about the fingerprint, then type the password.
+You get the USB's `bunny-live #` prompt, and copy and paste work like in any
+terminal.
+
+> **If you see this:** `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!`
+> Your computer remembers a different system at that address (often the one
+> this computer had before, or an earlier start of the USB, which makes a
+> new key each time). You just started SSH yourself, so the new key is
+> right. Forget the old one, then connect again:
+>
+> ```sh
+> ssh-keygen -R 192.168.1.42
+> ```
+>
+> You'll see it once more after installing, since the installed system has
+> its own key; run the same line then.
+
+> **If you see this:** `'xterm-foot': unknown terminal type` (or `clear`,
+> nano or `bunny` acting strangely). Your terminal told the USB its name,
+> and the USB doesn't know it. It knows kitty's; for any other (foot,
+> Alacritty, WezTerm, Ghostty…), use a name every system knows, for this
+> session:
+>
+> ```sh
+> export TERM=xterm-256color
+> ```
+
+**Run the install itself on the new computer, not over SSH.** Write and
+check your config over SSH (step 5 and [Or: write your config first](#or-write-your-config-first)),
+but type the `bunny install` that really installs on the new computer's own
+keyboard: it runs for a long time (all night if it compiles everything), and
+if the SSH connection drops (the other computer sleeps, the Wi-Fi blinks),
+the install stops halfway. The files you made are on the new computer
+already, so nothing needs copying.
+
+**To keep a copy of your config** on the other computer (the USB forgets
+everything when it restarts), from a second terminal there:
+
+```sh
+scp root@192.168.1.42:bunny.toml ~/
+```
+
+The root password and the SSH setting only last until the USB restarts:
+nothing on it is saved.
+
 ## 5. See what will happen (optional)
 
 ```sh
