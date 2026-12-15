@@ -861,10 +861,7 @@ fn starter_answers(args: &Args) -> anyhow::Result<(Account, crate::install::soft
         "--hostname",
         "A name for this computer (e.g. laptop): ",
         None,
-        rule(
-            valid_hostname,
-            "Use letters, digits and -, like laptop or my-desktop.",
-        ),
+        hostname_problem,
     )?;
     let software = crate::install::software::ask(
         crate::install::software::Given {
