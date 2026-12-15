@@ -72,6 +72,30 @@ if [ ! -x "$home/actions-runner/run.sh" ]; then
     say "✓ Runner $version downloaded."
 fi
 
+# GitHub's runner (.NET) can use OpenSSL 1.1 or 3, not 4. On a system with
+# only OpenSSL 4, the runner gets its own OpenSSL 3, built into its home and
+# used by it alone (LD_LIBRARY_PATH); nothing on the system changes.
+ssl_version=3.5.10
+ssl_env=""
+has_ssl3=no
+for lib in /usr/lib64/libssl.so.3 /usr/lib/libssl.so.3 /lib64/libssl.so.3 /usr/lib64/libssl.so.1.1; do
+    [ -e "$lib" ] && has_ssl3=yes
+done
+if [ "$has_ssl3" = no ]; then
+    if [ ! -f "$home/openssl3/lib/libssl.so.3" ]; then
+        for cmd in perl make cc; do
+            command -v "$cmd" >/dev/null 2>&1 || die "$cmd isn't installed; it's needed to build OpenSSL 3 for the runner."
+        done
+        say "→ This computer has only OpenSSL 4, which GitHub's runner can't use yet."
+        say "  Building OpenSSL $ssl_version for the runner alone, in $home/openssl3"
+        say "  (a few minutes)"
+        as_runner "rm -rf openssl3-src && mkdir openssl3-src && curl -fsSL https://github.com/openssl/openssl/releases/download/openssl-$ssl_version/openssl-$ssl_version.tar.gz | tar -xz -C openssl3-src --strip-components=1 && cd openssl3-src && ./Configure --prefix='$home/openssl3' --libdir=lib shared no-tests >/dev/null && make -j\$(nproc) >/dev/null 2>&1 && make install_sw >/dev/null && cd .. && rm -rf openssl3-src" \
+            || die "Building OpenSSL $ssl_version didn't work; the folder $home/openssl3-src has what's left of it."
+        say "✓ OpenSSL $ssl_version built for the runner."
+    fi
+    ssl_env="LD_LIBRARY_PATH='$home/openssl3/lib'"
+fi
+
 if [ ! -f "$home/actions-runner/.runner" ]; then
     say ""
     say "Paste the runner token from GitHub (Settings → Actions → Runners → New"
@@ -81,8 +105,9 @@ if [ ! -f "$home/actions-runner/.runner" ]; then
     stty echo 2>/dev/null || true
     say ""
     [ -n "$token" ] || die "No token was given, so nothing was registered."
-    as_runner "cd actions-runner && ./config.sh --unattended --replace --url '$repo_url' --token '$token' --name '$(hostname)-vm' --labels bunny-vm" \
-        || die "GitHub didn't accept the token (they last an hour). Get a new one and run this again."
+    as_runner "cd actions-runner && $ssl_env ./config.sh --unattended --replace --url '$repo_url' --token '$token' --name '$(hostname)-vm' --labels bunny-vm" \
+        || die "Registering didn't work; what it printed above says why. If it says the
+  token isn't valid (they last an hour), get a new one and run this again."
     say "✓ Registered as $(hostname)-vm, label bunny-vm."
 fi
 
@@ -94,7 +119,7 @@ supervisor=supervise-daemon
 command="$home/actions-runner/run.sh"
 command_user="$user:$user"
 directory="$home/actions-runner"
-supervise_daemon_args="--env HOME=$home --env USER=$user"
+supervise_daemon_args="--env HOME=$home --env USER=$user${ssl_env:+ --env LD_LIBRARY_PATH=$home/openssl3/lib}"
 depend() {
     need net
 }
