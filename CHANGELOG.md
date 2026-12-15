@@ -58,6 +58,12 @@ a minor version can change how things work).
   one line saying how many (`[generations] keep` in bunny.toml changes the
   number; 0 turns it off). `bunny status` and switches warn when the disk is
   nearly full. `bunny apply` works as another name for `bunny switch`.
+- Config first, then install: `bunny install --new-config bunny.toml` writes
+  a config to change by hand (nothing is erased), and `bunny install --config
+  bunny.toml` follows it from the very first package (licences, compiling
+  everything, the kernel). `--edit` now opens the config before anything is
+  installed. `--editor nano|vim` picks the editor.
+
 - `bunny install` asks two more questions: which software may be installed
   (free software only, free software and firmware, or everything) and
   whether to download ready-made programs or compile everything on this

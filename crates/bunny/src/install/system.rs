@@ -265,7 +265,7 @@ pub fn configure(
         &mnt.join("etc/portage/make.conf"),
         &format!(
             "{}GRUB_PLATFORMS=\"efi-64\"\n",
-            choices.software.make_conf()
+            choices.applied().make_conf()
         ),
     )?;
     put(
@@ -390,7 +390,7 @@ pub fn configure(
             account.username,
             account.timezone,
             account.keymap,
-            choices.software.kernel(),
+            choices.applied().kernel,
             packages(choices).join(" "),
             services.join(" "),
         ),

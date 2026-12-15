@@ -325,6 +325,35 @@ If a step fails, bunny says which and why, puts the disk back to a state
 where you can simply run `bunny install` again, and changes nothing else.
 The most common cause is the network dropping.
 
+### Or: write your config first
+
+If you'd rather see and change everything before the install starts, like
+NixOS's `configuration.nix`, write the config first. Nothing is erased:
+
+```
+bunny install --new-config bunny.toml
+```
+
+It asks your user name, the computer's name, which software may be
+installed and how programs are installed, writes `bunny.toml`, and opens it
+in nano (`--editor vim` for vim). Change what you like, save and close:
+bunny checks it. Then see what the install will do:
+
+```
+bunny install --dry-run --config bunny.toml
+```
+
+and install from it:
+
+```
+bunny install --config bunny.toml
+```
+
+The install follows the file from the very first package: which licences,
+compiling everything (and with which compiler options), and the kernel.
+`bunny install --edit` does the same in one go: it opens the config right
+after the questions, before anything is installed.
+
 Options answer those questions ahead of time, so they aren't asked (all of
 them are in [bunny install, in detail](../reference/install.md)):
 
@@ -337,7 +366,8 @@ them are in [bunny install, in detail](../reference/install.md)):
 | `--licenses free` | Free software only (`firmware`, the default, adds firmware; `all` accepts everything). |
 | `--compile-all` | Compile everything on this computer instead of downloading ready-made programs. |
 | `--home-disk sda` | Keep `/home` on a second disk (erased too, unlocked with the same password). |
-| `--edit` | Change the config before it's applied. |
+| `--edit` | Change the config before anything is installed. |
+| `--new-config bunny.toml` | Write the config first and stop (see above). |
 | `--config github:you/my-system` | Install from your own config instead. |
 
 ## 7. Restart

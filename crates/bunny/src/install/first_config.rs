@@ -115,7 +115,7 @@ pub fn prepare(given: Option<&str>, runner: &mut dyn Runner) -> Result<Source> {
 }
 
 /// The `bunny.toml` a source brings (none for the starter).
-fn config_file(source: &Source) -> Option<PathBuf> {
+pub fn config_file(source: &Source) -> Option<PathBuf> {
     match source {
         Source::Starter => None,
         Source::File(path) => Some(path.clone()),
@@ -217,10 +217,13 @@ pub fn missing(cfg: &Config, choices: &Choices) -> Vec<&'static str> {
         .collect()
 }
 
-/// Lets you edit the config before it's applied (`--edit`), until it's
-/// valid or you stop.
-pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<()> {
-    let editor = std::env::var("EDITOR")
+/// Which editor opens the config: `--editor`, else `$EDITOR`, else nano
+/// (the maintainer's choice for everyone new), else vi.
+pub fn editor(chosen: Option<Editor>) -> String {
+    if let Some(e) = chosen {
+        return e.command().into();
+    }
+    std::env::var("EDITOR")
         .ok()
         .filter(|e| !e.is_empty())
         .unwrap_or_else(|| {
@@ -229,12 +232,44 @@ pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<(
             } else {
                 "vi".into()
             }
-        });
+        })
+}
+
+/// `--editor`: the two the live USB has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Editor {
+    Nano,
+    Vim,
+}
+
+impl Editor {
+    pub fn command(self) -> &'static str {
+        match self {
+            Editor::Nano => "nano",
+            Editor::Vim => "vim",
+        }
+    }
+}
+
+/// Lets you edit the config before it's applied (`--edit`), until it's
+/// valid or you stop.
+pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<()> {
+    edit_with(config_path, host, &editor(None), runner)
+}
+
+/// The same with a chosen editor.
+pub fn edit_with(
+    config_path: &Path,
+    host: &str,
+    editor: &str,
+    runner: &mut dyn Runner,
+) -> Result<()> {
+    let editor = editor.to_string();
     println!(
         "{}",
         crate::progress::say(&format!(
             "\n==> Your config is ready to edit. When you save and close {editor}, bunny \
-         checks it and applies it. The Guide has examples: \
+         checks it. The Guide has examples: \
          https://bunny-linux.github.io/bunny-linux/guide/"
         ))
     );

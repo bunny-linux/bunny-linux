@@ -924,7 +924,24 @@ values), and for compiling a `[build]` section in the host file (`cflags`,
 and `features` without `getbinpkg`, which is what keeps bunny compiling; the
 plan says so if it changes). The graphical installer gets the same two
 choices on its Advanced panel (0.3); until then it installs with the
-recommended answers. `bunny add` never adds a
+recommended answers.
+
+**Config first, then install (decided December 12, current behaviour from
+December 15).** `bunny install --new-config FILE` asks the starter questions
+(user, computer name, the two software questions), writes FILE (with
+`[build]` in it when compiling everything, since there's no host file yet),
+opens it (`--editor nano|vim`, else `$EDITOR`, else nano) and checks it on
+close; no disk, no root, never over an existing file. `bunny install --config
+FILE` (or a repository) is followed from the very first package:
+`install::software::from_config` reads `[system] licenses`, `[build]`
+(compiling when `features` leaves out `getbinpkg`; `cflags`) and which dist
+kernel it lists, and the install's make.conf and boot packages use that
+instead of the answers. `--edit` with the starter config now opens it right
+after the questions, before anything is installed (written to a temporary
+file and installed as if given with `--config`); with your own `--config` it
+still opens after the base system, before the first switch. Still to do: the
+hardware filled in (graphics card, CPU flags) and the disk settings from the
+config (that's `[disk]`, phase 7). `bunny add` never adds a
 repository on its own guess (decided December 13, 2026: it used to offer
 GURU for Mango and hyproverlay for Hyprland); adding one is the user's
 choice in `repositories`, guided by the Guide's "Add a repository". When a
