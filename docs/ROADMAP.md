@@ -18,7 +18,7 @@ unattended sessions.
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
 2b. **bunny itself as a package on Bunny installs** (the maintainer, December
-   15; daytime session, right after Limine): today the installer copies
+   15; daytime session, right after Limine; `daily/bunny-package`, overlay PR #10): today the installer copies
    bunny to `/usr/local/bin`, so `bunny update` never updates it and
    `--compile-all` doesn't compile it. A compiled release ebuild
    (`app-admin/bunny-0.2.0`), the installer adding `app-admin/bunny-bin` or

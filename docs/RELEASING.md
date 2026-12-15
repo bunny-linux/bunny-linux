@@ -65,6 +65,12 @@ alpha (bunny 0.2.1)".
      in the image's `/etc/os-release`. That workflow builds
      the image with `tools/build-iso.sh` and boots it in QEMU first; if it
      doesn't start, nothing is attached.
+   - `bunny-<version>-source.tar.xz`: bunny's source with the Rust crates
+     it uses (only bunny's, not the graphical installer's), checked to build
+     with nothing downloaded. `app-admin/bunny` in the overlay compiles a
+     release from it. For a release made before this file existed, run
+     **Actions → Release → Run workflow** with the tag (e.g. `v0.2.0`): it
+     adds the file to that release.
    - **Signatures.** Both workflows sign what they publish (the binary, and
      the image for releases and the Preview) with GitHub's keyless
      **attestations** (`actions/attest-build-provenance`, Sigstore). There's
@@ -86,10 +92,12 @@ gh attestation verify bunny-x86_64-linux --repo bunny-linux/bunny-linux
 doas install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```
 
-With the Bunny Linux overlay, `app-admin/bunny-bin` installs a release with
-`emerge` instead (the Guide's "Getting bunny" page). Its ebuild names the
-version (`bunny-bin-0.1.0.ebuild`), so a new release needs a new ebuild in
-`bunny-overlay`.
+With the Bunny Linux overlay, `app-admin/bunny-bin` (ready-made) and
+`app-admin/bunny` (compiled from the source tarball) install a release with
+`emerge` instead (the Guide's "Getting bunny" page). Their ebuilds name the
+version (`bunny-bin-0.2.0.ebuild`, `bunny-0.2.0.ebuild`), so a new release
+needs both copied to the new version in `bunny-overlay`, with their
+`Manifest` lines (`DIST <file> <size> BLAKE2B <hash> SHA512 <hash>`).
 
 ## Trying the live USB image without releasing
 

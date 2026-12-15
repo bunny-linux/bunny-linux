@@ -97,6 +97,9 @@ pub struct Plan {
     /// `[network] dns_cache`: write NetworkManager's setting (true) or
     /// remove it (false).
     pub dns_cache: Option<bool>,
+    /// The installer's copy of bunny in /usr/local/bin goes, now that bunny
+    /// is (or is about to be) a package ([`crate::bunny_copy`]).
+    pub bunny_copy: bool,
     /// Packages to compile instead of downloading (`prebuilt = false`),
     /// passed to emerge as `--usepkg-exclude`.
     pub compile_from_source: Vec<String>,
@@ -191,6 +194,7 @@ impl Plan {
             && self.files.is_empty()
             && self.dark.is_empty()
             && self.dns_cache.is_none()
+            && !self.bunny_copy
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
@@ -287,6 +291,9 @@ impl Plan {
         }
         if self.dns_cache.is_some() {
             parts.push("DNS cache".into());
+        }
+        if self.bunny_copy {
+            parts.push("bunny from its package".into());
         }
         if !self.firewall_rules.is_empty() {
             parts.push("firewall rules".into());
@@ -840,6 +847,15 @@ impl Plan {
             }
             out.push('\n');
         }
+        if self.bunny_copy {
+            let _ = writeln!(
+                out,
+                "bunny itself:\n  - /{} (the installer's copy, backed up first)\n    \
+                 bunny then runs from its package (/{}), which `bunny update` keeps up to date.\n",
+                crate::bunny_copy::COPY,
+                crate::bunny_copy::PACKAGED
+            );
+        }
         match self.dns_cache {
             Some(true) => {
                 let _ = writeln!(
@@ -1230,6 +1246,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         from_hardware,
         from_network,
         dns_cache: crate::network::change(&config.network, root),
+        bunny_copy: crate::bunny_copy::goes(root, &to_add),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),

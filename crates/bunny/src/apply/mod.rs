@@ -235,6 +235,18 @@ pub fn switch(
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
     //     boot menu is rebuilt with the new GRUB in step 8).
     let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
+    // 4c. bunny is a package now: the installer's copy in /usr/local/bin
+    //     would keep running instead of it (it comes first on the PATH).
+    if plan.bunny_copy && !runner.dry() {
+        match crate::bunny_copy::remove(root, &outcome.backup_dir) {
+            Ok(Some(note)) => outcome.notes.push(note),
+            Ok(None) => {}
+            Err(e) => outcome.notes.push(format!(
+                "{e:#}. The installer's copy of bunny (/{}) still runs instead of the package's.",
+                crate::bunny_copy::COPY
+            )),
+        }
+    }
     // 5. Admin rights. After the install (so the tool and its checker exist)
     //    and before depclean (so the old tool is only removed once the new
     //    one works).
