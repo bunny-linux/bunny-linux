@@ -50,6 +50,10 @@ pub(crate) fn hardware_cmd(root: &Path) -> anyhow::Result<ExitCode> {
         Box::new(crate::apply::PrintRunner)
     };
     let suggestion = crate::hardware::suggest(root, runner.as_mut());
+    if crate::hardware::on_live_usb(root) {
+        print!("{}", suggestion.render_live());
+        return Ok(ExitCode::SUCCESS);
+    }
     let host_file = match crate::config::this_host(root) {
         Some(host) => format!(
             "this computer's host file, {}/{host}.toml",
