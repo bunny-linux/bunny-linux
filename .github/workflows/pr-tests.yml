@@ -2,9 +2,10 @@
 # (tools/test-prs.sh) and puts each result on its PR as a comment.
 #
 # Safety: this repository is public, so this never runs for `pull_request`
-# events, which anyone can start. It runs on a schedule, by hand, and on
-# pushes to `daily/` branches, which only people with write access can make.
-# PRs from forks are skipped. Each PR's bunny is built on GitHub's machines;
+# events, which anyone can start, nor for pushes (a pushed branch could carry
+# its own version of this file, which would then run on the test machine).
+# It runs on a schedule and by hand, always as main has it. PRs from forks
+# are skipped. Each PR's bunny is built on GitHub's machines;
 # on the test machine the PR's code only ever runs inside the test VM, and
 # the scripts that drive the VM come from main. The test machine's job has
 # a read-only token; the comments are posted from GitHub's machines.
@@ -22,16 +23,14 @@ on:
       prs:
         description: PR numbers separated by spaces (empty = every open daily PR)
         default: ""
-  push:
-    branches: ["daily/**"]
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push to a branch replaces that branch's waiting test.
-  group: pr-tests-${{ github.event_name == 'push' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  # One run at a time; a second waits.
+  group: pr-tests
+  cancel-in-progress: false
 
 jobs:
   list:
@@ -45,17 +44,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          BRANCH: ${{ github.ref_name }}
           WANTED: ${{ inputs.prs }}
         run: |
-          # After a push, the PR may be opened a moment later: wait up to
-          # three minutes for it.
-          for try in 1 2 3 4 5 6 7; do
-            gh api "repos/$REPO/pulls?state=open&per_page=100" > pulls.json
-            python3 - <<'PY'
+          gh api "repos/$REPO/pulls?state=open&per_page=100" > pulls.json
+          python3 - <<'PY'
           import json, os
-          event, branch = os.environ["EVENT"], os.environ["BRANCH"]
           wanted = os.environ.get("WANTED", "").split()
           prs = []
           for p in json.load(open("pulls.json")):
@@ -63,8 +56,6 @@ jobs:
               if (head["repo"] or {}).get("full_name") != os.environ["REPO"]:
                   continue  # never a fork's
               if not head["ref"].startswith("daily/"):
-                  continue
-              if event == "push" and head["ref"] != branch:
                   continue
               if wanted and str(p["number"]) not in wanted:
                   continue
@@ -76,11 +67,7 @@ jobs:
               out.write("prs=" + json.dumps(prs) + "\n")
               out.write("numbers=" + " ".join(str(p["number"]) for p in prs) + "\n")
           print("PRs to test:", " ".join(f"#{p['number']}" for p in prs) or "none")
-          open("count", "w").write(str(len(prs)))
           PY
-            [ "$EVENT" = push ] && [ "$(cat count)" = 0 ] && [ "$try" -lt 7 ] || break
-            sleep 30
-          done
 
   build:
     name: "Build bunny for #${{ matrix.number }}"
@@ -127,7 +114,8 @@ jobs:
     name: Test in the VM
     needs: [list, build]
     if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.prs != '[]' }}
-    runs-on: [self-hosted, bunny-hw]
+    # Any runner with the bunny-vm label (tools/test-box/setup-runner.sh).
+    runs-on: [self-hosted, bunny-vm]
     timeout-minutes: 300
     outputs:
       ran: ${{ steps.vm.outputs.ran }}
@@ -150,6 +138,10 @@ jobs:
           # The test machine has 4 cores and 16 GB; leave it some.
           MEM: 6G
           CPUS: 3
+          # Its own name and SSH port, so it never clashes with a test VM
+          # of the computer's owner (port 2222).
+          VM_NAME: bunny-runner-vm
+          PORT: "2299"
         run: |
           # Until the VM is set up (docs/VM-TESTS.md), skip without turning red.
           if [ ! -f "$HOME/bunny-vm/disk.qcow2" ]; then

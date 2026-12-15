@@ -4,6 +4,8 @@
 # that has the VM, after `tools/test-prs.sh --setup`:
 #
 #   tools/test-box/send-vm.sh <test machine>      like  you@test-box
+#   tools/test-box/send-vm.sh local               to a runner on this computer
+#                                                 (tools/test-box/setup-runner.sh)
 #
 # It sends a compressed copy of the VM as it is in the clean-install-auto
 # snapshot, with the firmware it was installed with, its TPM, its SSH key
@@ -22,7 +24,7 @@ say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
 
 case "${1:-}" in
-    ''|-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    ''|-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
 host="$1"
 
@@ -39,9 +41,11 @@ fi
 code=$(VM_DIR="$vm_dir" "$vm" firmware | tail -n 1)
 [ -f "$code" ] || die "Couldn't find the VM's UEFI firmware ($code)."
 
-say "→ Checking that I can log into $host"
-ssh -o ConnectTimeout=10 "$host" true \
-    || die "Couldn't log into $host with ssh. Check the name, and that you can run: ssh $host"
+if [ "$host" != local ]; then
+    say "→ Checking that I can log into $host"
+    ssh -o ConnectTimeout=10 "$host" true \
+        || die "Couldn't log into $host with ssh. Check the name, and that you can run: ssh $host"
+fi
 
 tmp=$(mktemp -d "${TMPDIR:-/var/tmp}/bunny-send-vm.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -58,6 +62,16 @@ cp "$vm_dir/test-key" "$vm_dir/test-key.pub" "$tmp/"
 [ -f "$vm_dir/known_hosts" ] && cp "$vm_dir/known_hosts" "$tmp/"
 if [ -f "$vm_dir/user" ]; then cp "$vm_dir/user" "$tmp/"; else echo you >"$tmp/user"; fi
 cp "$here/tools/test-box/setup-vm.sh" "$vm" "$tmp/"
+
+if [ "$host" = local ]; then
+    say "→ Setting it up for the runner on this computer (type your password for"
+    say "  doas or sudo)"
+    if command -v doas >/dev/null 2>&1; then as_root=doas; else as_root=sudo; fi
+    chmod 755 "$tmp"
+    $as_root env RUNNER_SERVICE=bunny-runner sh "$tmp/setup-vm.sh" "$tmp" \
+        || die "Setting it up didn't finish. What it said above explains why; after fixing that, run this again."
+    exit 0
+fi
 
 sent=$(du -sh "$tmp" | cut -f1)
 say "→ Sending it to $host ($sent). On a home network this takes a few"

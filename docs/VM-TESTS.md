@@ -26,12 +26,15 @@ snapshot changes; `clean-install` stays as it was.
 
 ## On the test machine (every night, nobody needed)
 
-The home test machine (the self-hosted runner, label `bunny-hw`) runs the
-same tests on its own, through `.github/workflows/pr-tests.yml`:
+A self-hosted runner with the label `bunny-vm` runs the same tests on its
+own, through `.github/workflows/pr-tests.yml`. For now that's the
+maintainer's desktop, as a separate `runner` user
+(`tools/test-box/setup-runner.sh`); later, a small dedicated PC.
 
-- **When:** every night at 3:37 UTC (10:37 PM in Toronto in winter), after
-  every push to a `daily/` branch (just that PR), and by hand (Actions tab →
-  "PR tests in the VM" → Run workflow, optionally with PR numbers).
+- **When:** every night at 3:37 UTC (10:37 PM in Toronto in winter), and by
+  hand (Actions tab → "PR tests in the VM" → Run workflow, optionally with
+  PR numbers). Never on pushes: a pushed branch could carry its own version
+  of the workflow, which would then run on the runner's computer.
 - **How:** GitHub's machines build bunny for each PR; the test machine runs
   `tools/test-prs.sh` with those builds (`BUNNY_BUILDS`), so nothing from a
   PR runs on the test machine itself, only inside the VM. The VM gets 3 CPUs
@@ -42,11 +45,34 @@ same tests on its own, through `.github/workflows/pr-tests.yml`:
   is the run's summary, and its files are kept for 14 days
   (`vm-test-results`).
 - **Safety:** the repository is public, so the workflow never runs for
-  `pull_request` events, and PRs from forks are skipped. The test machine's
+  `pull_request` events or pushes, and PRs from forks are skipped. The
+  runner's user has no doas or sudo, and only jobs labelled `bunny-vm` go to
+  it. Its VM has its own name and SSH port (2299), so it never clashes with
+  your own test VM. The test machine's
   job has a read-only token; the comments are posted from GitHub's machines.
   The scripts that drive the VM always come from main.
 
-### Setting it up (once)
+### On a computer that already has the test VM (the desktop)
+
+As root, with a folder that has ~30 GB free for the runner:
+
+```sh
+doas sh tools/test-box/setup-runner.sh --home /path/with/room/bunny-runner
+```
+
+It asks for a runner token: GitHub → the repository's Settings → Actions →
+Runners → New self-hosted runner, the long code after `--token` (it lasts an
+hour). It makes the `runner` user, registers it with the `bunny-vm` label and
+starts the `bunny-runner` service. Then, as yourself:
+
+```sh
+TMPDIR=/path/with/room tools/test-box/send-vm.sh local
+```
+
+copies your VM's `clean-install-auto` state to the runner and starts it once
+to check. Undoing it all is at the top of `setup-runner.sh`.
+
+### Setting it up on another machine (once)
 
 1. **On the test machine**, QEMU and swtpm. Add to its `/etc/bunny/bunny.toml`:
 

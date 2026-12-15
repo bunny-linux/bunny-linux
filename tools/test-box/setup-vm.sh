@@ -16,6 +16,9 @@ user="${RUNNER_USER:-runner}"
 service="${RUNNER_SERVICE:-github-runner}"
 mem="${MEM:-6G}"
 cpus="${CPUS:-3}"
+# The same name and port as .github/workflows/pr-tests.yml gives the VM.
+vm_name="${VM_NAME:-bunny-runner-vm}"
+port="${PORT:-2299}"
 
 say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
@@ -82,7 +85,7 @@ chmod 600 "$dest/test-key"
 
 # Runs a command as the runner, with the VM's settings.
 as_runner() {
-    su -s /bin/sh "$user" -c "cd '$home' && HOME='$home' VM_DIR='$dest' HEADLESS=1 MEM='$mem' CPUS='$cpus' $1"
+    su -s /bin/sh "$user" -c "cd '$home' && HOME='$home' VM_DIR='$dest' VM_NAME='$vm_name' PORT='$port' HEADLESS=1 MEM='$mem' CPUS='$cpus' $1"
 }
 as_runner "qemu-img snapshot -c clean-install-auto '$dest/disk.qcow2'" \
     || die "Couldn't save the VM's starting point (snapshot clean-install-auto)."
@@ -90,7 +93,7 @@ as_runner "qemu-img snapshot -c clean-install-auto '$dest/disk.qcow2'" \
 say "→ Starting the VM once, without a window, to check it works ($cpus CPUs, $mem)"
 as_runner "sh '$dest/.bunny-vm.sh' run >'$dest/first-start.log' 2>&1 &"
 if ! as_runner "sh '$dest/.bunny-vm.sh' wait-ssh 300"; then
-    as_runner "pkill -f 'qemu-system-x86_64 -name bunnyos-test '" || true
+    as_runner "pkill -f 'qemu-system-x86_64 -name $vm_name '" || true
     die "The VM didn't answer within 5 minutes. What QEMU said is in
   $dest/first-start.log."
 fi
@@ -114,6 +117,6 @@ if [ "$restart" = yes ]; then
   sudo rc-service $service restart  (or doas)"
 fi
 rm -rf "$from"
-say "✓ Done. The test machine tests open PRs every night at 10:37 PM (and"
-say "  whenever a daily branch changes). To try it now: the repository's Actions"
-say "  tab → \"PR tests in the VM\" → Run workflow."
+say "✓ Done. Open PRs are tested here every night at 10:37 PM (Toronto, in"
+say "  winter). To try it now: the repository's Actions tab → \"PR tests in the"
+say "  VM\" → Run workflow."
