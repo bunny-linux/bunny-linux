@@ -651,14 +651,31 @@ fn disks_json(args: &Args) -> anyhow::Result<String> {
     }
 }
 
-/// The boot menu when installing from your own config: `--loader` and the
-/// config must agree (the installed system's config is what later switches
-/// read, so a different menu there would be refused at the first switch).
+/// Whether a config (or its host file for `host`) says `loader` under
+/// `[boot]` itself, rather than leaving it to the default.
+fn says_loader(file: &std::path::Path, host: &str) -> bool {
+    let has = |path: &std::path::Path| {
+        std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| t.parse::<toml::Table>().ok())
+            .and_then(|t| t.get("boot")?.as_table()?.get("loader").cloned())
+            .is_some()
+    };
+    has(file) || has(&crate::config::host_path(file, host))
+}
+
+/// The boot menu when installing from your own config. A config that says
+/// `loader` itself decides, and `--loader` must agree (the installed
+/// system's config is what later switches read, so a different menu there
+/// would be refused at the first switch). A config that doesn't say follows
+/// `--loader`; the install then writes it to the computer's host file.
 fn loader_from_config(
     flag: Option<crate::boot::Loader>,
     config: crate::boot::Loader,
+    config_says: bool,
 ) -> anyhow::Result<crate::boot::Loader> {
     match flag {
+        Some(given) if !config_says => Ok(given),
         Some(given) if given != config => bail!(
             "--loader {} doesn't match your config, which says {}. Change one of them: \
              `loader = \"{}\"` under [boot] in the config, or leave --loader out to \
@@ -778,8 +795,11 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         let dir = std::env::temp_dir().join("bunny-install-config");
         std::fs::create_dir_all(&dir)?;
         let file = dir.join("bunny.toml");
-        std::fs::write(&file, starter_text(&account, choices.software))
-            .with_context(|| format!("Couldn't write {}", file.display()))?;
+        std::fs::write(
+            &file,
+            starter_text(&account, choices.software, choices.loader),
+        )
+        .with_context(|| format!("Couldn't write {}", file.display()))?;
         first_config::edit_with(
             &file,
             &hostname,
@@ -788,7 +808,8 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         )?;
         let cfg = crate::config::Config::load_for_host(&file, Some(&hostname))?;
         choices.own = Some(crate::install::software::from_config(&cfg));
-        choices.loader = loader_from_config(args.loader, cfg.boot.loader)?;
+        choices.loader =
+            loader_from_config(args.loader, cfg.boot.loader, says_loader(&file, &hostname))?;
         source = first_config::Source::File(file);
         edit_after = false;
     } else if let Some(file) = first_config::config_file(&source) {
@@ -815,9 +836,17 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
             );
         }
         choices.own = Some(own);
-        choices.loader = loader_from_config(args.loader, cfg.boot.loader)?;
+        let says = says_loader(&file, &hostname);
+        choices.loader = loader_from_config(args.loader, cfg.boot.loader, says)?;
         if choices.loader == crate::boot::Loader::Limine {
-            println!("Boot menu: Limine (from your config).");
+            println!(
+                "Boot menu: Limine{}.",
+                if says {
+                    " (from your config)"
+                } else {
+                    " (--loader)"
+                }
+            );
         }
     }
     let password = if args.password_stdin && !args.dry_run {
@@ -911,8 +940,20 @@ fn starter_answers(args: &Args) -> anyhow::Result<(Account, crate::install::soft
 /// The config, written from the starter questions, for `--new-config`
 /// and an early `--edit`. Compiling everything puts its `[build]` here too,
 /// since there's no host file yet.
-fn starter_text(account: &Account, software: crate::install::software::Software) -> String {
+fn starter_text(
+    account: &Account,
+    software: crate::install::software::Software,
+    loader: crate::boot::Loader,
+) -> String {
     let mut text = crate::install::starter::config(account, software);
+    if loader == crate::boot::Loader::Limine {
+        // --loader limine: said in the config, so `--config` follows it.
+        text = text.replacen(
+            "[boot]\nundo_entry = true\n",
+            "[boot]\nundo_entry = true\n# The boot menu, chosen at install: \"grub\" or \"limine\".\nloader = \"limine\"\n",
+            1,
+        );
+    }
     if let Some(build) = software.host_build() {
         text.push_str(&build);
     }
@@ -934,7 +975,7 @@ fn new_config(args: &Args, file: &std::path::Path) -> anyhow::Result<ExitCode> {
     }
     println!("A config to change by hand before installing. Nothing is erased now.\n");
     let (account, software) = starter_answers(args)?;
-    let text = starter_text(&account, software);
+    let text = starter_text(&account, software, args.loader.unwrap_or_default());
     if let Some(dir) = file.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)
             .with_context(|| format!("Couldn't create {}", dir.display()))?;
@@ -1230,13 +1271,17 @@ mod tests {
             licences: Licences::All,
             build: Build::CompileAll,
         };
-        let text = starter_text(&account, compile);
+        let text = starter_text(&account, compile, crate::boot::Loader::Grub);
         let cfg = crate::config::Config::parse(&text).unwrap_or_else(|e| panic!("{e:#}\n{text}"));
         let own = crate::install::software::from_config(&cfg);
         assert!(own.compile && own.accept_license == "*", "{own:?}");
         assert_eq!(own.kernel, "sys-kernel/gentoo-kernel");
         // The recommended answers add no [build] at all.
-        let plain = starter_text(&account, Software::default());
+        let plain = starter_text(
+            &account,
+            crate::install::software::Software::default(),
+            crate::boot::Loader::Grub,
+        );
         assert!(!plain.contains("[build]"));
         assert_eq!(
             crate::install::software::from_config(&crate::config::Config::parse(&plain).unwrap()),
@@ -1284,5 +1329,56 @@ mod tests {
         assert!(!valid_timezone("Europe London", none));
         assert!(valid_keymap("us") && valid_keymap("de-latin1"));
         assert!(!valid_keymap("") && !valid_keymap("us uk") && !valid_keymap("a/b"));
+    }
+
+    #[test]
+    fn a_config_that_doesn_t_say_its_boot_menu_follows_loader() {
+        use crate::boot::Loader::{Grub, Limine};
+        // The config says nothing: --loader decides.
+        assert_eq!(
+            loader_from_config(Some(Limine), Grub, false).unwrap(),
+            Limine
+        );
+        assert_eq!(loader_from_config(None, Grub, false).unwrap(), Grub);
+        // It says: it decides, and --loader must agree.
+        assert_eq!(loader_from_config(None, Limine, true).unwrap(), Limine);
+        assert_eq!(
+            loader_from_config(Some(Limine), Limine, true).unwrap(),
+            Limine
+        );
+        let err = loader_from_config(Some(Limine), Grub, true)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("doesn't match your config"), "{err}");
+    }
+
+    #[test]
+    fn a_new_config_with_limine_says_so_and_reads_back() {
+        let account = Account {
+            username: "you".into(),
+            hostname: "laptop".into(),
+            ssh: false,
+            timezone: "UTC".into(),
+            keymap: "us".into(),
+        };
+        let text = starter_text(
+            &account,
+            crate::install::software::Software::default(),
+            crate::boot::Loader::Limine,
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("bunny.toml");
+        std::fs::write(&file, &text).unwrap();
+        let cfg = crate::config::Config::load(&file).unwrap_or_else(|e| panic!("{e:#}\n{text}"));
+        assert_eq!(cfg.boot.loader, crate::boot::Loader::Limine);
+        assert!(cfg.boot.undo_entry);
+        assert!(says_loader(&file, "laptop"));
+        let plain = starter_text(
+            &account,
+            crate::install::software::Software::default(),
+            crate::boot::Loader::Grub,
+        );
+        std::fs::write(&file, &plain).unwrap();
+        assert!(!says_loader(&file, "laptop"));
     }
 }

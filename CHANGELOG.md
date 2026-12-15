@@ -17,6 +17,9 @@ a minor version can change how things work).
   `bunny status` says so and how to fix it. Each release also has a source
   tarball with its Rust crates, so `app-admin/bunny` compiles a release
   without downloading anything else.
+- `bunny install --new-config FILE --loader limine` writes `loader = "limine"`
+  into the new config, and installing from a config that doesn't name a boot
+  menu follows `--loader` instead of refusing.
 - Downloads are signed: the bunny binary, every release's USB image and the
   Preview carry a GitHub attestation, so you can check they were built by
   Bunny Linux's own workflow, not only that they downloaded whole:
