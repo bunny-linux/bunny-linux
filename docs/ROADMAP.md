@@ -242,10 +242,10 @@ maintainer about hiring the artist (`docs/ARTIST-BRIEF.md`).
       collapsed "All changes" section (`<details><summary>`), plus a link
       to CHANGELOG.md.
 
-- [~] **`[desktop] wayland = true` turns on the `wayland` USE flag for
-- [~] **`bunny update` keeps going when one package fails** (0.2, issue
+- [x] **`[desktop] wayland = true` turns on the `wayland` USE flag for
+- [x] **`bunny update` keeps going when one package fails** (0.2, issue
       #321; NixOS's top complaint): `emerge --keep-going=y`, then "⚠ Updated,
-      except N packages" and which were held back and why. (PR open,
+      except N packages" and which were held back and why. (merged December 15;
       December 14.) Still to do: the same for `bunny switch`, if wanted.
 
 - [ ] **`[desktop] wayland = true` turns on the `wayland` USE flag for
@@ -568,7 +568,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       stage3's default runlevel, and the starter config doesn't list them.
       Fix: list them in the starter config, or have bunny treat OpenRC's own
       default services as part of the base system.
-- [~] **`bunny repo add`, `list`, `remove`** (asked December 13, 2026):
+- [x] **`bunny repo add`, `list`, `remove`** (asked December 13, 2026):
       add a repository you name yourself (checked against Gentoo's list,
       with who runs it and a trust note), see them, take one out (with a
       warning about packages installed from it). bunny still never adds one
@@ -862,7 +862,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       or system groups, and say why in plain words ("`sudo` is the name of
       a command, so `sudo reboot` would look like it's about your account.
       Pick another name.").
-- [~] **A refused `--user` comes too late** (issue #321, 0.1.x): `bunny
+- [x] **A refused `--user` comes too late** (issue #321, 0.1.x): `bunny
       install --user sudo` showed the erase summary and asked for the
       disk's name before refusing the name. The options (`--user`,
       `--hostname`, `--timezone`, `--keymap`, and what `--yes` needs) are
@@ -1045,7 +1045,7 @@ to-do list. Appearance work comes last and a little at a time.
       setups still work; they just aren't tested by us.
 
 ### Phase 7: installing Bunny Linux
-- [~] **Tidier generations** (the maintainer, December 15): after each
+- [x] **Tidier generations** (the maintainer, December 15): after each
       switch, keep the newest 10 (`[generations] keep`, 0 = off) and say how
       many went; a warning in `bunny status` and after a switch when the disk
       is nearly full; `bunny apply` as another name for `switch`.
@@ -1522,7 +1522,7 @@ switch); Wi-Fi checked on its own now and then.
       space, snapshots, battery health, temperatures), `bunny diff`, and `bunny status --check`, which
       only warns, since a week-old package list or an advisory isn't
       breakage. Changes nothing; a red run means the machine needs a look.
-- [~] **Nightly job: every open PR's VM test** (the maintainer, December 14:
+- [x] **Nightly job: every open PR's VM test** (the maintainer, December 14:
       "I thought the runner will just do all the VM"):
       .github/workflows/pr-tests.yml runs tools/test-prs.sh on the test
       machine every night, with bunny built on GitHub's machines, and
@@ -2007,7 +2007,7 @@ From the unhappy-path tests (December 14, `daily/unhappy-paths`):
       manages are written whole (never half a file), and a rollback with a
       missing kept kernel file no longer leaves a new kernel with an old
       startup image.
-- [~] **A write that fails while a switch writes the package files isn't
+- [x] **A write that fails while a switch writes the package files isn't
       put back.** (PR open, December 14: all the copies are taken first,
       then a failure puts everything back like a cancelled switch.) If the disk fills up while bunny writes package.use,
       package.accept_keywords, package.license or the world file, the switch
