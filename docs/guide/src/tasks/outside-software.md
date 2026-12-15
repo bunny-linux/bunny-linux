@@ -32,7 +32,7 @@ Try them in this order; the first one that works is the best one:
 |---|---|---|---|
 | 1. A package | yes | it's part of the system | yes |
 | 2. Flatpak (`--user`) | not yet (planned) | yes (it's in your home folder) | see its page |
-| 3. AppImage | no (FUSE is) | yes (home folder) | not yet |
+| 3. AppImage | no (FUSE is) | yes (home folder) | steps 1–5, on a fresh install |
 | 4. `/opt` | no | **no**: rolling back to before you installed it removes it | not yet |
 | 5. distrobox | no (the `podman` package is) | the boxes yes (home folder) | not yet |
 | 6. pipx, npm | no (`pipx` and `nodejs` are) | yes (home folder) | not yet |
@@ -103,7 +103,8 @@ prints the ID of every app you installed, one per line (like
 
 ## 3. An AppImage
 
-*Not tested on Bunny yet.*
+*Steps 1 to 5 are tested on a fresh Bunny install (the automated VM
+test runs them); the launcher entry in step 6 isn't tested yet.*
 
 An **AppImage** is a whole program in one file: download it, make it
 runnable, run it. Nothing is installed; deleting the file removes it.
