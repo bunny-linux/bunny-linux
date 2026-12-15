@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+pub mod limine;
 pub mod options;
 pub mod tidy;
 
@@ -38,6 +39,31 @@ pub struct Boot {
     /// `/etc/default/grub` ([`options`]).
     #[serde(default)]
     pub kernel_options: Vec<String>,
+    /// Which boot menu starts the system: GRUB (the default) or Limine
+    /// ([`limine`]). Chosen at install; bunny doesn't switch an installed
+    /// system from one to the other.
+    #[serde(default)]
+    pub loader: Loader,
+}
+
+/// `[boot] loader`.
+#[derive(Debug, Default, Deserialize, PartialEq, Eq, Clone, Copy, clap::ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum Loader {
+    /// GRUB (the default)
+    #[default]
+    Grub,
+    /// Limine: small and fast; reads only the EFI partition
+    Limine,
+}
+
+impl Loader {
+    pub fn name(self) -> &'static str {
+        match self {
+            Loader::Grub => "GRUB",
+            Loader::Limine => "Limine",
+        }
+    }
 }
 
 /// Where the dracut module lives, relative to the root.
@@ -87,6 +113,8 @@ pub struct Changes {
     pub needs_root: bool,
     /// `[boot] kernel_options` to add or take out.
     pub kernel_options: options::Change,
+    /// The system starts with Limine: the kernel options go in its menu.
+    pub limine: bool,
 }
 
 impl Changes {
@@ -148,6 +176,55 @@ pub(crate) fn boot_needs_root(root: &Path) -> bool {
         || denied(std::fs::metadata(root.join("boot/grub/grub.cfg")))
 }
 
+/// [`changes`] for Limine: only the kernel options (read from bunny's own
+/// menu); the undo entry isn't there for Limine yet.
+fn limine_changes(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
+    let mut out = Changes {
+        limine: true,
+        ..Default::default()
+    };
+    if needs_root {
+        out.needs_root = true;
+        return out;
+    }
+    let have = std::fs::read_to_string(root.join(limine::CONF))
+        .map(|t| limine::current_options(&t))
+        .unwrap_or_default();
+    out.kernel_options = options::Change {
+        add: boot
+            .kernel_options
+            .iter()
+            .filter(|o| !have.contains(o))
+            .cloned()
+            .collect(),
+        remove: have
+            .iter()
+            .filter(|o| !boot.kernel_options.contains(o))
+            .cloned()
+            .collect(),
+    };
+    if !limine::in_use(root) {
+        if root.join("boot/grub/grub.cfg").exists() {
+            out.problems.push(
+                "bunny.toml says `loader = \"limine\"`, but this system starts with GRUB. \
+                 The boot menu is chosen at install; take that line out to keep GRUB"
+                    .into(),
+            );
+        } else {
+            out.problems
+                .push("Limine's menu (/boot/limine/limine.conf) isn't there yet".into());
+        }
+    }
+    if boot.undo_entry {
+        out.problems.push(
+            "the undo entry isn't in Limine's menu yet (it's the next part of Limine \
+             support); `bunny rollback` still undoes a change from the running system"
+                .into(),
+        );
+    }
+    out
+}
+
 pub fn changes(boot: &Boot, root: &Path) -> Changes {
     changes_reading(boot, root, boot_needs_root(root))
 }
@@ -155,11 +232,23 @@ pub fn changes(boot: &Boot, root: &Path) -> Changes {
 /// [`changes`], told whether `/boot` can be read (for tests, which run as
 /// root and so can't be refused).
 fn changes_reading(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
+    if boot.loader == Loader::Limine {
+        return limine_changes(boot, root, needs_root);
+    }
     let mut out = Changes {
         // /etc/default/grub can always be read, so this works without root.
         kernel_options: options::change(&boot.kernel_options, root),
         ..Default::default()
     };
+    if limine::in_use(root) {
+        out.problems.push(
+            "this system starts with Limine, but bunny.toml says GRUB: add \
+             `loader = \"limine\"` under [boot] (bunny doesn't switch an installed system \
+             from one boot menu to the other)"
+                .into(),
+        );
+        return out;
+    }
     if boot.undo_entry && needs_root {
         // Every check below reads /boot, and would wrongly say there's no
         // GRUB or startup image.
@@ -1289,5 +1378,49 @@ mod unlock_check_tests {
         assert_eq!(ok, None);
         assert!(std::fs::read_to_string(&cfg).unwrap().contains("quiet"));
         assert!(!r.path().join("boot/grub/grub.cfg.bunny-old").exists());
+    }
+
+    #[test]
+    fn limine_plans_kernel_options_from_its_own_menu() {
+        let r = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(r.path().join("boot")).unwrap();
+        std::fs::write(r.path().join("boot/vmlinuz-6.18.10"), "k").unwrap();
+        std::fs::write(r.path().join("boot/initramfs-6.18.10.img"), "i").unwrap();
+        limine::write(
+            r.path(),
+            &limine::Inputs {
+                root_options: Some("root=UUID=ab ro"),
+                kernel_options: &["quiet".into()],
+            },
+        )
+        .unwrap();
+        let boot = Boot {
+            loader: Loader::Limine,
+            kernel_options: vec!["splash".into()],
+            ..Default::default()
+        };
+        let c = changes_reading(&boot, r.path(), false);
+        assert_eq!(c.kernel_options.add, ["splash"]);
+        assert_eq!(c.kernel_options.remove, ["quiet"]);
+        assert!(c.problems.is_empty(), "{:?}", c.problems);
+        assert!(c.install_module.is_none(), "no GRUB undo module for Limine");
+        // A GRUB config on a Limine system is refused, not switched.
+        let grub = Boot::default();
+        let c = changes_reading(&grub, r.path(), false);
+        assert!(
+            c.problems[0].contains("starts with Limine"),
+            "{:?}",
+            c.problems
+        );
+        // And the reverse.
+        let g = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(g.path().join("boot/grub")).unwrap();
+        std::fs::write(g.path().join("boot/grub/grub.cfg"), "").unwrap();
+        let c = changes_reading(&boot, g.path(), false);
+        assert!(
+            c.problems[0].contains("starts with GRUB"),
+            "{:?}",
+            c.problems
+        );
     }
 }

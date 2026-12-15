@@ -1352,7 +1352,10 @@ instead of assuming. btrfs stays required for undo.
 - [ ] **Bootloader choice**: GRUB (default), systemd-boot, Limine, EFI stub,
       the alternatives Gentoo documents. Each needs its own way to show the
       undo entry and earlier versions, so one at a time.
-  - [ ] **Limine first, in 0.2** (decided December 12): `[boot] loader =
+  - [~] **Limine first, in 0.2** (decided December 12; part 1 in
+        `daily/limine`: install with `--loader limine`, bunny's menu, the
+        kernel-install hook; part 2: the undo and Earlier versions entries,
+        then hashes with Secure Boot): `[boot] loader =
         "limine"`, with bunny writing `limine.conf` itself (the normal
         entry, "Undo the last change", "Earlier versions", kernel options),
         so there's no fragile `/etc/default/grub`. It goes into `next/0.2`

@@ -268,14 +268,39 @@ pub fn configure(
             choices.applied().make_conf()
         ),
     )?;
+    let limine = choices.loader == crate::boot::Loader::Limine;
     put(
         runner,
         &mnt.join("etc/portage/package.use/bunny-install"),
-        "# Written by bunny install.\n\
-         sys-kernel/installkernel dracut grub\n\
-         app-admin/sudo -sendmail\n",
+        &format!(
+            "# Written by bunny install.\n\
+             sys-kernel/installkernel dracut{}\n\
+             app-admin/sudo -sendmail\n",
+            if limine { "" } else { " grub" }
+        ),
         None,
     )?;
+    if limine {
+        // Limine is only in Gentoo's testing branch; the host file says the
+        // same for later switches.
+        put(
+            runner,
+            &mnt.join("etc/portage/package.accept_keywords/bunny-install"),
+            "# Written by bunny install.\nsys-boot/limine ~amd64\n",
+            None,
+        )?;
+        // Only the x86-64 UEFI program is needed: the rest (BIOS, CDs, other
+        // processors) would only make the build longer.
+        put(
+            runner,
+            &mnt.join("etc/portage/package.use/bunny-limine"),
+            &format!(
+                "# Written by bunny install.\nsys-boot/limine {}\n",
+                crate::install::starter::LIMINE_USE.join(" ")
+            ),
+            None,
+        )?;
+    }
     let mut dracut = String::from("# Written by bunny install.\nadd_dracutmodules+=\" btrfs ");
     if choices.encrypt {
         dracut.push_str("crypt ");
@@ -385,7 +410,7 @@ pub fn configure(
         runner,
         &mnt.join("root/bunny-install.env"),
         &format!(
-            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nKERNEL={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\n",
+            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nKERNEL={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\nLOADER={}\n",
             account.hostname,
             account.username,
             account.timezone,
@@ -393,6 +418,10 @@ pub fn configure(
             choices.applied().kernel,
             packages(choices).join(" "),
             services.join(" "),
+            match choices.loader {
+                crate::boot::Loader::Grub => "grub",
+                crate::boot::Loader::Limine => "limine",
+            },
         ),
         Some(0o600),
     )?;
@@ -473,6 +502,48 @@ pub fn install_inside(
         let _ = std::fs::remove_file(choices.mnt.join("root/bunny-dmcrypt.conf"));
     }
     Ok(())
+}
+
+/// Writes Limine's menu and the kernel-install hook into the new system
+/// (`--loader limine`): the root options are the install's own, as GRUB's
+/// `GRUB_CMDLINE_LINUX` would have them.
+pub fn limine_menu(
+    choices: &Choices,
+    root_fs: &str,
+    cmdline: &str,
+    runner: &mut dyn Runner,
+) -> Result<()> {
+    use crate::boot::limine;
+    say(
+        runner,
+        "Writing Limine's boot menu",
+        "Lists the kernel in /boot as \"Bunny Linux\", and adds a hook so every\n\
+         kernel install rewrites the menu.",
+    );
+    let root_options = format!("root=UUID={root_fs} ro {cmdline}");
+    if runner.dry() {
+        super::would(
+            runner,
+            "write",
+            &choices.mnt.join(limine::CONF).display().to_string(),
+        );
+        super::would(
+            runner,
+            "write",
+            &choices.mnt.join(limine::HOOK).display().to_string(),
+        );
+        return Ok(());
+    }
+    limine::write_hook(&choices.mnt)?;
+    limine::write(
+        &choices.mnt,
+        &limine::Inputs {
+            root_options: Some(root_options.trim()),
+            kernel_options: &[],
+        },
+    )
+    .map(|_| ())
+    .context("Couldn't write Limine's boot menu, so the new system wouldn't start")
 }
 
 /// Tidies the new system's boot menu (Gentoo's theme, "Bunny Linux
@@ -821,5 +892,79 @@ mod tests {
         let mut again = Recorded::default();
         tidy_boot_menu(&choices, &mut again).unwrap();
         assert!(again.0.is_empty());
+    }
+
+    #[test]
+    fn limine_gets_its_package_keyword_and_flags_and_the_script_branch() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("etc/portage")).unwrap();
+        std::fs::write(
+            dir.path().join("etc/portage/make.conf"),
+            "COMMON_FLAGS=\"-O2\"\n",
+        )
+        .unwrap();
+        let choices = Choices {
+            disk: "/dev/vda".into(),
+            mnt: dir.path().to_path_buf(),
+            encrypt: false,
+            loader: crate::boot::Loader::Limine,
+            ..Default::default()
+        };
+        let account = Account {
+            username: "you".into(),
+            hostname: "laptop".into(),
+            ssh: false,
+            timezone: "UTC".into(),
+            keymap: "us".into(),
+        };
+        let uuids = Uuids {
+            efi: "ABCD-1234".into(),
+            root_fs: "fs".into(),
+            ..Default::default()
+        };
+        struct Quiet;
+        impl Runner for Quiet {
+            fn run(&mut self, _: &[String]) -> Result<bool> {
+                Ok(true)
+            }
+        }
+        configure(
+            &choices,
+            &account,
+            &uuids,
+            "rootflags=subvol=@",
+            Path::new("/nope"),
+            &mut Quiet,
+        )
+        .unwrap();
+        let read = |p: &str| std::fs::read_to_string(dir.path().join(p)).unwrap();
+        let env = read("root/bunny-install.env");
+        assert!(env.contains("LOADER=limine\n"), "{env}");
+        assert!(
+            env.contains("sys-boot/limine") && !env.contains("sys-boot/grub"),
+            "{env}"
+        );
+        let flags = read("etc/portage/package.use/bunny-install");
+        assert!(
+            flags.contains("sys-kernel/installkernel dracut\n"),
+            "{flags}"
+        );
+        assert!(read("etc/portage/package.accept_keywords/bunny-install")
+            .contains("sys-boot/limine ~amd64"));
+        // The script installs Limine's EFI program both ways and names it.
+        assert!(INSIDE.contains("cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI"));
+        assert!(INSIDE.contains("--label \"Bunny Linux\" --loader '\\EFI\\limine\\BOOTX64.EFI'"));
+
+        // After the script: the menu, with the install's root options.
+        std::fs::create_dir_all(dir.path().join("boot")).unwrap();
+        std::fs::write(dir.path().join("boot/vmlinuz-6.18.10"), "k").unwrap();
+        std::fs::write(dir.path().join("boot/initramfs-6.18.10.img"), "i").unwrap();
+        limine_menu(&choices, "fs", "rootflags=subvol=@", &mut Quiet).unwrap();
+        let menu = read(crate::boot::limine::CONF);
+        assert!(
+            menu.contains("cmdline: root=UUID=fs ro rootflags=subvol=@\n"),
+            "{menu}"
+        );
+        assert!(dir.path().join(crate::boot::limine::HOOK).is_file());
     }
 }

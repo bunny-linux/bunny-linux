@@ -232,6 +232,7 @@ kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 |---|---|---|---|
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
 | `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
+| `loader` | `"grub"` / `"limine"` | `"grub"` | Which boot menu starts the computer. Chosen at install (`bunny install --loader limine`, written to the host file); bunny doesn't move an installed system to the other one, and says so in `bunny plan` if the config and the system disagree. See [Limine](install.md#limine). |
 
 `undo_entry` is off by default for now, while it's new, because it changes the
 startup image. The Bunny Linux installer turns it on.
@@ -255,6 +256,9 @@ itself, so those can't be listed. Options for one computer only
 (like that backlight fix) can go under `[boot]` in its host file,
 `hosts/<host name>.toml` (see [Set up another computer](../tasks/another-computer.md)):
 they're added to the main config's.
+
+With `loader = "limine"`, bunny writes the options straight into Limine's
+menu (`/boot/limine/limine.conf`) instead.
 
 `bunny import` writes the options already in bunny's block as
 `kernel_options`, and lists any others the system started with as a comment,

@@ -227,6 +227,10 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
                 format!("the kernel files are back, but the boot menu couldn't be rebuilt ({why})")
             });
         }
+    } else if crate::boot::limine::in_use(root) {
+        if let Some(why) = crate::boot::limine::rewrite(root) {
+            record.problem = Some(format!("Limine's boot menu couldn't be rewritten ({why})"));
+        }
     }
     if menu_only && record.problem.is_none() {
         // No kernel was put back, so there's nothing for `bunny status` to say.

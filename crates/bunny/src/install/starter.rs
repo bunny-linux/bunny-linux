@@ -21,7 +21,10 @@ pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
         out.push("sys-kernel/linux-firmware");
     }
     out.extend([
-        "sys-boot/grub",
+        match choices.loader {
+            crate::boot::Loader::Grub => "sys-boot/grub",
+            crate::boot::Loader::Limine => "sys-boot/limine",
+        },
         "sys-boot/efibootmgr",
         "sys-fs/btrfs-progs",
         "sys-fs/dosfstools",
@@ -254,8 +257,7 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
          packages = {packages}\n\
          {services}\
          \n\
-         [pkg.\"sys-kernel/installkernel\"]\n\
-         use = [\"dracut\", \"grub\"]\n\
+         {boot}\
          \n\
          # How bunny install set up this computer. A record only: bunny never\n\
          # changes your disks from it.\n\
@@ -263,6 +265,7 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
          {machine}{build}",
         host = account.hostname,
         packages = list(&boot_packages(choices)),
+        boot = boot_settings(choices.loader),
         build = choices.applied().host_build.unwrap_or_default(),
         services = if wifi {
             format!(
@@ -274,6 +277,46 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
             String::new()
         },
     )
+}
+
+/// Limine's USE flags: only the x86-64 UEFI program (no BIOS, CD or other
+/// processors' versions to build).
+pub const LIMINE_USE: [&str; 8] = [
+    "-bios",
+    "-bios-cd",
+    "-bios-pxe",
+    "-uefi-cd",
+    "-uefi-ia32",
+    "-uefi-aarch64",
+    "-uefi-riscv64",
+    "-uefi-loongarch64",
+];
+
+/// The host file's settings for the boot menu: installkernel's flags and,
+/// for Limine, its testing keyword and `[boot] loader`.
+fn boot_settings(loader: crate::boot::Loader) -> String {
+    match loader {
+        crate::boot::Loader::Grub => {
+            "[pkg.\"sys-kernel/installkernel\"]\nuse = [\"dracut\", \"grub\"]\n".into()
+        }
+        crate::boot::Loader::Limine => format!(
+            "[pkg.\"sys-kernel/installkernel\"]\n\
+             use = [\"dracut\"]\n\
+             \n\
+             # Limine is only in Gentoo's testing branch for now. Only its x86-64\n\
+             # UEFI program is built.\n\
+             [pkg.\"sys-boot/limine\"]\n\
+             keywords = [\"~amd64\"]\n\
+             use = {}\n\
+             \n\
+             # This computer starts with Limine; bunny writes its menu\n\
+             # (/boot/limine/limine.conf). Chosen at install: changing it here\n\
+             # doesn't move an installed system to the other boot menu.\n\
+             [boot]\n\
+             loader = \"limine\"\n",
+            list(&LIMINE_USE)
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -405,6 +448,26 @@ mod tests {
         }
         // Still uncomments cleanly.
         Config::parse(&with_examples_on(&edited.text)).unwrap();
+    }
+
+    #[test]
+    fn a_limine_host_file_says_so_and_reads_back() {
+        let choices = Choices {
+            loader: crate::boot::Loader::Limine,
+            ..Default::default()
+        };
+        let text = host_file(&choices, &account(), &Uuids::default());
+        let host: Host = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        assert_eq!(host.boot.loader, Some(crate::boot::Loader::Limine));
+        assert!(host.packages.contains(&"sys-boot/limine".to_string()));
+        assert!(!host.packages.contains(&"sys-boot/grub".to_string()));
+        assert_eq!(host.pkg["sys-boot/limine"].keywords, ["~amd64"]);
+        assert_eq!(host.pkg["sys-boot/limine"].use_flags, LIMINE_USE);
+        assert_eq!(host.pkg["sys-kernel/installkernel"].use_flags, ["dracut"]);
+        // GRUB's host file has no [boot] loader line.
+        let grub = host_file(&Choices::default(), &account(), &Uuids::default());
+        let host: Host = toml::from_str(&grub).unwrap();
+        assert_eq!(host.boot.loader, None);
     }
 
     #[test]

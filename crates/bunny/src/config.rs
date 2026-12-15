@@ -100,13 +100,16 @@ pub struct Host {
     pub files: BTreeMap<String, crate::files::FileSpec>,
 }
 
-/// A host file's `[boot]`: only `kernel_options` (the rest is the same on
-/// every computer).
+/// A host file's `[boot]`: `kernel_options` and the boot menu this computer
+/// starts with (the rest is the same on every computer).
 #[derive(Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct HostBoot {
     #[serde(default)]
     pub kernel_options: Vec<String>,
+    /// Set by `bunny install --loader limine`; replaces the main config's.
+    #[serde(default)]
+    pub loader: Option<crate::boot::Loader>,
 }
 
 /// How this computer was set up (written by `bunny install`).
@@ -564,6 +567,9 @@ impl Config {
         self.hardware.add_host(host.hardware);
         self.build.add_host(host.build);
         self.files.extend(host.files);
+        if let Some(loader) = host.boot.loader {
+            self.boot.loader = loader;
+        }
         for option in host.boot.kernel_options {
             if !self.boot.kernel_options.contains(&option) {
                 self.boot.kernel_options.push(option);

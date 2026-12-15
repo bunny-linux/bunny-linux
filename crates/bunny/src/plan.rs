@@ -756,17 +756,24 @@ impl Plan {
         }
         let options = &self.boot.kernel_options;
         if !options.is_empty() {
-            out.push_str("Kernel options ([boot] kernel_options, /etc/default/grub):\n");
+            let file = if self.boot.limine {
+                "Limine's menu"
+            } else {
+                "/etc/default/grub"
+            };
+            let _ = writeln!(out, "Kernel options ([boot] kernel_options, {file}):");
             for o in &options.add {
                 let _ = writeln!(out, "  + {o}");
             }
             for o in &options.remove {
                 let _ = writeln!(out, "  - {o}");
             }
-            out.push_str(
+            out.push_str(if self.boot.limine {
+                "    They take effect at the next start. bunny rewrites the menu with them.\n\n"
+            } else {
                 "    They take effect at the next start. The file is backed up first, and \
-                 undoing this change puts it back.\n\n",
-            );
+                 undoing this change puts it back.\n\n"
+            });
         }
         if !self.boot.tidy.is_empty() {
             out.push_str("Boot menu, tidied:\n");
