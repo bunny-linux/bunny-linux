@@ -48,10 +48,11 @@ finish
 
 | Helper | What it does |
 |--------|--------------|
-| `b <args>` | Runs `~/bunny <args>`, answers from `$ANSWERS`; output in `$out`, exit status in `$code`. |
+| `b <args>` | Runs `~/bunny <args>`, answers from `$ANSWERS` (cleared after each use; without it bunny gets no input, which it takes as "no"); output in `$out`, exit status in `$code`. |
 | `expect "what" "text"` | PASS if the output contains the text. |
 | `refuse "what" "text"` | PASS if it doesn't. |
 | `status_is "what" N` | PASS if the exit status is N. |
+| `failed_with_error "what"` | PASS if it exited with anything but 0. |
 | `pass`, `fail "what" "why"` | For your own checks (files, `rc-status`, `grep` in /etc). |
 | `look "what"` | Something a person should glance at in the report. |
 | `config`, `config_add section line` | A bunny.toml from the VM's system, and lines added to it. |
@@ -59,6 +60,8 @@ finish
 
 Rules:
 
+- Start the test with `# shellcheck disable=SC2154` if it reads `$out` or
+  `$code` (they come from `lib.sh`).
 - It runs as the VM's user; bunny re-runs itself with doas, which needs no
   password in the test snapshot. Use `doas` directly for checks that need
   root (reading `/etc/portage`, `rc-service`).
