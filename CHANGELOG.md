@@ -14,6 +14,9 @@ a minor version can change how things work).
   media-video/mpv, `tumx` → app-misc/tmux), and a name is no longer
   "ambiguous" because of Gentoo's account or virtual packages (`bunny add
   openssh` picks net-misc/openssh).
+- `bunny status` shows whether Secure Boot is on (read from the firmware),
+  as information. New Guide page "Secure Boot": where it stands and what's
+  planned.
 
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and

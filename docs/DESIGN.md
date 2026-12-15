@@ -1179,6 +1179,38 @@ GPT
   keys with `sbctl` (keeping Microsoft's keys), and signs kernels and modules on
   every update.
 - Disk unlock can later use the TPM.
+- **Today (December 15, 2026):** `bunny status` shows a "Secure Boot" line
+  read from the firmware's EFI variables (`SecureBoot`, `SetupMode`) and
+  whether sbctl has made keys. Information only: off is never a problem mark.
+- **Plan for turning it on** (researched December 15; not built). Turning
+  Secure Boot on can leave a computer that won't start, so each step is
+  previewed, checked, and tested in the VM first (OVMF with Secure Boot in
+  Setup Mode: `tools/bunny-vm.sh reset-keys`):
+  1. `secure_boot = true` under `[boot]` in the **host file** (a per-computer
+     choice: it depends on that computer's firmware).
+  2. bunny adds `app-crypt/sbctl` and runs `sbctl create-keys`. The keys stay
+     in `/var/lib/sbctl/keys` (root only), never in `/etc/bunny` or git.
+  3. Signing uses Gentoo's own mechanism: the global `secureboot` USE flag.
+     Gentoo's `secureboot.eclass` uses sbctl's db key by itself when
+     `SECUREBOOT_SIGN_KEY` isn't set, and distribution kernels sign
+     themselves with it. GRUB is the exception: its EFI file is made by
+     `grub-install`, not by the package. bunny already re-runs `grub-install`
+     when GRUB updates; with Secure Boot it adds `--disable-shim-lock`
+     (needed with your own keys, or GRUB can't load modules) and signs the
+     result with `sbctl sign -s` so later updates keep it signed. The
+     generations' kernel copies on `/boot` are signed too, so rollback keeps
+     working.
+  4. Enrolling needs Setup Mode, which only the firmware can enter: bunny
+     says how, then checks `sbctl verify` shows every boot file signed,
+     shows what it will enroll, asks, and runs `sbctl enroll-keys
+     --microsoft` (Microsoft's keys are kept: GPUs' firmware and Windows
+     need them). Then it says to turn Secure Boot on in the firmware.
+  5. Out-of-tree modules (NVIDIA): `modules-sign` with `MODULES_SIGN_KEY`
+     pointing at sbctl's key; to be tested on the G16 before it's offered.
+  6. What it doesn't protect, said plainly in the Guide: GRUB checks the
+     kernel's signature, not the initramfs or the kernel's command line
+     (a UKI would; that comes with systemd-boot/Limine).
+  7. Recovery is always the same: turn Secure Boot off in the firmware.
 - **Gaming kernel from the start:** two boot entries, "Bunny Linux" (your own
   kernel and keys) and "Bunny Linux Gaming" (prebuilt, centrally signed, with
   lockdown, IOMMU and BPF LSM). Same system and home.

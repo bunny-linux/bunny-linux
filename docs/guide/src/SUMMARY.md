@@ -34,6 +34,7 @@
 - [Sound](tasks/sound.md)
 - [Turn on the firewall](tasks/firewall.md)
 - [Admin rights: sudo or doas](tasks/admin-rights.md)
+- [Secure Boot](tasks/secure-boot.md)
 - [Keep your own system files in the config](tasks/files.md)
 - [The kernel](tasks/kernel.md)
 - [Reading Gentoo's docs the Bunny way](tasks/reading-gentoo-docs.md)
