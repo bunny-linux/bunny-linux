@@ -82,9 +82,9 @@ If that sounds like you, come say hi.
 | 3. Undo (`generations`, `rollback`, `clean`, boot menu) | ✅ Done |
 | 4. Same system everywhere (lockfile) | ✅ Done |
 | 5. Understandable errors | ✅ Done |
-| 6. Fast installs (package cache) | ⬜ |
+| 6. Fast installs (package cache) | 🟨 Gentoo's ready-made packages are used by default (minutes, not hours); Bunny's own cache and `bunny serve` (share one machine's builds with another) are next |
 | 7. Installing Bunny Linux (installer, ISO) | 🟨 Works in the VM and on real hardware: live USB with the terminal installer (the graphical one comes back later) |
-| 8. Security | ⬜ |
+| 8. Security | 🟨 Private security reports, a dependency check on every change, a Secure Boot plan; signed releases and Secure Boot in the VM are next |
 | 9. The look (boot animation, GRUB, login) | ⬜ |
 
 Version 1 (phases 1–5) is done. 0.1 alpha came out on December 13, 2026:

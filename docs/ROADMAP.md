@@ -17,21 +17,30 @@ unattended sessions.
 1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
-3. **A restart reminder** after a kernel or driver update (`bunny status`
+3. **Signed releases** (phase 8, the maintainer, December 15: "what can we do
+   about this today"): the release workflow signs every download with
+   GitHub's keyless attestations (Sigstore; no key to keep or lose), and the
+   Guide's install page shows `gh attestation verify`. Done in the daytime.
+4. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
+   built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
+   another uses them with `[build] binhost = "http://desktop:…"`. VM test:
+   serve inside the VM and install from it.
+5. **Secure Boot in the VM** (phase 8): OVMF with Secure Boot, sbctl keys,
+   signed GRUB and kernel, `bunny status` says it's on. The G16 comes after.
+6. **A restart reminder** after a kernel or driver update (`bunny status`
    and the end of `bunny apply`/`update`: "Restart to use the new kernel").
-4. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
+7. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
    when the console font lacks the glyphs.
-5. **"What bunny promises (and what it doesn't)"**: one Guide page (see #321,
+8. **"What bunny promises (and what it doesn't)"**: one Guide page (see #321,
    Trust).
-6. **Unhappy paths in the VM** (Nightly job, part 3, below): a power cut or
+9. **Unhappy paths in the VM** (Nightly job, part 3, below): a power cut or
    Ctrl+C mid-switch, a full disk, a failed bootloader update.
-7. **Releases:** GitHub tags releases itself with compact notes, and signs
-   them (minisign), with how to check a download in the Guide.
-8. **Guide rewrite, one page per PR:** GPU, make.conf and CPU, sound,
+10. **Releases:** GitHub tags releases itself with compact notes.
+11. **Guide rewrite, one page per PR:** GPU, make.conf and CPU, sound,
    firewall, security, kernel, services, "Reading Gentoo's docs the Bunny
    way". Each tested on a fresh install.
-9. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
-10. Then the Flatpak items (`[flatpak]`), in their order below.
+12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
+13. Then the Flatpak items (`[flatpak]`), in their order below.
 
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
@@ -45,9 +54,9 @@ NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
 | 3. Undo | snapshots, `generations`, `rollback`, `clean`, boot-menu undo | ✅ Done, tested in the VM |
 | 4. Same system everywhere | lockfile, `update` | ✅ Done, tested in the VM |
 | 5. Understandable errors | plain-English emerge errors, `status`, `diff` | ✅ Done |
-| 6. Fast installs | prebuilt package cache, `bunny serve` | ⬜ |
+| 6. Fast installs | prebuilt package cache, `bunny serve` | 🟡 Gentoo's own binary packages by default (`getbinpkg`); Bunny's cache and `bunny serve` not started |
 | 7. Installing Bunny Linux | installer, ISO, hosting | 🟡 Live USB (about 840 MB) with the terminal installer (the graphical one is off the USB until it's finished, decided December 12); installed on real hardware November 23 (the test machine) and November 29 (the G16); three clean installs in a row in the VM on December 5 and 6 |
-| 8. Security | SECURITY.md and a dependency check (December 14); signed releases (0.2); Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | ⬜ |
+| 8. Security | SECURITY.md and a dependency check (December 14); signed releases (0.2); Secure Boot (a gaming kernel waits on news about anti-cheat on Linux) | 🟡 SECURITY.md, private reporting, cargo-deny done; signed releases and Secure Boot next |
 | 9. The look | boot animation, GRUB theme, login screen | ⬜ |
 
 **Version 1** (phases 1–5, running on an existing Gentoo install) is **done**.
