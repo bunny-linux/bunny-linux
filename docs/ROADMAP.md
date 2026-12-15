@@ -49,6 +49,13 @@ unattended sessions.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
 13. Then the Flatpak items (`[flatpak]`), in their order below.
 
+14. **Live USB: "copy to memory"** (the maintainer, December 15): a boot
+    menu entry that copies the whole USB into RAM first (dracut's
+    `rd.live.ram=1`), so everything runs faster and the stick can be pulled
+    out. One entry, not one per installer: graphical or terminal is chosen
+    after it starts, either way. Check: `check.sh` / the ISO workflow boots
+    it in QEMU.
+
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
 
