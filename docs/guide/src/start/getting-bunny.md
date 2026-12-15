@@ -31,14 +31,26 @@
 ## Add the Bunny Linux overlay
 
 An overlay is an extra package repository that sits next to Gentoo's own.
-Bunny Linux's is called `bunny`. Adding it needs `eselect repository`, and git
-to download it:
+Bunny Linux's is called `bunny`. It's downloaded with git, so install that
+first:
 
 ```sh
-sudo emerge --ask app-eselect/eselect-repository dev-vcs/git
-sudo eselect repository add bunny git https://github.com/bunny-linux/bunny-overlay.git
+sudo emerge --ask dev-vcs/git
+```
+
+Then tell Portage where the overlay is. That's one small file in
+`/etc/portage/repos.conf/` (this is all `eselect repository` would do, so you
+don't need it):
+
+```sh
+sudo mkdir -p /etc/portage/repos.conf
+printf '[bunny]\nlocation = /var/db/repos/bunny\nsync-type = git\nsync-uri = https://github.com/bunny-linux/bunny-overlay.git\nauto-sync = yes\n' | sudo tee /etc/portage/repos.conf/bunny.conf
 sudo emaint sync -r bunny
 ```
+
+The last command downloads it; it ends with `=== Sync completed for bunny`.
+Once bunny is installed, it manages repositories itself, so you won't need to
+write these files again.
 
 ## Install bunny
 

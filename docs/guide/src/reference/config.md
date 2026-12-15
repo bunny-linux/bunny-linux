@@ -109,6 +109,11 @@ Package repositories (overlays) besides Gentoo's own, by the name Gentoo's
 repositories = ["guru"]
 ```
 
+They're downloaded with git: `dev-vcs/git` must be in `packages` (`bunny check`
+and `bunny plan` warn if it isn't; a switch installs it first if it's listed
+but not installed yet). `bunny status` lists repositories Portage has that
+this list doesn't (added with `eselect repository` or by hand).
+
 On the next `bunny switch`, bunny looks the repository up in Gentoo's list,
 writes `/etc/portage/repos.conf/bunny-guru.conf`, and downloads it with git,
 before checking and installing packages, so a package from it can be added

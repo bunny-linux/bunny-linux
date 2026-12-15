@@ -308,6 +308,9 @@ pub(crate) fn report_problems(cfg: &Config, path: &std::path::Path) -> ExitCode 
     };
     if problems.is_empty() {
         println!("✓ {shown} looks good.");
+        if let Some(warning) = cfg.repositories_without_git() {
+            println!("{warning}");
+        }
         if let Some(left_out) = &cfg.host_left_out {
             println!("{}", host_left_out_note(path, left_out));
         }

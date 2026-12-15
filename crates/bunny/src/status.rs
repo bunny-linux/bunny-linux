@@ -70,6 +70,8 @@ pub struct Status {
     /// An undo from the boot menu that hasn't been finished yet (its
     /// generation), on a system with a separate /boot.
     pub boot_undo_waiting: Option<String>,
+    /// Repositories Portage has that the config doesn't list.
+    pub outside_repositories: Vec<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
@@ -77,14 +79,55 @@ pub struct Status {
 }
 
 /// Reads everything `bunny status` shows. Never changes anything.
+/// Repositories Portage knows (repos.conf) that the config doesn't list:
+/// added with `eselect repository` or by hand. Gentoo's own isn't counted.
+pub fn repositories_outside(root: &Path, listed: &[String]) -> Vec<String> {
+    let conf = root.join("etc/portage/repos.conf");
+    let files: Vec<std::path::PathBuf> = if conf.is_dir() {
+        let mut f: Vec<_> = std::fs::read_dir(&conf)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
+        f.sort();
+        f
+    } else {
+        vec![conf]
+    };
+    let mut found = Vec::new();
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+        for line in text.lines() {
+            let Some(name) = line
+                .trim()
+                .strip_prefix('[')
+                .and_then(|l| l.strip_suffix(']'))
+            else {
+                continue;
+            };
+            let name = name.trim().to_string();
+            if name != "DEFAULT"
+                && name != "gentoo"
+                && !listed.contains(&name)
+                && !found.contains(&name)
+            {
+                found.push(name);
+            }
+        }
+    }
+    found
+}
+
 pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let mut extra_services = Vec::new();
+    let mut outside_repositories = Vec::new();
     let config_state = if !config.exists() {
         ConfigState::Missing
     } else {
         match Config::load(config) {
             Err(_) => ConfigState::Unreadable,
             Ok(cfg) => {
+                outside_repositories = repositories_outside(root, &cfg.repositories);
                 let problems = cfg.problems().len();
                 if problems > 0 {
                     ConfigState::Problems(problems)
@@ -187,6 +230,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo,
         boot_undo_waiting,
         secure_boot: Some(crate::secureboot::read(root)),
+        outside_repositories,
         now,
     }
 }
@@ -653,6 +697,29 @@ impl Status {
             }
         }
 
+        // Repositories added outside bunny (information: they work, but
+        // don't come along to another computer)
+        if !self.outside_repositories.is_empty() {
+            line(
+                &mut out,
+                "·",
+                "Repositories",
+                &format!(
+                    "not in your config: {} (added outside bunny)",
+                    self.outside_repositories.join(", ")
+                ),
+            );
+            more(
+                &mut out,
+                &format!(
+                    "They work, but won't come to your next computer. To keep {}: bunny repo add {}{}",
+                    if self.outside_repositories.len() == 1 { "it" } else { "them" },
+                    self.outside_repositories[0],
+                    if self.outside_repositories.len() > 1 { " (then the others, one at a time)" } else { "" }
+                ),
+            );
+        }
+
         // Secure Boot (information only: off isn't a problem)
         if let Some(sb) = &self.secure_boot {
             let (mark, text, note) = sb.status_line();
@@ -766,8 +833,51 @@ mod tests {
             boot_undo: None,
             boot_undo_waiting: None,
             secure_boot: None,
+            outside_repositories: vec![],
             now: NOW,
         }
+    }
+
+    #[test]
+    fn finds_repositories_added_outside_bunny() {
+        let root = tempfile::tempdir().unwrap();
+        let conf = root.path().join("etc/portage/repos.conf");
+        std::fs::create_dir_all(&conf).unwrap();
+        std::fs::write(
+            conf.join("gentoo.conf"),
+            "[DEFAULT]\nmain-repo = gentoo\n\n[gentoo]\nlocation = /var/db/repos/gentoo\n",
+        )
+        .unwrap();
+        std::fs::write(
+            conf.join("bunny-guru.conf"),
+            "[guru]\nlocation = /var/db/repos/guru\n",
+        )
+        .unwrap();
+        std::fs::write(
+            conf.join("eselect-repo.conf"),
+            "[guru]\nlocation = x\n\n[hyproverlay]\nlocation = y\n",
+        )
+        .unwrap();
+        assert_eq!(
+            repositories_outside(root.path(), &["guru".to_string()]),
+            ["hyproverlay"]
+        );
+        assert_eq!(
+            repositories_outside(root.path(), &[]),
+            ["guru", "hyproverlay"]
+        );
+        let mut s = good();
+        s.outside_repositories = vec!["hyproverlay".into()];
+        let text = s.render();
+        assert!(
+            text.contains("not in your config: hyproverlay (added outside bunny)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("To keep it: bunny repo add hyproverlay"),
+            "{text}"
+        );
+        assert!(s.all_good());
     }
 
     #[test]

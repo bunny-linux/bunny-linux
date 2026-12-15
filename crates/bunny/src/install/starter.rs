@@ -93,13 +93,25 @@ fn list(items: &[&str]) -> String {
 fn list_with_examples(items: &[&str], examples: &[&str]) -> String {
     let mut out = String::from("[\n");
     for item in items {
-        out.push_str(&format!("    \"{item}\",\n"));
+        out.push_str(&format!("    \"{item}\","));
+        if let Some(why) = why_listed(item) {
+            out.push_str(&format!("  # {why}"));
+        }
+        out.push('\n');
     }
     for line in examples {
         out.push_str(&format!("    # {line}\n"));
     }
     out.push(']');
     out
+}
+
+/// A short reason next to a base package whose purpose isn't obvious.
+fn why_listed(package: &str) -> Option<&'static str> {
+    match package {
+        "dev-vcs/git" => Some("downloads repositories, Bunny's own included"),
+        _ => None,
+    }
 }
 
 /// The starter config's examples, commented out: how each kind of setting

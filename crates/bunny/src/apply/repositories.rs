@@ -112,6 +112,28 @@ pub(super) fn set_up_repositories(
         .iter()
         .filter(|r| !root.join("var/db/repos").join(r).is_dir())
         .collect();
+    if !to_sync.is_empty()
+        && !runner.dry()
+        && !root.join("usr/bin/git").exists()
+        && config.packages.iter().any(|p| p == "dev-vcs/git")
+    {
+        // git is in the config but not installed yet: it comes first, since
+        // the repositories need it before anything else is installed.
+        println!("\n==> Installing git first: the repositories are downloaded with it");
+        let mut cmd: Vec<String> = ["emerge", "--noreplace", "--quiet", "dev-vcs/git"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        if root != Path::new("/") {
+            cmd.insert(1, format!("--root={}", root.display()));
+        }
+        if !runner.run(&cmd)? {
+            bail!(
+                "Couldn't install git, which the repositories are downloaded with.\n  \
+                 Nothing else was installed. emerge's message is above."
+            );
+        }
+    }
     if !to_sync.is_empty() && !runner.dry() && !root.join("usr/bin/git").exists() {
         bail!(
             "Repositories are downloaded with git, which isn't installed.\n  \

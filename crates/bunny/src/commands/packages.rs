@@ -228,6 +228,20 @@ pub(crate) fn resolve_all(
     Ok(ok.then_some(resolved))
 }
 
+/// `eselect repository` works on Bunny too, but you don't need it: bunny adds
+/// repositories itself. Said once, before adding it anyway.
+fn eselect_repository_note(names: &[String]) -> Option<&'static str> {
+    names
+        .iter()
+        .any(|n| n == "eselect-repository" || n == "app-eselect/eselect-repository")
+        .then_some(
+            "Note: you don't need eselect-repository on Bunny Linux. bunny adds repositories\n\
+             itself: `bunny repo add <name>`, or `repositories` in bunny.toml, which also\n\
+             brings them to your next computer. Repositories you add with eselect work too,\n\
+             but they aren't in your config. Adding it anyway.\n",
+        )
+}
+
 pub(crate) fn add_cmd(
     names: &[String],
     config: &Path,
@@ -237,6 +251,9 @@ pub(crate) fn add_cmd(
     let real_system = root == Path::new("/");
     if let Some(code) = elevate(real_system)? {
         return Ok(code);
+    }
+    if let Some(note) = eselect_repository_note(names) {
+        println!("{note}");
     }
     let old = read_config_text(config)?;
     let listed = crate::config::Config::parse(&old)
