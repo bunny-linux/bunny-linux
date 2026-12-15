@@ -37,8 +37,8 @@ maintainer's desktop, as a separate `runner` user
   of the workflow, which would then run on the runner's computer.
 - **How:** GitHub's machines build bunny for each PR; the test machine runs
   `tools/test-prs.sh` with those builds (`BUNNY_BUILDS`), so nothing from a
-  PR runs on the test machine itself, only inside the VM. The VM gets 6 CPUs
-  and 12 GB (`CPUS` and `MEM` in the workflow).
+  PR runs on the test machine itself, only inside the VM. The VM gets 12 CPUs
+  and 16 GB (`CPUS` and `MEM` in the workflow).
 - **Results:** one comment on each PR, starting "Automated VM test", with the
   commit it tested, PASS/FAIL counts, the FAIL and LOOK lines, and everything
   the test printed. The next run updates the same comment. The whole report
