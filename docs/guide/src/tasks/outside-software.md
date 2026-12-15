@@ -60,7 +60,10 @@ To install one: bunny add <name>
 
 Look out for names ending in **`-bin`**: those are the company's own
 download, packaged for Gentoo. You get the vendor's program *and* bunny
-looking after it. `bunny add games-util/heroic-bin` and you're done.
+looking after it. `bunny add games-util/heroic-bin` and you're done. (Like
+many `-bin` packages, Heroic is only in Gentoo's *testing* branch: bunny
+says so, lists it, and asks before accepting the testing version. Press
+Enter.)
 
 **Search the other repositories.** If `bunny search` finds nothing, look
 the program up on [gpo.zugaina.org](https://gpo.zugaina.org), which searches
@@ -458,11 +461,20 @@ the system:
 
 **A Python program you run (pipx).** pipx gives each program its own
 private Python folder (a *virtual environment*, or venv), so they never
-clash:
+clash. pipx isn't in Gentoo's own repository but in **GURU** (see
+[recipe 1](#1-first-check-it-really-isnt-a-package) and
+[Add a repository](repositories.md)), so add that first if you haven't:
+
+```sh
+bunny repo add guru
+```
 
 ```sh
 bunny add dev-python/pipx
 ```
+
+It's a testing version there, so bunny asks before accepting it; press
+Enter.
 
 ```sh
 pipx ensurepath
@@ -517,8 +529,8 @@ this line to the end of `~/.bashrc` and open a new terminal:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-**What to know:** pipx, `nodejs` and anything you `bunny add` are in
-`bunny.toml`. The tools you install with them are in your home folder,
+**What to know:** pipx, `nodejs`, the GURU line and anything you
+`bunny add` are in `bunny.toml`. The tools you install with them are in your home folder,
 so they're not, and rollbacks leave them alone.
 
 ## Keep a note of what's outside bunny.toml
