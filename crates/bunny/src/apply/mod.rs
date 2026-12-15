@@ -376,6 +376,14 @@ pub fn switch(
         &mut outcome,
     )?;
 
+    // 9. A newer kernel or NVIDIA driver only counts after a restart: say
+    //    so last, once everything else is done.
+    if !runner.dry() && root == Path::new("/") {
+        outcome
+            .notes
+            .extend(crate::restart::words(&crate::restart::on_this_computer()));
+    }
+
     notes::write_state(
         root,
         &State {

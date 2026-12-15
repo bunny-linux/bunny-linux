@@ -41,7 +41,7 @@ unattended sessions.
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
    serve inside the VM and install from it.
-6. **A restart reminder** after a kernel or driver update (`bunny status`
+6. [~] **A restart reminder** after a kernel or driver update (`bunny status`
    and the end of `bunny apply`/`update`: "Restart to use the new kernel").
 7. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
    when the console font lacks the glyphs.

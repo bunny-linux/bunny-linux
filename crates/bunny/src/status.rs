@@ -77,6 +77,8 @@ pub struct Status {
     pub bunny_unpackaged: Option<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
+    /// A newer kernel or NVIDIA driver waits for a restart.
+    pub restart: Vec<crate::restart::Reason>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -235,6 +237,11 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         secure_boot: Some(crate::secureboot::read(root)),
         outside_repositories,
         bunny_unpackaged: crate::bunny_copy::status_note(root),
+        restart: if root == Path::new("/") {
+            crate::restart::on_this_computer()
+        } else {
+            Vec::new()
+        },
         now,
     }
 }
@@ -277,6 +284,7 @@ impl Status {
             && matches!(self.lock_state, LockState::Matches(_))
             && self.generations.is_some()
             && !self.reboot_pending
+            && self.restart.is_empty()
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
             && self.boot_undo_waiting.is_none()
@@ -461,6 +469,9 @@ impl Status {
                     crate::security::admin()
                 ),
             );
+        }
+        for words in crate::restart::words(&self.restart) {
+            more(&mut out, &format!("⚠ {words}"));
         }
 
         // Undo
@@ -851,8 +862,25 @@ mod tests {
             secure_boot: None,
             outside_repositories: vec![],
             bunny_unpackaged: None,
+            restart: vec![],
             now: NOW,
         }
+    }
+
+    #[test]
+    fn a_new_kernel_says_to_restart() {
+        let mut s = good();
+        assert!(s.all_good());
+        s.restart = vec![crate::restart::Reason::Kernel {
+            running: "6.18.67-gentoo-dist".into(),
+            newest: "6.18.68-gentoo-dist".into(),
+        }];
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is 6.18.67-gentoo-dist)"),
+            "{text}"
+        );
+        assert!(!s.all_good());
     }
 
     #[test]
