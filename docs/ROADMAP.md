@@ -58,6 +58,23 @@ unattended sessions.
     out. One entry, not one per installer: graphical or terminal is chosen
     after it starts, either way. Check: `check.sh` / the ISO workflow boots
     it in QEMU.
+15. **Pulled into 0.2** (the maintainer, December 15, for a fuller 0.2 while
+    keeping stability first): the Flatpak items (13), package groups
+    (`media`, `dev`, … so the list stays readable) and `bunny status
+    --share` (one block to paste when asking for help). Each needs its
+    design written in DESIGN.md first, then one PR each.
+16. **A tidy install screen (0.3, no rush)** (the maintainer, December 15,
+    from the G16 compile: "as a new user this can feel confusing to look
+    at"): the part of the install that runs inside the new system
+    (`inside.sh`'s `emerge @world`) still prints emerge's own
+    `>>> Emerging (40 of 109) …` lines. Instead, bunny reads that output
+    and shows the same progress line `bunny apply` already has (spinner,
+    `[40/109] Compiling …`, time, a percentage from the build log), with
+    one plain heading per stage ("Building the base system", "Installing
+    your programs"). The full output goes to the install log; on a failure,
+    its last lines and the log's path. `--verbose` keeps today's view.
+    Same for prebuilt installs ("Downloading", "Unpacking"). Check: a VM
+    install's screen shows no `>>>` lines.
 
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
