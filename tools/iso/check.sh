@@ -20,13 +20,16 @@ while IFS= read -r -d '' file; do
 done < <(find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin \
     /usr/lib64 /usr/libexec /lib64 -xdev -type f \( -perm -u+x -o -name '*.so*' \) -print0 2>/dev/null)
 
+# kitty's terminal description, for people who SSH in from kitty.
+[ -e /usr/share/terminfo/x/xterm-kitty ] || problem "kitty's terminfo (xterm-kitty) is missing."
+
 echo "Checking the commands the USB uses"
 # bunny install (on the USB itself; the rest runs inside the new system),
 # the welcome, the console, and getting online.
 for cmd in bunny bash sh chronyd wget sha512sum tar xz sfdisk wipefs lsblk \
     blkid findmnt mkfs.vfat mkfs.btrfs btrfs cryptsetup mount umount chroot \
     udevadm cp git nano vim dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
-    openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch; do
+    openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch cpuid2cpuflags; do
     command -v "$cmd" >/dev/null 2>&1 \
         || [ -x "/usr/libexec/$cmd" ] || [ -x "/usr/libexec/iwd/$cmd" ] \
         || problem "$cmd is missing."

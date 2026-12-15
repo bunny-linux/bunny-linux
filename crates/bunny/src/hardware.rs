@@ -576,6 +576,21 @@ fn quoted(values: &[String]) -> String {
 }
 
 impl Suggestion {
+    /// What `bunny hardware` prints on the live USB: the blocks go in the
+    /// config you install from, and the next step is a dry run.
+    pub fn render_live(&self) -> String {
+        let text = self
+            .render("the config you'll install from (the file from bunny install --new-config)");
+        text.replace(
+            "To get them: bunny add app-portage/cpuid2cpuflags, then run bunny hardware again.",
+            "After installing, run bunny hardware on the new system and add them then.",
+        )
+        .replace(
+            "Then check what would change: bunny plan\n",
+            "Then check the install: bunny install --dry-run --config <that file>\n",
+        )
+    }
+
     /// What `bunny hardware` prints. `host_file`: where this computer's
     /// host file is, to say where the block goes.
     pub fn render(&self, host_file: &str) -> String {
@@ -618,7 +633,8 @@ impl Suggestion {
             let gb = (mb + 512) / 1024;
             let _ = writeln!(
                 out,
-                "\n[build]\nmakeopts = \"{}\"   # {threads} threads, {gb} GB: about 2 GB per compile job",
+                "\n[build]   # if the file has a [build] already, put this line under it\n\
+                 makeopts = \"{}\"   # {threads} threads, {gb} GB: about 2 GB per compile job",
                 makeopts(threads, mb)
             );
         }
@@ -654,6 +670,12 @@ impl Suggestion {
         out.push_str("Then check what would change: bunny plan\n");
         out
     }
+}
+
+/// Whether this is Bunny Linux's live USB (its kernel line says so).
+pub fn on_live_usb(root: &std::path::Path) -> bool {
+    std::fs::read_to_string(root.join("proc/cmdline"))
+        .is_ok_and(|c| c.split_whitespace().any(|w| w == "rd.live.image"))
 }
 
 #[cfg(test)]
@@ -695,7 +717,7 @@ mod tests {
         };
         let text = s.render("the host file");
         assert!(
-            text.contains("[build]\nmakeopts = \"-j2 -l2\"   # 2 threads, 16 GB"),
+            text.contains("[build]   # if the file has a [build] already, put this line under it\nmakeopts = \"-j2 -l2\"   # 2 threads, 16 GB"),
             "{text}"
         );
     }
@@ -991,6 +1013,40 @@ mod tests {
             parsed["hardware"]["video_cards"].as_array().unwrap().len(),
             2
         );
+    }
+
+    #[test]
+    fn on_the_live_usb_it_points_at_the_install_config() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("proc")).unwrap();
+        std::fs::write(
+            root.path().join("proc/cmdline"),
+            "BOOT_IMAGE=/boot/vmlinuz root=live:CDLABEL=BUNNY rd.live.image rd.overlay quiet\n",
+        )
+        .unwrap();
+        assert!(on_live_usb(root.path()));
+        let mut fake = Fake {
+            lspci: Some(
+                "01:00.0 VGA compatible controller [0300]: NVIDIA Corporation Device [10de:2c59]\n",
+            ),
+            cpuid: None,
+            asked: vec![],
+        };
+        let text = suggest(root.path(), &mut fake).render_live();
+        assert!(text.contains("the config you'll install from"), "{text}");
+        assert!(!text.contains("host file"), "{text}");
+        assert!(
+            !text.contains("bunny add") && !text.contains("bunny plan"),
+            "{text}"
+        );
+        assert!(text.contains("bunny install --dry-run --config"), "{text}");
+        assert!(
+            text.contains("After installing, run bunny hardware"),
+            "{text}"
+        );
+        // An installed system isn't the live USB.
+        std::fs::write(root.path().join("proc/cmdline"), "root=UUID=ab ro quiet\n").unwrap();
+        assert!(!on_live_usb(root.path()));
     }
 
     #[test]

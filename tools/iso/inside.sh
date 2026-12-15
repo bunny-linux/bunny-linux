@@ -45,6 +45,8 @@ emerge -q --noreplace --usepkg --getbinpkg \
     media-fonts/dejavu \
     sys-apps/pciutils \
     sys-apps/usbutils \
+    app-portage/cpuid2cpuflags \
+    x11-terms/kitty-terminfo \
     app-editors/vim
 
 say "Start-up: log in as root on the screen, with the welcome"

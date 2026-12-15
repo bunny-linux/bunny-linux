@@ -37,7 +37,7 @@ Ready to paste into this computer's host file, /etc/bunny/hosts/laptop.toml:
 video_cards = ["intel", "nvidia"]
 cpu_flags = ["aes", "avx", "avx2", "f16c", "fma3", "mmx", "mmxext", "pclmul", "popcnt", "rdrand", "sha", "sse", "sse2", "sse3", "sse4_1", "sse4_2", "ssse3"]
 
-[build]
+[build]   # if the file has a [build] already, put this line under it
 makeopts = "-j8 -l8"   # 16 threads, 16 GB: about 2 GB per compile job
 ```
 
@@ -56,6 +56,12 @@ bunny add app-portage/cpuid2cpuflags
 ```sh
 bunny hardware
 ```
+
+**On the live USB** (before installing), `bunny hardware` says to paste into
+*the config you'll install from*, the file `bunny install --new-config`
+made, instead of a host file, and ends with the install's dry run
+(`bunny install --dry-run --config <that file>`). The USB has
+`cpuid2cpuflags`, so the CPU features are there too.
 
 ## 2. Paste it into the host file
 

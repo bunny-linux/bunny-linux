@@ -20,6 +20,11 @@ a minor version can change how things work).
 - `bunny wifi`'s signal bars on the plain screen (the live USB, a computer
   without a desktop) are blocks its font can draw, `███░`, instead of
   `#▆#`. Terminals on a desktop still show `▂▄▆█`.
+- On the live USB, `bunny hardware` says to paste into the config you'll
+  install from (not the USB's own host file) and to check it with the
+  install's dry run, and it reads the CPU features: the USB now has
+  `cpuid2cpuflags`. The USB also knows kitty's terminal type, for SSH from
+  kitty.
 - bunny itself is a package on a Bunny install now, so `bunny update` keeps
   it up to date: `app-admin/bunny-bin`, or `app-admin/bunny` (compiled) when
   you choose to compile everything. The installer's copy in `/usr/local/bin`
