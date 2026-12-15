@@ -65,6 +65,13 @@ alpha (bunny 0.2.1)".
      in the image's `/etc/os-release`. That workflow builds
      the image with `tools/build-iso.sh` and boots it in QEMU first; if it
      doesn't start, nothing is attached.
+   - **Signatures.** Both workflows sign what they publish (the binary, and
+     the image for releases and the Preview) with GitHub's keyless
+     **attestations** (`actions/attest-build-provenance`, Sigstore). There's
+     no key to keep or lose: GitHub records in a public log that this file
+     came from this repository's workflow at this commit. They're listed
+     under the repository's **Attestations** (Actions tab). Check one with
+     `gh attestation verify <file> --repo bunny-linux/bunny-linux`.
 
 If the tag doesn't match the version in `Cargo.toml`, or `CHANGELOG.md` has no
 section for it, the release stops before publishing anything and says which.
@@ -75,6 +82,7 @@ section for it, the release stops before publishing anything and says which.
 curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
 curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
 sha256sum -c bunny-x86_64-linux.sha256
+gh attestation verify bunny-x86_64-linux --repo bunny-linux/bunny-linux
 doas install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
 ```
 

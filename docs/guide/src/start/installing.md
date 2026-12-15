@@ -46,6 +46,30 @@ sha256sum -c bunny-linux-*.iso.sha256
 
 It should say `OK`.
 
+**Check that it really comes from Bunny Linux (recommended).** The checksum
+only proves the file isn't damaged: someone who could swap the ISO could swap
+the checksum next to it too. So every image is also **signed** when it's
+built: GitHub records, in a public log, that this exact file was made by
+Bunny Linux's own build from a given commit. That record is called an
+**attestation**. To check it you need GitHub's command-line tool, `gh`
+(on Gentoo: `doas emerge --ask dev-util/github-cli`; on other distributions
+it's usually the `gh` or `github-cli` package):
+
+```sh
+gh attestation verify bunny-linux-*.iso --repo bunny-linux/bunny-linux
+```
+
+You should see `✓ Verification succeeded!`, followed by the commit and the
+workflow (`.github/workflows/iso.yml`) that built it. If it says the
+verification failed or found no attestation, don't use that file: download it
+again from the [Releases page](https://github.com/bunny-linux/bunny-linux/releases),
+and if it still fails, [tell us privately](https://github.com/bunny-linux/bunny-linux/security/advisories/new).
+
+Images are signed from December 15, 2026 on (the Preview first, then every
+release from 0.2). The 0.1 alpha came out before that, so for it only the
+checksum exists. `gh` asks you to sign in to GitHub the first time
+(`gh auth login`); the check itself sends nothing but the file's checksum.
+
 ## 2. Write it to the USB drive
 
 **On Linux:** find the USB drive's name with `lsblk` (it's the one the size of

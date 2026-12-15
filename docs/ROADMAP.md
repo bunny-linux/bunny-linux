@@ -1238,7 +1238,9 @@ to-do list. Appearance work comes last and a little at a time.
       releases a new version
 
 ### Phase 8: security + gaming
-- [ ] **Signed releases (0.2)**: sign the binaries, USB images and their
+- [~] **Signed releases (0.2)** (`daily/signed-releases`: GitHub's keyless
+      attestations, i.e. Sigstore, chosen over minisign so there's no key to
+      keep or lose): sign the binaries, USB images and their
       checksums with minisign or Sigstore, so the proof that a download is
       genuine isn't only a checksum on the same page as the download. The
       Guide's install page shows how to check the signature.
