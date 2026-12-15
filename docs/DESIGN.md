@@ -906,10 +906,11 @@ up with it.
 
 Decided November 2026. The installer offers, in this order:
 
-1. **Bunny Desktop** (the selling point, recommended): Hyprland with
-   Bunny Linux's own Quickshell shell that works like a full desktop (settings,
-   app launcher, notifications, file and Wi-Fi panels), so someone who never
-   wants to open a terminal doesn't have to.
+1. **Bunny Desktop** (the selling point, recommended): Binky, Bunny Linux's
+   own shell, on **Mango or Hyprland** (the installer asks which). It works
+   like a full desktop (settings, app launcher, notifications, file and
+   Wi-Fi panels), so someone who never wants to open a terminal doesn't
+   have to.
 2. **KDE Plasma**: a full, familiar desktop (works on OpenRC with elogind).
 3. **Xfce**: light and classic.
 4. **Hyprland, set it up yourself**: plain Hyprland and a terminal.
@@ -926,6 +927,30 @@ stays available. Plasma comes from Gentoo's prebuilt packages over the
 network during the install, so the live USB doesn't grow. The boot
 animation (Plymouth) stays a priority: it's the first thing everyone sees,
 whatever desktop they pick.
+
+**Binky and both compositors (decided December 14, 2026).** Binky is
+written in Rust (iced on a Wayland layer-shell surface), not Quickshell, and
+lives in its own repo, `bunny-linux/binky` (GPL-3.0). It supports Mango and
+Hyprland equally, because neither clearly wins:
+
+- *Mango* (GURU): small, builds in seconds, built on wlroots so standard
+  tools work, and what the maintainer uses daily. Young project, small
+  community, little funding.
+- *Hyprland* (hyproverlay; dropped from ::gentoo in 2026): big community
+  and ecosystem, and its lead developer is funded full-time for at least
+  three years. Heavy to compile, has its own backend, and updates have often
+  broken configs.
+
+Everything Binky draws uses layer-shell, which both support. The few things
+that need the compositor itself (workspaces, the active window, knowing a
+game is fullscreen) go behind one small interface with a Mango version and a
+Hyprland version, the same way OpenRC sits behind `InitSystem`. Mango gets
+tested every day on the maintainer's desktop; Hyprland in a VM when a
+compositor-specific feature changes. Binky never changes the system: it
+reads bunny's status file (`/run/bunny/status`, format in Binky's
+`docs/STATUS-FORMAT.md`), so bunny never depends on Binky and other bars
+can show the same thing. Planned config: `[desktop] name = "bunny"` with
+`compositor = "mango" | "hyprland"`.
 
 GNOME leans heavily on systemd, so it isn't offered while OpenRC is the only
 init system. Bunny Desktop is the one that gets the polish and testing;
