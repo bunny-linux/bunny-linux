@@ -41,6 +41,30 @@ repository, it lists them under "Testing versions" and asks once. Press
 Enter to accept. More on this in
 [When emerge needs settings changed](install.md#when-emerge-needs-settings-changed).
 
+## What it needs: git, and nothing else
+
+bunny downloads repositories with **git**, Bunny Linux's own `bunny`
+repository included. That's why your starter `bunny.toml` lists
+`dev-vcs/git` in `packages`, with a comment saying so. Keep it there while
+you have any repositories: if it goes, `bunny check` and `bunny plan` warn
+you (`⚠ repositories lists …, but git isn't in packages`), since the next
+switch would remove git and your repositories would stop updating.
+
+**You don't need `eselect repository`.** On plain Gentoo that tool writes a
+small file in `/etc/portage/repos.conf/` that tells Portage where a
+repository is. bunny writes the same file itself
+(`/etc/portage/repos.conf/bunny-<name>.conf`) when you add a repository.
+
+You can still use it: Gentoo's own tools always work on Bunny Linux. A
+repository added with `eselect repository` works like any other, but it isn't
+in your `bunny.toml`, so it won't come to your next computer. `bunny status`
+points it out:
+
+```
+· Repositories  not in your config: hyproverlay (added outside bunny)
+                They work, but won't come to your next computer. To keep it: bunny repo add hyproverlay
+```
+
 ## Add GURU by hand
 
 Do this when you want a package from GURU (Mango, for example).
@@ -244,6 +268,11 @@ switch, `bunny rollback` undoes it.
 > the name is misspelled, or the repository isn't on Gentoo's list. Check it
 > at [repos.gentoo.org](https://repos.gentoo.org) and fix `repositories`.
 > Nothing was installed.
+
+> **"Repositories are downloaded with git, which isn't installed."** git
+> isn't in your `packages`. Run `bunny add dev-vcs/git`, then the command
+> again. (When `dev-vcs/git` *is* in your `packages` but not installed yet,
+> the switch installs it first by itself: "==> Installing git first".)
 
 > **"Couldn't download the … repository"**: bunny shows the end of git's
 > message and where the full log is (`/var/log/bunny/…-download-<name>.log`).

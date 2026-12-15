@@ -597,6 +597,21 @@ impl Config {
         })
     }
 
+    /// A warning, not a problem: repositories are listed but git, which
+    /// downloads them, isn't in `packages` (a switch would remove it, and the
+    /// repositories would stop updating).
+    pub fn repositories_without_git(&self) -> Option<String> {
+        if self.repositories.is_empty() || self.packages.iter().any(|p| p == "dev-vcs/git") {
+            return None;
+        }
+        Some(format!(
+            "⚠ `repositories` lists {}, but git isn't in `packages`. bunny downloads\n    \
+             repositories with git, so without it they stop updating.\n    \
+             Fix: bunny add dev-vcs/git (or take the repositories out if you don't want them).",
+            self.repositories.join(", ")
+        ))
+    }
+
     /// Checks that go beyond "is this valid TOML".
     pub fn problems(&self) -> Vec<Problem> {
         let mut problems = Vec::new();
@@ -829,6 +844,24 @@ fn check_use_conflicts(atom: &str, flags: &[String], problems: &mut Vec<Problem>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repositories_without_git_warn() {
+        let c = Config::parse("packages = []\nrepositories = [\"guru\"]\n").unwrap();
+        let w = c.repositories_without_git().unwrap();
+        assert!(w.contains("lists guru, but git isn't in `packages`"), "{w}");
+        assert!(w.contains("bunny add dev-vcs/git"), "{w}");
+        let ok =
+            Config::parse("packages = [\"dev-vcs/git\"]\nrepositories = [\"guru\"]\n").unwrap();
+        assert_eq!(ok.repositories_without_git(), None);
+        // No repositories: no git needed.
+        assert_eq!(
+            Config::parse("packages = []\n")
+                .unwrap()
+                .repositories_without_git(),
+            None
+        );
+    }
 
     #[test]
     fn generations_keep_ten_unless_told_otherwise() {

@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Repositories and git: the starter `bunny.toml` says why `dev-vcs/git` is
+  there; `bunny check` and `bunny plan` warn when `repositories` lists one
+  but git isn't in `packages`; a switch installs git first when the config
+  has it but it isn't installed yet; `bunny add eselect-repository` says you
+  don't need it; `bunny status` lists repositories added outside bunny.
+  Guide: "Add a repository" and "Bunny on plain Gentoo" (no
+  eselect-repository needed).
+
 - `bunny add` and `bunny check` catch typos one or two keys away (`mvp` →
   media-video/mpv, `tumx` → app-misc/tmux), and a name is no longer
   "ambiguous" because of Gentoo's account or virtual packages (`bunny add
