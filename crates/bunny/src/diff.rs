@@ -404,10 +404,27 @@ impl Diff<'_> {
 
         for change in &p.build_changes {
             let key = change.setting.key();
+            // Flags `[desktop]` turns on that the system has neither on nor
+            // off: the config only matches with them said off.
+            let off: Vec<String> = match &change.from {
+                Some(crate::make_conf::Value::Is(value)) => change
+                    .added
+                    .iter()
+                    .filter(|f| {
+                        !value
+                            .split_whitespace()
+                            .any(|w| w.trim_start_matches('-') == f.as_str())
+                    })
+                    .map(|f| format!("-{f}"))
+                    .collect(),
+                _ => change.added.iter().map(|f| format!("-{f}")).collect(),
+            };
             match &change.from {
                 Some(crate::make_conf::Value::Is(value)) if change.setting.is_list() => {
                     let flags: Vec<String> = value
                         .split_whitespace()
+                        .map(String::from)
+                        .chain(off)
                         .map(|f| format!("\"{f}\""))
                         .collect();
                     let _ = writeln!(
@@ -418,6 +435,14 @@ impl Diff<'_> {
                 }
                 Some(crate::make_conf::Value::Is(value)) if !value.is_empty() => {
                     let _ = writeln!(edits, "    • under [build], set: {key} = \"{value}\"");
+                }
+                _ if !off.is_empty() => {
+                    let flags: Vec<String> = off.iter().map(|f| format!("\"{f}\"")).collect();
+                    let _ = writeln!(
+                        edits,
+                        "    • under [build], set: {key} = [{}]",
+                        flags.join(", ")
+                    );
                 }
                 _ => {
                     let _ = writeln!(edits, "    • take `{key}` out of [build]");
@@ -510,12 +535,14 @@ mod tests {
                     from: None,
                     to: Some(Value::Is("-j8".into())),
                     dropped: false,
+                    added: Vec::new(),
                 },
                 Change {
                     setting: Setting::Cflags,
                     from: Some(Value::Is("-O3".into())),
                     to: Some(Value::Is("-O2 -pipe".into())),
                     dropped: false,
+                    added: Vec::new(),
                 },
             ],
             ..plan()
@@ -534,6 +561,39 @@ mod tests {
         ] {
             assert!(text.contains(line), "{line}\n---\n{text}");
         }
+    }
+
+    #[test]
+    fn desktop_wayland_is_matched_by_saying_it_off() {
+        use crate::make_conf::{Change, Setting, Value};
+        let render = |from: Option<Value>| {
+            let p = Plan {
+                build_changes: vec![Change {
+                    setting: Setting::Use,
+                    from,
+                    to: Some(Value::Is("X wayland".into())),
+                    dropped: false,
+                    added: vec!["wayland".into()],
+                }],
+                ..plan()
+            };
+            Diff {
+                config: "bunny.toml",
+                plan: &p,
+                drift: None,
+            }
+            .render()
+        };
+        let text = render(Some(Value::Is("X".into())));
+        assert!(
+            text.contains("    • under [build], set: use = [\"X\", \"-wayland\"]\n"),
+            "{text}"
+        );
+        let text = render(None);
+        assert!(
+            text.contains("    • under [build], set: use = [\"-wayland\"]\n"),
+            "{text}"
+        );
     }
 
     #[test]

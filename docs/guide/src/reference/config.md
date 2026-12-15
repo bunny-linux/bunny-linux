@@ -271,7 +271,7 @@ wayland = true
 
 | Setting | Values | Default | Meaning |
 |---|---|---|---|
-| `wayland` | `true` / `false` | `false` | Set up elogind logins and seats, which any Wayland desktop needs. |
+| `wayland` | `true` / `false` | `false` | Set up elogind logins and seats, and turn on the `wayland` USE flag for every package: what any Wayland desktop needs. |
 | `dark` | `true` / `false` | `false` | Apps start dark: Firefox, Signal, Flatpak, GTK and libadwaita apps. See below. |
 
 **`dark = true`** sets the system-wide defaults every user starts with (your
@@ -291,7 +291,7 @@ A file of yours already in one of those places is left alone, and the plan
 says so. `dark = false` (or taking the line out) removes bunny's files
 again. Apps pick it up when they next start.
 
-It's as if you'd written these yourself:
+`wayland = true` is as if you'd written these yourself:
 
 ```toml
 packages = ["sys-apps/dbus", "sys-auth/elogind"]
@@ -302,11 +302,44 @@ use = ["elogind"]    # logins register with elogind, which makes /run/user/<id>
 
 [pkg."sys-auth/seatd"]
 use = ["elogind"]    # libseat asks elogind for the screen and keyboard
+
+[build]
+use = ["wayland"]    # added to your own flags: apps are built to draw on Wayland
 ```
 
 `bunny plan` and `bunny diff` mark each of these "(from [desktop])". Your own
 settings win: a `[pkg."sys-auth/seatd"]` entry of yours replaces the one
 `[desktop]` would add, and listing `elogind` in `services` too is fine.
+
+**The `wayland` USE flag.** Gentoo's minimal profile, which Bunny Linux
+starts on, builds programs without Wayland support, so on a Wayland desktop
+apps fail with "The DISPLAY environment variable is missing" (kitty) or
+"EGL: Failed to initialize" (anything that uses Mesa, the graphics
+library). `wayland = true` turns the flag on for every package:
+
+- **With your own `[build] use` list**, `wayland` is added to it. A list
+  that already says `"wayland"` or `"-wayland"` is left as it is, so
+  `use = ["-wayland"]` keeps it off.
+- **Without one**, bunny's block in make.conf adds it on top of make.conf's
+  own line: `USE="${USE} wayland"`. Your `USE=` line stays as it is, and an
+  edit you make to it later still counts.
+- **With `profile = "desktop"`** under `[system]`, nothing is added: that
+  profile has it on already.
+
+The plan shows it under "How packages are compiled", with how many
+installed packages are rebuilt for it (Mesa, GTK, Qt and the like; these
+compile on this computer, since Gentoo's prebuilt ones are built without
+it):
+
+```text
+How packages are compiled ([build], in /etc/portage/make.conf):
+  ~ global USE flags (USE): not set → wayland
+    wayland from [desktop]: Wayland apps need it, and the minimal profile
+    leaves it off. To keep it off, put "-wayland" in [build] use.
+```
+
+Turning `wayland` off again (or taking the section out) takes bunny's line
+out of make.conf, and the next switch rebuilds those packages without it.
 
 Set this up by hand before (the `[pkg]` lines and services above)? Those
 lines can stay, or you can replace them with the section: `bunny plan` then

@@ -11,8 +11,15 @@
 //!
 //! Per-package flags rather than a global `USE=elogind` or Gentoo's desktop
 //! profile: those rebuild every installed package that has the flag (or, for
-//! the profile, turn on dozens of other flags too), and bunny doesn't manage
-//! `make.conf` or the profile. See "Desktop" in docs/DESIGN.md.
+//! the profile, turn on dozens of other flags too).
+//!
+//! One flag is global: `wayland`. Every program that can draw on Wayland
+//! (Mesa, GTK, Qt, terminals, browsers) needs it, and the minimal profile
+//! leaves it off, so without it apps fail with "The DISPLAY environment
+//! variable is missing" or "EGL: Failed to initialize". It goes into
+//! make.conf through `[build]` ([`crate::make_conf::Build::added_use`]), on
+//! top of your own flags; `"-wayland"` in `[build] use` keeps it off. See
+//! "Desktop" in docs/DESIGN.md.
 
 use serde::Deserialize;
 
@@ -46,6 +53,10 @@ const DARK_PACKAGES: &[&str] = &[
     "sys-apps/xdg-desktop-portal-gtk",
 ];
 
+/// Global USE flags a Wayland desktop needs, for every package that has
+/// them.
+const GLOBAL_USE: &[&str] = &["wayland"];
+
 /// Services a Wayland desktop needs at boot.
 const SERVICES: &[&str] = &["dbus", "elogind"];
 
@@ -69,6 +80,15 @@ impl Desktop {
         }
     }
 
+    /// Global USE flags (make.conf), on top of `[build] use`.
+    pub fn global_use(&self) -> &'static [&'static str] {
+        if self.wayland {
+            GLOBAL_USE
+        } else {
+            &[]
+        }
+    }
+
     pub fn services(&self) -> &'static [&'static str] {
         if self.wayland {
             SERVICES
@@ -87,6 +107,7 @@ mod tests {
         let d = Desktop::default();
         assert!(d.packages().is_empty());
         assert!(d.use_flags().is_empty());
+        assert!(d.global_use().is_empty());
         assert!(d.services().is_empty());
     }
 
@@ -100,6 +121,7 @@ mod tests {
         assert_eq!(d.packages(), ["sys-apps/dbus", "sys-auth/elogind"]);
         let atoms: Vec<&str> = d.use_flags().iter().map(|(a, _)| *a).collect();
         assert_eq!(atoms, ["sys-auth/pambase", "sys-auth/seatd"]);
+        assert_eq!(d.global_use(), ["wayland"]);
     }
 
     #[test]

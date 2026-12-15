@@ -70,11 +70,13 @@ bunny add gui-wm/mangowm gui-terms/foot media-fonts/dejavu
 
 bunny says it'll check `gui-wm/mangowm` once GURU is downloaded, then shows
 the plan: GURU to add (with a note that Gentoo doesn't check its packages
-the way it checks its own), the three packages, and the elogind pieces
-marked "(from [desktop])". Press Enter.
+the way it checks its own), the three packages, the elogind pieces
+marked "(from [desktop])", and `global USE flags (USE): … → … wayland`, also
+"from [desktop]": apps are built to draw on Wayland. Press Enter.
 
 It downloads GURU (`✓ Downloaded guru · …`) and installs. Mango and scenefx
-compile on your computer (a few minutes); the rest downloads prebuilt.
+compile on your computer (a few minutes), and so do packages rebuilt with
+Wayland on (Mesa takes 15–30 minutes); the rest downloads prebuilt.
 
 It may say a font is no longer needed (one something else pulled in before
 DejaVu); that's fine to remove.

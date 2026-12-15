@@ -2868,6 +2868,40 @@ fn global_use_flags_go_into_make_conf_and_rebuild_what_has_them() {
 }
 
 #[test]
+fn desktop_wayland_puts_the_wayland_flag_on_top_of_make_conf() {
+    // The G16 with Hyprland: [desktop] wayland = true, no [build], and
+    // apps built without Wayland. The switch now turns it on for them.
+    let root = fake_system();
+    let r = root.path();
+    let path = r.join(crate::make_conf::MAKE_CONF);
+    std::fs::write(&path, "USE=\"X\"\n").unwrap();
+    write(r, "var/db/pkg/media-libs/mesa-25.1.0/IUSE", "X wayland\n");
+    write(r, "var/db/pkg/media-libs/mesa-25.1.0/USE", "X amd64\n");
+    let config = Config::parse(&format!("{CONFIG}\n[desktop]\nwayland = true\n")).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.build_rebuilds, ["media-libs/mesa"]);
+    let only_use = Plan {
+        build_changes: plan.build_changes.clone(),
+        build_rebuilds: plan.build_rebuilds.clone(),
+        ..Plan::default()
+    };
+    let mut runner = Recorder::default();
+    switch(&config, r, &only_use, &mut runner, &opts()).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("emerge --update --deep --newuse")),
+        "{:#?}",
+        runner.commands
+    );
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("USE=\"X\"\n"), "{text}");
+    assert!(text.contains("\nUSE=\"${USE} wayland\"\n"), "{text}");
+    assert!(plan::make(&config, r).unwrap().build_changes.is_empty());
+}
+
+#[test]
 fn features_without_getbinpkg_say_prebuilt_packages_stop() {
     const MAKE_CONF: &str = "MAKEOPTS=\"-j4\"\nFEATURES=\"getbinpkg binpkg-request-signature\"\n";
     let root = fake_system();

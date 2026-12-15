@@ -354,6 +354,23 @@ impl Config {
         flags
     }
 
+    /// `[build]` as it should be applied: the config's own, plus the global
+    /// USE flags `[desktop]` needs. Gentoo's desktop profile has them on
+    /// already, so they're only added on top of the minimal one (or when
+    /// the config doesn't choose).
+    pub fn wanted_build(&self) -> crate::make_conf::Build {
+        let mut build = self.build.clone();
+        if self.system.profile != Some(crate::profile::Profile::Desktop) {
+            build.added_use = self
+                .desktop
+                .global_use()
+                .iter()
+                .map(|f| f.to_string())
+                .collect();
+        }
+        build
+    }
+
     /// Services to start at boot: `services`, plus the ones `[desktop]` needs.
     pub fn wanted_services(&self) -> Vec<String> {
         let mut all = self.services.clone();
@@ -1161,6 +1178,33 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("move `services` above"), "{err}");
+    }
+
+    #[test]
+    fn desktop_wayland_turns_on_the_global_wayland_flag() {
+        let c = Config::parse("[desktop]\nwayland = true\n").unwrap();
+        assert_eq!(c.wanted_build().added_use, ["wayland"]);
+        assert_eq!(c.wanted_build().added(), ["wayland"]);
+        // Never written into the config's own [build].
+        assert!(c.build.added_use.is_empty());
+
+        // Your own "-wayland" wins.
+        let c =
+            Config::parse("[desktop]\nwayland = true\n[build]\nuse = [\"-wayland\"]\n").unwrap();
+        assert!(c.wanted_build().added().is_empty());
+
+        // Gentoo's desktop profile has it on already.
+        let c =
+            Config::parse("[system]\nprofile = \"desktop\"\n[desktop]\nwayland = true\n").unwrap();
+        assert!(c.wanted_build().added_use.is_empty());
+
+        for text in ["", "[desktop]\nwayland = false\ndark = true\n"] {
+            assert!(Config::parse(text)
+                .unwrap()
+                .wanted_build()
+                .added_use
+                .is_empty());
+        }
     }
 
     #[test]

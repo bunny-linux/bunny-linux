@@ -148,8 +148,9 @@ system doesn't run it until you ask, with two lines at the end of
 wayland = true
 ```
 
-That turns on elogind and D-Bus, and logins that go through elogind (the
-exact settings are in [`[desktop]`](../reference/config.md#desktop)). After
+That turns on elogind and D-Bus, logins that go through elogind, and the
+`wayland` USE flag (below) for every package (the exact settings are in
+[`[desktop]`](../reference/config.md#desktop)). After
 the switch that turns it on, **restart once**: logins from before don't go
 through elogind. Each desktop's page includes this step, so you can't miss
 it.
@@ -194,7 +195,10 @@ What not to worry about:
   "Undo the last change" in the boot menu puts the old profile back too.
 
 **B. Stay minimal, and turn on only what you need.** For a small system, or
-if you'd rather know every flag. Start with Wayland, in `[build]`:
+if you'd rather know every flag. Wayland comes with `[desktop] wayland =
+true` above: the plan shows `global USE flags (USE): … → … wayland`, marked
+"from [desktop]". It's as if you'd written this yourself (on top of any
+flags of your own):
 
 ```toml
 [build]

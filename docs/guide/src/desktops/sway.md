@@ -46,9 +46,12 @@ desktop? Skip this step.)
 bunny add gui-wm/sway gui-terms/foot media-fonts/dejavu gui-apps/wmenu
 ```
 
-bunny shows the plan: the four packages, and the elogind pieces marked
-"(from [desktop])". Press Enter. It downloads them prebuilt where Gentoo has
-them; at the end it reminds you to restart.
+bunny shows the plan: the four packages, the elogind pieces marked
+"(from [desktop])", and `global USE flags (USE): … → … wayland`, also "from
+[desktop]": apps are built to draw on Wayland. Press Enter. It downloads
+packages prebuilt where Gentoo has them; ones rebuilt with Wayland on compile
+on your computer (Mesa takes 15–30 minutes). At the end it reminds you to
+restart.
 
 ## 3. Restart once
 
