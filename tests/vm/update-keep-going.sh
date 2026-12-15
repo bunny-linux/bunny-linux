@@ -24,9 +24,13 @@ command -v screen >/dev/null 2>&1 && pass "screen got installed anyway" || fail 
 command -v tmux >/dev/null 2>&1 && fail "tmux isn't installed" "it is" || pass "tmux isn't installed"
 [ "$(grep -c 'app-misc/screen' bunny.lock 2>/dev/null)" = 1 ] && pass "screen is in the lock" || fail "screen is in the lock"
 log=$(printf '%s' "$out" | grep -o '/var/tmp/portage/app-misc/tmux-[^ ]*/temp/build.log' | head -1)
-if [ -n "$log" ] && doas grep -q 'this-flag-does-not-exist' "$log"; then
-    pass "the log it points to mentions the broken flag"
+# The broken flag stops tmux's configure script, which only says "C compiler
+# cannot create executables" in build.log; the flag itself is in config.log,
+# in the same package's build folder. Either shows bunny named the right one.
+if [ -n "$log" ] && doas grep -rqs -e 'this-flag-does-not-exist' \
+    -e 'cannot create executables' "${log%/temp/build.log}"; then
+    pass "the log it points to is tmux's failed build"
 else
-    fail "the log it points to mentions the broken flag" "log: ${log:-none named}"
+    fail "the log it points to is tmux's failed build" "log: ${log:-none named}"
 fi
 finish
