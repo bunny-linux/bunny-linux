@@ -58,7 +58,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - Mark the item `[~]` in the PR's copy of the roadmap.
 - Every PR carries an automated VM test, `tests/vm/<branch name>.sh`
   (see `docs/VM-TESTS.md`); `tools/test-prs.sh` runs them all for the
-  maintainer in one sitting.
+  maintainer in one sitting. The test machine also runs them every night and
+  after each push to a `daily/` branch, and leaves the result on the PR as a
+  comment starting "Automated VM test". A FAIL there gets fixed before new
+  work.
 - Every PR description ends with **"How to test in the VM"**: exact commands,
   one per line, using `tools/bunny-vm.sh restore clean-install`, `put`, `ssh`,
   and saying what the output should look like. Commands that ask questions go

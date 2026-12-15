@@ -1490,6 +1490,13 @@ switch); Wi-Fi checked on its own now and then.
       space, snapshots, battery health, temperatures), `bunny diff`, and `bunny status --check`, which
       only warns, since a week-old package list or an advisory isn't
       breakage. Changes nothing; a red run means the machine needs a look.
+- [~] **Nightly job: every open PR's VM test** (the maintainer, December 14:
+      "I thought the runner will just do all the VM"):
+      .github/workflows/pr-tests.yml runs tools/test-prs.sh on the test
+      machine every night and after each push to a `daily/` branch, with
+      bunny built on GitHub's machines, and comments each result on its PR.
+      The VM comes from the maintainer's desktop once
+      (tools/test-box/send-vm.sh → setup-vm.sh). See docs/VM-TESTS.md.
 - [ ] **Nightly job, part 1: a full install in a VM** (QEMU/KVM) from the
       newest USB image built by the ISO workflow, both installers in turn,
       checking the result (zram, `bunny status`, no compiles), and posting

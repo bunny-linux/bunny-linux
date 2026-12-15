@@ -20,10 +20,13 @@
 #   ./bunny-vm.sh wait-ssh [secs]  wait until the VM answers on SSH (default 240)
 #   ./bunny-vm.sh forget-key       forget the VM's SSH key (after reinstalling it)
 #   ./bunny-vm.sh port             show the VM's SSH port
+#   ./bunny-vm.sh firmware         show the UEFI firmware file the VM starts with
 #
 # Options (environment variables):
 #   MEM=8G CPUS=4 DISK_SIZE=60G GL=1   (GL=0 if 3D graphics won't start)
 #   HEADLESS=1  no window (for test-prs.sh); log in with ssh
+#   VM_DIR=...  where the VM's files are (default ~/bunny-vm); a file
+#               OVMF_CODE.fd there is used instead of the system's firmware
 #   VM=laptop   a second, separate VM (its own disk, snapshots and SSH
 #               port), for testing with the laptop's disk layout:
 #               VM=laptop ./bunny-vm.sh run
@@ -135,6 +138,11 @@ fi
 
 # Find a matching Secure Boot firmware pair (code + vars must come from the same set)
 find_firmware() {
+    # A VM copied from another computer (tools/test-box/send-vm.sh) brings
+    # the firmware it was installed with, so its saved settings still match.
+    if [ -f "$VM_DIR/OVMF_CODE.fd" ] && [ -f "$VARS" ]; then
+        CODE="$VM_DIR/OVMF_CODE.fd"; VARS_TEMPLATE="$VARS"; return 0
+    fi
     for pair in \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.4m.fd /usr/share/edk2/OvmfX64/OVMF_VARS.4m.fd" \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd /usr/share/edk2/OvmfX64/OVMF_VARS.fd" \
@@ -372,5 +380,6 @@ case "$CMD" in
     ssh)        TERM=xterm-256color with_key_hint vm_ssh "${2:-$VM_USER}@localhost" ;;
     forget-key) forget_key ;;
     port)       echo "$PORT" ;;
-    *)          sed -n '2,36p' "$0" ;;
+    firmware)   find_firmware; echo "$CODE" ;;
+    *)          sed -n '2,44p' "$0" ;;
 esac
