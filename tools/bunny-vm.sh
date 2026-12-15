@@ -52,7 +52,9 @@ if [ -n "$VM" ]; then
     NAME="bunny-$VM"
 else
     VM_DIR="${VM_DIR:-$HOME/bunny-vm}"
-    NAME="bunnyos-test"
+    # VM_NAME: another name for the main VM's process, so a second copy (the
+    # PR-test runner's, with its own PORT) can run beside yours.
+    NAME="${VM_NAME:-bunnyos-test}"
     PORT="${PORT:-2222}"
 fi
 DISK="$VM_DIR/disk.qcow2"
