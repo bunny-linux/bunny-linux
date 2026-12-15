@@ -331,11 +331,18 @@ What changes:
   ready-made, but they're a large download (planned: a ready-made Limine in
   Bunny Linux's own repository, so they're not needed).
 
-**Not yet, with Limine** (planned, see the [roadmap](https://github.com/bunny-linux/bunny-linux/blob/main/docs/ROADMAP.md)):
-the boot menu's "Undo the last change" and "Earlier versions" entries (with
-Limine, `bunny rollback` from the running system still undoes a change; with
-`[boot] undo_entry = true`, `bunny plan` says the entry isn't there yet), and
-Secure Boot.
+- **Going back from the menu works the same as with GRUB.** With
+  `[boot] undo_entry = true` (the installer turns it on), Limine's menu also
+  has "Undo the last change" and "Earlier versions". Limine can't read the
+  snapshots on btrfs, so they start the copy of each version's kernel that
+  bunny already keeps on `/boot` (`/boot/bunny/files`, one copy per
+  different file, removed by `bunny clean` when no version needs it). A
+  kernel install rewrites the menu but keeps these entries; a switch, an
+  undo and `bunny clean` update them. Right after an undo there's no "Undo
+  the last change" until the next switch.
+
+**Not yet, with Limine:** Secure Boot (planned, see the
+[roadmap](https://github.com/bunny-linux/bunny-linux/blob/main/docs/ROADMAP.md)).
 
 ## Planned
 

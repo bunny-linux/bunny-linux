@@ -456,8 +456,8 @@ pub(crate) fn boot_menu_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCo
     // The kernel options from bunny.toml; if it can't be read (a typo
     // half-way through an edit), the ones the menu already has.
     let notes = match crate::config::Config::load(config) {
-        Ok(cfg) => limine::refresh(root, &cfg.boot.kernel_options),
-        Err(_) => limine::rewrite(root).into_iter().collect(),
+        Ok(cfg) => limine::refresh(root, &cfg.boot.kernel_options, None),
+        Err(_) => limine::rewrite(root, None).into_iter().collect(),
     };
     if notes.is_empty() {
         println!("✓ Limine's boot menu lists the kernels in /boot.");

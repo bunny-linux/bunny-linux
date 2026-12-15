@@ -540,6 +540,7 @@ pub fn limine_menu(
         &limine::Inputs {
             root_options: Some(root_options.trim()),
             kernel_options: &[],
+            going_back: None,
         },
     )
     .map(|_| ())

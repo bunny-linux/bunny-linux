@@ -26,8 +26,9 @@ a minor version can change how things work).
 - Limine as a boot menu, chosen at install: `bunny install --loader limine`.
   bunny writes Limine's menu itself (the newest kernel, older ones under
   "Other kernels", your `[boot] kernel_options`) after every switch and every
-  kernel install. GRUB stays the default. The undo entries in Limine's menu
-  come next.
+  kernel install. GRUB stays the default.
+- Limine's menu has "Undo the last change" and "Earlier versions" too
+  (`[boot] undo_entry`), starting the kernel copies bunny keeps on `/boot`.
 - `bunny add` and `bunny check` catch typos one or two keys away (`mvp` →
   media-video/mpv, `tumx` → app-misc/tmux), and a name is no longer
   "ambiguous" because of Gentoo's account or virtual packages (`bunny add

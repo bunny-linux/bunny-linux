@@ -216,11 +216,9 @@ fn limine_changes(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
         }
     }
     if boot.undo_entry {
-        out.problems.push(
-            "the undo entry isn't in Limine's menu yet (it's the next part of Limine \
-             support); `bunny rollback` still undoes a change from the running system"
-                .into(),
-        );
+        undo_module_changes(root, &mut out);
+    } else {
+        out.remove_entry = limine::has_going_back(root);
     }
     out
 }
@@ -266,6 +264,14 @@ fn changes_reading(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
     } else {
         out.tidy = tidy::needed(root);
     }
+    undo_module_changes(root, &mut out);
+    out
+}
+
+/// What the undo step in the startup image needs, for either boot menu:
+/// dracut, generations and a startup image; the module installed (or the
+/// images that don't have it yet rebuilt).
+fn undo_module_changes(root: &Path, out: &mut Changes) {
     if !root.join("usr/bin/dracut").exists() {
         out.problems
             .push("the undo entry needs dracut to build the startup image".into());
@@ -299,7 +305,6 @@ fn changes_reading(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
             }
         }
     }
-    out
 }
 
 /// The kernel command line for the undo entry: the one this system booted
@@ -478,7 +483,7 @@ fn title(text: &str) -> String {
 }
 
 /// `text`, cut to `max` characters with "…".
-fn shorten(text: &str, max: usize) -> String {
+pub(crate) fn shorten(text: &str, max: usize) -> String {
     if text.chars().count() <= max {
         text.to_string()
     } else {
@@ -1391,6 +1396,7 @@ mod unlock_check_tests {
             &limine::Inputs {
                 root_options: Some("root=UUID=ab ro"),
                 kernel_options: &["quiet".into()],
+                going_back: None,
             },
         )
         .unwrap();
