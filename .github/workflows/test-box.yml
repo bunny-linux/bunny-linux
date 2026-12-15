@@ -8,9 +8,11 @@ name: Test machine
 
 on:
   workflow_dispatch:
-  schedule:
-    # Every night at 9:17 UTC: 4:17 AM in Toronto in winter, 5:17 AM in summer.
-    - cron: "17 9 * * *"
+  # The nightly schedule (9:17 UTC) is off while there's no test machine: the
+  # Dell kept crashing and was removed as a runner (December 14, 2026). Put
+  # it back when a small PC takes its place:
+  # schedule:
+  #   - cron: "17 9 * * *"
 
 permissions:
   contents: read

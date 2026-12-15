@@ -26,6 +26,9 @@
 #                     PR's code runs outside the VM
 #   TEST_OUT=dir      the report (report.md) and each PR's result
 #                     (<number>.md, <number>.txt, <number>.sha) go here
+#   JOBS=3            test 3 PRs side by side, each in its own VM (a fresh
+#                     layer over one copy of clean-install-auto, with its
+#                     own SSH port); MEM and CPUS are then per VM
 # Only PRs from branches in bunny-linux/bunny-linux are tested, never from
 # forks.
 
@@ -59,9 +62,55 @@ has_snapshot() { qemu-img snapshot -l "$vm_dir/disk.qcow2" 2>/dev/null | grep -q
 
 start_vm() {
     "$vm" stop >/dev/null 2>&1
-    "$vm" restore "$1" >/dev/null || return 1
-    "$vm" run >"$work/vm.log" 2>&1 &
+    if [ "$jobs" -gt 1 ]; then
+        # This lane's own VM: a fresh layer over the shared starting point
+        # ($base), with its own copy of the firmware settings and TPM.
+        mkdir -p "$VM_DIR"
+        rm -rf "$VM_DIR/disk.qcow2" "$VM_DIR/tpm"
+        for f in OVMF_VARS.fd OVMF_CODE.fd test-key test-key.pub user known_hosts; do
+            [ -f "$vm_dir/$f" ] && cp "$vm_dir/$f" "$VM_DIR/"
+        done
+        cp -R "$vm_dir/tpm" "$VM_DIR/tpm" && rm -f "$VM_DIR/tpm/sock"
+        qemu-img create -q -f qcow2 -b "$base" -F qcow2 "$VM_DIR/disk.qcow2" || return 1
+    else
+        "$vm" restore "$1" >/dev/null || return 1
+    fi
+    "$vm" run >"$lane_dir/vm.log" 2>&1 &
     "$vm" wait-ssh 300
+}
+
+# Reads a PR's branch, title and commit, and fetches that commit as
+# refs/bunny-test/<number>. Done for every PR before any test starts, one at
+# a time: fetches running side by side in one repository trip over each
+# other's locks. A problem goes to $work/pr-<number>.err (title, result).
+prepare() {
+    pr="$1"
+    rm -f "$work/pr-$pr.info" "$work/pr-$pr.err" "$results/$pr.sha"
+    if [ "$pr" = main ]; then
+        info=$(printf 'main\tmain branch\t')
+    elif [ -n "$builds" ] && [ -f "$builds/bunny-$pr/info" ]; then
+        info=$(head -n 1 "$builds/bunny-$pr/info")
+    elif ! info=$(pr_info "$pr"); then
+        printf '%s\n%s\n' "(couldn't read it from GitHub)" "✗ couldn't read #$pr from GitHub" >"$work/pr-$pr.err"
+        return 0
+    fi
+    if [ -z "$info" ]; then
+        printf '%s\n%s\n' "(from a fork)" "not tested: PRs from forks are never tested on the test machine" >"$work/pr-$pr.err"
+        return 0
+    fi
+    branch=$(printf '%s' "$info" | cut -f1)
+    sha=$(printf '%s' "$info" | cut -f3)
+    # The exact commit that was built, when it's known. A checkout made by
+    # GitHub Actions is shallow, so it only fetches that one commit.
+    depth=""
+    [ "$(git -C "$here" rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"
+    # shellcheck disable=SC2086 # $depth is empty or one word
+    if ! git -C "$here" fetch -q $depth origin "+${sha:-$branch}:refs/bunny-test/$pr"; then
+        printf '%s\n%s\n' "$(printf '%s' "$info" | cut -f2)" "✗ couldn't fetch $branch" >"$work/pr-$pr.err"
+        return 0
+    fi
+    git -C "$here" rev-parse "refs/bunny-test/$pr" >"$results/$pr.sha"
+    printf '%s\n' "$info" >"$work/pr-$pr.info"
 }
 
 # Once: a snapshot of the fresh install where the VM's user can use doas
@@ -151,38 +200,24 @@ run_test() {
 
 test_one() {
     pr="$1"
-    sha=""
-    if [ "$pr" = main ]; then
-        branch=main; title="main branch"
-    else
-        if [ -n "$builds" ] && [ -f "$builds/bunny-$pr/info" ]; then
-            info=$(head -n 1 "$builds/bunny-$pr/info")
-        else
-            info=$(pr_info "$pr") || { title="(couldn't read it from GitHub)"; result="✗ couldn't read #$pr from GitHub"; return 0; }
-        fi
-        [ -n "$info" ] || { title="(from a fork)"; result="not tested: PRs from forks are never tested on the test machine"; return 0; }
-        branch=$(printf '%s' "$info" | cut -f1)
-        title=$(printf '%s' "$info" | cut -f2)
-        sha=$(printf '%s' "$info" | cut -f3)
+    if [ -f "$work/pr-$pr.err" ]; then
+        title=$(sed -n 1p "$work/pr-$pr.err")
+        result=$(sed -n 2p "$work/pr-$pr.err")
+        return 0
     fi
+    info=$(cat "$work/pr-$pr.info")
+    branch=$(printf '%s' "$info" | cut -f1)
+    title=$(printf '%s' "$info" | cut -f2)
+    ref="refs/bunny-test/$pr"
     name=${branch#daily/}
     out_file="$results/$pr.txt"
     : >"$out_file"
     say ""
     say "── #$pr $title ($branch)"
 
-    # The exact commit that was built, when it's known. A checkout made by
-    # GitHub Actions is shallow, so it only fetches that one commit.
-    depth=""
-    [ "$(git -C "$here" rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"
-    # shellcheck disable=SC2086 # $depth is empty or one word
-    git -C "$here" fetch -q $depth origin "${sha:-$branch}" || { say "  ✗ couldn't fetch $branch"; result="✗ couldn't fetch $branch"; return 0; }
-    git -C "$here" rev-parse FETCH_HEAD >"$results/$pr.sha"
-    rm -rf "$work/src"
-    git -C "$here" worktree prune
-    git -C "$here" worktree add -q --force --detach "$work/src" FETCH_HEAD || return 1
-    own_test="$work/src/tests/vm/$name.sh"
-    [ -f "$own_test" ] || own_test=""
+    # The PR's own test, straight from its commit.
+    own_test="$lane_dir/$name.sh"
+    git -C "$here" show "$ref:tests/vm/$name.sh" >"$own_test" 2>/dev/null || { rm -f "$own_test"; own_test=""; }
 
     if [ -n "$builds" ]; then
         bin="$builds/bunny-$pr/bunny"
@@ -192,9 +227,11 @@ test_one() {
         fi
         chmod +x "$bin"
     else
-        bin="$work/target/release/bunny"
+        bin="$lane_target/release/bunny"
         say "  → building bunny"
-        if ! (cd "$work/src" && CARGO_TARGET_DIR="$work/target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
+        rm -rf "$lane_dir/src" && mkdir -p "$lane_dir/src"
+        if ! { git -C "$here" archive "$ref" | tar -x -C "$lane_dir/src"; } \
+            || ! (cd "$lane_dir/src" && CARGO_TARGET_DIR="$lane_target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
             say "  ✗ it didn't build (see $out_file)"
             result="✗ didn't build"; return 0
         fi
@@ -240,23 +277,71 @@ if [ $# -gt 0 ]; then prs="$*"; else prs=$(open_prs) || die "couldn't list the o
     echo
 } >"$report"
 
-for pr in $prs; do
+jobs="${JOBS:-1}"
+case "$jobs" in ''|*[!0-9]*|0) die "JOBS should be a number, like 3." ;; esac
+git -C "$here" for-each-ref --format='%(refname)' refs/bunny-test/ | while read -r old; do
+    git -C "$here" update-ref -d "$old"
+done
+for pr in $prs; do prepare "$pr"; done
+
+# One PR: its test, and its part of the report in $results/<number>.md.
+run_one() {
     result="not run"
     title=""
     out_file=/dev/null
-    rm -f "$results/$pr.sha"
-    test_one "$pr"
+    test_one "$1"
     {
-        echo "## #$pr $title"
+        echo "## #$1 $title"
         echo
         echo "$result"
         echo
         grep -E '^(FAIL|LOOK)|^      ' "$out_file" 2>/dev/null | sed 's/^/    /'
         echo
-    } >"$results/$pr.md"
-    cat "$results/$pr.md" >>"$report"
-done
-git -C "$here" worktree remove --force "$work/src" 2>/dev/null
+    } >"$results/$1.md"
+}
 
+if [ "$jobs" -le 1 ]; then
+    lane_dir="$work/lane-1"
+    lane_target="$work/target"
+    mkdir -p "$lane_dir"
+    for pr in $prs; do run_one "$pr"; done
+else
+    base="$work/base.qcow2"
+    say "→ $jobs VMs side by side: preparing their shared starting point"
+    rm -f "$base"
+    qemu-img convert -O qcow2 -l "snapshot.name=$snapshot" "$vm_dir/disk.qcow2" "$base" \
+        || die "Couldn't copy the $snapshot snapshot to $base."
+    port0="${PORT:-2222}"
+    name0="${VM_NAME:-bunnyos-test}"
+    exec 3>&1
+    lane=1
+    while [ "$lane" -le "$jobs" ]; do
+        # Every jobs-th PR, starting with this lane's first.
+        lane_prs=$(printf '%s\n' $prs | awk -v n="$jobs" -v l="$lane" '(NR - 1) % n == l - 1')
+        (
+            lane_dir="$work/lane-$lane"
+            lane_target="$work/target-$lane"
+            mkdir -p "$lane_dir"
+            export VM_DIR="$lane_dir/vm" VM_NAME="$name0-$lane" PORT=$((port0 + 10 + lane))
+            exec >"$results/lane-$lane.log" 2>&1
+            for pr in $lane_prs; do
+                run_one "$pr"
+                printf '  #%s %s: %s\n' "$pr" "$title" "$result" >&3
+            done
+            "$vm" stop >/dev/null 2>&1
+            rm -rf "$VM_DIR"
+        ) &
+        say "  lane $lane: $(printf '%s ' $lane_prs)"
+        lane=$((lane + 1))
+    done
+    wait
+    exec 3>&-
+    rm -f "$base"
+fi
+
+for pr in $prs; do cat "$results/$pr.md" >>"$report"; done
+git -C "$here" for-each-ref --format='%(refname)' refs/bunny-test/ | while read -r old; do
+    git -C "$here" update-ref -d "$old"
+done
 say ""
 say "✓ Done. The report is in $report"

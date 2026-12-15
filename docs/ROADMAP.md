@@ -1497,8 +1497,10 @@ switch); Wi-Fi checked on its own now and then.
       comments each result on its PR. The Dell kept crashing while building
       QEMU (December 14), so for now the runner (label `bunny-vm`) is the
       maintainer's desktop, as a separate `runner` user
-      (tools/test-box/setup-runner.sh, then send-vm.sh local), until a small
-      PC replaces the Dell. See docs/VM-TESTS.md.
+      (tools/test-box/setup-runner.sh, then send-vm.sh local), testing three
+      PRs side by side (`JOBS=3`), until a small PC replaces the Dell. The
+      Dell is removed as a runner and test-box.yml's nightly schedule is off
+      until then. See docs/VM-TESTS.md.
 - [ ] **Nightly job, part 1: a full install in a VM** (QEMU/KVM) from the
       newest USB image built by the ISO workflow, both installers in turn,
       checking the result (zram, `bunny status`, no compiles), and posting
