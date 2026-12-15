@@ -171,3 +171,18 @@ Rules:
   part of what's being tested.
 - One test per PR, in the PR. The smoke test (`tests/vm/smoke.sh`) runs for
   every PR as well; add to it only what every build must do.
+
+### A test that needs a spare disk
+
+Start the test with this line, right after the shebang:
+
+```sh
+# needs: spare-disk
+```
+
+The runner then gives that test's VM a fresh, empty 40 GB second disk
+(`/dev/vdb` in the VM; nothing is on it, and it's thrown away afterwards).
+That's for real installs: `bunny install --disk /dev/vdb …` runs for real,
+then the test mounts the result and checks it. A real install takes 20–40
+minutes (it downloads the stage 3 and prebuilt packages), so only tests that
+are about the installer should ask for one.
