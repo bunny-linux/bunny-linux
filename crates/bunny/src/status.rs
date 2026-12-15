@@ -70,6 +70,8 @@ pub struct Status {
     /// An undo from the boot menu that hasn't been finished yet (its
     /// generation), on a system with a separate /boot.
     pub boot_undo_waiting: Option<String>,
+    /// What the firmware says about Secure Boot (information only).
+    pub secure_boot: Option<crate::secureboot::State>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -184,6 +186,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernels_unchecked,
         boot_undo,
         boot_undo_waiting,
+        secure_boot: Some(crate::secureboot::read(root)),
         now,
     }
 }
@@ -650,6 +653,15 @@ impl Status {
             }
         }
 
+        // Secure Boot (information only: off isn't a problem)
+        if let Some(sb) = &self.secure_boot {
+            let (mark, text, note) = sb.status_line();
+            line(&mut out, mark, "Secure Boot", &text);
+            if let Some(note) = note {
+                more(&mut out, note);
+            }
+        }
+
         out.push('\n');
         out.push_str(if self.all_good() {
             "Everything is in order.\n"
@@ -753,6 +765,7 @@ mod tests {
             kernels_unchecked: false,
             boot_undo: None,
             boot_undo_waiting: None,
+            secure_boot: None,
             now: NOW,
         }
     }

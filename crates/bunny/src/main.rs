@@ -39,6 +39,7 @@ mod progress;
 mod psf;
 mod repo;
 mod rollback;
+mod secureboot;
 mod security;
 mod status;
 mod sync;
