@@ -1,5 +1,7 @@
 #!/bin/sh
-# Config first, then install (dry runs only).
+# needs: spare-disk
+# Config first, then install: dry runs, then a real install from a config
+# onto the runner's spare disk (/dev/vdb).
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 
@@ -36,5 +38,36 @@ expect "it reads it from the start" "From your config: everything compiled on th
 refuse "no panic" "panicked at"
 expect "the dry run finishes" "Dry run finished. Nothing was changed."
 
-look "The real flow (bunny install --edit opening nano, then a real install from the file) is the PR's manual steps"
+section "A real install from a config, onto the spare disk"
+if [ ! -b /dev/vdb ]; then
+    look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"
+else
+    rm -f real.toml
+    b install --new-config real.toml --user tester --hostname fromconfig --licenses firmware
+    status_is "the config is written" 0
+    # Something of our own in it, to find on the installed system.
+    printf '\n# made-by-the-vm-test\n' >> real.toml
+    ANSWERS='bunny-test-pw-1' b install --config real.toml --disk /dev/vdb --yes --no-encrypt \
+        --user tester --hostname fromconfig --timezone UTC --keymap us --password-stdin
+    status_is "the install finishes" 0
+    expect "it follows the config from the start" "From your config: ready-made programs; licences -* @FREE @BINARY-REDISTRIBUTABLE"
+    expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
+    root=$(lsblk -lnpo NAME,FSTYPE /dev/vdb | awk '$2 == "btrfs" {print $1; exit}')
+    doas mkdir -p /mnt/installed
+    if [ -n "$root" ] && doas mount -o ro,subvol=@ "$root" /mnt/installed; then
+        pass "the new system mounts ($root)"
+        doas grep -q 'made-by-the-vm-test' /mnt/installed/etc/bunny/bunny.toml \
+            && pass "the installed system's bunny.toml is that config" \
+            || fail "the installed system's bunny.toml is that config" "$(doas head -5 /mnt/installed/etc/bunny/bunny.toml)"
+        doas grep -q '^ACCEPT_LICENSE="-\* @FREE @BINARY-REDISTRIBUTABLE"' /mnt/installed/etc/portage/make.conf \
+            && pass "make.conf has the config's licences" \
+            || fail "make.conf has the config's licences" "$(doas grep ACCEPT_LICENSE /mnt/installed/etc/portage/make.conf)"
+        doas grep -q '^hostname="fromconfig"' /mnt/installed/etc/conf.d/hostname \
+            && pass "the hostname is set" || fail "the hostname is set" "$(doas cat /mnt/installed/etc/conf.d/hostname 2>&1)"
+        doas umount /mnt/installed
+    else
+        fail "the new system mounts" "$(lsblk -lnpo NAME,FSTYPE /dev/vdb | tr '\n' ' ')"
+    fi
+fi
+look "--edit opening nano by hand, and starting the installed system, are still the PR's manual steps"
 finish
