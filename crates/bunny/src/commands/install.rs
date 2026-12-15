@@ -40,6 +40,9 @@ pub(crate) struct Args {
     pub hostname: Option<String>,
     pub timezone: Option<String>,
     pub keymap: Option<String>,
+    /// The software answers, given instead of asked.
+    pub licenses: Option<crate::install::software::Licences>,
+    pub compile_all: bool,
     /// Read the password from standard input instead of asking.
     pub password_stdin: bool,
     /// Ask nothing: no typing the disk's name, recommended answers for
@@ -680,7 +683,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         Some(folder) => mounted_flow(&args, folder, &source)?,
         None => erase_disk_flow(&args, &source)?,
     };
-    let Some((choices, target)) = found else {
+    let Some((mut choices, target)) = found else {
         return Ok(ExitCode::SUCCESS);
     };
 
@@ -718,6 +721,24 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         Some("us"),
         keymap_problem,
     )?;
+    // Licences, and ready-made or compiled. Your own config already says
+    // both, so they're only asked for the starter one.
+    if matches!(source, first_config::Source::Starter) {
+        let given = crate::install::software::Given {
+            licences: args.licenses,
+            compile_all: args.compile_all,
+            // --recommended is about the disk; only --yes (ask nothing)
+            // also takes these answers' defaults.
+            recommended: args.yes,
+        };
+        choices.software = crate::install::software::ask(given, &mut |q: &str| ask_line(q))?;
+        println!("\nSoftware: {}.", choices.software.summary());
+    } else if args.licenses.is_some() || args.compile_all {
+        println!(
+            "\nNote: --licenses and --compile-all are for the starter config. Yours decides\n\
+             with its own [system] licenses and [build] (applied by its first switch)."
+        );
+    }
     let password = if args.password_stdin && !args.dry_run {
         password_from_stdin()?
     } else if args.yes && !args.dry_run {

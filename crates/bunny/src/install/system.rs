@@ -258,13 +258,15 @@ pub fn configure(
          signatures), fstab (what to mount at startup), the startup image's\n\
          settings, admin rights for your account with sudo, and copies bunny in.",
     );
+    // Both install answers (licences, ready-made or compiled) apply from
+    // the very first package.
     append(
         runner,
         &mnt.join("etc/portage/make.conf"),
-        "\n# Added by bunny install: prebuilt packages from Gentoo when they exist.\n\
-         FEATURES=\"getbinpkg binpkg-request-signature\"\n\
-         ACCEPT_LICENSE=\"-* @FREE @BINARY-REDISTRIBUTABLE\"\n\
-         GRUB_PLATFORMS=\"efi-64\"\n",
+        &format!(
+            "{}GRUB_PLATFORMS=\"efi-64\"\n",
+            choices.software.make_conf()
+        ),
     )?;
     put(
         runner,
@@ -383,11 +385,12 @@ pub fn configure(
         runner,
         &mnt.join("root/bunny-install.env"),
         &format!(
-            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\n",
+            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nKERNEL={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\n",
             account.hostname,
             account.username,
             account.timezone,
             account.keymap,
+            choices.software.kernel(),
             packages(choices).join(" "),
             services.join(" "),
         ),
@@ -780,9 +783,7 @@ mod tests {
         let world = INSIDE
             .find("emerge -q --update --deep --newuse @world")
             .expect("a world update with bunny switch's options");
-        let kernel = INSIDE
-            .find("--config sys-kernel/gentoo-kernel-bin")
-            .unwrap();
+        let kernel = INSIDE.find("--config \"$KERNEL\"").unwrap();
         assert!(packages < world && world < kernel);
     }
 

@@ -257,14 +257,26 @@ bunny asks a few things, one at a time:
 7. **Your time zone**, like `America/Toronto` or `Europe/London` (Enter for
    UTC).
 8. **Your keyboard layout**, like `us`, `uk`, `de` or `fr` (Enter for `us`).
-9. **A password**, typed twice. It's for your account **and** for unlocking
+9. **Which software may be installed.** Enter (2) for free software and
+   firmware, which most hardware needs. 1 is free software only (some Wi-Fi
+   cards and graphics won't work), 3 is everything, including programs like
+   NVIDIA's driver, Steam and Spotify. See
+   [Licences](../tasks/licences.md); it's one line to change later.
+10. **How programs are installed.** Enter (1) downloads Gentoo's ready-made
+    programs: the install takes minutes. 2 compiles everything on this
+    computer, tuned to its CPU: the install takes hours (a kernel and a
+    compiler included), and so do big updates later. Switching later is one
+    line in this computer's settings (see
+    [How programs are built](../tasks/compiling.md)).
+11. **A password**, typed twice. It's for your account **and** for unlocking
    the disk each time the computer starts, so pick one you'll remember. If
    it's lost, the disk can't be read. A long one is safest: a few words
    together is easy to remember and hard to guess. If it's under 8
    characters, bunny says so; type it again to keep it anyway, or press
    Enter to choose another.
 
-Then it works for 15 to 30 minutes, depending on your internet. You'll see
+Then it works for 15 to 30 minutes, depending on your internet (with
+"compile everything", several hours, depending on the computer). You'll see
 each step: partitioning, encrypting, downloading Gentoo's base system,
 installing packages, the boot menu, your account, and last, applying your
 config. Each step is one heading and one line when it's done:
@@ -298,6 +310,8 @@ them are in [bunny install, in detail](../reference/install.md)):
 | `--no-zram` | No compressed swap in memory. |
 | `--hibernate` | Set up hibernation (a swapfile as big as your memory). |
 | `--no-encrypt` | Don't encrypt the disk. Anyone with the computer can then read it. |
+| `--licenses free` | Free software only (`firmware`, the default, adds firmware; `all` accepts everything). |
+| `--compile-all` | Compile everything on this computer instead of downloading ready-made programs. |
 | `--home-disk sda` | Keep `/home` on a second disk (erased too, unlocked with the same password). |
 | `--edit` | Change the config before it's applied. |
 | `--config github:you/my-system` | Install from your own config instead. |

@@ -14,15 +14,17 @@ const GUIDE: &str = "https://bunny-linux.github.io/bunny-linux/guide/";
 /// menu, and the disk's filesystems. They go in the host file, so a config
 /// written on another computer still installs them here.
 pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
-    let mut out = vec![
-        "sys-kernel/installkernel",
-        "sys-kernel/gentoo-kernel-bin",
-        "sys-kernel/linux-firmware",
+    let mut out = vec!["sys-kernel/installkernel", choices.software.kernel()];
+    // Firmware isn't free software, so "free software only" leaves it out.
+    if choices.software.firmware() {
+        out.push("sys-kernel/linux-firmware");
+    }
+    out.extend([
         "sys-boot/grub",
         "sys-boot/efibootmgr",
         "sys-fs/btrfs-progs",
         "sys-fs/dosfstools",
-    ];
+    ]);
     if choices.encrypt {
         out.push("sys-fs/cryptsetup");
     }
@@ -127,7 +129,7 @@ pub fn example_lines() -> Vec<&'static str> {
 }
 
 /// The starter `bunny.toml`.
-pub fn config(account: &Account) -> String {
+pub fn config(account: &Account, software: super::software::Software) -> String {
     format!(
         "# bunny.toml: your whole system in one file.
 #
@@ -164,6 +166,11 @@ services = {services}
 # desktop needs fewer settings. Either works; bunny works out the rest.
 [system]
 profile = \"minimal\"
+# Which licences programs may have, chosen at install ({lic_words}).
+# [\"@FREE\"]: free software only. [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]: plus
+# firmware. [\"*\"]: everything. One program only: [pkg] license = [...].
+# More: {GUIDE}tasks/licences.html
+licenses = {licenses}
 
 # Who can use sudo. \"doas\" is the small alternative. \"sudo-rs\" (sudo
 # rewritten in Rust) comes later, once Gentoo marks it stable.
@@ -192,6 +199,8 @@ undo_entry = true
             .collect::<Vec<_>>()
             .join("\n"),
         user = account.username,
+        licenses = software.licences.config_list(),
+        lic_words = software.licences.describe(),
     )
 }
 
@@ -238,9 +247,10 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
          # How bunny install set up this computer. A record only: bunny never\n\
          # changes your disks from it.\n\
          [machine]\n\
-         {machine}",
+         {machine}{build}",
         host = account.hostname,
         packages = list(&boot_packages(choices)),
+        build = choices.software.host_build().unwrap_or_default(),
         services = if wifi {
             format!(
                 "\n# Wi-Fi: this computer has it, so iwd starts at boot. `bunny wifi` or\n\
@@ -279,7 +289,7 @@ mod tests {
         let host: Host = toml::from_str(&without).unwrap();
         assert!(host.services.is_empty(), "{without}");
         // The main config, shared by every computer, never starts it.
-        assert!(!config(&account()).contains("\"iwd\",\n]"));
+        assert!(!config(&account(), Default::default()).contains("\"iwd\",\n]"));
     }
 
     #[test]
@@ -293,7 +303,7 @@ mod tests {
 
     #[test]
     fn the_starter_config_is_valid_and_complete() {
-        let text = config(&account());
+        let text = config(&account(), Default::default());
         let c = Config::parse(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
         assert!(c.problems().is_empty(), "{:?}", c.problems());
         assert_eq!(c.packages, [&BASE_PACKAGES[..], &OWN_PACKAGES[..]].concat());
@@ -322,7 +332,7 @@ mod tests {
 
     #[test]
     fn the_examples_are_commented_out_and_point_to_the_guide() {
-        let text = config(&account());
+        let text = config(&account(), Default::default());
         let c = Config::parse(&text).unwrap();
         assert!(!c.packages.iter().any(|p| p == "app-misc/tmux"));
         assert!(!c.services.iter().any(|s| s == "chronyd"));
@@ -338,7 +348,7 @@ mod tests {
 
     #[test]
     fn uncommented_examples_pass_bunnys_check() {
-        let text = with_examples_on(&config(&account()));
+        let text = with_examples_on(&config(&account(), Default::default()));
         // What `bunny check` does: read the file, then look for mistakes.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("bunny.toml");
@@ -373,7 +383,7 @@ mod tests {
 
     #[test]
     fn bunny_add_keeps_the_examples() {
-        let text = config(&account());
+        let text = config(&account(), Default::default());
         let edited = crate::edit::add_packages(&text, &["app-editors/vim".to_string()]).unwrap();
         let after = Config::parse(&edited.text).unwrap();
         assert!(after.packages.contains(&"app-editors/vim".to_string()));
@@ -424,9 +434,49 @@ mod tests {
     }
 
     #[test]
+    fn the_install_answers_are_written_where_they_can_be_changed() {
+        use super::super::software::{Build, Licences, Software};
+        let software = Software {
+            licences: Licences::Free,
+            build: Build::CompileAll,
+        };
+        let choices = Choices {
+            software,
+            ..Default::default()
+        };
+        let text = config(&account(), software);
+        let c = Config::parse(&text).unwrap_or_else(|e| panic!("{e:#}\n{text}"));
+        assert_eq!(
+            c.system.licenses.as_deref(),
+            Some(&["@FREE".to_string()][..])
+        );
+        let host_text = host_file(&choices, &account(), &Uuids::default());
+        let host: Host = toml::from_str(&host_text).unwrap_or_else(|e| panic!("{e}\n{host_text}"));
+        assert_eq!(
+            host.build.cflags.as_deref(),
+            Some("-march=native -O2 -pipe")
+        );
+        assert_eq!(
+            host.build.features.as_deref(),
+            Some(&["binpkg-request-signature".to_string()][..])
+        );
+        assert!(
+            host_text.contains("sys-kernel/gentoo-kernel\""),
+            "{host_text}"
+        );
+        assert!(!host_text.contains("linux-firmware"), "{host_text}");
+
+        // The recommended answers: firmware allowed, no [build] at all.
+        let c = Config::parse(&config(&account(), Software::default())).unwrap();
+        assert_eq!(c.system.licenses.as_ref().map(|l| l.len()), Some(2));
+        let plain = host_file(&Choices::default(), &account(), &Uuids::default());
+        assert!(!plain.contains("[build]") && plain.contains("linux-firmware"));
+    }
+
+    #[test]
     fn together_they_cover_everything_the_install_puts_in() {
         let choices = Choices::default();
-        let mut c = Config::parse(&config(&account())).unwrap();
+        let mut c = Config::parse(&config(&account(), Default::default())).unwrap();
         let host: Host =
             toml::from_str(&host_file(&choices, &account(), &Uuids::default())).unwrap();
         c.add_host("laptop", "hosts/laptop.toml".into(), host);

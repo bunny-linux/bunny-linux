@@ -160,7 +160,11 @@ pub fn put_in_place(
         ),
     );
     match source {
-        Source::Starter => write(runner, &config_path, &starter::config(account))?,
+        Source::Starter => write(
+            runner,
+            &config_path,
+            &starter::config(account, choices.software),
+        )?,
         Source::File(path) => {
             if runner.dry() {
                 super::would(
