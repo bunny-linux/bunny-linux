@@ -32,6 +32,9 @@ pub struct Config {
     /// Boot menu settings.
     #[serde(default)]
     pub boot: crate::boot::Boot,
+    /// How many saved generations to keep.
+    #[serde(default)]
+    pub generations: Generations,
     /// Developer mode: recording commands and sending reports.
     #[serde(default)]
     pub dev: crate::dev::Dev,
@@ -234,6 +237,28 @@ pub struct System {
     /// writes `-* @FREE @BINARY-REDISTRIBUTABLE`).
     #[serde(default)]
     pub licenses: Option<Vec<String>>,
+}
+
+/// `[generations]`: old ones are removed after each switch, keeping the
+/// newest `keep` (decided December 13, 2026: on by default, keep 10). `keep
+/// = 0` never removes any automatically (`bunny clean` still works).
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Generations {
+    #[serde(default = "default_keep")]
+    pub keep: usize,
+}
+
+impl Default for Generations {
+    fn default() -> Self {
+        Self {
+            keep: default_keep(),
+        }
+    }
+}
+
+fn default_keep() -> usize {
+    10
 }
 
 impl Default for System {
@@ -804,6 +829,21 @@ fn check_use_conflicts(atom: &str, flags: &[String], problems: &mut Vec<Problem>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generations_keep_ten_unless_told_otherwise() {
+        assert_eq!(Config::parse("").unwrap().generations.keep, 10);
+        let c = Config::parse("[generations]\nkeep = 3\n").unwrap();
+        assert_eq!(c.generations.keep, 3);
+        assert_eq!(
+            Config::parse("[generations]\nkeep = 0\n")
+                .unwrap()
+                .generations
+                .keep,
+            0
+        );
+        assert!(Config::parse("[generations]\nkep = 3\n").is_err());
+    }
 
     #[test]
     fn checks_keywords_and_repositories() {

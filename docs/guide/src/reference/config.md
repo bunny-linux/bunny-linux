@@ -526,6 +526,20 @@ A config with `-march=` and a processor's name (not `native`) in the main
 file would compile programs that don't run on a computer with another
 processor. Put that in the host file.
 
+## `[generations]`
+
+How many generations bunny keeps after each switch.
+
+```toml
+[generations]
+keep = 10   # the default; 0 = never remove any automatically
+```
+
+After a switch that worked, generations older than the newest `keep` are
+removed (never the systems left behind by a rollback, and never the one
+you're running). `bunny clean --keep N` still removes them by hand. See
+[Free up space](../tasks/free-space.md).
+
 ## `[dev]`
 
 Developer mode, for people testing Bunny Linux: records every command and sends

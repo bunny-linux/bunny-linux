@@ -103,7 +103,36 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
         return Ok(code);
     }
     let _changing = super::changing(real_system, true)?;
+    clean_generations(keep, root, CleanMode::Ask { yes })
+}
+
+/// `bunny clean` asks (unless `--yes`); after a switch it's automatic.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum CleanMode {
+    Ask {
+        yes: bool,
+    },
+    /// After a switch (`[generations] keep`): only old generations, never
+    /// the systems left behind by a rollback (that stays your call), no
+    /// question, and one line saying what went.
+    Auto,
+}
+
+/// Removes old generations, keeping the newest `keep`. The caller holds the
+/// lock that stops two bunnys changing the system at once.
+pub(crate) fn clean_generations(
+    keep: usize,
+    root: &Path,
+    mode: CleanMode,
+) -> anyhow::Result<ExitCode> {
+    let real_system = root == Path::new("/");
+    let auto = mode == CleanMode::Auto;
+    let yes = matches!(mode, CleanMode::Ask { yes: true }) || auto;
     let keep = keep.max(1);
+    // After a switch, don't open the btrfs volume when there's nothing to do.
+    if auto && rollback::list(root).map_or(true, |gens| gens.len() <= keep) {
+        return Ok(ExitCode::SUCCESS);
+    }
     let (device, running) = if real_system {
         let info = std::fs::read_to_string("/proc/self/mountinfo")
             .context("Couldn't read the list of mounted filesystems")?;
@@ -148,6 +177,12 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
         };
         let mut plan =
             rollback::clean_plan(&gens, keep, &top_names, &running, running_copy.as_deref());
+        if auto {
+            plan.replaced.clear();
+            if plan.generations.is_empty() {
+                return Ok(ExitCode::SUCCESS);
+            }
+        }
         for name in &plan.replaced {
             let nested = rollback::nested_subvolumes(runner.as_mut(), &top, name)?;
             if !nested.is_empty() {
@@ -164,7 +199,7 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
             );
             return Ok(ExitCode::SUCCESS);
         }
-        if !plan.generations.is_empty() {
+        if !plan.generations.is_empty() && !auto {
             println!("Old generations to remove (keeping the newest {keep}):");
             for name in &plan.generations {
                 let g = rollback::Generation { name: name.clone() };
@@ -189,7 +224,9 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
         if !real_system {
             println!("\nThis is a test root, so commands are only printed, not run.");
         }
-        println!("\nThis can't be undone: you won't be able to roll back to these anymore.");
+        if !auto {
+            println!("\nThis can't be undone: you won't be able to roll back to these anymore.");
+        }
         if !yes && !confirm("Remove them?", Default::No)? {
             println!("Nothing was removed.");
             return Ok(ExitCode::SUCCESS);
@@ -215,7 +252,21 @@ pub(crate) fn clean_cmd(keep: usize, yes: bool, root: &Path) -> anyhow::Result<E
                 );
             }
         }
-        if failed.is_empty() {
+        if auto {
+            let removed = plan.generations.len() - failed.len();
+            if removed > 0 {
+                println!(
+                    "{}",
+                    crate::progress::say(&format!(
+                        "  Removed {removed} old generation(s), keeping the newest {keep} \
+                         ([generations] keep in bunny.toml changes how many)."
+                    ))
+                );
+            }
+            if !failed.is_empty() {
+                println!("  Couldn't remove: {}", failed.join(", "));
+            }
+        } else if failed.is_empty() {
             println!("✓ Removed.");
         } else {
             println!("Some couldn't be removed: {}", failed.join(", "));

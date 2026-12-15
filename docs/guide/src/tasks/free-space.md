@@ -1,7 +1,47 @@
 # Free up space
 
 Every generation keeps the files that changed since, so over time they use
-disk space. `bunny clean` removes old ones:
+disk space.
+
+## bunny tidies up after each switch
+
+After every switch that works, bunny keeps the newest 10 generations and
+removes older ones, with one line saying so:
+
+```
+  Removed 2 old generation(s), keeping the newest 10 ([generations] keep in bunny.toml changes how many).
+```
+
+It only removes old generations. The systems left behind by a rollback stay
+until you run `bunny clean` yourself, since those are yours to look through.
+
+To keep a different number, add this to `/etc/bunny/bunny.toml`:
+
+```toml
+[generations]
+keep = 20
+```
+
+`keep = 0` turns the automatic tidy-up off; then only `bunny clean` removes
+generations.
+
+## When the disk is nearly full
+
+When the disk is 90% full or has less than 5 GB free, `bunny status` and
+every switch end with a warning:
+
+```
+⚠ The disk is 96% full (8.5 GB free). Old generations usually take the most
+  room: `bunny clean --keep 3` removes all but the newest 3. More ways in the
+  Guide: Free up space.
+```
+
+`bunny status --check` exits 1 while that warning shows.
+
+## Remove them yourself
+
+`bunny clean` removes old generations, and the systems a rollback left
+behind:
 
 ```sh
 bunny clean
@@ -20,7 +60,7 @@ Remove them? [y/N]
 Type **`y`** to remove them. Here **Enter means no**, because this one can't
 be undone.
 
-## Keep more or fewer
+### Keep more or fewer
 
 ```sh
 bunny clean --keep 10
