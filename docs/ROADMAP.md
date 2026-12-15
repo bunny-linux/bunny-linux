@@ -1312,6 +1312,32 @@ instead of assuming. btrfs stays required for undo.
         G16 goes well, **Limine becomes the default** for new installs, and
         GRUB stays a choice. Existing GRUB systems are never switched
         without asking.
+        **Researched December 15 (the constraint that shapes it):** Limine
+        reads only FAT (and ISO9660); ext2/3/4 went in version 6, and btrfs
+        was never there. So everything it starts must be on the EFI
+        partition: the kernel, the initramfs, and every kernel the "Earlier
+        versions" entries need. That decides the design:
+        - Limine's files and `limine.conf` on the EFI partition
+          (`/efi/EFI/limine/`), kernels and initramfs in `/efi/bunny/<kernel
+          version>/`. One copy per kernel version, shared by every
+          generation that uses it (generations rarely change the kernel),
+          so 2 GB (the installer's EFI size) holds about 8 kernel versions;
+          the installer's `--efi-size` already exists for more.
+        - The root stays btrfs: `root=UUID=… rootflags=subvol=@` on the
+          kernel line, and a generation's entry points at its snapshot
+          (`subvol=.snapshots/bunny-…`) with that generation's kernel.
+        - bunny prunes kernels on the EFI partition no generation uses
+          (with auto clean), and refuses a switch whose kernel wouldn't fit,
+          before anything changes, saying how much room there is.
+        - `limine.conf` gets a `hash` (BLAKE2B) for each kernel and
+          initramfs; with Secure Boot that's what protects them, since only
+          Limine's own EFI file is signed (phase 8 above).
+        - Tested without the maintainer: the real-install VM test
+          (`# needs: spare-disk`, #363) with `--loader limine`, then the
+          runner boots the installed system (#364) and checks it, then a
+          switch, a rollback entry, and a boot into it.
+        Sources: Gentoo's Limine page (a dist-kernel + btrfs example),
+        Arch's Limine page, Limine's PHILOSOPHY.md.
   - [ ] **Limine with Secure Boot (phase 8):** only Limine's own EFI file
         is signed (with bunny's keys from sbctl); the kernels and startup
         images are checked by their BLAKE2B hashes written in `limine.conf`,
