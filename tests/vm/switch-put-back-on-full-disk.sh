@@ -24,7 +24,9 @@ grep -qx "app-misc/tmux -vim-syntax" /etc/portage/package.use/mine && pass "your
 
 section "A normal add works afterwards"
 doas chattr -i /var/lib/portage/world
-ANSWERS=y b add --config bunny.toml tmux
+# y at the plan, y at emerge's list (it asks again when the list has more
+# than the plan, like tmux's libraries); no answer counts as no.
+ANSWERS=$(printf 'y\ny') b add --config bunny.toml tmux
 status_is "bunny add tmux works" 0
 command -v tmux >/dev/null 2>&1 && pass "tmux is installed" || fail "tmux is installed"
 finish
