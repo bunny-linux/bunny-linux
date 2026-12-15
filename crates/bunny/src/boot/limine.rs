@@ -137,8 +137,27 @@ fn newer(a: &str, b: &str) -> std::cmp::Ordering {
     parts(a).cmp(&parts(b))
 }
 
+/// Text for Limine's menu in plain ASCII: its boot font may not have "…" or
+/// "·", and its one-shot entry choice (the Boot Loader Interface) ignores
+/// anything that isn't ASCII.
+pub fn ascii(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '…' => out.push_str("..."),
+            '·' | '—' | '–' => out.push('-'),
+            '’' | '‘' => out.push('\''),
+            '“' | '”' => out.push('"'),
+            c if c.is_ascii() && !c.is_ascii_control() => out.push(c),
+            _ => out.push('?'),
+        }
+    }
+    out
+}
+
 /// One entry that starts a saved generation's kernel copies.
 fn back_entry(out: &mut String, slashes: &str, title: &str, comment: &str, b: &super::Bootable) {
+    let (title, comment) = (ascii(title), ascii(comment));
     out.push_str(&format!(
         "\n{slashes}{title}\n    comment: {comment}\n    protocol: linux\n"
     ));
@@ -540,6 +559,24 @@ mod tests {
                 cmdline: format!("root=UUID=ab ro rootflags=subvol=@ bunny.rollback={generation}"),
             },
         }
+    }
+
+    #[test]
+    fn menu_text_is_plain_ascii() {
+        assert_eq!(ascii("+ tmux, + cronie, te…"), "+ tmux, + cronie, te...");
+        assert_eq!(
+            ascii("Dec 15 · before adding mpv’s"),
+            "Dec 15 - before adding mpv's"
+        );
+        assert_eq!(ascii("café"), "caf?");
+        let long = version(
+            "Dec 15, 3:20 PM",
+            &"+ a-really-long-package-name, ".repeat(4),
+            "bunny-2",
+            "fat",
+        );
+        let back = render_going_back(Some(&long), std::slice::from_ref(&long), 1);
+        assert!(back.is_ascii() && back.contains("...,"), "{back}");
     }
 
     #[test]
