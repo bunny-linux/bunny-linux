@@ -8,8 +8,8 @@
 # It sends a compressed copy of the VM as it is in the clean-install-auto
 # snapshot, with the firmware it was installed with, its TPM, its SSH key
 # and its user's name. Then it logs into the test machine and runs
-# tools/test-box/setup-vm.sh there with doas (it asks for your password on
-# the test machine), which puts the VM in the runner's home and starts it
+# tools/test-box/setup-vm.sh there with sudo or doas, whichever it has (it
+# asks for your password on the test machine), which puts the VM in the runner's home and starts it
 # once to check it works. Your own VM isn't changed.
 set -eu
 
@@ -65,6 +65,7 @@ say "  minutes; over Wi-Fi or Tailscale from far away, longer."
 tar -C "$tmp" -cf - . | ssh "$host" 'rm -rf ~/bunny-vm-import && mkdir ~/bunny-vm-import && tar -C ~/bunny-vm-import -xf -' \
     || die "Sending it stopped part-way. Nothing was set up on $host; run this again."
 
-say "→ Setting it up on $host (type your password there for doas)"
-ssh -t "$host" 'doas sh ~/bunny-vm-import/setup-vm.sh ~/bunny-vm-import' \
+say "→ Setting it up on $host (type your password there for sudo or doas)"
+# Bunny Linux uses sudo unless you chose doas; use whichever is there.
+ssh -t "$host" 'if command -v sudo >/dev/null 2>&1; then sudo sh ~/bunny-vm-import/setup-vm.sh ~/bunny-vm-import; else doas sh ~/bunny-vm-import/setup-vm.sh ~/bunny-vm-import; fi' \
     || die "Setting it up on $host didn't finish. What it said above explains why; after fixing that, run this again."

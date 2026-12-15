@@ -3,7 +3,7 @@
 # the test machine, so .github/workflows/pr-tests.yml can use it. send-vm.sh
 # runs this for you; by hand, as root on the test machine:
 #
-#   doas sh setup-vm.sh <folder send-vm.sh copied>
+#   sudo sh setup-vm.sh <folder send-vm.sh copied>     (or doas)
 #
 # It checks KVM, QEMU and swtpm are there, lets the runner use KVM (adds it
 # to the kvm group, and restarts the runner service so that applies), moves
@@ -20,7 +20,7 @@ cpus="${CPUS:-3}"
 say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
 
-[ "$(id -u)" = 0 ] || die "Run this as root: doas sh $0 $from"
+[ "$(id -u)" = 0 ] || die "Run this as root: sudo sh $0 $from  (or doas)"
 from=$(cd "$from" && pwd)
 home=$(getent passwd "$user" | cut -d: -f6)
 [ -n "$home" ] || die "There's no user called $user here. (RUNNER_USER=<name> if the runner uses another.)"
@@ -41,13 +41,13 @@ if [ -n "$missing" ]; then
     say "  and, so QEMU can run 64-bit PCs (it builds none unless asked):"
     say "      [pkg.\"app-emulation/qemu\"]"
     say "      use = [\"qemu_softmmu_targets_x86_64\"]"
-    say "  Then run  doas bunny switch  and this again."
+    say "  Then run  sudo bunny switch  (or doas) and this again."
     exit 1
 fi
 if ! qemu-system-x86_64 -netdev help 2>/dev/null | grep -qx user; then
     die "QEMU was built without its own networking (USE flag slirp), which the VM
   uses for SSH. Add \"slirp\" to the use list of [pkg.\"app-emulation/qemu\"] in
-  /etc/bunny/bunny.toml, run  doas bunny switch, then this again."
+  /etc/bunny/bunny.toml, run  sudo bunny switch  (or doas), then this again."
 fi
 say "✓ KVM, QEMU and swtpm are here."
 
@@ -111,7 +111,7 @@ say "✓ The VM starts and answers: $(printf '%s' "$check" | tail -n 1)"
 if [ "$restart" = yes ]; then
     say "→ Restarting the runner so it can use KVM"
     rc-service "$service" restart >/dev/null || die "Couldn't restart $service. Restart it yourself:
-  doas rc-service $service restart"
+  sudo rc-service $service restart  (or doas)"
 fi
 rm -rf "$from"
 say "✓ Done. The test machine tests open PRs every night at 10:37 PM (and"
