@@ -49,7 +49,8 @@ unattended sessions.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
 13. Then the Flatpak items (`[flatpak]`), in their order below.
 
-14. **Live USB: "copy to memory"** (the maintainer, December 15): a boot
+14. **Live USB: "cached"** (the maintainer, December 15; the entry is called
+    "Bunny Linux (cached)", short for the menu): a boot
     menu entry that copies the whole USB into RAM first (dracut's
     `rd.live.ram=1`), so everything runs faster and the stick can be pulled
     out. One entry, not one per installer: graphical or terminal is chosen
