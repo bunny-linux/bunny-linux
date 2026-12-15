@@ -160,8 +160,8 @@ It lists the networks it can see, strongest first:
 ```text
 Looking for Wi-Fi networks on wlan0…
 
-   1. Home-5G     ▂▄▆█  secured
-   2. Café Wi-Fi  ▂▄    open
+   1. Home-5G     ████  secured
+   2. Café Wi-Fi  ██░░  open
 
 Which one? [1]
 Show the password as you type? [y/N]
@@ -170,13 +170,15 @@ Connecting to Home-5G…
 ✓ Connected to Home-5G.
 ```
 
-Type the number (Enter picks the first). In a busy place, like an
+The blocks are the signal: four for the strongest. (In a terminal on a
+desktop, `bunny wifi` draws them as rising bars, `▂▄▆█`; the plain screen's
+font has no such shapes.) Type the number (Enter picks the first). In a busy place, like an
 apartment building, bunny shows only the 10 strongest networks, then a line
 saying how many it found:
 
 ```text
-   9. Cafe-Guest  ▂▄    open
-  10. Office      ▂     secured
+   9. Cafe-Guest  ██░░  open
+  10. Office      █░░░  secured
 
   Type m for more (32 networks).
 
