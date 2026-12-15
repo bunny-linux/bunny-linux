@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny add` and `bunny check` catch typos one or two keys away (`mvp` →
+  media-video/mpv, `tumx` → app-misc/tmux), and a name is no longer
+  "ambiguous" because of Gentoo's account or virtual packages (`bunny add
+  openssh` picks net-misc/openssh).
+
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.

@@ -151,27 +151,31 @@ bunny add mpv yt-dlp
 
 ## When the name isn't clear
 
-Typo:
+A typo (a letter missing, extra, changed, or two swapped):
 
 ```
 ✗ There's no package called "mvp".
-  Did you mean: media-video/mpv?
+  Did you mean: media-video/mpv, media-sound/mup?
 ```
 
 The right name in the wrong category comes first (`tree` is in `app-text`):
 
 ```
 ✗ There's no package called "app-misc/tree".
-  Did you mean: app-text/tree, dev-libs/tre, app-emacs/treemacs?
+  Did you mean: app-text/tree, dev-cpp/tree, app-misc/ytree?
 ```
 
 Several packages with the same name:
 
 ```
-✗ Several packages are called "pip". Pick one:
-    bunny add app-admin/pip
-    bunny add dev-python/pip
+✗ Several packages are called "git". Pick one:
+    bunny add dev-ruby/git
+    bunny add dev-vcs/git
 ```
+
+Gentoo's helper packages don't count here: `acct-user/…` and `acct-group/…`
+(system accounts some programs need) and `virtual/…`. So `bunny add openssh`
+means `net-misc/openssh`, not `virtual/openssh`.
 
 Use the full name it suggests.
 

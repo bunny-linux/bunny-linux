@@ -142,11 +142,23 @@ pub fn resolve(packages: &[Package], input: &str) -> Resolved {
             Resolved::NotFound(similar(packages, plain.rsplit('/').next().unwrap_or(plain)))
         };
     }
-    let matches: Vec<String> = packages
+    let mut matches: Vec<String> = packages
         .iter()
         .filter(|p| p.short() == input)
         .map(|p| p.name.clone())
         .collect();
+    // `git` means dev-vcs/git, not the system account packages Gentoo also
+    // calls git (acct-group/git, acct-user/git), and `openssh` means
+    // net-misc/openssh, not virtual/openssh: those only count when nothing
+    // else has the name.
+    let real: Vec<String> = matches
+        .iter()
+        .filter(|n| !is_helper_package(n))
+        .cloned()
+        .collect();
+    if !real.is_empty() {
+        matches = real;
+    }
     match matches.len() {
         0 => Resolved::NotFound(similar(packages, input)),
         1 => Resolved::Found(matches[0].clone()),
@@ -155,7 +167,8 @@ pub fn resolve(packages: &[Package], input: &str) -> Resolved {
 }
 
 /// The 3 closest names: the same name in any category first (`app-misc/tree`
-/// → `app-text/tree`), then names that start with, or contain, what was
+/// → `app-text/tree`), then typos one or two keys away (`mvp` → `mpv`,
+/// `firefx` → `firefox`), then names that start with, or contain, what was
 /// typed.
 pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
     let name = name.to_lowercase();
@@ -165,6 +178,30 @@ pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
         .map(|p| p.name.clone())
         .collect();
     found.sort();
+    // Typos: one key away for short names, two for longer ones, closest
+    // first. Very short names would match too much.
+    let most = if name.chars().count() >= 6 { 2 } else { 1 };
+    if name.chars().count() >= 3 {
+        let mut typos: Vec<((usize, usize, bool), String)> = packages
+            .iter()
+            .filter_map(|p| {
+                let short = p.short().to_lowercase();
+                let d = typo_distance(&name, &short, most)?;
+                // Same letters in another order (`mvp`/`mpv`) is the
+                // likeliest typo, so it comes first among equals.
+                let mut x: Vec<char> = name.chars().collect();
+                let mut y: Vec<char> = short.chars().collect();
+                x.sort_unstable();
+                y.sort_unstable();
+                let anagram = usize::from(x != y);
+                (d > 0).then(|| ((d, anagram, is_helper_package(&p.name)), p.name.clone()))
+            })
+            .filter(|(_, n)| !found.contains(n))
+            .collect();
+        typos.sort();
+        typos.dedup();
+        found.extend(typos.into_iter().map(|(_, n)| n));
+    }
     let stem: String = name.chars().take(name.chars().count().max(4) - 1).collect();
     for p in search(packages, &stem) {
         if p.short().contains(&stem) && !found.contains(&p.name) {
@@ -173,6 +210,46 @@ pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
     }
     found.truncate(3);
     found
+}
+
+/// Packages that exist for other packages' sake: system accounts and
+/// virtuals. Nobody types `git` meaning acct-user/git.
+fn is_helper_package(name: &str) -> bool {
+    name.starts_with("acct-group/")
+        || name.starts_with("acct-user/")
+        || name.starts_with("virtual/")
+}
+
+/// How many keys apart two names are: a letter added, dropped, changed, or
+/// two neighbours swapped (`mvp`/`mpv`), counting each as one. `None` when
+/// it's more than `most`.
+fn typo_distance(a: &str, b: &str, most: usize) -> Option<usize> {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    if a.len().abs_diff(b.len()) > most {
+        return None;
+    }
+    let (n, m) = (a.len(), b.len());
+    let mut d = vec![vec![0usize; m + 1]; n + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=n {
+        for j in 1..=m {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut v = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = v;
+        }
+    }
+    (d[n][m] <= most).then_some(d[n][m])
 }
 
 /// Suggestions for a name that matched nothing: the same "Did you mean" as
@@ -256,6 +333,51 @@ pub mod tests {
         );
         assert_eq!(all[4].description.as_deref(), Some("Terminal multiplexer"));
         assert_eq!(all[8].description, None);
+    }
+
+    #[test]
+    fn helper_packages_dont_make_a_name_ambiguous() {
+        let p = |n: &str| Package {
+            name: n.into(),
+            description: None,
+        };
+        let all = vec![
+            p("acct-group/git"),
+            p("acct-user/git"),
+            p("dev-vcs/git"),
+            p("virtual/openssh"),
+            p("net-misc/openssh"),
+            p("app-misc/jq"),
+            p("dev-python/jq"),
+            p("acct-user/tor"),
+        ];
+        assert!(matches!(resolve(&all, "git"), Resolved::Found(n) if n == "dev-vcs/git"));
+        assert!(matches!(resolve(&all, "openssh"), Resolved::Found(n) if n == "net-misc/openssh"));
+        assert!(matches!(resolve(&all, "jq"), Resolved::Ambiguous(v) if v.len() == 2));
+        // Only a helper has the name: still found.
+        assert!(matches!(resolve(&all, "tor"), Resolved::Found(n) if n == "acct-user/tor"));
+    }
+
+    #[test]
+    fn typos_are_suggested() {
+        let all = all(fake_repos().path());
+        // tmux: one key dropped, two swapped.
+        assert_eq!(
+            similar(&all, "tmx").first().map(String::as_str),
+            Some("app-misc/tmux")
+        );
+        assert_eq!(
+            similar(&all, "tumx").first().map(String::as_str),
+            Some("app-misc/tmux")
+        );
+        // firefox: one key dropped, at the front.
+        assert_eq!(
+            similar(&all, "firefx").first().map(String::as_str),
+            Some("www-client/firefox")
+        );
+        assert_eq!(typo_distance("mvp", "mpv", 1), Some(1));
+        assert_eq!(typo_distance("neovim", "neovm", 2), Some(1));
+        assert_eq!(typo_distance("abc", "xyz", 1), None);
     }
 
     #[test]
