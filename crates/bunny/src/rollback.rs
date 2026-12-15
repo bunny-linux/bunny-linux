@@ -398,6 +398,20 @@ pub fn rollback(
                 crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({e:#})."))
             ),
         }
+        // Limine: its menu without "Undo the last change" (there's no last
+        // change to undo until the next switch).
+        if crate::boot::limine::has_going_back(root) {
+            match crate::boot::limine::rewrite(
+                root,
+                crate::apply::limine_after_undo(root).as_deref(),
+            ) {
+                None => undo_entry_dropped = true,
+                Some(why) => eprintln!(
+                    "{}",
+                    crate::progress::say(&format!("  Note: couldn't tidy the boot menu ({why})."))
+                ),
+            }
+        }
         match crate::kernels::restore_plan(root, generation) {
             Some(plan) if plan.is_empty() => {}
             Some(_) => match crate::kernels::restore(root, generation) {
@@ -414,7 +428,10 @@ pub fn rollback(
                             });
                         }
                     } else if crate::boot::limine::in_use(root) {
-                        if let Some(why) = crate::boot::limine::rewrite(root) {
+                        if let Some(why) = crate::boot::limine::rewrite(
+                            root,
+                            crate::apply::limine_after_undo(root).as_deref(),
+                        ) {
                             kernel_note = Some(format!(
                                 "The kernel files are back, but Limine's boot menu couldn't be \
                                  rewritten ({why}). Run `doas bunny boot-menu` before rebooting."

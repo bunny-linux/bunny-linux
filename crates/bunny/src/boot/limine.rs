@@ -17,11 +17,15 @@
 //! hook in `/etc/kernel/postinst.d` (Gentoo's installkernel runs those), so
 //! a new kernel is in the menu even when it came from a plain `emerge`.
 //!
-//! Not yet (see the roadmap, "Limine first, in 0.2"): the undo entry and
-//! "Earlier versions" (their kernels live in the snapshots, on btrfs, so
-//! they need copies on the EFI partition), and file hashes (they come with
-//! Secure Boot: without it they protect nothing, and a stale hash would stop
-//! the computer from starting).
+//! With `[boot] undo_entry`, the menu also has "Undo the last change" and
+//! "Earlier versions", in their own marked block. They start the kernel
+//! copies bunny keeps for each generation in `/boot/bunny/files`
+//! ([`crate::kernels`]: identical files stored once) with
+//! `bunny.rollback=<generation>`. A switch, an undo and `bunny clean`
+//! rewrite that block; a kernel install keeps it as it is.
+//!
+//! Not yet: file hashes (they come with Secure Boot: without it they protect
+//! nothing, and a stale hash would stop the computer from starting).
 
 use anyhow::{Context, Result};
 use std::path::Path;
@@ -44,6 +48,8 @@ const HEADER: &str = "# Limine's boot menu, written by bunny. Changes here are r
 # change [boot] in bunny.toml instead (bunny rewrites this after each switch
 # and each kernel install).";
 const ROOT_LINE: &str = "# root options: ";
+const BACK_BEGIN: &str = "# BEGIN bunny: going back (written by bunny)";
+const BACK_END: &str = "# END bunny: going back";
 const OPTIONS_LINE: &str = "# kernel options: ";
 
 /// Whether this system starts with Limine (bunny's menu is there).
@@ -131,8 +137,100 @@ fn newer(a: &str, b: &str) -> std::cmp::Ordering {
     parts(a).cmp(&parts(b))
 }
 
+/// One entry that starts a saved generation's kernel copies.
+fn back_entry(out: &mut String, slashes: &str, title: &str, comment: &str, b: &super::Bootable) {
+    out.push_str(&format!(
+        "\n{slashes}{title}\n    comment: {comment}\n    protocol: linux\n"
+    ));
+    out.push_str(&format!("    path: boot():{}\n", b.kernel));
+    for module in &b.initrds {
+        out.push_str(&format!("    module_path: boot():{module}\n"));
+    }
+    out.push_str(&format!("    cmdline: {}\n", b.cmdline));
+}
+
+/// "Undo the last change" (for the newest generation, unless the last thing
+/// that happened was an undo) and "Earlier versions", as Limine entries.
+/// Only kernels on `/boot` can be listed (Limine can't read the snapshots
+/// on btrfs); a generation without its copies there is left out.
+pub fn render_going_back(
+    undo: Option<&super::MenuVersion>,
+    earlier: &[super::MenuVersion],
+    saved: usize,
+) -> String {
+    let on_boot = |v: &&super::MenuVersion| v.bootable.fs_module == "fat";
+    let earlier: Vec<&super::MenuVersion> = earlier.iter().filter(on_boot).collect();
+    let undo = undo.filter(on_boot);
+    if undo.is_none() && earlier.is_empty() {
+        return String::new();
+    }
+    let mut out = format!("{BACK_BEGIN}\n");
+    if let Some(v) = undo {
+        let what = if v.summary.is_empty() {
+            v.when.clone()
+        } else {
+            format!("{}, {}", super::shorten(&v.summary, 40), v.when)
+        };
+        back_entry(
+            &mut out,
+            "/",
+            &format!("Undo the last change ({what})"),
+            "Starts the system as it was before the last change, and keeps it that way",
+            &v.bootable,
+        );
+    }
+    if !earlier.is_empty() {
+        out.push_str(&format!(
+            "\n/Earlier versions ({saved} saved)\n    comment: Go back to one of these versions\n"
+        ));
+        for v in earlier {
+            let comment = if v.summary.is_empty() {
+                format!("Go back to the system as it was on {}", v.when)
+            } else {
+                format!(
+                    "Go back to {}, before {}",
+                    v.when,
+                    super::shorten(&crate::notes::before_words(&v.summary), 56)
+                )
+            };
+            back_entry(&mut out, "//", &v.when, &comment, &v.bootable);
+        }
+    }
+    out.push_str(&format!("{BACK_END}\n"));
+    out
+}
+
+/// The going-back block of a menu bunny wrote, if it has one.
+fn going_back(text: &str) -> String {
+    let (Some(start), Some(end)) = (text.find(BACK_BEGIN), text.find(BACK_END)) else {
+        return String::new();
+    };
+    if end < start {
+        return String::new();
+    }
+    format!("{}\n", &text[start..end + BACK_END.len()])
+}
+
+/// The command line bunny's menu starts the system with (its root options
+/// and kernel options), for the going-back entries: right even where
+/// `/proc/cmdline` isn't this system's (the install's first switch runs on
+/// the live USB).
+pub fn menu_cmdline(root: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(root.join(CONF)).ok()?;
+    let root_opts = header_value(&text, ROOT_LINE).filter(|r| r.contains("root="))?;
+    let mut words = vec![root_opts];
+    words.extend(current_options(&text));
+    Some(words.join(" "))
+}
+
+/// Whether bunny's menu has going-back entries (`[boot] undo_entry` was on
+/// when it was written).
+pub fn has_going_back(root: &Path) -> bool {
+    std::fs::read_to_string(root.join(CONF)).is_ok_and(|t| t.contains(BACK_BEGIN))
+}
+
 /// The whole menu.
-pub fn render(root_opts: &str, options: &[String], kernels: &[String]) -> String {
+pub fn render(root_opts: &str, options: &[String], kernels: &[String], back: &str) -> String {
     let cmdline = std::iter::once(root_opts.to_string())
         .chain(options.iter().cloned())
         .filter(|s| !s.is_empty())
@@ -159,6 +257,10 @@ pub fn render(root_opts: &str, options: &[String], kernels: &[String]) -> String
             }
         }
     }
+    if !back.is_empty() {
+        out.push('\n');
+        out.push_str(back);
+    }
     out
 }
 
@@ -168,6 +270,9 @@ pub struct Inputs<'a> {
     /// from `/proc/cmdline`.
     pub root_options: Option<&'a str>,
     pub kernel_options: &'a [String],
+    /// The going-back entries ([`render_going_back`]); `None` keeps the
+    /// menu's own (a kernel install), `Some("")` takes them out.
+    pub going_back: Option<&'a str>,
 }
 
 /// Writes the menu. Returns whether it changed. Refuses to write a menu with
@@ -200,7 +305,11 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
              initramfs-<version>.img), so Limine's menu was left as it was."
         );
     }
-    let new = render(&root_opts, inputs.kernel_options, &kernels);
+    let back = match inputs.going_back {
+        Some(b) => b.to_string(),
+        None => going_back(&old),
+    };
+    let new = render(&root_opts, inputs.kernel_options, &kernels, &back);
     if new == old {
         return Ok(false);
     }
@@ -235,7 +344,7 @@ pub fn write_hook(root: &Path) -> Result<bool> {
 
 /// The menu and hook after a switch or a kernel install, as notes for the
 /// summary (a problem is a note, never a stop: the old menu still works).
-pub fn refresh(root: &Path, kernel_options: &[String]) -> Vec<String> {
+pub fn refresh(root: &Path, kernel_options: &[String], going_back: Option<&str>) -> Vec<String> {
     let mut notes = Vec::new();
     if let Err(e) = write_hook(root) {
         notes.push(format!(
@@ -248,6 +357,7 @@ pub fn refresh(root: &Path, kernel_options: &[String]) -> Vec<String> {
         &Inputs {
             root_options: None,
             kernel_options,
+            going_back,
         },
     ) {
         Ok(_) => {}
@@ -258,8 +368,9 @@ pub fn refresh(root: &Path, kernel_options: &[String]) -> Vec<String> {
 
 /// Rewrites the menu with the kernel options it already has: after a
 /// rollback put kernels back into `/boot` (the switch that follows sets the
-/// options from bunny.toml again). `Some(why)` when it couldn't.
-pub fn rewrite(root: &Path) -> Option<String> {
+/// options from bunny.toml again), with `going_back` as for [`Inputs`].
+/// `Some(why)` when it couldn't.
+pub fn rewrite(root: &Path, going_back: Option<&str>) -> Option<String> {
     let options = std::fs::read_to_string(root.join(CONF))
         .map(|t| current_options(&t))
         .unwrap_or_default();
@@ -268,6 +379,7 @@ pub fn rewrite(root: &Path) -> Option<String> {
         &Inputs {
             root_options: None,
             kernel_options: &options,
+            going_back,
         },
     )
     .err()
@@ -309,7 +421,12 @@ mod tests {
         std::fs::write(r.path().join("boot/vmlinuz-6.17.1-gentoo-dist"), "k").unwrap();
         let k = kernels(r.path());
         assert_eq!(k, ["6.18.10-gentoo-dist", "6.18.9-gentoo-dist"]);
-        let menu = render("root=UUID=ab ro rootflags=subvol=@", &["quiet".into()], &k);
+        let menu = render(
+            "root=UUID=ab ro rootflags=subvol=@",
+            &["quiet".into()],
+            &k,
+            "",
+        );
         let first = menu.find("/Bunny Linux\n").unwrap();
         assert!(menu[first..].starts_with(
             "/Bunny Linux\n    protocol: linux\n    path: boot():/vmlinuz-6.18.10-gentoo-dist\n"
@@ -325,7 +442,7 @@ mod tests {
 
     #[test]
     fn one_kernel_has_no_folder() {
-        let menu = render("root=UUID=ab", &[], &["6.18.10".into()]);
+        let menu = render("root=UUID=ab", &[], &["6.18.10".into()], "");
         assert!(!menu.contains("Other kernels"));
         assert!(menu.contains("cmdline: root=UUID=ab\n"));
     }
@@ -336,6 +453,7 @@ mod tests {
         let first = Inputs {
             root_options: Some("root=UUID=ab ro rootflags=subvol=@"),
             kernel_options: &["quiet".into()],
+            going_back: None,
         };
         assert!(write(r.path(), &first).unwrap());
         assert!(
@@ -348,11 +466,16 @@ mod tests {
         let later = Inputs {
             root_options: None,
             kernel_options: &[],
+            going_back: None,
         };
         assert!(write(r.path(), &later).unwrap());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
         assert!(text.contains("cmdline: root=UUID=ab ro rootflags=subvol=@\n"));
         assert!(current_options(&text).is_empty());
+        assert_eq!(
+            menu_cmdline(r.path()).as_deref(),
+            Some("root=UUID=ab ro rootflags=subvol=@")
+        );
         assert!(in_use(r.path()));
     }
 
@@ -362,6 +485,7 @@ mod tests {
         let inputs = Inputs {
             root_options: Some("root=UUID=ab"),
             kernel_options: &[],
+            going_back: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("no kernel"), "{err}");
@@ -369,6 +493,7 @@ mod tests {
         let inputs = Inputs {
             root_options: Some("quiet"),
             kernel_options: &[],
+            going_back: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("root="), "{err}");
@@ -383,14 +508,101 @@ mod tests {
             &Inputs {
                 root_options: Some("root=UUID=ab"),
                 kernel_options: &[],
+                going_back: None,
             },
         )
         .unwrap();
         std::fs::write(r.path().join("boot/vmlinuz-6.18.10"), "k").unwrap();
         std::fs::write(r.path().join("boot/initramfs-6.18.10.img"), "i").unwrap();
-        assert!(refresh(r.path(), &[]).is_empty());
+        assert!(refresh(r.path(), &[], None).is_empty());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
         assert!(text.contains("path: boot():/vmlinuz-6.18.10\n"));
         assert!(r.path().join(HOOK).is_file());
+    }
+
+    fn version(
+        when: &str,
+        summary: &str,
+        generation: &str,
+        fs: &'static str,
+    ) -> super::super::MenuVersion {
+        super::super::MenuVersion {
+            when: when.into(),
+            summary: summary.into(),
+            bootable: super::super::Bootable {
+                fs_module: fs,
+                uuid: "BOOT-1".into(),
+                kernel: "/bunny/files/vmlinuz-6.18.9".into(),
+                initrds: vec![
+                    "/bunny/files/intel-uc.img".into(),
+                    format!("/bunny/files/initramfs-6.18.9.img~{generation}"),
+                ],
+                cmdline: format!("root=UUID=ab ro rootflags=subvol=@ bunny.rollback={generation}"),
+            },
+        }
+    }
+
+    #[test]
+    fn going_back_entries_start_the_saved_copies() {
+        let newest = version("Dec 15, 3:20 PM", "+ mpv", "bunny-2", "fat");
+        let older = version("Dec 14, 9:00 AM", "", "bunny-1", "fat");
+        let back = render_going_back(Some(&newest), &[newest.clone(), older], 2);
+        assert!(back.starts_with(BACK_BEGIN), "{back}");
+        assert!(
+            back.contains("\n/Undo the last change (+ mpv, Dec 15, 3:20 PM)\n"),
+            "{back}"
+        );
+        // Microcode first, then the startup image, as the kernel expects.
+        let uc = back
+            .find("module_path: boot():/bunny/files/intel-uc.img")
+            .unwrap();
+        let img = back
+            .find("module_path: boot():/bunny/files/initramfs-6.18.9.img~bunny-2")
+            .unwrap();
+        assert!(uc < img);
+        assert!(back.contains("    path: boot():/bunny/files/vmlinuz-6.18.9\n"));
+        assert!(
+            back.contains("cmdline: root=UUID=ab ro rootflags=subvol=@ bunny.rollback=bunny-2\n")
+        );
+        assert!(back.contains("\n/Earlier versions (2 saved)\n"));
+        assert!(
+            back.contains("\n//Dec 15, 3:20 PM\n    comment: Go back to Dec 15, 3:20 PM, before ")
+        );
+        assert!(back.contains("\n//Dec 14, 9:00 AM\n    comment: Go back to the system as it was on Dec 14, 9:00 AM\n"));
+        assert!(back.trim_end().ends_with(BACK_END));
+        // Right after an undo: no "Undo the last change".
+        let after = render_going_back(None, std::slice::from_ref(&newest), 1);
+        assert!(!after.contains("Undo the last change") && after.contains("Earlier versions"));
+        // A kernel inside a snapshot (btrfs) can't be started by Limine.
+        let btrfs = version("Dec 13", "", "bunny-0", "btrfs");
+        assert_eq!(
+            render_going_back(Some(&btrfs), std::slice::from_ref(&btrfs), 1),
+            ""
+        );
+    }
+
+    #[test]
+    fn a_kernel_install_keeps_the_going_back_entries_and_undo_off_removes_them() {
+        let r = boot_with(&["6.18.10"]);
+        let back = render_going_back(None, &[version("Dec 14", "", "bunny-1", "fat")], 1);
+        let inputs = |going_back| Inputs {
+            root_options: Some("root=UUID=ab ro"),
+            kernel_options: &[],
+            going_back,
+        };
+        write(r.path(), &inputs(Some(&back))).unwrap();
+        assert!(has_going_back(r.path()));
+        // A new kernel (the hook: None keeps them).
+        std::fs::write(r.path().join("boot/vmlinuz-6.18.11"), "k").unwrap();
+        std::fs::write(r.path().join("boot/initramfs-6.18.11.img"), "i").unwrap();
+        assert!(refresh(r.path(), &[], None).is_empty());
+        let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
+        assert!(text.contains("path: boot():/vmlinuz-6.18.11\n"));
+        assert!(text.contains(&back), "{text}");
+        // The going-back block comes after the main entries.
+        assert!(text.find("/Bunny Linux\n").unwrap() < text.find(BACK_BEGIN).unwrap());
+        // undo_entry turned off.
+        write(r.path(), &inputs(Some(""))).unwrap();
+        assert!(!has_going_back(r.path()));
     }
 }

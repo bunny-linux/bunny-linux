@@ -1181,9 +1181,14 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   rewritten after each switch and, through
   `/etc/kernel/postinst.d/91-bunny-limine.install` (`bunny boot-menu`), after
   each kernel install; a menu with no kernel or no `root=` is never written.
-  Next: the undo and Earlier versions entries (their kernels copied to the
-  EFI partition, named by content so a kernel shared by several generations
-  is stored once); BLAKE2B hashes only with Secure Boot.
+  "Undo the last change" and "Earlier versions" are a marked block at the
+  end of the menu, built from the same generations as GRUB's. They start the
+  copies `crates/bunny/src/kernels.rs` already keeps on a separate `/boot`
+  (`/boot/bunny/files`, deduplicated, space-checked, pruned by clean), with
+  the command line from the menu's own header (not `/proc/cmdline`, which is
+  the live USB's during the install's first switch). A kernel install keeps
+  the block; a switch writes it, an undo writes it without the undo entry,
+  `bunny clean` refreshes it. BLAKE2B hashes only with Secure Boot.
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*

@@ -391,10 +391,63 @@ pub(super) fn write_menu(
     Ok(notes)
 }
 
+/// Limine's going-back entries: "Undo the last change" for the newest
+/// generation (when `undo` is true: not right after an undo, when there's
+/// no last change to undo) and the newest generations as "Earlier
+/// versions". With notes for a generation that couldn't be listed.
+pub fn limine_going_back(root: &Path, undo: bool) -> (String, Vec<String>) {
+    let mut ctx = MenuContext::read(root);
+    if let Some(cmdline) = crate::boot::limine::menu_cmdline(root) {
+        ctx.cmdline = cmdline;
+    }
+    let all = crate::rollback::list(root).unwrap_or_default();
+    let mut notes = Vec::new();
+    let undo_version = if undo {
+        all.last().and_then(|g| match ctx.version(root, g) {
+            Ok(v) => Some(v),
+            Err(why) => {
+                notes.push(format!("The boot menu's undo entry wasn't updated: {why}."));
+                None
+            }
+        })
+    } else {
+        None
+    };
+    let earlier: Vec<_> = all
+        .iter()
+        .rev()
+        .filter_map(|g| ctx.version(root, g).ok())
+        .take(crate::boot::EARLIER_SHOWN)
+        .collect();
+    (
+        crate::boot::limine::render_going_back(undo_version.as_ref(), &earlier, all.len()),
+        notes,
+    )
+}
+
+/// Limine's going-back entries again, after an undo (from the boot menu or
+/// `bunny rollback`): Earlier versions only. `None` (keep the menu as it
+/// is) when the menu has none, because `[boot] undo_entry` is off.
+pub fn limine_after_undo(root: &Path) -> Option<String> {
+    crate::boot::limine::has_going_back(root).then(|| limine_going_back(root, false).0)
+}
+
 /// Rewrites the Earlier versions submenu (after `bunny clean` deleted some
 /// generations). Leaves the undo entry alone. Does nothing if bunny hasn't
 /// written a boot menu.
 pub fn refresh_earlier(root: &Path) -> Result<()> {
+    if crate::boot::limine::in_use(root) {
+        if !crate::boot::limine::has_going_back(root) {
+            return Ok(());
+        }
+        let undo =
+            crate::notes::read_state(root).is_none_or(|s| s.last == crate::notes::Kind::Switch);
+        let back = limine_going_back(root, undo).0;
+        if let Some(why) = crate::boot::limine::rewrite(root, Some(&back)) {
+            anyhow::bail!("{why}");
+        }
+        return Ok(());
+    }
     let path = root.join(crate::boot::BUNNY_CFG);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return Ok(());

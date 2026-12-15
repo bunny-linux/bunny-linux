@@ -30,7 +30,7 @@ pub mod services;
 #[cfg(test)]
 mod tests;
 
-pub use boot_menu::{refresh_earlier, save_kernels};
+pub use boot_menu::{limine_after_undo, refresh_earlier, save_kernels};
 pub use package_use::foreign_package_use_files;
 pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 
@@ -755,10 +755,32 @@ fn update_boot_menu(
     // Limine: bunny writes the whole menu (with the kernel options) itself.
     if config.boot.loader == crate::boot::Loader::Limine {
         if crate::boot::limine::in_use(root) && !runner.dry() {
+            // The undo entry and Earlier versions: written after a switch
+            // that took a snapshot, taken out when undo_entry is off.
+            let back = if !config.boot.undo_entry {
+                Some(String::new())
+            } else if plan.boot.problems.is_empty() && outcome.snapshot.is_some() {
+                let (back, notes) = boot_menu::limine_going_back(root, true);
+                outcome.notes.extend(notes);
+                Some(back)
+            } else {
+                None
+            };
+            let had_undo = back
+                .as_deref()
+                .is_some_and(|b| b.contains("Undo the last change"));
             outcome.notes.extend(crate::boot::limine::refresh(
                 root,
                 &config.boot.kernel_options,
+                back.as_deref(),
             ));
+            if had_undo {
+                outcome.notes.push(
+                    "If this change stops the system from starting, pick \"Undo the last \
+                     change\" in the boot menu (it shows for 3 seconds as the computer starts)."
+                        .to_string(),
+                );
+            }
             if !plan.boot.kernel_options.is_empty() {
                 outcome
                     .notes

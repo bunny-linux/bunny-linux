@@ -228,7 +228,9 @@ pub fn finish(root: &Path, runner: &mut dyn Runner, stamp: &str) -> Result<Finis
             });
         }
     } else if crate::boot::limine::in_use(root) {
-        if let Some(why) = crate::boot::limine::rewrite(root) {
+        if let Some(why) =
+            crate::boot::limine::rewrite(root, crate::apply::limine_after_undo(root).as_deref())
+        {
             record.problem = Some(format!("Limine's boot menu couldn't be rewritten ({why})"));
         }
     }
