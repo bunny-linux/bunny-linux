@@ -135,9 +135,10 @@ jobs:
           BUNNY_BUILDS: ${{ github.workspace }}/builds
           TEST_OUT: ${{ github.workspace }}/results
           PRS: ${{ needs.list.outputs.numbers }}
-          # The test machine has 4 cores and 16 GB; leave it some.
-          MEM: 6G
-          CPUS: 3
+          # The runner (for now the maintainer's 8-core desktop) gives the
+          # VM 6 cores and 8 GB, so tests that compile go faster.
+          MEM: 8G
+          CPUS: 6
           # Its own name and SSH port, so it never clashes with a test VM
           # of the computer's owner (port 2222).
           VM_NAME: bunny-runner-vm
