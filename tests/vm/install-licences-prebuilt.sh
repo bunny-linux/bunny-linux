@@ -5,6 +5,17 @@
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 
+# Like b, as root: a real install needs it (bunny install doesn't ask for
+# doas itself). Sets out and code, which lib.sh's checks read.
+broot() {
+    # shellcheck disable=SC2034
+    out=$(printf '%s\n' "${ANSWERS:-}" | doas "$BUNNY" "$@" 2>&1)
+    # shellcheck disable=SC2034
+    code=$?
+    ANSWERS=""
+    return 0
+}
+
 # The VM's only disk holds the running system, so bunny rightly refuses it
 # ("it's in use"). The dry runs below use a made-up spare disk instead,
 # through bunny install's hidden --lsblk option (lsblk --json output read
@@ -56,7 +67,7 @@ else
     if [ -n "$missing" ]; then
         fail "the VM has what an install needs" "missing:$missing"
     else
-        ANSWERS='bunny-test-pw-1' b install --disk /dev/vdb --yes --no-encrypt \
+        ANSWERS='bunny-test-pw-1' broot install --disk /dev/vdb --yes --no-encrypt \
             --user tester --hostname installed --timezone UTC --keymap us \
             --licenses free --ssh --password-stdin
         status_is "the install finishes" 0
