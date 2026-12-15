@@ -72,6 +72,9 @@ pub struct Status {
     pub boot_undo_waiting: Option<String>,
     /// Repositories Portage has that the config doesn't list.
     pub outside_repositories: Vec<String>,
+    /// bunny is only the installer's copy, not a package, so updates never
+    /// reach it ([`crate::bunny_copy`]).
+    pub bunny_unpackaged: Option<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
@@ -231,6 +234,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo_waiting,
         secure_boot: Some(crate::secureboot::read(root)),
         outside_repositories,
+        bunny_unpackaged: crate::bunny_copy::status_note(root),
         now,
     }
 }
@@ -276,6 +280,7 @@ impl Status {
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
             && self.boot_undo_waiting.is_none()
+            && self.bunny_unpackaged.is_none()
             && !self.boot_undo.as_ref().is_some_and(|r| r.problem.is_some())
             && !matches!(&self.security, Some(crate::glsa::Check::Done(found)) if !found.is_empty())
     }
@@ -697,6 +702,17 @@ impl Status {
             }
         }
 
+        // bunny itself isn't a package: `bunny update` never updates it.
+        if let Some(note) = &self.bunny_unpackaged {
+            line(
+                &mut out,
+                "⚠",
+                "bunny",
+                "not a package, so it doesn't get updates",
+            );
+            more(&mut out, note);
+        }
+
         // Repositories added outside bunny (information: they work, but
         // don't come along to another computer)
         if !self.outside_repositories.is_empty() {
@@ -834,6 +850,7 @@ mod tests {
             boot_undo_waiting: None,
             secure_boot: None,
             outside_repositories: vec![],
+            bunny_unpackaged: None,
             now: NOW,
         }
     }

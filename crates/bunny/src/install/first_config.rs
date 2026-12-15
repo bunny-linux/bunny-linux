@@ -347,10 +347,19 @@ pub fn first_switch(
         );
         return Ok(false);
     }
+    // The switch installed bunny as a package and removed the installer's
+    // copy (crate::bunny_copy), unless it couldn't.
+    let bunny = if choices.mnt.join(crate::bunny_copy::PACKAGED).is_file()
+        && !choices.mnt.join(crate::bunny_copy::COPY).is_file()
+    {
+        "/usr/bin/bunny"
+    } else {
+        "/usr/local/bin/bunny"
+    };
     let locked = runner.run(&[
         "chroot".into(),
         mnt,
-        "/usr/local/bin/bunny".into(),
+        bunny.into(),
         "lock".into(),
         format!("/{DIR}/bunny.toml"),
     ])?;

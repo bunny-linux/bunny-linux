@@ -4,6 +4,7 @@ mod applied;
 mod apply;
 mod atomic;
 mod boot;
+mod bunny_copy;
 mod commands;
 mod config;
 mod config_repo;

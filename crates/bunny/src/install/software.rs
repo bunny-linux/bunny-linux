@@ -86,6 +86,15 @@ pub struct Software {
 }
 
 impl Software {
+    /// bunny itself, as a package (so `bunny update` updates it): the
+    /// ready-made release, or compiled with everything else.
+    pub fn bunny(self) -> &'static str {
+        match self.build {
+            Build::Prebuilt => "app-admin/bunny-bin",
+            Build::CompileAll => "app-admin/bunny",
+        }
+    }
+
     /// The kernel package: ready-made, or compiled with everything else.
     pub fn kernel(self) -> &'static str {
         match self.build {

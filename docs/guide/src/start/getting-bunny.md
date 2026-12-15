@@ -72,9 +72,33 @@ repository, the overlay included, and installs the newest release. It syncs
 at most once a day; to get a release that came out since, run
 `bunny update --sync`.
 
+> **If you see this:** `⚠ bunny  not a package, so it doesn't get updates`
+> in `bunny status`. Bunny Linux 0.1 alpha's installer copied bunny to
+> `/usr/local/bin` instead of installing its package, so updates never
+> reach it. Install the package:
+>
+> ```sh
+> sudo bunny add app-admin/bunny-bin
+> ```
+>
+> The switch shows "bunny itself: - /usr/local/bin/bunny" in its plan and
+> removes the old copy (keeping a backup) once the package's bunny is in
+> place. `bunny --version` then shows the newest release.
+
 ## Other ways to get bunny
 
-**The newest code, not yet released** (builds from source, needs Rust; for
+**The same release, compiled on your computer** (needs Rust, which Portage
+installs; a minute or two to build):
+
+```sh
+sudo emerge --ask app-admin/bunny
+```
+
+It builds from the release's source tarball, which has the Rust crates bunny
+needs inside it, so nothing else is downloaded while it builds. Like the
+ready-made one, `bunny update` updates it.
+
+**The newest code, not yet released** (builds from git, needs Rust; for
 testing what's coming):
 
 ```sh
@@ -83,7 +107,8 @@ sudo emerge --ask app-admin/bunny
 ```
 
 `app-admin/bunny` and `app-admin/bunny-bin` can't be installed together;
-emerge swaps one for the other.
+emerge swaps one for the other. To switch for good, put the one you want in
+`packages` in `bunny.toml` instead of the other.
 
 **Without the overlay**, download the release yourself:
 

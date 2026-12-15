@@ -48,7 +48,8 @@ pub const BASE_PACKAGES: [&str; 6] = [
 ];
 
 /// Packages from Bunny Linux's own repository, in the main config after
-/// [`BASE_PACKAGES`]. `bunny-release` makes the system say Bunny Linux
+/// [`BASE_PACKAGES`], with bunny itself ([`super::software::Software::bunny`]:
+/// `app-admin/bunny-bin`, or `app-admin/bunny` when compiling everything). `bunny-release` makes the system say Bunny Linux
 /// (`/etc/os-release`, and the logo for fastfetch). They're installed by the
 /// first `bunny switch`, which sets up the repository first; the install
 /// script's own emerge (Gentoo's packages only) leaves them out.
@@ -116,6 +117,8 @@ fn list_with_examples(items: &[&str], examples: &[&str]) -> String {
 fn why_listed(package: &str) -> Option<&'static str> {
     match package {
         "dev-vcs/git" => Some("downloads repositories, Bunny's own included"),
+        "app-admin/bunny-bin" => Some("bunny itself, ready-made; bunny update keeps it up to date"),
+        "app-admin/bunny" => Some("bunny itself, compiled; bunny update keeps it up to date"),
         _ => None,
     }
 }
@@ -201,7 +204,7 @@ undo_entry = true
 ",
         host = account.hostname,
         packages = list_with_examples(
-            &[&BASE_PACKAGES[..], &OWN_PACKAGES[..]].concat(),
+            &[&BASE_PACKAGES[..], &OWN_PACKAGES[..], &[software.bunny()]].concat(),
             &PACKAGE_EXAMPLES
         ),
         own = crate::overlays::OWN,
@@ -362,7 +365,15 @@ mod tests {
         let text = config(&account(), Default::default());
         let c = Config::parse(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
         assert!(c.problems().is_empty(), "{:?}", c.problems());
-        assert_eq!(c.packages, [&BASE_PACKAGES[..], &OWN_PACKAGES[..]].concat());
+        assert_eq!(
+            c.packages,
+            [
+                &BASE_PACKAGES[..],
+                &OWN_PACKAGES[..],
+                &["app-admin/bunny-bin"]
+            ]
+            .concat()
+        );
         assert_eq!(c.repositories, ["bunny"]);
         assert!(c.packages.contains(&"sys-apps/bunny-release".to_string()));
         assert_eq!(
@@ -565,7 +576,7 @@ mod tests {
         // Plus Bunny Linux's own, which the first switch installs.
         assert_eq!(
             c.packages.len(),
-            super::super::system::packages(&choices).len() + OWN_PACKAGES.len()
+            super::super::system::packages(&choices).len() + OWN_PACKAGES.len() + 1
         );
     }
 }

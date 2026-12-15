@@ -18,7 +18,12 @@ minimal system. It runs from a live USB.
   and firmware, GRUB, networking (`dhcpcd` for Ethernet; `iwd` for Wi-Fi,
   started at boot on a computer that has Wi-Fi, from its host file), a
   system log, `sudo`, `git`, kitty's terminal type (so SSH from kitty
-  works), and bunny itself in `/usr/local/bin/bunny`.
+  works), and bunny itself, as a package so `bunny update` keeps it up to
+  date: `app-admin/bunny-bin` (ready-made) or, with "compile everything",
+  `app-admin/bunny` (compiled from the release). Until the first switch
+  installs it, the installer's own copy in `/usr/local/bin/bunny` runs;
+  that switch removes the copy (it would otherwise keep running instead of
+  the package's, since `/usr/local/bin` comes first).
 - The Wi-Fi networks you joined on the USB, copied into the new system's
   `/var/lib/iwd` (readable by root only), so it's online at its first start.
 - Your account, in the `wheel` group, with admin rights through sudo. The

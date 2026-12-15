@@ -45,7 +45,9 @@ pub(crate) fn shows_live(cmd: &[String]) -> bool {
         // The stage3's progress bar.
         Some("wget") => has("--show-progress"),
         // inside.sh and the first bunny switch / lock.
-        Some("chroot") => has("/root/bunny-inside.sh") || has("/usr/local/bin/bunny"),
+        Some("chroot") => {
+            has("/root/bunny-inside.sh") || has("/usr/local/bin/bunny") || has("/usr/bin/bunny")
+        }
         _ => false,
     }
 }

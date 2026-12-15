@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- bunny itself is a package on a Bunny install now, so `bunny update` keeps
+  it up to date: `app-admin/bunny-bin`, or `app-admin/bunny` (compiled) when
+  you choose to compile everything. The installer's copy in `/usr/local/bin`
+  is removed once the package's is there. On a system installed before this,
+  `bunny status` says so and how to fix it. Each release also has a source
+  tarball with its Rust crates, so `app-admin/bunny` compiles a release
+  without downloading anything else.
 - Downloads are signed: the bunny binary, every release's USB image and the
   Preview carry a GitHub attestation, so you can check they were built by
   Bunny Linux's own workflow, not only that they downloaded whole:

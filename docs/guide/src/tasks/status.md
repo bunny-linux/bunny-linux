@@ -28,6 +28,11 @@ If you see **"Also starting at boot, not in your config"**, a service was
 turned on outside bunny. Add it to `services` in `bunny.toml` to keep it, or
 turn it off with `sudo rc-update del <name>`.
 
+If you see **"bunny: not a package, so it doesn't get updates"**, this
+system's bunny is the copy the 0.1 alpha installer put in `/usr/local/bin`.
+`sudo bunny add app-admin/bunny-bin` installs the package and removes the
+copy (see [Getting bunny](../start/getting-bunny.md#update-bunny-itself)).
+
 ## In scripts and scheduled checks
 
 ```sh
