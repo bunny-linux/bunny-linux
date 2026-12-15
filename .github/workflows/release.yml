@@ -62,7 +62,7 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/bunny dist/bunny-x86_64-linux
           (cd dist && sha256sum bunny-x86_64-linux > bunny-x86_64-linux.sha256)
           ./dist/bunny-x86_64-linux --version
-      - name: Sign the build (an attestation: made here, from this commit)
+      - name: "Sign the build (an attestation: made here, from this commit)"
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v2
         with:
