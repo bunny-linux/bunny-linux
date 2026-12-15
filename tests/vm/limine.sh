@@ -78,6 +78,9 @@ doas sh -c 'ls -d /mnt/installed/var/db/pkg/sys-boot/limine-*' >/dev/null 2>&1 \
     && pass "sys-boot/limine is installed" || fail "sys-boot/limine is installed" "$(doas ls /mnt/installed/var/db/pkg/sys-boot/ 2>&1)"
 
 section "A new kernel appears in the menu (the hook, as the kernel installer runs it)"
+# The kernel installer runs it inside a working system, with /proc (bunny
+# needs it to find itself).
+doas mount -t proc proc /mnt/installed/proc
 # A second "kernel": a copy of the real one under a newer version name.
 doas cp "/mnt/installed/boot/vmlinuz-$kernel" /mnt/installed/boot/vmlinuz-99.0.0-test
 doas cp "/mnt/installed/boot/initramfs-$kernel.img" /mnt/installed/boot/initramfs-99.0.0-test.img
@@ -94,6 +97,7 @@ doas rm -f /mnt/installed/boot/vmlinuz-99.0.0-test /mnt/installed/boot/initramfs
 doas chroot /mnt/installed /etc/kernel/postinst.d/91-bunny-limine.install >/dev/null 2>&1
 menu=$(doas cat /mnt/installed/boot/limine/limine.conf)
 case "$menu" in *99.0.0*) fail "the menu is back to the real kernel" "still lists the test kernel" ;; *) pass "the menu is back to the real kernel" ;; esac
+doas umount /mnt/installed/proc
 doas umount /mnt/installed/boot
 
 # Let the runner log in to the installed system (the test key into
