@@ -73,7 +73,9 @@ else
         status_is "the install finishes" 0
         expect "the answers are shown" "Software: free software only; ready-made programs."
         expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
-        root=$(lsblk -lnpo NAME,FSTYPE /dev/vdb | awk '$2 == "btrfs" {print $1; exit}')
+        # lsblk as a normal user can't see filesystem types here: ask blkid as root
+        doas udevadm settle 2>/dev/null || true
+        root=$(for p in /dev/vdb?*; do [ "$(doas blkid -s TYPE -o value "$p" 2>/dev/null)" = btrfs ] && { echo "$p"; break; }; done)
         doas mkdir -p /mnt/installed /mnt/installed-root
         if [ -n "$root" ] && doas mount -o ro,subvol=@ "$root" /mnt/installed; then
             pass "the new system mounts ($root)"
@@ -120,7 +122,7 @@ CHECK
                 pass "the installed system is ready to be started by the runner"
             fi
         else
-            fail "the new system mounts" "no btrfs partition on /dev/vdb, or it didn't mount: $(lsblk -lnpo NAME,FSTYPE /dev/vdb | tr '\n' ' ')"
+            fail "the new system mounts" "no btrfs partition on /dev/vdb, or it didn't mount: $(doas blkid /dev/vdb?* 2>&1 | tr '\n' ' ')"
         fi
     fi
 fi
