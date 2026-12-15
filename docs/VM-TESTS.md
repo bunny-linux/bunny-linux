@@ -21,6 +21,74 @@ tools/test-prs.sh 337 338     # just these
 VM's user logs in with a key and uses doas without a password. Only the
 snapshot changes; `clean-install` stays as it was.
 
+## On the test machine (every night, nobody needed)
+
+The home test machine (the self-hosted runner, label `bunny-hw`) runs the
+same tests on its own, through `.github/workflows/pr-tests.yml`:
+
+- **When:** every night at 3:37 UTC (10:37 PM in Toronto in winter), after
+  every push to a `daily/` branch (just that PR), and by hand (Actions tab →
+  "PR tests in the VM" → Run workflow, optionally with PR numbers).
+- **How:** GitHub's machines build bunny for each PR; the test machine runs
+  `tools/test-prs.sh` with those builds (`BUNNY_BUILDS`), so nothing from a
+  PR runs on the test machine itself, only inside the VM. The VM gets 3 CPUs
+  and 6 GB.
+- **Results:** one comment on each PR, starting "Automated VM test", with the
+  commit it tested, PASS/FAIL counts, the FAIL and LOOK lines, and everything
+  the test printed. The next run updates the same comment. The whole report
+  is the run's summary, and its files are kept for 14 days
+  (`vm-test-results`).
+- **Safety:** the repository is public, so the workflow never runs for
+  `pull_request` events, and PRs from forks are skipped. The test machine's
+  job has a read-only token; the comments are posted from GitHub's machines.
+  The scripts that drive the VM always come from main.
+
+### Setting it up (once)
+
+1. **On the test machine**, QEMU and swtpm. Add to its `/etc/bunny/bunny.toml`:
+
+   ```toml
+   packages = [
+       # …what's already there…
+       "app-emulation/qemu",
+       "app-crypt/swtpm",
+   ]
+
+   [pkg."app-emulation/qemu"]
+   use = ["qemu_softmmu_targets_x86_64"]
+   ```
+
+   then `doas bunny switch`. QEMU builds no PC emulator unless that flag asks
+   for one; its own networking (`slirp`, which the VM's SSH uses) is on by
+   default.
+2. **On the computer with the VM**, if you haven't yet:
+   `tools/test-prs.sh --setup`. Then send the VM (`test-box` being however
+   you reach the test machine with ssh):
+
+   ```sh
+   tools/test-box/send-vm.sh you@test-box
+   ```
+
+   It makes a compressed copy of the VM's `clean-install-auto` state (with
+   the firmware it was installed with, its TPM and SSH key), sends it, and
+   runs `tools/test-box/setup-vm.sh` on the test machine with doas (type your
+   password there). That one checks KVM, QEMU and swtpm, lets the runner use
+   KVM (kvm group; the runner service restarts), puts the VM in
+   `~runner/bunny-vm`, and starts it once to check it boots and answers.
+   It ends with "✓ Done." Your own VM isn't changed.
+3. **Try it:** Actions tab → "PR tests in the VM" → Run workflow. Each open
+   daily PR gets its comment within about ten minutes per PR.
+
+### If the copied VM doesn't start
+
+`setup-vm.sh` says so, with QEMU's or the VM's own words. "Illegal
+instruction" means the VM's programs were compiled for the other computer's
+processor (`-march=native`). Then make the test VM on the test machine
+itself, as yourself after adding yourself to the kvm group: install it
+(`tools/bunny-vm.sh run <Bunny Linux image>`, at the test machine's screen),
+`tools/bunny-vm.sh snap clean-install`, `tools/test-prs.sh --setup`, and
+`tools/test-box/send-vm.sh localhost`, which hands it to the runner.
+
 ## Writing one
 
 A test is a plain `sh` script that sources the helpers and prints one line

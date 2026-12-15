@@ -16,13 +16,26 @@
 #
 # Needs: the main test VM with its clean-install snapshot, git, cargo, curl
 # and python3. Nothing outside the VM and ~/.cache/bunny-test-prs is changed.
+#
+# On the test machine (.github/workflows/pr-tests.yml) two settings change
+# where things come from and go:
+#   BUNNY_BUILDS=dir  bunny already built for each PR, in dir/bunny-<number>/
+#                     (bunny, and info: branch, title and commit, one line
+#                     separated by tabs), so nothing is compiled here and no
+#                     PR's code runs outside the VM
+#   TEST_OUT=dir      the report (report.md) and each PR's result
+#                     (<number>.md, <number>.txt, <number>.sha) go here
+# Only PRs from branches in bunny-linux/bunny-linux are tested, never from
+# forks.
 
 set -u
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 vm="$here/tools/bunny-vm.sh"
 work="$HOME/.cache/bunny-test-prs"
-report="$HOME/bunny-test-report.md"
+builds="${BUNNY_BUILDS:-}"
+results="${TEST_OUT:-$work}"
+if [ -n "${TEST_OUT:-}" ]; then report="$TEST_OUT/report.md"; else report="$HOME/bunny-test-report.md"; fi
 api="https://api.github.com/repos/bunny-linux/bunny-linux"
 vm_dir="${VM_DIR:-$HOME/bunny-vm}"
 snapshot="clean-install-auto"
@@ -31,11 +44,13 @@ export HEADLESS=1
 say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
 
-for tool in git cargo curl python3 qemu-img ssh; do
+needs="git curl python3 qemu-img ssh"
+[ -n "$builds" ] || needs="$needs cargo"
+for tool in $needs; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool isn't installed, and this needs it."
 done
 [ -x "$vm" ] || die "tools/bunny-vm.sh isn't here; run this from the bunny repository."
-mkdir -p "$work"
+mkdir -p "$work" "$results"
 
 has_snapshot() { qemu-img snapshot -l "$vm_dir/disk.qcow2" 2>/dev/null | grep -qw "$1"; }
 
@@ -76,60 +91,86 @@ setup() {
     say "✓ Saved the $snapshot snapshot. tools/test-prs.sh can run now."
 }
 
-# PR number → "branch<TAB>title", from GitHub.
+# PR number → "branch<TAB>title<TAB>commit", from GitHub. Nothing for a PR
+# from a fork.
 pr_info() {
     curl -fsS "$api/pulls/$1" | python3 -c '
 import json, sys
 p = json.load(sys.stdin)
-print(p["head"]["ref"] + "\t" + p["title"] + "\t" + p["state"])'
+if (p["head"]["repo"] or {}).get("full_name") == p["base"]["repo"]["full_name"]:
+    title = " ".join(p["title"].split())
+    print(p["head"]["ref"] + "\t" + title + "\t" + p["head"]["sha"])'
 }
 
 open_prs() {
-    curl -fsS "$api/pulls?state=open&per_page=50" | python3 -c '
+    curl -fsS "$api/pulls?state=open&per_page=100" | python3 -c '
 import json, sys
 for p in json.load(sys.stdin):
-    if p["head"]["ref"].startswith("daily/"):
+    same = (p["head"]["repo"] or {}).get("full_name") == p["base"]["repo"]["full_name"]
+    if same and p["head"]["ref"].startswith("daily/"):
         print(p["number"])' | sort -n
 }
 
 # Runs one test file in the VM and adds its lines to $out_file.
 run_test() {
-    name="$1"
-    "$vm" exec "BUNNY=\$HOME/bunny sh \$HOME/$name.sh" >>"$out_file" 2>&1
+    "$vm" exec "BUNNY=\$HOME/bunny sh \$HOME/$1.sh" >>"$out_file" 2>&1
 }
 
 test_one() {
     pr="$1"
+    sha=""
     if [ "$pr" = main ]; then
         branch=main; title="main branch"
     else
-        info=$(pr_info "$pr") || { say "✗ #$pr: couldn't read it from GitHub."; return 1; }
+        if [ -n "$builds" ] && [ -f "$builds/bunny-$pr/info" ]; then
+            info=$(head -n 1 "$builds/bunny-$pr/info")
+        else
+            info=$(pr_info "$pr") || { title="(couldn't read it from GitHub)"; result="✗ couldn't read #$pr from GitHub"; return 0; }
+        fi
+        [ -n "$info" ] || { title="(from a fork)"; result="not tested: PRs from forks are never tested on the test machine"; return 0; }
         branch=$(printf '%s' "$info" | cut -f1)
         title=$(printf '%s' "$info" | cut -f2)
+        sha=$(printf '%s' "$info" | cut -f3)
     fi
     name=${branch#daily/}
-    out_file="$work/$pr.txt"
+    out_file="$results/$pr.txt"
     : >"$out_file"
     say ""
     say "── #$pr $title ($branch)"
 
-    git -C "$here" fetch -q origin "$branch" || { say "  ✗ couldn't fetch $branch"; return 1; }
+    # The exact commit that was built, when it's known. A checkout made by
+    # GitHub Actions is shallow, so it only fetches that one commit.
+    depth=""
+    [ "$(git -C "$here" rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"
+    # shellcheck disable=SC2086 # $depth is empty or one word
+    git -C "$here" fetch -q $depth origin "${sha:-$branch}" || { say "  ✗ couldn't fetch $branch"; result="✗ couldn't fetch $branch"; return 0; }
+    git -C "$here" rev-parse FETCH_HEAD >"$results/$pr.sha"
     rm -rf "$work/src"
     git -C "$here" worktree prune
     git -C "$here" worktree add -q --force --detach "$work/src" FETCH_HEAD || return 1
     own_test="$work/src/tests/vm/$name.sh"
     [ -f "$own_test" ] || own_test=""
 
-    say "  → building bunny"
-    if ! (cd "$work/src" && CARGO_TARGET_DIR="$work/target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
-        say "  ✗ it didn't build (see $out_file)"
-        result="didn't build"; return 0
+    if [ -n "$builds" ]; then
+        bin="$builds/bunny-$pr/bunny"
+        if [ ! -f "$bin" ]; then
+            say "  ✗ it didn't build (see the workflow's build step for #$pr)"
+            result="✗ didn't build (the workflow's build step for #$pr says why)"; return 0
+        fi
+        chmod +x "$bin"
+    else
+        bin="$work/target/release/bunny"
+        say "  → building bunny"
+        if ! (cd "$work/src" && CARGO_TARGET_DIR="$work/target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
+            say "  ✗ it didn't build (see $out_file)"
+            result="✗ didn't build"; return 0
+        fi
     fi
     say "  → fresh VM"
     start_vm "$snapshot" || { say "  ✗ the VM didn't start"; result="VM didn't start"; return 0; }
     # The helpers and smoke test come from this checkout, so PRs made before
     # they existed are tested the same way.
-    "$vm" put "$work/target/release/bunny" "$here/tests/vm/lib.sh" "$here/tests/vm/smoke.sh" >/dev/null \
+    "$vm" put "$bin" "$here/tests/vm/lib.sh" "$here/tests/vm/smoke.sh" >/dev/null \
         || { result="couldn't copy files into the VM"; return 0; }
     [ -n "$own_test" ] && "$vm" put "$own_test" >/dev/null
     say "  → smoke test"
@@ -168,6 +209,9 @@ if [ $# -gt 0 ]; then prs="$*"; else prs=$(open_prs) || die "couldn't list the o
 
 for pr in $prs; do
     result="not run"
+    title=""
+    out_file=/dev/null
+    rm -f "$results/$pr.sha"
     test_one "$pr"
     {
         echo "## #$pr $title"
@@ -176,7 +220,8 @@ for pr in $prs; do
         echo
         grep -E '^(FAIL|LOOK)|^      ' "$out_file" 2>/dev/null | sed 's/^/    /'
         echo
-    } >>"$report"
+    } >"$results/$pr.md"
+    cat "$results/$pr.md" >>"$report"
 done
 git -C "$here" worktree remove --force "$work/src" 2>/dev/null
 
