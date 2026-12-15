@@ -3,7 +3,8 @@
 # and writes one report, so a pile of PRs can be checked in one sitting.
 #
 #   tools/test-prs.sh --setup     once: prepare the test VM (asks the VM
-#                                 user's password twice, then never again)
+#                                 user's password 3 times, then never again;
+#                                 HEADLESS=0 shows the VM's window)
 #   tools/test-prs.sh             every open daily PR that has a test
 #   tools/test-prs.sh 335 337     just these PRs
 #   tools/test-prs.sh main        the main branch (the smoke test only)
