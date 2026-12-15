@@ -1,7 +1,8 @@
 #!/bin/bash
 # Bunny Linux: the part of `bunny install` that runs inside the new system
 # (chroot). bunny writes /root/bunny-install.env next to it, with:
-#   HOST, USERNAME, TIMEZONE, KEYMAP, CMDLINE, PACKAGES, SERVICES, BOOT_SERVICES
+#   HOST, USERNAME, TIMEZONE, KEYMAP, CMDLINE, PACKAGES, SERVICES, BOOT_SERVICES,
+#   LOADER (grub or limine)
 # Packages come from Gentoo's binary host, so very little is compiled.
 set -eu
 . /etc/profile
@@ -98,19 +99,38 @@ if [ -f /root/bunny-dmcrypt.conf ]; then
     cat /root/bunny-dmcrypt.conf >> /etc/conf.d/dmcrypt
 fi
 
-{
-    echo
-    echo "# Added by bunny install"
-    echo "GRUB_DISTRIBUTOR=\"Bunny Linux\""
-    echo "GRUB_CMDLINE_LINUX=\"$CMDLINE\""
-} >> /etc/default/grub
-grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id="Bunny Linux"
-# Also at the fallback path, for computers that forget their boot entries.
-grub-install --target=x86_64-efi --efi-directory=/boot --removable
-# The kernel was installed before cryptsetup and the dracut settings were in
-# place: rebuild its startup image so it can unlock and mount the disk.
-emerge -q --config "$KERNEL"
-grub-mkconfig -o /boot/grub/grub.cfg
+if [ "$LOADER" = limine ]; then
+    # Limine: its EFI program on the EFI partition (/boot), named
+    # "Bunny Linux" in the computer's boot list, and at the fallback path.
+    # bunny writes its menu (/boot/limine/limine.conf) after this script.
+    mkdir -p /boot/EFI/limine /boot/EFI/BOOT
+    cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
+    cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+    esp=$(findmnt -no SOURCE /boot)
+    esp_name=$(basename "$esp")
+    part=$(cat "/sys/class/block/$esp_name/partition")
+    disk=/dev/$(basename "$(readlink -f "/sys/class/block/$esp_name/..")")
+    efibootmgr --quiet --create --disk "$disk" --part "$part" \
+        --label "Bunny Linux" --loader '\EFI\limine\BOOTX64.EFI' --unicode
+    # The kernel was installed before cryptsetup and the dracut settings
+    # were in place: rebuild its startup image so it can unlock and mount
+    # the disk.
+    emerge -q --config "$KERNEL"
+else
+    {
+        echo
+        echo "# Added by bunny install"
+        echo "GRUB_DISTRIBUTOR=\"Bunny Linux\""
+        echo "GRUB_CMDLINE_LINUX=\"$CMDLINE\""
+    } >> /etc/default/grub
+    grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id="Bunny Linux"
+    # Also at the fallback path, for computers that forget their boot entries.
+    grub-install --target=x86_64-efi --efi-directory=/boot --removable
+    # The kernel was installed before cryptsetup and the dracut settings were
+    # in place: rebuild its startup image so it can unlock and mount the disk.
+    emerge -q --config "$KERNEL"
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
 
 say "Your account"
 useradd -m -G wheel,users,audio,video,input -s /bin/bash "$USERNAME"

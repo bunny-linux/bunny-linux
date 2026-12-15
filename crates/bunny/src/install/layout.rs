@@ -55,6 +55,8 @@ pub struct Choices {
     pub mounted: Option<super::mounted::Mounted>,
     /// Which licences, and ready-made programs or compile everything.
     pub software: super::software::Software,
+    /// The boot menu: GRUB (the default) or Limine (`--loader limine`).
+    pub loader: crate::boot::Loader,
     /// What your own config says about the same (`--config`), which then
     /// wins over the answers.
     pub own: Option<super::software::Applied>,
@@ -81,6 +83,7 @@ impl Default for Choices {
             mnt: PathBuf::from("/mnt/bunny"),
             mounted: None,
             software: Default::default(),
+            loader: Default::default(),
             own: None,
         }
     }
@@ -166,6 +169,9 @@ impl Choices {
                 "not encrypted"
             }
         ));
+        if self.loader == crate::boot::Loader::Limine {
+            out.push("   Boot menu: Limine (its menu and the kernels on this partition)".into());
+        }
         let names: Vec<&str> = self.subvolumes().iter().map(|(sv, _)| *sv).collect();
         out.push(format!(
             "   btrfs, compressed, with subvolumes {}",

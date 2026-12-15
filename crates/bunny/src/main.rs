@@ -221,6 +221,17 @@ enum Command {
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
+    /// Rewrite Limine's boot menu from /boot's kernels and bunny.toml (run
+    /// after each kernel install by /etc/kernel/postinst.d)
+    #[command(hide = true)]
+    BootMenu {
+        /// Path to the config
+        #[arg(default_value = "/etc/bunny/bunny.toml")]
+        config: PathBuf,
+        /// System root (for testing on a fake system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
     /// Put the system back to a saved generation (the latest one if no name is given)
     Rollback {
         /// Number or name from `bunny generations`, or `list` to show them
@@ -410,6 +421,9 @@ enum Command {
         /// Compile everything on this computer, tuned to its CPU, instead of downloading ready-made programs (asks if not given)
         #[arg(long)]
         compile_all: bool,
+        /// The boot menu: grub (the default) or limine (small and fast). Chosen once, at install
+        #[arg(long, value_enum, value_name = "MENU")]
+        loader: Option<boot::Loader>,
         /// Write a config to change by hand first, without touching any disk; then install with --config FILE
         #[arg(long, value_name = "FILE", conflicts_with_all = ["config", "mounted", "list_disks"])]
         new_config: Option<std::path::PathBuf>,
@@ -560,6 +574,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
+        Command::BootMenu { config, root } => commands::boot_menu_cmd(&config, &root),
         Command::MakeConsoleFont { from, to } => {
             console_font::make(&from, &to)?;
             Ok(ExitCode::SUCCESS)
@@ -636,6 +651,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             keymap,
             licenses,
             compile_all,
+            loader,
             new_config,
             editor,
             password_stdin,
@@ -663,6 +679,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             keymap,
             licenses,
             compile_all,
+            loader,
             new_config,
             editor,
             password_stdin,

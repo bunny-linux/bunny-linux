@@ -439,6 +439,37 @@ pub(crate) fn rollback_cmd(
 
 /// `bunny finish-undo`: run by the bunny-finish-undo service at start-up,
 /// after an undo from the boot menu.
+/// `bunny boot-menu`: rewrites Limine's menu. Run by the kernel-install
+/// hook; also the fix bunny suggests when a rewrite failed.
+pub(crate) fn boot_menu_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
+    use crate::boot::limine;
+    if !limine::in_use(root) {
+        println!(
+            "This system doesn't start with Limine (there's no /boot/limine/limine.conf), so \
+             there's no menu for bunny to rewrite."
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Some(code) = elevate(root == Path::new("/"))? {
+        return Ok(code);
+    }
+    // The kernel options from bunny.toml; if it can't be read (a typo
+    // half-way through an edit), the ones the menu already has.
+    let notes = match crate::config::Config::load(config) {
+        Ok(cfg) => limine::refresh(root, &cfg.boot.kernel_options),
+        Err(_) => limine::rewrite(root).into_iter().collect(),
+    };
+    if notes.is_empty() {
+        println!("✓ Limine's boot menu lists the kernels in /boot.");
+        Ok(ExitCode::SUCCESS)
+    } else {
+        for note in notes {
+            eprintln!("⚠ {note}");
+        }
+        Ok(ExitCode::FAILURE)
+    }
+}
+
 pub(crate) fn finish_undo_cmd(quiet: bool, root: &Path) -> anyhow::Result<ExitCode> {
     use crate::finish_undo::{self, Finished};
     if finish_undo::waiting(root).is_none() && !root.join(finish_undo::MARKER).exists() {

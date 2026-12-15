@@ -1170,6 +1170,20 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
 - `quiet splash loglevel=3`, early KMS, and `GRUB_GFXPAYLOAD_LINUX=keep` for a
   flicker-free handoff.
 - GRUB is the default loader with a real Bunny Linux theme, hidden by default.
+- **Limine** is the other choice (`[boot] loader = "limine"`, chosen at install
+  with `bunny install --loader limine`, kept in the host file; never switched
+  on an installed system). Limine reads only FAT, and Bunny Linux's EFI
+  partition is `/boot`, so the kernels are already where it can read them.
+  bunny writes the whole menu, `/boot/limine/limine.conf` (found whether the
+  computer starts Limine from its boot entry or the fallback path): the root
+  options in its header (from the install), `[boot] kernel_options`, the
+  newest kernel as "Bunny Linux" and older ones under "Other kernels". It's
+  rewritten after each switch and, through
+  `/etc/kernel/postinst.d/91-bunny-limine.install` (`bunny boot-menu`), after
+  each kernel install; a menu with no kernel or no `root=` is never written.
+  Next: the undo and Earlier versions entries (their kernels copied to the
+  EFI partition, named by content so a kernel shared by several generations
+  is stored once); BLAKE2B hashes only with Secure Boot.
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*

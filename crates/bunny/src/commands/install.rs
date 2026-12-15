@@ -43,6 +43,7 @@ pub(crate) struct Args {
     /// The software answers, given instead of asked.
     pub licenses: Option<crate::install::software::Licences>,
     pub compile_all: bool,
+    pub loader: Option<crate::boot::Loader>,
     /// Write a config to change first, and stop (no disk is touched).
     pub new_config: Option<PathBuf>,
     /// The editor for --new-config and --edit.
@@ -393,6 +394,7 @@ fn erase_disk_flow(
         encrypt: !args.no_encrypt,
         zram: !args.no_zram,
         home_disk: home_disk.as_ref().map(|d| d.path.clone()),
+        loader: args.loader.unwrap_or_default(),
         ..Default::default()
     };
     let ram = ram_mib();
@@ -649,6 +651,26 @@ fn disks_json(args: &Args) -> anyhow::Result<String> {
     }
 }
 
+/// The boot menu when installing from your own config: `--loader` and the
+/// config must agree (the installed system's config is what later switches
+/// read, so a different menu there would be refused at the first switch).
+fn loader_from_config(
+    flag: Option<crate::boot::Loader>,
+    config: crate::boot::Loader,
+) -> anyhow::Result<crate::boot::Loader> {
+    match flag {
+        Some(given) if given != config => bail!(
+            "--loader {} doesn't match your config, which says {}. Change one of them: \
+             `loader = \"{}\"` under [boot] in the config, or leave --loader out to \
+             follow the config.",
+            given.name().to_lowercase(),
+            config.name(),
+            given.name().to_lowercase()
+        ),
+        _ => Ok(config),
+    }
+}
+
 pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
     if args.list_disks {
         println!("{}", list_disks_json(&args)?);
@@ -766,6 +788,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         )?;
         let cfg = crate::config::Config::load_for_host(&file, Some(&hostname))?;
         choices.own = Some(crate::install::software::from_config(&cfg));
+        choices.loader = loader_from_config(args.loader, cfg.boot.loader)?;
         source = first_config::Source::File(file);
         edit_after = false;
     } else if let Some(file) = first_config::config_file(&source) {
@@ -792,6 +815,10 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
             );
         }
         choices.own = Some(own);
+        choices.loader = loader_from_config(args.loader, cfg.boot.loader)?;
+        if choices.loader == crate::boot::Loader::Limine {
+            println!("Boot menu: Limine (from your config).");
+        }
     }
     let password = if args.password_stdin && !args.dry_run {
         password_from_stdin()?

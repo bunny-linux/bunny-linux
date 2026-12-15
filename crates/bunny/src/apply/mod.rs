@@ -752,6 +752,21 @@ fn update_boot_menu(
     grub_refreshed: bool,
     outcome: &mut Outcome,
 ) -> Result<()> {
+    // Limine: bunny writes the whole menu (with the kernel options) itself.
+    if config.boot.loader == crate::boot::Loader::Limine {
+        if crate::boot::limine::in_use(root) && !runner.dry() {
+            outcome.notes.extend(crate::boot::limine::refresh(
+                root,
+                &config.boot.kernel_options,
+            ));
+            if !plan.boot.kernel_options.is_empty() {
+                outcome
+                    .notes
+                    .push("The kernel options take effect at the next start.".to_string());
+            }
+        }
+        return Ok(());
+    }
     // Kernel options first, so the grub-mkconfig below picks them up.
     let options_changed = !plan.boot.kernel_options.is_empty();
     let rebuild = options_changed || grub_refreshed;

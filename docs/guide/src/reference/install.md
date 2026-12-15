@@ -52,6 +52,7 @@ minimal system. It runs from a live USB.
 | `--recommended` | Take the recommended setup (encrypted, zram swap) without asking. |
 | `--licenses <which>` | Which licences to accept: `free` (free software only; `linux-firmware` is left out), `firmware` (free software and firmware: `@FREE @BINARY-REDISTRIBUTABLE`, the default) or `all` (every licence). Asked if not given. Written to `[system] licenses` in the starter `bunny.toml`. See [Licences](../tasks/licences.md). |
 | `--compile-all` | Compile everything on this computer, tuned to its CPU (`-march=native`), instead of downloading Gentoo's ready-made packages, from the very first package (the kernel too: `gentoo-kernel` instead of `gentoo-kernel-bin`). Asked if not given. Written to `[build]` in the computer's host file. |
+| `--loader <menu>` | The boot menu: `grub` (the default) or `limine`. Chosen once, here: bunny doesn't move an installed system from one to the other. See [Limine](#limine) below. With `--config`, your config's `[boot] loader` decides, and a different `--loader` stops the install before anything is touched. |
 | `--user <name>`, `--hostname <name>`, `--timezone <zone>`, `--keymap <layout>` | The account's answers, given instead of asked. Checked the same way, first, before the disks are listed or anything is asked: a wrong one stops with the reason (like `--user "sudo": `sudo` is the name of a command, …`), so you never confirm the erase only to be refused afterwards. |
 | `--password-stdin` | Read the password as one line on standard input instead of asking. Used by the graphical installer. |
 | `--yes` | Ask nothing (needs `--disk`): no typing the disk's name, the recommended answer for anything not given (free software and firmware, ready-made programs), UTC and `us` unless given, and `--user`, `--hostname` and the password (`--password-stdin`, except on a dry run) must be given. A missing one stops the install right at the start ("--yes needs --user too."). |
@@ -296,6 +297,45 @@ These layouts are allowed and checked, but only the standard one is tested
 in every release. `--mounted` can't be combined with the options that
 describe a disk (`--disk`, `--no-encrypt`, `--efi-size`, `--swap`,
 `--hibernate`, `--home-disk`); a swapfile is yours to set up.
+
+## Limine
+
+`--loader limine` starts the system with [Limine](https://limine-bootloader.org)
+instead of GRUB: a small, fast boot menu.
+
+```sh
+doas bunny install --loader limine
+```
+
+What changes:
+
+- **Where things are.** Limine only reads FAT, the format of the EFI
+  partition, so everything it starts lives there: its program in
+  `/boot/EFI/limine/BOOTX64.EFI` (and at the fallback path
+  `/boot/EFI/BOOT/BOOTX64.EFI`, for computers that forget their boot
+  entries), its menu in `/boot/limine/limine.conf`, and the kernels, which
+  Gentoo already puts in `/boot`. Your system stays on btrfs as usual.
+- **Who writes the menu.** bunny does, after every switch, and after every
+  kernel install through a small hook, `/etc/kernel/postinst.d/91-bunny-limine.install`
+  (Gentoo's kernel installer runs the scripts there). The newest kernel is
+  "Bunny Linux"; older ones are under "Other kernels". If you ever need to
+  rewrite it by hand: `doas bunny boot-menu`.
+- **Kernel options** (`[boot] kernel_options`) go in Limine's menu instead of
+  `/etc/default/grub`.
+- **Limine is in Gentoo's testing branch** (`~amd64`), so the computer's host
+  file accepts it: `[pkg."sys-boot/limine"] keywords = ["~amd64"]`, with USE
+  flags that build only its x86-64 UEFI program. The host file also says
+  `[boot] loader = "limine"`.
+- **It takes a little longer to install.** Gentoo has no ready-made Limine,
+  so it's compiled, and that needs LLVM, clang and lld. Those come
+  ready-made, but they're a large download (planned: a ready-made Limine in
+  Bunny Linux's own repository, so they're not needed).
+
+**Not yet, with Limine** (planned, see the [roadmap](https://github.com/bunny-linux/bunny-linux/blob/main/docs/ROADMAP.md)):
+the boot menu's "Undo the last change" and "Earlier versions" entries (with
+Limine, `bunny rollback` from the running system still undoes a change; with
+`[boot] undo_entry = true`, `bunny plan` says the entry isn't there yet), and
+Secure Boot.
 
 ## Planned
 

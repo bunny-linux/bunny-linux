@@ -413,6 +413,13 @@ pub fn rollback(
                                     .to_string()
                             });
                         }
+                    } else if crate::boot::limine::in_use(root) {
+                        if let Some(why) = crate::boot::limine::rewrite(root) {
+                            kernel_note = Some(format!(
+                                "The kernel files are back, but Limine's boot menu couldn't be \
+                                 rewritten ({why}). Run `doas bunny boot-menu` before rebooting."
+                            ));
+                        }
                     }
                     kernel_restored = Some(done);
                 }
