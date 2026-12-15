@@ -17,7 +17,17 @@ look "$(printf '%s' "$out" | grep makeopts)"
 
 section "Pasted into the config, the plan shows it"
 config
-printf '\n[build]\nmakeopts = "-j%s -l%s"\n' "$jobs" "$jobs" >> bunny.toml
+# bunny import already writes a [build] table (and maybe a makeopts line):
+# replace the line under it rather than adding a second [build].
+current=$(sed -n 's/^makeopts = "\(.*\)"$/\1/p' bunny.toml | head -n 1)
+sed -i '/^makeopts = /d' bunny.toml
+config_add build "makeopts = \"-j$jobs -l$jobs\""
 b plan bunny.toml
-expect "the plan shows the compile jobs" "MAKEOPTS"
+status_is "the plan reads it" 0
+refuse "no mistake in bunny.toml" "has a mistake in it"
+if [ "$current" = "-j$jobs -l$jobs" ]; then
+    look "make.conf already says -j$jobs -l$jobs, so the plan has nothing to change"
+else
+    expect "the plan shows the compile jobs" "MAKEOPTS"
+fi
 finish
