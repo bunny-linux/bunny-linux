@@ -79,6 +79,45 @@ start_vm() {
     "$vm" wait-ssh 300
 }
 
+# Starts the system a real install put on the spare disk, as its own VM, and
+# runs the test's checks there (as the user the test made, with the test
+# key it put in). Its result lines go into the PR's output.
+boot_installed() {
+    from="${VM_DIR:-$vm_dir}"
+    boot="$lane_dir/installed"
+    say "  → starting the installed system"
+    echo "" >>"$out_file"
+    if [ ! -f "$from/home.qcow2" ]; then
+        printf 'FAIL  the installed system starts\n      the spare disk is gone\n' >>"$out_file"
+        return 0
+    fi
+    rm -rf "$boot" && mkdir -p "$boot"
+    mv "$from/home.qcow2" "$boot/disk.qcow2"
+    # The firmware settings hold the boot entry the install wrote.
+    for f in OVMF_VARS.fd OVMF_CODE.fd test-key test-key.pub; do
+        [ -f "$from/$f" ] && cp "$from/$f" "$boot/"
+    done
+    cp -R "$from/tpm" "$boot/tpm" && rm -f "$boot/tpm/sock"
+    head -n 1 "$1" | sed -n 's/^# user: //p' >"$boot/user"
+    [ -s "$boot/user" ] || echo tester >"$boot/user"
+    (
+        export VM_DIR="$boot" VM_NAME="${VM_NAME:-bunnyos-test}-installed" \
+            PORT=$((${PORT:-2222} + 30 + ${lane:-0}))
+        unset HOME_DISK
+        "$vm" run >"$lane_dir/installed.log" 2>&1 &
+        if "$vm" wait-ssh 420; then
+            echo "PASS  the installed system starts and answers SSH" >>"$out_file"
+            "$vm" put "$1" >/dev/null 2>&1
+            "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
+        else
+            printf 'FAIL  the installed system starts and answers SSH\n      no answer within 7 minutes; what QEMU said is in %s\n' \
+                "$lane_dir/installed.log" >>"$out_file"
+        fi
+        "$vm" stop >/dev/null 2>&1
+    )
+    rm -rf "$boot"
+}
+
 # Reads a PR's branch, title and commit, and fetches that commit as
 # refs/bunny-test/<number>. Done for every PR before any test starts, one at
 # a time: fetches running side by side in one repository trip over each
@@ -258,7 +297,16 @@ test_one() {
         echo "" >>"$out_file"
         run_test "$name"
     fi
+    # A real install's test can ask for the installed system to be started:
+    # it leaves ~/boot-check.sh (checks to run there, printing PASS/FAIL).
+    boot_check=""
+    if [ -n "$own_test" ] && grep -q '^# needs: spare-disk' "$own_test" \
+        && "$vm" exec 'test -s ~/boot-check.sh' >/dev/null 2>&1; then
+        boot_check="$lane_dir/boot-check.sh"
+        "$vm" exec 'cat ~/boot-check.sh' >"$boot_check" 2>/dev/null || boot_check=""
+    fi
     "$vm" stop >/dev/null 2>&1
+    [ -n "$boot_check" ] && boot_installed "$boot_check"
 
     passes=$(grep -c '^PASS' "$out_file")
     fails=$(grep -c '^FAIL' "$out_file")

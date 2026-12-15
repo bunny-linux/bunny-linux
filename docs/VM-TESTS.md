@@ -186,3 +186,11 @@ That's for real installs: `bunny install --disk /dev/vdb …` runs for real,
 then the test mounts the result and checks it. A real install takes 20–40
 minutes (it downloads the stage 3 and prebuilt packages), so only tests that
 are about the installer should ask for one.
+
+To also **start the installed system**, the test leaves `~/boot-check.sh` in
+its VM: checks to run on the installed system, printing `PASS …`/`FAIL …`
+lines, with `# user: <name>` as its first line (the user the install made).
+The test must install with `--ssh` and put `~/.ssh/authorized_keys` (the
+runner's test key) into that user's home on the new system. After the test,
+the runner starts the spare disk as its own VM, waits for SSH (up to 7
+minutes), and runs the checks there.
