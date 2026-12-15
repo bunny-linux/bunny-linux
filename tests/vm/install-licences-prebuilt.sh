@@ -58,12 +58,12 @@ else
     else
         ANSWERS='bunny-test-pw-1' b install --disk /dev/vdb --yes --no-encrypt \
             --user tester --hostname installed --timezone UTC --keymap us \
-            --licenses free --password-stdin
+            --licenses free --ssh --password-stdin
         status_is "the install finishes" 0
         expect "the answers are shown" "Software: free software only; ready-made programs."
         expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
         root=$(lsblk -lnpo NAME,FSTYPE /dev/vdb | awk '$2 == "btrfs" {print $1; exit}')
-        doas mkdir -p /mnt/installed
+        doas mkdir -p /mnt/installed /mnt/installed-root
         if [ -n "$root" ] && doas mount -o ro,subvol=@ "$root" /mnt/installed; then
             pass "the new system mounts ($root)"
             mc=$(doas cat /mnt/installed/etc/portage/make.conf)
@@ -85,10 +85,33 @@ else
                 pass "linux-firmware is left out (not free software)"
             fi
             doas umount /mnt/installed
+            # Let the runner log in to the installed system and check it
+            # there: the test key goes into tester's home (on @home).
+            if doas mount -o subvol=@home "$root" /mnt/installed; then
+                uid=$(doas sh -c "mount -o ro,subvol=@ '$root' /mnt/installed-root 2>/dev/null; grep '^tester:' /mnt/installed-root/etc/passwd | cut -d: -f3,4; umount /mnt/installed-root" 2>/dev/null)
+                doas mkdir -p /mnt/installed/tester/.ssh
+                doas cp "$HOME/.ssh/authorized_keys" /mnt/installed/tester/.ssh/authorized_keys
+                doas chown -R "${uid:-1000:1000}" /mnt/installed/tester/.ssh
+                doas chmod 700 /mnt/installed/tester/.ssh
+                doas chmod 600 /mnt/installed/tester/.ssh/authorized_keys
+                doas umount /mnt/installed
+                cat > "$HOME/boot-check.sh" <<'CHECK'
+# user: tester
+ok() { echo "PASS  $1"; }
+no() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "      $2"; }
+grep -q 'Bunny Linux' /etc/os-release && ok "it says Bunny Linux (/etc/os-release)" || no "it says Bunny Linux" "$(head -2 /etc/os-release)"
+bunny --version >/dev/null 2>&1 && ok "bunny is there ($(bunny --version))" || no "bunny is there"
+case "$(uname -r)" in *gentoo*) ok "it runs Gentoo's kernel ($(uname -r))" ;; *) no "it runs Gentoo's kernel" "$(uname -r)" ;; esac
+grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "/ is the @ subvolume" "$(grep ' / ' /proc/mounts)"
+grep -q '^ACCEPT_LICENSE="-\* @FREE"' /etc/portage/make.conf && ok "only free software is accepted" || no "only free software is accepted"
+out=$(bunny status 2>&1); echo "$out" | grep -q 'Last change' && ok "bunny status works" || no "bunny status works" "$(echo "$out" | tail -3)"
+CHECK
+                pass "the installed system is ready to be started by the runner"
+            fi
         else
             fail "the new system mounts" "no btrfs partition on /dev/vdb, or it didn't mount: $(lsblk -lnpo NAME,FSTYPE /dev/vdb | tr '\n' ' ')"
         fi
     fi
 fi
-look "Starting the installed system is still a manual step (the PR's manual steps)"
+look "The runner starts the installed system after this test (its PASS/FAIL lines follow)"
 finish
