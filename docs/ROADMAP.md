@@ -17,6 +17,13 @@ unattended sessions.
 1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
+2b. **bunny itself as a package on Bunny installs** (the maintainer, December
+   15; daytime session, right after Limine): today the installer copies
+   bunny to `/usr/local/bin`, so `bunny update` never updates it and
+   `--compile-all` doesn't compile it. A compiled release ebuild
+   (`app-admin/bunny-0.2.0`), the installer adding `app-admin/bunny-bin` or
+   `app-admin/bunny` to the config by its "ready-made or compile" answer,
+   and the stale copy removed once the package works.
 3. **Signed releases** (phase 8, the maintainer, December 15: "what can we do
    about this today"): the release workflow signs every download with
    GitHub's keyless attestations (Sigstore; no key to keep or lose), and the
