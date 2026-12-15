@@ -409,6 +409,14 @@ If a step fails, bunny says which and why, puts the disk back to a state
 where you can simply run `bunny install` again, and changes nothing else.
 The most common cause is the network dropping.
 
+> **If you see this:** `dracut[E]: Module 'btrfs' cannot be installed.`,
+> then `Kernel install failed, please fix the problems and run emerge
+> --config`, near the end of a "compile everything" install. USB images
+> from before December 16, 2026 could install the kernel before the btrfs
+> tools its startup image needs. Download the latest USB image (step 1),
+> write it to the USB drive again and run `bunny install` again. The disk
+> is set up from the start, so the compiling starts over too.
+
 ### Or: write your config first
 
 If you'd rather see and change everything before the install starts, like

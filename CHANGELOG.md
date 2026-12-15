@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny install` with "compile everything" no longer stops at the kernel
+  with "Module 'btrfs' cannot be installed": the tools the kernel's
+  startup image needs (btrfs, and cryptsetup for an encrypted disk) are
+  installed first.
 - `bunny install`'s plan says what this install really does: Limine or GRUB,
   compiled or prebuilt, and, with your own config, that everything it lists
   (a desktop too) comes before you restart. It no longer says "with sudo"

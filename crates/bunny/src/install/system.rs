@@ -408,13 +408,14 @@ pub fn configure(
         runner,
         &mnt.join("root/bunny-install.env"),
         &format!(
-            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nKERNEL={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\nLOADER={}\n",
+            "HOST={}\nUSERNAME={}\nTIMEZONE={}\nKEYMAP={}\nKERNEL={}\nCMDLINE=\"{cmdline}\"\nPACKAGES=\"{}\"\nBOOT_TOOLS=\"{}\"\nSERVICES=\"{}\"\nBOOT_SERVICES=\"{boot_services}\"\nLOADER={}\n",
             account.hostname,
             account.username,
             account.timezone,
             account.keymap,
             choices.applied().kernel,
             packages(choices).join(" "),
+            super::starter::boot_tools(choices).join(" "),
             services.join(" "),
             match choices.loader {
                 crate::boot::Loader::Grub => "grub",
@@ -836,6 +837,12 @@ mod tests {
         );
         assert!(env.contains("CMDLINE=\"rd.luks.uuid=luks\""), "{env}");
         assert!(env.contains("sys-fs/cryptsetup"), "{env}");
+        // dracut's tools are installed before the kernel (the G16 compile
+        // put the kernel first and dracut stopped).
+        assert!(
+            env.contains("BOOT_TOOLS=\"sys-fs/btrfs-progs sys-fs/cryptsetup\"\n"),
+            "{env}"
+        );
         // Bunny Linux's own packages come with the first switch, once its
         // repository is set up: the install script's emerge can't see them.
         assert!(!env.contains("bunny-release"), "{env}");
@@ -880,6 +887,15 @@ mod tests {
         let font = INSIDE.find("consolefont boot").unwrap();
         let packages = INSIDE.find("emerge -q --noreplace $PACKAGES").unwrap();
         assert!(font < packages);
+    }
+
+    /// dracut's tools come before everything else, so the kernel (which
+    /// builds its startup image when it's installed) finds them.
+    #[test]
+    fn inside_script_installs_the_startup_image_tools_first() {
+        let tools = INSIDE.find("emerge -q --noreplace $BOOT_TOOLS").unwrap();
+        let packages = INSIDE.find("emerge -q --noreplace $PACKAGES").unwrap();
+        assert!(tools < packages);
     }
 
     /// The stage3's own packages are brought in line with the profile

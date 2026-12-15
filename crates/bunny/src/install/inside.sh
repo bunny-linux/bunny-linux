@@ -1,8 +1,8 @@
 #!/bin/bash
 # Bunny Linux: the part of `bunny install` that runs inside the new system
 # (chroot). bunny writes /root/bunny-install.env next to it, with:
-#   HOST, USERNAME, TIMEZONE, KEYMAP, CMDLINE, PACKAGES, SERVICES, BOOT_SERVICES,
-#   LOADER (grub or limine)
+#   HOST, USERNAME, TIMEZONE, KEYMAP, CMDLINE, PACKAGES, BOOT_TOOLS, SERVICES,
+#   BOOT_SERVICES, LOADER (grub or limine)
 # Packages come from Gentoo's binary host, so very little is compiled.
 set -eu
 . /etc/profile
@@ -52,6 +52,15 @@ else
     # Not worth stopping the install for: the marks show as v and x.
     echo "Note: couldn't make the console font from kbd's eurlatgr, so the console keeps its usual font."
 fi
+
+say "The tools the kernel's startup image needs"
+# When the kernel is installed, dracut builds its startup image with btrfs
+# (and cryptsetup, for an encrypted disk) in it, and stops if their tools
+# aren't installed yet. emerge's order isn't fixed: compiling everything put
+# the kernel first and the install stopped with "Module 'btrfs' cannot be
+# installed" (the G16, December 15). So they come first.
+# shellcheck disable=SC2086  # a list of package names
+emerge -q --noreplace $BOOT_TOOLS
 
 say "Installing the system (prebuilt packages; this takes a while)"
 # shellcheck disable=SC2086  # a list of package names

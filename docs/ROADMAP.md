@@ -1534,6 +1534,12 @@ is tested first in a VM with the same layout.
 
 ## The G16: daily use on real hardware
 
+- [~] **"Compile everything" install stopped at the kernel** (the G16,
+      December 15): `dracut[E]: Module 'btrfs' cannot be installed`. emerge
+      put the kernel before btrfs-progs, so its startup image couldn't be
+      built. The install script now emerges the startup image's tools
+      (btrfs-progs, cryptsetup) first (`daily/boot-tools-first`).
+
 Decided November 23, 2026. The maintainer is buying an Asus G16 (2026,
 Nvidia) and will daily-drive Bunny Linux on it, bugs and all; this is the
 stability gate's "about a week on the maintainer's laptop". The whole disk is
