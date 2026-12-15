@@ -50,6 +50,8 @@ a minor version can change how things work).
   another computer" means, what undo brings back, how a switch differs from
   NixOS's, and step-by-step recovery when a switch stops halfway, the power
   goes out or the system won't start.
+- `bunny repo add` no longer repeats the repository's name or the trust note
+  (the plan already shows it).
 - Guide: new everyday pages on how programs are built (make.conf, CPU,
   USE flags), services, sound, the firewall, sudo or doas, and keeping your
   own system files in the config. Also: setting up your graphics card

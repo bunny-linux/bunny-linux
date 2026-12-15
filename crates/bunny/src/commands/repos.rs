@@ -39,8 +39,15 @@ pub(crate) fn repo_add(
         let list = overlays::fetch_list(&mut SystemRunner)?;
         match list.iter().find(|l| l.name == name) {
             Some(found) => {
-                println!("{name}: {}", found.description);
-                println!("{}\n", overlays::trust_note(found.official));
+                // The description usually starts with the repository's own
+                // name ("GURU: …"); don't say it twice. The plan shows the
+                // trust note, so it isn't repeated here.
+                let desc = found.description.trim();
+                if desc.to_lowercase().starts_with(&name.to_lowercase()) {
+                    println!("{desc}\n");
+                } else {
+                    println!("{name}: {desc}\n");
+                }
             }
             None => {
                 eprintln!(
