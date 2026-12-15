@@ -5,6 +5,17 @@
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 
+# Like b, as root: a real install needs it (bunny install doesn't ask for
+# doas itself). Sets out and code, which lib.sh's checks read.
+broot() {
+    # shellcheck disable=SC2034
+    out=$(printf '%s\n' "${ANSWERS:-}" | doas "$BUNNY" "$@" 2>&1)
+    # shellcheck disable=SC2034
+    code=$?
+    ANSWERS=""
+    return 0
+}
+
 # The VM's only disk holds the running system, so bunny rightly refuses it
 # ("it's in use"). The dry run below uses a made-up spare disk instead,
 # through bunny install's hidden --lsblk option (lsblk --json output read
@@ -43,11 +54,12 @@ if [ ! -b /dev/vdb ]; then
     look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"
 else
     rm -f real.toml
-    b install --new-config real.toml --user tester --hostname fromconfig --licenses firmware
+    # Answer 1 to "How should programs be installed?" (ready-made).
+    ANSWERS='1' b install --new-config real.toml --user tester --hostname fromconfig --licenses firmware
     status_is "the config is written" 0
     # Something of our own in it, to find on the installed system.
     printf '\n# made-by-the-vm-test\n' >> real.toml
-    ANSWERS='bunny-test-pw-1' b install --config real.toml --disk /dev/vdb --yes --no-encrypt \
+    ANSWERS='bunny-test-pw-1' broot install --config real.toml --disk /dev/vdb --yes --no-encrypt \
         --user tester --hostname fromconfig --timezone UTC --keymap us --password-stdin
     status_is "the install finishes" 0
     expect "it follows the config from the start" "From your config: ready-made programs; licences -* @FREE @BINARY-REDISTRIBUTABLE"
