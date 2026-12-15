@@ -43,6 +43,10 @@ pub(crate) struct Args {
     /// The software answers, given instead of asked.
     pub licenses: Option<crate::install::software::Licences>,
     pub compile_all: bool,
+    /// Write a config to change first, and stop (no disk is touched).
+    pub new_config: Option<PathBuf>,
+    /// The editor for --new-config and --edit.
+    pub editor: Option<first_config::Editor>,
     /// Read the password from standard input instead of asking.
     pub password_stdin: bool,
     /// Ask nothing: no typing the disk's name, recommended answers for
@@ -653,6 +657,9 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
     let zoneinfo = std::path::Path::new(ZONEINFO);
     // The answers given as options, before any question or disk.
     check_given(&args, zoneinfo)?;
+    if let Some(file) = &args.new_config {
+        return new_config(&args, file);
+    }
     if !args.dry_run {
         if !is_root() {
             bail!(
@@ -677,7 +684,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
 
     // Your own config is fetched and checked before anything is erased.
     let mut check_runner: Box<dyn Runner> = runner_for(&args);
-    let source = first_config::prepare(args.config.as_deref(), check_runner.as_mut())?;
+    let mut source = first_config::prepare(args.config.as_deref(), check_runner.as_mut())?;
 
     let found = match &args.mounted {
         Some(folder) => mounted_flow(&args, folder, &source)?,
@@ -733,11 +740,58 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         };
         choices.software = crate::install::software::ask(given, &mut |q: &str| ask_line(q))?;
         println!("\nSoftware: {}.", choices.software.summary());
-    } else if args.licenses.is_some() || args.compile_all {
+    }
+    // --edit: change the starter config now, before anything is installed,
+    // so the install follows your edits from the first package. The same
+    // as --new-config and --config in one command.
+    let mut edit_after = args.edit;
+    if args.edit && matches!(source, first_config::Source::Starter) && !args.dry_run {
+        let account = Account {
+            username: username.clone(),
+            hostname: hostname.clone(),
+            ssh: args.ssh,
+            timezone: timezone.clone(),
+            keymap: keymap.clone(),
+        };
+        let dir = std::env::temp_dir().join("bunny-install-config");
+        std::fs::create_dir_all(&dir)?;
+        let file = dir.join("bunny.toml");
+        std::fs::write(&file, starter_text(&account, choices.software))
+            .with_context(|| format!("Couldn't write {}", file.display()))?;
+        first_config::edit_with(
+            &file,
+            &hostname,
+            &first_config::editor(args.editor),
+            &mut apply::SystemRunner,
+        )?;
+        let cfg = crate::config::Config::load_for_host(&file, Some(&hostname))?;
+        choices.own = Some(crate::install::software::from_config(&cfg));
+        source = first_config::Source::File(file);
+        edit_after = false;
+    } else if let Some(file) = first_config::config_file(&source) {
+        // Your own config: followed from the very first package, not only
+        // after its first switch (its licences, compiling, its kernel).
+        let cfg = crate::config::Config::load_for_host(&file, Some(&hostname))?;
+        let own = crate::install::software::from_config(&cfg);
         println!(
-            "\nNote: --licenses and --compile-all are for the starter config. Yours decides\n\
-             with its own [system] licenses and [build] (applied by its first switch)."
+            "\nFrom your config: {}; licences {}{}.",
+            if own.compile {
+                "everything compiled on this computer"
+            } else {
+                "ready-made programs"
+            },
+            own.accept_license,
+            own.cflags
+                .as_deref()
+                .map(|f| format!("; compiler options {f}"))
+                .unwrap_or_default()
         );
+        if args.licenses.is_some() || args.compile_all {
+            println!(
+                "Note: --licenses and --compile-all are for the starter config; yours decides."
+            );
+        }
+        choices.own = Some(own);
     }
     let password = if args.password_stdin && !args.dry_run {
         password_from_stdin()?
@@ -760,7 +814,7 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         &account,
         &password,
         &source,
-        args.edit,
+        edit_after,
         runner.as_mut(),
     )?;
 
@@ -787,6 +841,89 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
             println!("  3. Log in as {}.", account.username);
         }
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The questions a starter config needs: user name, computer name, and the
+/// two software questions.
+fn starter_answers(args: &Args) -> anyhow::Result<(Account, crate::install::software::Software)> {
+    let username = answer(
+        args.user.as_deref(),
+        args.yes,
+        "--user",
+        "Your user name (lowercase, e.g. you): ",
+        None,
+        crate::install::names::username_problem,
+    )?;
+    let hostname = answer(
+        args.hostname.as_deref(),
+        args.yes,
+        "--hostname",
+        "A name for this computer (e.g. laptop): ",
+        None,
+        hostname_problem,
+    )?;
+    let software = crate::install::software::ask(
+        crate::install::software::Given {
+            licences: args.licenses,
+            compile_all: args.compile_all,
+            recommended: args.yes,
+        },
+        &mut |q: &str| ask_line(q),
+    )?;
+    let account = Account {
+        username,
+        hostname,
+        ssh: args.ssh,
+        timezone: args.timezone.clone().unwrap_or_else(|| "UTC".into()),
+        keymap: args.keymap.clone().unwrap_or_else(|| "us".into()),
+    };
+    Ok((account, software))
+}
+
+/// The config, written from the starter questions, for `--new-config`
+/// and an early `--edit`. Compiling everything puts its `[build]` here too,
+/// since there's no host file yet.
+fn starter_text(account: &Account, software: crate::install::software::Software) -> String {
+    let mut text = crate::install::starter::config(account, software);
+    if let Some(build) = software.host_build() {
+        text.push_str(&build);
+    }
+    text
+}
+
+/// `bunny install --new-config FILE`: write a config to change by hand
+/// first, open it, check it, and say how to install from it. No disk is
+/// touched, and it doesn't need root.
+fn new_config(args: &Args, file: &std::path::Path) -> anyhow::Result<ExitCode> {
+    if file.exists() {
+        bail!(
+            "{} already exists, so bunny didn't write over it.\n  \
+             Install from it with: bunny install --config {}\n  \
+             Or pick another name for a new one.",
+            file.display(),
+            file.display()
+        );
+    }
+    println!("A config to change by hand before installing. Nothing is erased now.\n");
+    let (account, software) = starter_answers(args)?;
+    let text = starter_text(&account, software);
+    if let Some(dir) = file.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)
+            .with_context(|| format!("Couldn't create {}", dir.display()))?;
+    }
+    std::fs::write(file, text).with_context(|| format!("Couldn't write {}", file.display()))?;
+    println!("\n✓ Wrote {}.", file.display());
+    if !args.yes {
+        let editor = first_config::editor(args.editor);
+        first_config::edit_with(file, &account.hostname, &editor, &mut apply::SystemRunner)?;
+    }
+    println!(
+        "\nNext, see what the install will do:\n  bunny install --dry-run --config {f}\n\
+         and install from it:\n  bunny install --config {f}\n\
+         It follows the file from the very first package (licences, compiling, the kernel).",
+        f = file.display()
+    );
     Ok(ExitCode::SUCCESS)
 }
 
@@ -1050,6 +1187,48 @@ mod tests {
             "a good password"
         );
         assert_eq!(asked, ["Password: ", "Again: ", "Password: ", "Again: "]);
+    }
+
+    #[test]
+    fn a_new_config_says_both_answers_and_parses() {
+        use crate::install::software::{Build, Licences, Software};
+        let account = Account {
+            username: "you".into(),
+            hostname: "laptop".into(),
+            ssh: false,
+            timezone: "UTC".into(),
+            keymap: "us".into(),
+        };
+        let compile = Software {
+            licences: Licences::All,
+            build: Build::CompileAll,
+        };
+        let text = starter_text(&account, compile);
+        let cfg = crate::config::Config::parse(&text).unwrap_or_else(|e| panic!("{e:#}\n{text}"));
+        let own = crate::install::software::from_config(&cfg);
+        assert!(own.compile && own.accept_license == "*", "{own:?}");
+        assert_eq!(own.kernel, "sys-kernel/gentoo-kernel");
+        // The recommended answers add no [build] at all.
+        let plain = starter_text(&account, Software::default());
+        assert!(!plain.contains("[build]"));
+        assert_eq!(
+            crate::install::software::from_config(&crate::config::Config::parse(&plain).unwrap()),
+            Software::default().applied()
+        );
+    }
+
+    #[test]
+    fn a_new_config_never_writes_over_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("bunny.toml");
+        std::fs::write(&file, "mine").unwrap();
+        let args = Args {
+            new_config: Some(file.clone()),
+            ..Args::default()
+        };
+        let err = new_config(&args, &file).unwrap_err().to_string();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "mine");
     }
 
     #[test]

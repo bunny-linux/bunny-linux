@@ -55,6 +55,17 @@ pub struct Choices {
     pub mounted: Option<super::mounted::Mounted>,
     /// Which licences, and ready-made programs or compile everything.
     pub software: super::software::Software,
+    /// What your own config says about the same (`--config`), which then
+    /// wins over the answers.
+    pub own: Option<super::software::Applied>,
+}
+
+impl Choices {
+    /// What the install applies from the first package: your own config's
+    /// settings, or the answers.
+    pub fn applied(&self) -> super::software::Applied {
+        self.own.clone().unwrap_or_else(|| self.software.applied())
+    }
 }
 
 impl Default for Choices {
@@ -70,6 +81,7 @@ impl Default for Choices {
             mnt: PathBuf::from("/mnt/bunny"),
             mounted: None,
             software: Default::default(),
+            own: None,
         }
     }
 }

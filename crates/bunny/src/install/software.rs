@@ -99,31 +99,6 @@ impl Software {
         self.licences != Licences::Free
     }
 
-    /// What `bunny install` adds to the new system's make.conf, so the very
-    /// first package already follows both answers.
-    pub fn make_conf(self) -> String {
-        let mut out = String::new();
-        match self.build {
-            Build::Prebuilt => out.push_str(
-                "\n# Added by bunny install: prebuilt packages from Gentoo when they exist.\n\
-                 FEATURES=\"getbinpkg binpkg-request-signature\"\n",
-            ),
-            Build::CompileAll => out.push_str(&format!(
-                "\n# Added by bunny install: compile everything on this computer, tuned to its CPU.\n\
-                 CFLAGS=\"{TUNED_CFLAGS}\"\n\
-                 CXXFLAGS=\"{TUNED_CFLAGS}\"\n\
-                 FCFLAGS=\"{TUNED_CFLAGS}\"\n\
-                 FFLAGS=\"{TUNED_CFLAGS}\"\n\
-                 FEATURES=\"-getbinpkg\"\n"
-            )),
-        }
-        out.push_str(&format!(
-            "ACCEPT_LICENSE=\"{}\"\n",
-            self.licences.accept_license()
-        ));
-        out
-    }
-
     /// The `[build]` section for this computer's host file, when it differs
     /// from Gentoo's defaults. Leaving out "getbinpkg" is what keeps bunny
     /// compiling everything (the plan says so if it ever changes).
@@ -144,6 +119,105 @@ impl Software {
     /// One line for the summary before installing.
     pub fn summary(self) -> String {
         format!("{}; {}", self.licences.describe(), self.build.describe())
+    }
+}
+
+/// What the install itself applies, from the very first package: from the
+/// answers (the starter config), or from your own config's settings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    /// make.conf's ACCEPT_LICENSE.
+    pub accept_license: String,
+    /// Compile everything (no `getbinpkg`).
+    pub compile: bool,
+    /// make.conf's CFLAGS (and C++, Fortran), when set.
+    pub cflags: Option<String>,
+    pub kernel: &'static str,
+    /// Whether linux-firmware goes in the host file.
+    pub firmware: bool,
+    /// The host file's `[build]`; `None` when the config already has it.
+    pub host_build: Option<String>,
+}
+
+impl Software {
+    pub fn applied(self) -> Applied {
+        Applied {
+            accept_license: self.licences.accept_license().to_string(),
+            compile: self.build == Build::CompileAll,
+            cflags: (self.build == Build::CompileAll).then(|| TUNED_CFLAGS.to_string()),
+            kernel: self.kernel(),
+            firmware: self.firmware(),
+            host_build: self.host_build(),
+        }
+    }
+}
+
+const DIST_KERNELS: [&str; 2] = ["sys-kernel/gentoo-kernel", "sys-kernel/gentoo-kernel-bin"];
+
+/// What your own config says, so the install follows it from the first
+/// package instead of only after its first switch: its licences, whether
+/// it compiles everything (`[build] features` without "getbinpkg"), its
+/// compiler options, and which of Gentoo's kernels it lists.
+pub fn from_config(cfg: &crate::config::Config) -> Applied {
+    let accept_license = match &cfg.system.licenses {
+        Some(list) if list.iter().any(|l| l == "*") => "*".to_string(),
+        Some(list) => format!("-* {}", list.join(" ")),
+        None => Licences::default().accept_license().to_string(),
+    };
+    let compile = cfg
+        .build
+        .features
+        .as_ref()
+        .is_some_and(|f| !f.iter().any(|x| x == "getbinpkg"));
+    let kernel = DIST_KERNELS
+        .into_iter()
+        .find(|k| cfg.packages.iter().any(|p| p == k))
+        .unwrap_or(if compile {
+            DIST_KERNELS[0]
+        } else {
+            DIST_KERNELS[1]
+        });
+    let free_only = cfg
+        .system
+        .licenses
+        .as_ref()
+        .is_some_and(|l| l.iter().all(|x| x == "@FREE"));
+    Applied {
+        accept_license,
+        compile,
+        cflags: cfg.build.cflags.clone(),
+        kernel,
+        firmware: !free_only
+            || cfg
+                .packages
+                .iter()
+                .any(|p| p == "sys-kernel/linux-firmware"),
+        host_build: None,
+    }
+}
+
+impl Applied {
+    /// What `bunny install` adds to the new system's make.conf.
+    pub fn make_conf(&self) -> String {
+        let mut out = String::new();
+        if self.compile {
+            out.push_str("\n# Added by bunny install: compile everything on this computer.\n");
+        } else {
+            out.push_str(
+                "\n# Added by bunny install: prebuilt packages from Gentoo when they exist.\n\
+                 FEATURES=\"getbinpkg binpkg-request-signature\"\n",
+            );
+        }
+        if let Some(flags) = &self.cflags {
+            for var in ["CFLAGS", "CXXFLAGS", "FCFLAGS", "FFLAGS"] {
+                out.push_str(&format!("{var}=\"{flags}\"\n"));
+            }
+        }
+        if self.compile {
+            out.push_str("FEATURES=\"-getbinpkg\"\n");
+        }
+        out.push_str(&format!("ACCEPT_LICENSE=\"{}\"\n", self.accept_license));
+        out
     }
 }
 
@@ -270,13 +344,14 @@ mod tests {
 
     #[test]
     fn make_conf_follows_both_answers() {
-        let default = Software::default().make_conf();
+        let default = Software::default().applied().make_conf();
         assert!(default.contains("FEATURES=\"getbinpkg binpkg-request-signature\""));
         assert!(default.contains("ACCEPT_LICENSE=\"-* @FREE @BINARY-REDISTRIBUTABLE\""));
         let compile = Software {
             licences: Licences::All,
             build: Build::CompileAll,
         }
+        .applied()
         .make_conf();
         assert!(compile.contains("CFLAGS=\"-march=native -O2 -pipe\""));
         assert!(compile.contains("FEATURES=\"-getbinpkg\""));
@@ -294,6 +369,28 @@ mod tests {
         assert!(!s.firmware());
         assert_eq!(Software::default().kernel(), "sys-kernel/gentoo-kernel-bin");
         assert!(Software::default().firmware());
+    }
+
+    #[test]
+    fn your_own_config_is_followed_from_the_first_package() {
+        let cfg = crate::config::Config::parse(
+            "packages = [\"sys-kernel/gentoo-kernel\"]\n\
+             [system]\nlicenses = [\"@FREE\", \"Spotify\"]\n\
+             [build]\ncflags = \"-march=znver4 -O2 -pipe\"\nfeatures = [\"parallel-fetch\"]\n",
+        )
+        .unwrap();
+        let a = from_config(&cfg);
+        assert_eq!(a.accept_license, "-* @FREE Spotify");
+        assert!(a.compile);
+        assert_eq!(a.kernel, "sys-kernel/gentoo-kernel");
+        assert_eq!(a.host_build, None);
+        let conf = a.make_conf();
+        assert!(conf.contains("CFLAGS=\"-march=znver4 -O2 -pipe\""));
+        assert!(conf.contains("FEATURES=\"-getbinpkg\""));
+
+        // A plain config: prebuilt, the ready-made kernel, firmware.
+        let plain = from_config(&crate::config::Config::parse("packages = []\n").unwrap());
+        assert_eq!(plain, Software::default().applied());
     }
 
     #[test]

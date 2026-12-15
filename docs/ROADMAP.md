@@ -1101,8 +1101,10 @@ to-do list. Appearance work comes last and a little at a time.
       image and switches to your config and lock in one command, compiling
       only what isn't prebuilt (in the build container). Needs phase 6.
 - [ ] Baseline system image built on the server
-- [ ] **Config first, then install, like NixOS** (the maintainer, December
-      12). `bunny install --new-config bunny.toml` writes a full starter
+- [~] **Config first, then install, like NixOS** (the maintainer, December
+      12). Part 1 done: `--new-config`, `--editor`, `--config` followed from
+      the first package, `--edit` before anything is installed. Still to do:
+      the graphics card and CPU flags filled in. `bunny install --new-config bunny.toml` writes a full starter
       config for this computer (graphics card and CPU flags filled in, disk,
       encryption, swap, `[build]`, kernel, packages; every line commented),
       you change it by hand, then `bunny install --config bunny.toml`
@@ -1111,7 +1113,7 @@ to-do list. Appearance work comes last and a little at a time.
       `--edit` moves to the same point (before anything is installed), as
       the one-command version. Covers the terminal side of "Installer:
       compile everything".
-  - [ ] **Pick your editor:** nano by default (the maintainer's choice),
+  - [~] **Pick your editor:** nano by default (the maintainer's choice),
         vim for those who prefer it. `--editor nano|vim`, or `$EDITOR`;
         the live USB gets vim alongside nano, and the Guide shows both.
 - [~] Slint installer (straight to the installer, no desktop): centered, one

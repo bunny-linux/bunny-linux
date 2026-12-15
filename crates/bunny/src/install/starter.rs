@@ -14,9 +14,10 @@ const GUIDE: &str = "https://bunny-linux.github.io/bunny-linux/guide/";
 /// menu, and the disk's filesystems. They go in the host file, so a config
 /// written on another computer still installs them here.
 pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
-    let mut out = vec!["sys-kernel/installkernel", choices.software.kernel()];
+    let applied = choices.applied();
+    let mut out = vec!["sys-kernel/installkernel", applied.kernel];
     // Firmware isn't free software, so "free software only" leaves it out.
-    if choices.software.firmware() {
+    if applied.firmware {
         out.push("sys-kernel/linux-firmware");
     }
     out.extend([
@@ -262,7 +263,7 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
          {machine}{build}",
         host = account.hostname,
         packages = list(&boot_packages(choices)),
-        build = choices.software.host_build().unwrap_or_default(),
+        build = choices.applied().host_build.unwrap_or_default(),
         services = if wifi {
             format!(
                 "\n# Wi-Fi: this computer has it, so iwd starts at boot. `bunny wifi` or\n\

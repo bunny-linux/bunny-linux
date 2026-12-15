@@ -380,7 +380,7 @@ enum Command {
         /// Start the SSH server at boot
         #[arg(long)]
         ssh: bool,
-        /// Stop before the config is applied, so you can edit it first
+        /// Change the starter config before anything is installed (with your own --config: before it's applied)
         #[arg(long)]
         edit: bool,
         /// Install from your own config: a bunny.toml, or a git repository (github:you/my-system)
@@ -410,6 +410,12 @@ enum Command {
         /// Compile everything on this computer, tuned to its CPU, instead of downloading ready-made programs (asks if not given)
         #[arg(long)]
         compile_all: bool,
+        /// Write a config to change by hand first, without touching any disk; then install with --config FILE
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["config", "mounted", "list_disks"])]
+        new_config: Option<std::path::PathBuf>,
+        /// The editor for --new-config and --edit (default: $EDITOR, else nano)
+        #[arg(long, value_enum)]
+        editor: Option<install::first_config::Editor>,
         /// Read the password from standard input (one line) instead of asking
         #[arg(long)]
         password_stdin: bool,
@@ -630,6 +636,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             keymap,
             licenses,
             compile_all,
+            new_config,
+            editor,
             password_stdin,
             yes,
             list_disks,
@@ -655,6 +663,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             keymap,
             licenses,
             compile_all,
+            new_config,
+            editor,
             password_stdin,
             yes,
             list_disks,
