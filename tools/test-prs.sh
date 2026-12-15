@@ -81,7 +81,9 @@ setup() {
     "$vm" run >"$work/vm.log" 2>&1 &
     # wait-ssh can't log in yet (no key), so wait for the port instead.
     i=0
-    until ssh-keyscan -p "$("$vm" port)" localhost 2>/dev/null | grep -q .; do
+    # 127.0.0.1, not localhost: ssh-keyscan tries only the first address
+    # localhost has (often IPv6), and the VM's port is IPv4 only.
+    until ssh-keyscan -p "$("$vm" port)" 127.0.0.1 2>/dev/null | grep -q .; do
         i=$((i + 3)); [ "$i" -lt 300 ] || die "The VM didn't start SSH within 5 minutes. If its boot menu
   waits for a key, run this with a window and press Enter there:
   HEADLESS=0 tools/test-prs.sh --setup"
