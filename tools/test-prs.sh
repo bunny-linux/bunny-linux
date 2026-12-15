@@ -237,6 +237,14 @@ test_one() {
         fi
     fi
     say "  → fresh VM"
+    # A test that starts with "# needs: spare-disk" gets a fresh, empty 40 GB
+    # second disk (/dev/vdb in the VM), for real installs.
+    rm -f "${VM_DIR:-$vm_dir}/home.qcow2"
+    if [ -n "$own_test" ] && grep -q '^# needs: spare-disk' "$own_test"; then
+        export HOME_DISK=40G
+    else
+        unset HOME_DISK
+    fi
     start_vm "$snapshot" || { say "  ✗ the VM didn't start"; result="VM didn't start"; return 0; }
     # The helpers and smoke test come from this checkout, so PRs made before
     # they existed are tested the same way.
