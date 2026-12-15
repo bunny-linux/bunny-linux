@@ -7,6 +7,35 @@ with VM test steps. The maintainer tests in the VM and merges.
 Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 **(VM)** = can only be fully checked in the VM; the PR must include exact steps.
 
+## The queue (the maintainer, December 15): work these in this order
+
+This overrides "first unchecked item" until the list is empty. Each is one
+PR with its VM test; the open-PR limit doesn't block this list. Items marked
+**(G16)** or **(iMac)** need the maintainer's hardware and are skipped by
+unattended sessions.
+
+1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
+   page), #327 and #298 (their manual steps).
+2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
+3. **A restart reminder** after a kernel or driver update (`bunny status`
+   and the end of `bunny apply`/`update`: "Restart to use the new kernel").
+4. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
+   when the console font lacks the glyphs.
+5. **"What bunny promises (and what it doesn't)"**: one Guide page (see #321,
+   Trust).
+6. **Unhappy paths in the VM** (Nightly job, part 3, below): a power cut or
+   Ctrl+C mid-switch, a full disk, a failed bootloader update.
+7. **Releases:** GitHub tags releases itself with compact notes, and signs
+   them (minisign), with how to check a download in the Guide.
+8. **Guide rewrite, one page per PR:** GPU, make.conf and CPU, sound,
+   firewall, security, kernel, services, "Reading Gentoo's docs the Bunny
+   way". Each tested on a fresh install.
+9. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
+10. Then the Flatpak items (`[flatpak]`), in their order below.
+
+Needs the maintainer's hardware: the console font on the G16 **(G16)**,
+NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
+
 ## Where we are
 
 | Phase | What it gives you | Status |
