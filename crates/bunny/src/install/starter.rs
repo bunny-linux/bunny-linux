@@ -35,6 +35,17 @@ pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
     out
 }
 
+/// What dracut needs when the kernel builds its startup image: the btrfs
+/// tools, and cryptsetup for an encrypted disk. The install script emerges
+/// them before everything else (they're in [`boot_packages`] too).
+pub fn boot_tools(choices: &Choices) -> Vec<&'static str> {
+    let mut out = vec!["sys-fs/btrfs-progs"];
+    if choices.encrypt {
+        out.push("sys-fs/cryptsetup");
+    }
+    out
+}
+
 /// The rest of the minimal system, in the main config.
 pub const BASE_PACKAGES: [&str; 6] = [
     "net-misc/dhcpcd",
