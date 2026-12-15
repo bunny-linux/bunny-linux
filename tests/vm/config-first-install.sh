@@ -64,7 +64,9 @@ else
     status_is "the install finishes" 0
     expect "it follows the config from the start" "From your config: ready-made programs; licences -* @FREE @BINARY-REDISTRIBUTABLE"
     expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
-    root=$(lsblk -lnpo NAME,FSTYPE /dev/vdb | awk '$2 == "btrfs" {print $1; exit}')
+    # lsblk as a normal user can't see filesystem types here: ask blkid as root
+    doas udevadm settle 2>/dev/null || true
+    root=$(for p in /dev/vdb?*; do [ "$(doas blkid -s TYPE -o value "$p" 2>/dev/null)" = btrfs ] && { echo "$p"; break; }; done)
     doas mkdir -p /mnt/installed
     if [ -n "$root" ] && doas mount -o ro,subvol=@ "$root" /mnt/installed; then
         pass "the new system mounts ($root)"
@@ -78,7 +80,7 @@ else
             && pass "the hostname is set" || fail "the hostname is set" "$(doas cat /mnt/installed/etc/conf.d/hostname 2>&1)"
         doas umount /mnt/installed
     else
-        fail "the new system mounts" "$(lsblk -lnpo NAME,FSTYPE /dev/vdb | tr '\n' ' ')"
+        fail "the new system mounts" "$(doas blkid /dev/vdb?* 2>&1 | tr '\n' ' ')"
     fi
 fi
 look "--edit opening nano by hand, and starting the installed system, are still the PR's manual steps"
