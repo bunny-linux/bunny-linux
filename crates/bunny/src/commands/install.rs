@@ -243,6 +243,22 @@ fn pick_disk(disks: &[Disk]) -> anyhow::Result<Disk> {
 }
 
 /// The preview's line about the config.
+/// "What you'll get": the base system, and what comes after it. With your
+/// own config, everything it lists (a desktop too, if it has one) comes in
+/// the first switch, before you restart; the admin tool is the config's.
+fn base_line(source: &first_config::Source) -> &'static str {
+    match source {
+        first_config::Source::Starter => {
+            "  A minimal system: OpenRC, a kernel, networking, your account and bunny. \
+             No desktop yet: adding one with bunny is the first thing the Guide shows."
+        }
+        _ => {
+            "  A base system (OpenRC, a kernel, networking, your account and bunny), then \
+             everything your config lists, a desktop included if it has one."
+        }
+    }
+}
+
 fn show_config_line(source: &first_config::Source, edit: bool) {
     let first = if edit { " (you edit it first)" } else { "" };
     match source {
@@ -335,7 +351,7 @@ fn mounted_flow(
     println!(
         "{}",
         crate::progress::say(&format!(
-            "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and \
+            "  A minimal system: OpenRC, a kernel, networking, your account and \
          bunny. Nothing is erased or formatted: bunny only writes into {}.",
             folder.display()
         ))
@@ -450,13 +466,7 @@ fn erase_disk_flow(
     for line in choices.summary() {
         println!("  {line}");
     }
-    println!(
-        "{}",
-        crate::progress::say(
-            "  A minimal system: OpenRC, a kernel, networking, your account with sudo, and \
-         bunny. No desktop yet: adding one with bunny is the first thing the Guide shows."
-        )
-    );
+    println!("{}", crate::progress::say(base_line(source)));
     let untouched: Vec<&str> = others
         .iter()
         .filter(|d| Some(&d.path) != choices.home_disk.as_ref())
@@ -1380,5 +1390,14 @@ mod tests {
         );
         std::fs::write(&file, &plain).unwrap();
         assert!(!says_loader(&file, "laptop"));
+    }
+
+    #[test]
+    fn what_you_get_follows_the_config() {
+        let starter = base_line(&first_config::Source::Starter);
+        assert!(starter.contains("No desktop yet"), "{starter}");
+        let own = base_line(&first_config::Source::File("g16.toml".into()));
+        assert!(!own.contains("No desktop yet") && own.contains("everything your config lists"));
+        assert!(!starter.contains("sudo") && !own.contains("sudo"));
     }
 }

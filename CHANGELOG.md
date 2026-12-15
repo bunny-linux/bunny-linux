@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny install`'s plan says what this install really does: Limine or GRUB,
+  compiled or prebuilt, and, with your own config, that everything it lists
+  (a desktop too) comes before you restart. It no longer says "with sudo"
+  when your config picks doas.
 - bunny itself is a package on a Bunny install now, so `bunny update` keeps
   it up to date: `app-admin/bunny-bin`, or `app-admin/bunny` (compiled) when
   you choose to compile everything. The installer's copy in `/usr/local/bin`
