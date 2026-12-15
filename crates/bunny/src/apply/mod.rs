@@ -26,6 +26,7 @@ mod package_use;
 mod portage_first;
 mod repositories;
 mod runner;
+mod secure_boot;
 pub mod services;
 #[cfg(test)]
 mod tests;
@@ -137,6 +138,9 @@ pub struct Outcome {
     pub snapshot: Option<PathBuf>,
     pub backup_dir: PathBuf,
     pub notes: Vec<String>,
+    /// `[boot] secure_boot`: GRUB's boot code is set up to start with your
+    /// own keys and signed ([`boot_code`]).
+    pub secure_boot: bool,
     /// emerge's notices (news, reminders), explained. Shown after the summary.
     pub tips: Vec<String>,
     /// Messages packages left after installing, by package.
@@ -168,6 +172,7 @@ pub fn switch(
 ) -> Result<Outcome> {
     let mut outcome = Outcome {
         backup_dir: root.join("var/lib/bunny/backups").join(&opts.stamp),
+        secure_boot: config.boot.secure_boot,
         ..Default::default()
     };
 
@@ -229,6 +234,13 @@ pub fn switch(
     })();
     if let Err(err) = written {
         return Err(put_back_after(err, root, runner, &mut outcome));
+    }
+    // 3b. Secure Boot: your own keys before anything is installed, so the
+    //     kernel this switch builds is signed with them.
+    if plan.secure_boot_keys && !runner.dry() {
+        if let Err(err) = secure_boot::make_keys(root, runner) {
+            return Err(put_back_after(err, root, runner, &mut outcome));
+        }
     }
     // 4. Install and update.
     install_and_update(root, plan, runner, opts, &mut outcome)?;

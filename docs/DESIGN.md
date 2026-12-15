@@ -1507,7 +1507,19 @@ by hand. Following principles 8 and 9:
 - **Today (December 15, 2026):** `bunny status` shows a "Secure Boot" line
   read from the firmware's EFI variables (`SecureBoot`, `SetupMode`) and
   whether sbctl has made keys. Information only: off is never a problem mark.
-- **Plan for turning it on** (researched December 15; not built). Turning
+- **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
+  (main config or host file; the host file's wins) adds `app-crypt/sbctl`
+  to the world set and `secureboot` to the global USE flags. A switch makes
+  the keys first (step 3b: `emerge -1 sbctl` if needed, `sbctl create-keys`)
+  so the kernel it installs is signed. GRUB copies that aren't signed yet
+  (a PE certificate table, `secureboot::is_signed`), and every GRUB update,
+  get `grub-install --disable-shim-lock --modules="…"` (`GRUB_MODULES`) and
+  `sbctl sign -s`. `bunny secure-boot enroll` checks Setup Mode and that
+  GRUB and the newest kernel are signed, previews, asks, and runs `sbctl
+  enroll-keys --microsoft` (with `--root`, inside that system). Limine is
+  refused for now; older kernels, the undo copies and NVIDIA's module
+  aren't signed yet (part 2).
+- **Plan for turning it on** (researched December 15). Turning
   Secure Boot on can leave a computer that won't start, so each step is
   previewed, checked, and tested in the VM first (OVMF with Secure Boot in
   Setup Mode: `tools/bunny-vm.sh reset-keys`):

@@ -1,0 +1,277 @@
+//! `bunny secure-boot enroll`: puts your own Secure Boot keys (made by a
+//! switch with `[boot] secure_boot = true`) into the firmware, keeping
+//! Microsoft's (graphics cards' firmware and Windows need them).
+//!
+//! Only the firmware can be put into Setup Mode, so bunny checks it is,
+//! checks the files the computer starts with are signed, shows what it will
+//! do and asks. Recovery is always the same: turn Secure Boot off in the
+//! firmware.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use anyhow::bail;
+
+use super::{confirm, elevate, Default};
+use crate::secureboot::{self, State};
+
+/// The boot files that matter, and which of them aren't signed.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Check {
+    /// GRUB's copies and the newest kernel: without a signature the
+    /// computer won't start with Secure Boot on.
+    pub needed: Vec<PathBuf>,
+    /// Older kernels and the boot menu's undo copies: only those entries
+    /// won't start.
+    pub others: Vec<PathBuf>,
+    /// How many files were looked at.
+    pub looked_at: usize,
+}
+
+/// Looks at the boot files on `root`'s /boot (the EFI partition).
+pub(crate) fn check(root: &Path) -> Check {
+    let boot = root.join("boot");
+    let mut out = Check::default();
+    let mut grub = Vec::new();
+    if let Ok(dirs) = std::fs::read_dir(boot.join("EFI")) {
+        for dir in dirs.flatten() {
+            for name in ["grubx64.efi", "BOOTX64.EFI"] {
+                let file = dir.path().join(name);
+                if file.is_file() {
+                    grub.push(file);
+                }
+            }
+        }
+    }
+    let mut kernels: Vec<PathBuf> = std::fs::read_dir(&boot)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("vmlinuz-"))
+        })
+        .collect();
+    kernels.sort_by_key(|p| numbers(&p.to_string_lossy()));
+    let newest = kernels.pop();
+    let copies: Vec<PathBuf> = walk(&boot.join("bunny/files"))
+        .into_iter()
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("vmlinuz"))
+        })
+        .collect();
+    for file in grub.iter().chain(newest.iter()) {
+        out.looked_at += 1;
+        if !secureboot::is_signed(file) {
+            out.needed.push(file.clone());
+        }
+    }
+    for file in kernels.iter().chain(copies.iter()) {
+        out.looked_at += 1;
+        if !secureboot::is_signed(file) {
+            out.others.push(file.clone());
+        }
+    }
+    out
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
+}
+
+fn numbers(text: &str) -> Vec<u64> {
+    text.split(|c: char| !c.is_ascii_digit())
+        .filter_map(|s| s.parse().ok())
+        .collect()
+}
+
+/// A path as the system itself sees it (without the test root).
+fn shown(root: &Path, path: &Path) -> String {
+    Path::new("/")
+        .join(path.strip_prefix(root).unwrap_or(path))
+        .display()
+        .to_string()
+}
+
+pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
+    if let Some(code) = elevate(root == Path::new("/"))? {
+        return Ok(code);
+    }
+    let admin = crate::security::admin();
+    if !secureboot::has_keys(root) {
+        bail!(
+            "There are no Secure Boot keys on this system yet, so there's nothing to enroll.\n  \
+             Fix: add `secure_boot = true` under [boot] in this computer's host file, run \
+             `bunny apply` (it makes the keys and signs the boot files), then run this again."
+        );
+    }
+    // The firmware is the running computer's, whatever the root.
+    let state = secureboot::read(Path::new("/"));
+    let setup_mode = match state {
+        State::Legacy => bail!(
+            "This computer started in legacy BIOS mode, which has no Secure Boot. Nothing \
+             was changed."
+        ),
+        State::Uefi { on: Some(true), .. } => {
+            println!("Secure Boot is already on. Nothing to do.");
+            return Ok(ExitCode::SUCCESS);
+        }
+        State::Uefi { setup_mode, .. } => setup_mode,
+    };
+    if setup_mode != Some(true) {
+        bail!(
+            "The firmware isn't in Setup Mode, so it won't take new keys. Nothing was \
+             changed.\n  Only the firmware can be put into Setup Mode:\n    1. Restart into \
+             the firmware's settings ({admin} reboot, then the key your computer shows at \
+             start, often F2, F10 or Del).\n    2. In the Secure Boot settings, choose the \
+             option that clears the keys: \"Reset to Setup Mode\", \"Clear Secure Boot \
+             keys\" or \"Delete all keys\" (the name differs). Leave Secure Boot off.\n    \
+             3. Save, start Bunny Linux, and run `{admin} bunny secure-boot enroll` again."
+        );
+    }
+
+    let found = check(root);
+    if !found.needed.is_empty() {
+        let list: Vec<String> = found
+            .needed
+            .iter()
+            .map(|p| format!("    {}", shown(root, p)))
+            .collect();
+        bail!(
+            "These files the computer starts with aren't signed, so with Secure Boot on it \
+             wouldn't start. Nothing was changed.\n{}\n  Fix: run `bunny apply` (it signs \
+             GRUB, and the kernel is signed when it's installed), then run this again. \
+             `{admin} sbctl verify` lists every file.",
+            list.join("\n")
+        );
+    }
+
+    println!("This puts your own Secure Boot keys into the firmware:");
+    println!("  + your keys (made by sbctl, in /var/lib/sbctl/keys)");
+    println!("  + Microsoft's keys, kept: graphics cards' firmware and Windows need them");
+    println!(
+        "  ✓ {} checked and signed: GRUB and the newest kernel",
+        crate::words::count(
+            found.looked_at - found.others.len(),
+            "boot file",
+            "boot files"
+        )
+    );
+    if !found.others.is_empty() {
+        println!(
+            "  ⚠ Not signed, so these won't start with Secure Boot on (older kernels and the \
+             boot menu's undo entries):"
+        );
+        for file in &found.others {
+            println!("      {}", shown(root, file));
+        }
+    }
+    println!(
+        "\nAfter this, the computer only starts programs signed with these keys (or \
+         Microsoft's). If it ever won't start, turn Secure Boot off in the firmware's \
+         settings: that always works, and nothing on the disk changes."
+    );
+    if !yes && !confirm("\nEnroll the keys?", Default::No)? {
+        println!("Nothing was changed.");
+        return Ok(super::your_input());
+    }
+
+    let mut command = std::process::Command::new(if root == Path::new("/") {
+        "sbctl"
+    } else {
+        "chroot"
+    });
+    if root != Path::new("/") {
+        command.arg(root).arg("sbctl");
+    }
+    let output = command
+        .args(["enroll-keys", "--microsoft"])
+        .output()
+        .map_err(|e| anyhow::anyhow!("Couldn't start sbctl: {e}. Nothing was changed."))?;
+    if !output.status.success() {
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        bail!(
+            "sbctl couldn't put the keys into the firmware.\n  sbctl said:\n{}\n  The \
+             firmware still has what it had, and Secure Boot is still off.",
+            crate::emerge::tail(&said, 10)
+                .lines()
+                .map(|l| format!("    {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+    println!(
+        "✓ Your keys are in the firmware (Microsoft's kept).\n\n\
+         Next: restart ({admin} reboot). Many computers turn Secure Boot on by themselves \
+         once keys are in; if `bunny status` doesn't say \"Secure Boot: on\" after the \
+         restart, turn it on in the firmware's settings."
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn signed_pe() -> Vec<u8> {
+        let mut pe = vec![0u8; 0x200];
+        pe[0..2].copy_from_slice(b"MZ");
+        pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+        pe[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes());
+        let cert = 0x98 + 112 + 32;
+        pe[cert + 4..cert + 8].copy_from_slice(&0x40u32.to_le_bytes());
+        pe
+    }
+
+    fn put(root: &Path, path: &str, bytes: &[u8]) {
+        let p = root.join(path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    }
+
+    #[test]
+    fn grub_and_the_newest_kernel_must_be_signed() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        put(r, "boot/EFI/Bunny Linux/grubx64.efi", &signed_pe());
+        put(r, "boot/EFI/BOOT/BOOTX64.EFI", b"unsigned");
+        put(r, "boot/vmlinuz-6.18.9-gentoo-dist", b"old, unsigned");
+        put(r, "boot/vmlinuz-6.18.10-gentoo-dist", &signed_pe());
+        put(
+            r,
+            "boot/bunny/files/bunny-1/vmlinuz-6.18.9-gentoo-dist",
+            b"copy",
+        );
+        let c = check(r);
+        assert_eq!(c.needed, vec![r.join("boot/EFI/BOOT/BOOTX64.EFI")]);
+        assert_eq!(c.others.len(), 2, "{c:?}");
+        assert_eq!(c.looked_at, 5);
+    }
+
+    #[test]
+    fn all_signed_needs_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        put(r, "boot/EFI/BOOT/BOOTX64.EFI", &signed_pe());
+        put(r, "boot/vmlinuz-6.18.10-gentoo-dist", &signed_pe());
+        let c = check(r);
+        assert!(c.needed.is_empty() && c.others.is_empty(), "{c:?}");
+        assert_eq!(shown(r, &r.join("boot/vmlinuz-x")), "/boot/vmlinuz-x");
+    }
+}

@@ -28,7 +28,7 @@ unattended sessions.
    about this today"): the release workflow signs every download with
    GitHub's keyless attestations (Sigstore; no key to keep or lose), and the
    Guide's install page shows `gh attestation verify`. Done in the daytime.
-4. **Secure Boot in the VM** (phase 8; moved first by the maintainer,
+4. [~] **Secure Boot in the VM** (`daily/secure-boot-vm`, part 1: GRUB; part 2: Limine hashes, signed undo copies, NVIDIA's module) (phase 8; moved first by the maintainer,
    December 15): OVMF with Secure Boot, sbctl keys, signed GRUB or Limine
    and kernel, `bunny status` says it's on. The G16 comes after. A signed
    gaming kernel for anti-cheat is not planned for now (decided December 15).

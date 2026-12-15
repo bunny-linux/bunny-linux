@@ -3575,3 +3575,98 @@ fn flatpak_apps_come_after_flatpak_itself_and_before_the_cleanup() {
         .contains(&"sys-apps/flatpak".to_string()));
     assert!(plan.flatpak.stranded.is_empty());
 }
+
+/// `[boot] secure_boot` on a system without keys: sbctl is installed and
+/// the keys made *before* the main install (so the kernel it builds is
+/// signed with them); GRUB's unsigned copies are set up for Secure Boot
+/// (no shim, modules built in) and signed, without a GRUB update.
+#[test]
+fn secure_boot_makes_keys_first_then_sets_up_and_signs_grub() {
+    let root = installed_with_grub();
+    let r = root.path();
+    let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.secure_boot_keys);
+    assert!(plan.render().contains("Secure Boot ([boot] secure_boot)"));
+    assert!(plan.summary_parts().iter().any(|p| p == "Secure Boot keys"));
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+
+    let at = |start: &str| {
+        runner
+            .commands
+            .iter()
+            .position(|c| c.starts_with(start))
+            .unwrap_or_else(|| panic!("no {start}: {:?}", runner.commands))
+    };
+    let sbctl = at("emerge --oneshot --noreplace --quiet --color=n --ask=n app-crypt/sbctl");
+    let keys = at("sbctl create-keys");
+    let main = at("emerge --update --deep --newuse");
+    assert!(sbctl < keys && keys < main, "{:?}", runner.commands);
+
+    let installs = runner.grub_installs();
+    assert_eq!(installs.len(), 2, "{:?}", runner.commands);
+    for install in &installs {
+        assert!(
+            install.contains("--disable-shim-lock --modules="),
+            "{install}"
+        );
+    }
+    let signed: Vec<&String> = runner
+        .commands
+        .iter()
+        .filter(|c| c.starts_with("sbctl sign -s "))
+        .collect();
+    assert_eq!(signed.len(), 2, "{:?}", runner.commands);
+    assert!(signed.iter().any(|c| c.ends_with("EFI/BOOT/BOOTX64.EFI")));
+    assert!(
+        outcome.notes.iter().any(|n| n.starts_with(
+            "Secure Boot is on ([boot] secure_boot), so bunny refreshed GRUB's boot code"
+        )),
+        "{:?}",
+        outcome.notes
+    );
+    assert!(outcome
+        .notes
+        .iter()
+        .any(|n| n.contains("signed with your Secure Boot keys")));
+}
+
+/// Once GRUB is signed, a switch without a GRUB update leaves it alone.
+#[test]
+fn secure_boot_leaves_signed_grub_alone() {
+    let root = installed_with_grub();
+    let r = root.path();
+    // A PE file with a certificate table: what sbctl leaves.
+    let mut pe = vec![0u8; 0x200];
+    pe[0..2].copy_from_slice(b"MZ");
+    pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    pe[0x80..0x84].copy_from_slice(b"PE\0\0");
+    pe[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes());
+    let cert = 0x98 + 112 + 32;
+    pe[cert + 4..cert + 8].copy_from_slice(&0x40u32.to_le_bytes());
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        std::fs::write(r.join(file), &pe).unwrap();
+    }
+    write(r, crate::secureboot::DB_KEY, "key");
+    let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(!plan.secure_boot_keys, "the keys are there");
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(runner.grub_installs().is_empty(), "{:?}", runner.commands);
+    assert!(!runner.commands.iter().any(|c| c.starts_with("sbctl")));
+}
+
+/// Limine needs a hash of every file in its menu first: refused, plainly.
+#[test]
+fn secure_boot_with_limine_is_refused_for_now() {
+    let root = installed_with_grub();
+    let text = format!("{CONFIG}\n    [boot]\n    loader = \"limine\"\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let err = plan::make(&config, root.path()).unwrap_err().to_string();
+    assert!(err.contains("works with GRUB for now"), "{err}");
+    assert!(err.contains("nothing was changed"), "{err}");
+}

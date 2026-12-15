@@ -93,6 +93,21 @@ const DEFAULT_CONFIG: &str = "/etc/bunny/bunny.toml";
 static VERBOSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Subcommand)]
+enum SecureBootAction {
+    /// Put your own Secure Boot keys into the firmware (it must be in Setup
+    /// Mode; shows what it will do and asks first)
+    Enroll {
+        /// Don't ask first
+        #[arg(long)]
+        yes: bool,
+        /// System root whose keys to enroll (for testing; the firmware is
+        /// always this computer's)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
 enum RepoAction {
     /// Add a repository from Gentoo's list to your config and download it (shows the changes and asks first)
     Add {
@@ -295,6 +310,12 @@ enum Command {
     Repo {
         #[command(subcommand)]
         action: RepoAction,
+    },
+    /// Secure Boot with your own keys (`[boot] secure_boot = true` makes
+    /// and signs with them)
+    SecureBoot {
+        #[command(subcommand)]
+        action: SecureBootAction,
     },
     /// Add packages to your config and install them (shows the changes and asks first)
     Add {
@@ -587,6 +608,9 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Explain { file } => explain_cmd(file.as_deref()),
         Command::Search { query, root } => search_cmd(&query.join(" "), &root),
         Command::Wifi { config, root } => commands::wifi_cmd(&config, &root),
+        Command::SecureBoot { action } => match action {
+            SecureBootAction::Enroll { yes, root } => commands::enroll_cmd(yes, &root),
+        },
         Command::Repo { action } => match action {
             RepoAction::Add {
                 name,

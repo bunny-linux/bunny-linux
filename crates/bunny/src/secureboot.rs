@@ -1,5 +1,13 @@
-//! Secure Boot: what the firmware says today. Read-only. Turning Secure Boot
-//! on with bunny is planned (docs/DESIGN.md, "Secure Boot").
+//! Secure Boot: what the firmware says, and the pieces bunny uses to turn
+//! it on (docs/DESIGN.md, "Secure Boot and gaming").
+//!
+//! With `[boot] secure_boot = true` a switch installs sbctl, makes your own
+//! keys (`sbctl create-keys`, kept in /var/lib/sbctl, root only), turns on
+//! Gentoo's `secureboot` USE flag (distribution kernels sign themselves with
+//! sbctl's key) and sets GRUB up to start with them (grub-install
+//! `--disable-shim-lock` with its modules built in, then `sbctl sign -s`).
+//! `bunny secure-boot enroll` puts the keys into the firmware. GRUB only for
+//! now: Limine needs a hash of every file in its menu.
 
 use std::path::Path;
 
@@ -47,7 +55,8 @@ impl State {
     /// `bunny status`'s line: mark, text, and what to know (if anything).
     pub fn status_line(&self) -> (&'static str, String, Option<&'static str>) {
         const PLANNED: &str =
-            "Turning it on with bunny is planned; the Guide's \"Secure Boot\" page says where it stands.";
+            "To turn it on: `secure_boot = true` under [boot] in the host file, `bunny apply`, \
+             then `bunny secure-boot enroll` (the Guide's \"Secure Boot\" page).";
         match self {
             State::Legacy => (
                 "·",
@@ -88,9 +97,141 @@ impl State {
     }
 }
 
+/// The package that makes and enrolls the keys and signs boot files.
+pub const SBCTL: &str = "app-crypt/sbctl";
+
+/// Where sbctl keeps the key that signs boot files.
+pub const DB_KEY: &str = "var/lib/sbctl/keys/db/db.key";
+
+/// Whether sbctl has made keys on the system at `root`.
+pub fn has_keys(root: &Path) -> bool {
+    root.join(DB_KEY).exists()
+}
+
+/// Whether sbctl is installed.
+pub fn has_sbctl(root: &Path) -> bool {
+    ["usr/bin/sbctl", "usr/sbin/sbctl", "usr/local/bin/sbctl"]
+        .iter()
+        .any(|p| root.join(p).is_file())
+}
+
+/// GRUB's modules, built into its boot file: with Secure Boot on, GRUB
+/// won't load modules from the disk. What a Bunny Linux system needs to
+/// start (btrfs on LUKS, the FAT EFI partition), plus the menu's own.
+pub const GRUB_MODULES: &[&str] = &[
+    "all_video",
+    "boot",
+    "btrfs",
+    "cat",
+    "chain",
+    "configfile",
+    "cryptodisk",
+    "echo",
+    "efifwsetup",
+    "efinet",
+    "ext2",
+    "fat",
+    "font",
+    "gcry_rijndael",
+    "gcry_sha256",
+    "gcry_sha512",
+    "gettext",
+    "gfxmenu",
+    "gfxterm",
+    "gfxterm_background",
+    "gzio",
+    "halt",
+    "help",
+    "keystatus",
+    "loadenv",
+    "linux",
+    "ls",
+    "luks2",
+    "minicmd",
+    "normal",
+    "part_gpt",
+    "part_msdos",
+    "png",
+    "probe",
+    "reboot",
+    "regexp",
+    "search",
+    "search_fs_file",
+    "search_fs_uuid",
+    "search_label",
+    "sleep",
+    "test",
+    "tpm",
+    "true",
+    "video",
+    "zstd",
+];
+
+/// Whether an EFI program (a PE file) carries a signature: its certificate
+/// table isn't empty. Says nothing about whose signature it is.
+pub fn is_signed(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|bytes| pe_has_signature(&bytes))
+}
+
+fn pe_has_signature(bytes: &[u8]) -> bool {
+    let u16_at = |at: usize| -> Option<usize> {
+        Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize)
+    };
+    let u32_at = |at: usize| -> Option<usize> {
+        Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
+    };
+    (|| {
+        if bytes.get(0..2)? != b"MZ" {
+            return None;
+        }
+        let pe = u32_at(0x3c)?;
+        if bytes.get(pe..pe + 4)? != b"PE\0\0" {
+            return None;
+        }
+        let optional = pe + 24;
+        // The data directories start after the optional header's fixed
+        // part: 96 bytes for PE32, 112 for PE32+. The certificate table is
+        // the fifth (index 4), 8 bytes each.
+        let directories = match u16_at(optional)? {
+            0x10b => optional + 96,
+            0x20b => optional + 112,
+            _ => return None,
+        };
+        let size = u32_at(directories + 4 * 8 + 4)?;
+        Some(size > 0)
+    })()
+    .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A minimal PE32+ header with a certificate table of `cert_size` bytes.
+    fn pe(cert_size: u32) -> Vec<u8> {
+        let mut b = vec![0u8; 0x200];
+        b[0..2].copy_from_slice(b"MZ");
+        b[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        b[0x80..0x84].copy_from_slice(b"PE\0\0");
+        let optional = 0x80 + 24;
+        b[optional..optional + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+        let cert = optional + 112 + 4 * 8;
+        b[cert..cert + 4].copy_from_slice(&0x180u32.to_le_bytes());
+        b[cert + 4..cert + 8].copy_from_slice(&cert_size.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn tells_signed_efi_programs_from_unsigned_ones() {
+        assert!(pe_has_signature(&pe(0x40)));
+        assert!(!pe_has_signature(&pe(0)));
+        assert!(!pe_has_signature(b"half-written"));
+        assert!(!pe_has_signature(b""));
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("grubx64.efi"), pe(0x40)).unwrap();
+        assert!(is_signed(&dir.path().join("grubx64.efi")));
+        assert!(!is_signed(&dir.path().join("missing.efi")));
+    }
 
     fn efivar(root: &Path, name: &str, value: u8) {
         let dir = root.join("sys/firmware/efi/efivars");
@@ -122,7 +263,7 @@ mod tests {
         let (mark, text, more) = s.status_line();
         assert_eq!(mark, "·");
         assert!(text.contains("Setup Mode"), "{text}");
-        assert!(more.unwrap().contains("planned"));
+        assert!(more.unwrap().contains("bunny secure-boot enroll"));
 
         efivar(root.path(), "SecureBoot", 1);
         efivar(root.path(), "SetupMode", 0);

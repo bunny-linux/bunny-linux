@@ -44,6 +44,11 @@ pub struct Boot {
     /// system from one to the other.
     #[serde(default)]
     pub loader: Loader,
+    /// Secure Boot with your own keys ([`crate::secureboot`]): sbctl, the
+    /// `secureboot` USE flag, and GRUB set up to start with them. Usually
+    /// in the host file, since it depends on the computer's firmware.
+    #[serde(default)]
+    pub secure_boot: bool,
 }
 
 /// `[boot] loader`.

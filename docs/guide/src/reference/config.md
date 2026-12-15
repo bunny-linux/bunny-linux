@@ -233,6 +233,7 @@ kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
 | `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
 | `loader` | `"grub"` / `"limine"` | `"grub"` | Which boot menu starts the computer. Chosen at install (`bunny install --loader limine`, written to the host file); bunny doesn't move an installed system to the other one, and says so in `bunny plan` if the config and the system disagree. See [Limine](install.md#limine). |
+| `secure_boot` | `true` / `false` | `false` | Secure Boot with your own keys: installs sbctl, makes the keys before anything is installed, turns on Gentoo's `secureboot` USE flag (the kernel signs itself) and sets GRUB up to start with them. GRUB only for now. Usually in the host file. Then `bunny secure-boot enroll`. See [Secure Boot](../tasks/secure-boot.md). |
 
 `undo_entry` is off by default for now, while it's new, because it changes the
 startup image. The Bunny Linux installer turns it on.
