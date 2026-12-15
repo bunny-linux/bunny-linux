@@ -15,6 +15,11 @@ on:
       - ".github/workflows/release.yml"
       - "tools/release-notes.sh"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Add the source tarball to this existing release (e.g. v0.2.0). Empty: build only."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -84,3 +89,67 @@ jobs:
             --title "bunny ${{ steps.version.outputs.version }}" \
             --notes-file notes.md \
             dist/bunny-x86_64-linux dist/bunny-x86_64-linux.sha256
+
+  # bunny's source with the crates it needs, for compiling a release without
+  # downloading anything else (app-admin/bunny in the Bunny Linux overlay).
+  # Only bunny's own crates: the graphical installer's aren't needed.
+  source:
+    name: Source with its crates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Make the source tarball
+        id: src
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="bunny") | .version')"
+          dir="bunny-$version"
+          mkdir -p "/tmp/$dir"
+          git archive HEAD | tar -x -C "/tmp/$dir"
+          cd "/tmp/$dir"
+          sed -i 's|members = \["crates/bunny", "crates/bunny-installer"\]|members = ["crates/bunny"]|' Cargo.toml
+          grep -q 'members = \["crates/bunny"\]' Cargo.toml || { echo "::error::Couldn't take the installer out of the workspace"; exit 1; }
+          rm -rf crates/bunny-installer
+          pairs() { awk '/^name = /{n=$3} /^version = /{print n, $3}' "$1" | sort; }
+          pairs Cargo.lock > /tmp/before
+          cargo update --workspace
+          pairs Cargo.lock > /tmp/after
+          # Only crates bunny doesn't use may go; none may change version.
+          if [ -n "$(comm -13 /tmp/before /tmp/after)" ]; then
+            echo "::error::Trimming the lockfile changed versions:"; comm -13 /tmp/before /tmp/after; exit 1
+          fi
+          mkdir -p .cargo
+          cargo vendor --locked vendor > .cargo/config.toml
+          cd /tmp
+          tar -cJf "$dir-source.tar.xz" "$dir"
+          # It must build with nothing downloaded, as Portage builds it.
+          mkdir -p /tmp/check /tmp/empty-cargo-home
+          tar -xJf "$dir-source.tar.xz" -C /tmp/check
+          (cd "/tmp/check/$dir" && CARGO_HOME=/tmp/empty-cargo-home cargo build --release --offline --locked && ./target/release/bunny --version)
+          echo "file=/tmp/$dir-source.tar.xz" >> "$GITHUB_OUTPUT"
+          ls -l "/tmp/$dir-source.tar.xz"
+      - name: Sign it
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.src.outputs.file }}
+      - name: Attach to the release
+        if: github.ref_type == 'tag' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # On a new tag, the release job creates the release; wait for it.
+          for _ in $(seq 1 60); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release upload "$TAG" --clobber "${{ steps.src.outputs.file }}"
+      - name: Keep it (when not releasing)
+        if: github.ref_type != 'tag' && inputs.tag == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bunny-source
+          path: ${{ steps.src.outputs.file }}
