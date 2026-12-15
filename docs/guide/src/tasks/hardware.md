@@ -36,7 +36,16 @@ Ready to paste into this computer's host file, /etc/bunny/hosts/laptop.toml:
 [hardware]
 video_cards = ["intel", "nvidia"]
 cpu_flags = ["aes", "avx", "avx2", "f16c", "fma3", "mmx", "mmxext", "pclmul", "popcnt", "rdrand", "sha", "sse", "sse2", "sse3", "sse4_1", "sse4_2", "ssse3"]
+
+[build]
+makeopts = "-j8 -l8"   # 16 threads, 16 GB: about 2 GB per compile job
 ```
+
+The `[build]` part is how many programs compile at once, worked out from
+the processor's threads and the memory (Gentoo's advice: about 2 GB per
+job). Without it, Gentoo compiles one job per thread whatever the memory,
+which can freeze a computer with little memory while a big program builds.
+[How programs are built](compiling.md) explains it.
 
 If it says `cpuid2cpuflags isn't installed`, install it and ask again:
 

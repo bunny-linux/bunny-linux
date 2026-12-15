@@ -38,6 +38,10 @@ a minor version can change how things work).
   failed and the command to read its log, or the package it needed). They
   stay at the versions you had. `bunny switch`, `add` and `remove` still
   stop at the first failure.
+- `bunny hardware` also suggests how many programs compile at once
+  (`[build] makeopts`), worked out from the processor's threads and the
+  memory, so a big compile can't freeze a computer with little memory.
+
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.

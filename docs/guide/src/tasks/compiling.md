@@ -47,9 +47,10 @@ Change them, then `sudo bunny switch`. The plan shows each change, like
 
 ## What to pick for your computer
 
-Find your **threads** (`nproc`) and **memory** (`free -g`, the "total"
-under "Mem"). Then take whichever is **smaller**: the threads, or the
-memory in GB divided by 2.
+`bunny hardware` works it out for this computer and prints the line to
+paste. By hand: find your **threads** (`nproc`) and **memory** (`free -g`,
+the "total" under "Mem"). Then take whichever is **smaller**: the threads,
+or the memory in GB divided by 2.
 
 | Your computer | Example | `makeopts` |
 |---|---|---|

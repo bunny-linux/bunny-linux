@@ -400,6 +400,35 @@ pub struct Suggestion {
     pub cpu_flags: Option<Vec<String>>,
     /// lspci couldn't be run (it's in sys-apps/pciutils).
     pub no_lspci: bool,
+    /// Processor threads and memory (MB), from /proc, for `makeopts`.
+    pub threads: Option<usize>,
+    pub memory_mb: Option<u64>,
+}
+
+/// Gentoo's advice for compile jobs: no more than the processor's threads,
+/// and about 2 GB of memory each, whichever is smaller. `-l` the same, so
+/// the computer stays usable while it compiles.
+pub fn makeopts(threads: usize, memory_mb: u64) -> String {
+    let by_memory = usize::try_from(memory_mb / 2048).unwrap_or(usize::MAX);
+    let jobs = threads.min(by_memory).max(1);
+    format!("-j{jobs} -l{jobs}")
+}
+
+/// Threads (`processor` lines in cpuinfo) and memory (MemTotal, in MB).
+fn processor_and_memory(root: &Path) -> (Option<usize>, Option<u64>) {
+    let threads = std::fs::read_to_string(root.join("proc/cpuinfo"))
+        .ok()
+        .map(|t| t.lines().filter(|l| l.starts_with("processor")).count())
+        .filter(|n| *n > 0);
+    let memory = std::fs::read_to_string(root.join("proc/meminfo"))
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find_map(|l| l.strip_prefix("MemTotal:"))
+                .and_then(|v| v.split_whitespace().next()?.parse::<u64>().ok())
+        })
+        .map(|kb| kb / 1024);
+    (threads, memory)
 }
 
 /// Gentoo's VIDEO_CARDS values for a PCI vendor id.
@@ -529,6 +558,7 @@ pub fn suggest(root: &Path, runner: &mut dyn Runner) -> Suggestion {
             suggestion.video_cards.push(card.to_string());
         }
     }
+    (suggestion.threads, suggestion.memory_mb) = processor_and_memory(root);
     suggestion.cpu_flags = runner
         .output(&["cpuid2cpuflags".to_string()])
         .ok()
@@ -584,6 +614,14 @@ impl Suggestion {
             }
             None => out.push_str("# cpu_flags: see below\n"),
         }
+        if let (Some(threads), Some(mb)) = (self.threads, self.memory_mb) {
+            let gb = (mb + 512) / 1024;
+            let _ = writeln!(
+                out,
+                "\n[build]\nmakeopts = \"{}\"   # {threads} threads, {gb} GB: about 2 GB per compile job",
+                makeopts(threads, mb)
+            );
+        }
         out.push('\n');
 
         let has = |card: &str| self.video_cards.iter().any(|c| c == card);
@@ -624,6 +662,42 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn makeopts_follow_threads_and_memory() {
+        assert_eq!(makeopts(8, 16 * 1024), "-j8 -l8");
+        assert_eq!(makeopts(16, 30 * 1024), "-j15 -l15");
+        assert_eq!(makeopts(32, 32 * 1024), "-j16 -l16");
+        assert_eq!(makeopts(4, 3 * 1024), "-j1 -l1");
+        assert_eq!(makeopts(4, 1024), "-j1 -l1");
+    }
+
+    #[test]
+    fn reads_threads_and_memory_from_proc() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("proc")).unwrap();
+        std::fs::write(
+            root.path().join("proc/cpuinfo"),
+            "processor\t: 0\nmodel name\t: X\n\nprocessor\t: 1\nmodel name\t: X\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.path().join("proc/meminfo"),
+            "MemTotal:       16303428 kB\nMemFree: 1 kB\n",
+        )
+        .unwrap();
+        assert_eq!(processor_and_memory(root.path()), (Some(2), Some(15921)));
+        let s = Suggestion {
+            threads: Some(2),
+            memory_mb: Some(15921),
+            ..Default::default()
+        };
+        let text = s.render("the host file");
+        assert!(
+            text.contains("[build]\nmakeopts = \"-j2 -l2\"   # 2 threads, 16 GB"),
+            "{text}"
+        );
     }
 
     #[test]
