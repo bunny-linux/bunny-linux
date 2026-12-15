@@ -254,9 +254,7 @@ pub fn configure(
     say(
         runner,
         "Writing the new system's settings",
-        "Writes Portage's settings (prebuilt packages from Gentoo, checked\n\
-         signatures), fstab (what to mount at startup), the startup image's\n\
-         settings, admin rights for your account with sudo, and copies bunny in.",
+        &settings_words(choices.applied().compile),
     );
     // Both install answers (licences, ready-made or compiled) apply from
     // the very first package.
@@ -475,13 +473,8 @@ pub fn install_inside(
             );
         }
     }
-    say(
-        runner,
-        "Installing inside the new system (prebuilt packages; this takes a while)",
-        "Inside the new system: installs the kernel, GRUB (named Bunny Linux),\n\
-         networking and the other base packages, prebuilt from Gentoo; sets\n\
-         the time zone and keyboard; adds your account and sets its password.",
-    );
+    let (title, body) = inside_words(choices.applied().compile, choices.loader);
+    say(runner, &title, &body);
     if !runner.run(&s(&["chroot", &mnt, "/bin/bash", "/root/bunny-inside.sh"]))? {
         bail!(
             "Installing inside the new system failed (the message is above).\n  \
@@ -502,6 +495,48 @@ pub fn install_inside(
         let _ = std::fs::remove_file(choices.mnt.join("root/bunny-dmcrypt.conf"));
     }
     Ok(())
+}
+
+/// "Writing the new system's settings", in the words that fit the install.
+fn settings_words(compile: bool) -> String {
+    let packages = if compile {
+        "everything compiled on this computer"
+    } else {
+        "prebuilt packages from Gentoo, checked signatures"
+    };
+    format!(
+        "Writes Portage's settings ({packages}), fstab (what to mount at\n\
+         startup), the startup image's settings, admin rights for your account,\n\
+         and copies bunny in."
+    )
+}
+
+/// "Installing inside the new system": its title and what it does, for this
+/// install's boot menu and whether it compiles.
+fn inside_words(compile: bool, loader: crate::boot::Loader) -> (String, String) {
+    let menu = match loader {
+        crate::boot::Loader::Grub => "GRUB (named Bunny Linux)",
+        crate::boot::Loader::Limine => "Limine (named Bunny Linux)",
+    };
+    if compile {
+        (
+            "Installing inside the new system (compiling: this takes hours)".to_string(),
+            format!(
+                "Inside the new system: compiles and installs the kernel, {menu},\n\
+                 networking and the other base packages, tuned to this computer; sets\n\
+                 the time zone and keyboard; adds your account and sets its password."
+            ),
+        )
+    } else {
+        (
+            "Installing inside the new system (prebuilt packages; this takes a while)".to_string(),
+            format!(
+                "Inside the new system: installs the kernel, {menu},\n\
+                 networking and the other base packages, prebuilt from Gentoo; sets\n\
+                 the time zone and keyboard; adds your account and sets its password."
+            ),
+        )
+    }
 }
 
 /// Writes Limine's menu and the kernel-install hook into the new system
@@ -967,5 +1002,25 @@ mod tests {
             "{menu}"
         );
         assert!(dir.path().join(crate::boot::limine::HOOK).is_file());
+    }
+
+    #[test]
+    fn the_step_words_follow_the_install() {
+        let (title, body) = inside_words(true, crate::boot::Loader::Limine);
+        assert!(
+            title.contains("compiling") && !title.contains("prebuilt"),
+            "{title}"
+        );
+        assert!(body.contains("Limine") && !body.contains("GRUB"), "{body}");
+        assert!(body.contains("compiles"), "{body}");
+        let (title, body) = inside_words(false, crate::boot::Loader::Grub);
+        assert!(title.contains("prebuilt"), "{title}");
+        assert!(body.contains("GRUB (named Bunny Linux)") && body.contains("prebuilt from Gentoo"));
+        assert!(settings_words(true).contains("everything compiled on this computer"));
+        assert!(settings_words(false).contains("prebuilt packages from Gentoo"));
+        assert!(
+            !settings_words(true).contains("sudo"),
+            "the admin tool is the config's"
+        );
     }
 }
