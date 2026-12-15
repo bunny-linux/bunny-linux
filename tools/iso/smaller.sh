@@ -66,11 +66,21 @@ echo "Removed about $before MB."
 # its record lists, then its empty folders and the record itself), without
 # Portage, so Portage and Python can go too. Takes patterns like
 # dev-python/* or sys-apps/portage; ones that aren't installed are skipped.
+# Packages in KEEP stay even when a pattern matches them.
+KEEP=(
+    # bunny hardware uses it on the USB to suggest CPU flags (a small C program).
+    app-portage/cpuid2cpuflags
+)
 drop_packages() {
-    local pattern vdb line path dir
+    local pattern vdb line path dir keep name
     for pattern in "$@"; do
         for vdb in /var/db/pkg/$pattern-[0-9]*/; do
             [ -f "$vdb/CONTENTS" ] || continue
+            name="${vdb#/var/db/pkg/}"
+            name="${name%/}"
+            for keep in "${KEEP[@]}"; do
+                case "$name" in "$keep"-[0-9]*) continue 2 ;; esac
+            done
             local dirs=()
             while IFS= read -r line; do
                 case "$line" in
