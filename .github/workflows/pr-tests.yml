@@ -136,8 +136,8 @@ jobs:
           TEST_OUT: ${{ github.workspace }}/results
           PRS: ${{ needs.list.outputs.numbers }}
           # The runner (for now the maintainer's 8-core desktop) gives the
-          # VM 6 cores and 8 GB, so tests that compile go faster.
-          MEM: 8G
+          # VM 6 cores and 12 GB, so tests that compile go faster.
+          MEM: 12G
           CPUS: 6
           # Its own name and SSH port, so it never clashes with a test VM
           # of the computer's owner (port 2222).
