@@ -182,8 +182,27 @@ pub fn bars(n: u8) -> String {
         .collect()
 }
 
-/// The list as shown: `  1. Home-5G   ▂▄▆█  secured`.
+/// The bars on the plain Linux console: `███░`. Its fonts (bunny's, from
+/// kbd's eurlatgr, and the kernel's own big one on a sharp screen) have
+/// full and shaded blocks but not ▂ or ▆, which came out as `#▆#`.
+pub fn console_bars(n: u8) -> String {
+    (0..4).map(|i| if i < n { '█' } else { '░' }).collect()
+}
+
+/// Whether this is the plain Linux console (a live USB, a computer without
+/// a desktop), not a graphical terminal or SSH from one.
+fn on_console() -> bool {
+    // Tests don't depend on the terminal running them (render_for takes it).
+    !cfg!(test) && std::env::var("TERM").is_ok_and(|t| t == "linux")
+}
+
+/// The list as shown: `  1. Home-5G   ▂▄▆█  secured` (`███░` on the
+/// plain console).
 pub fn render(networks: &[Network]) -> String {
+    render_for(networks, on_console())
+}
+
+fn render_for(networks: &[Network], console: bool) -> String {
     let width = networks
         .iter()
         .map(|n| n.name.chars().count())
@@ -197,7 +216,11 @@ pub fn render(networks: &[Network]) -> String {
             i + 1,
             n.name,
             " ".repeat(pad),
-            bars(n.bars),
+            if console {
+                console_bars(n.bars)
+            } else {
+                bars(n.bars)
+            },
             if n.secured { "secured" } else { "open" },
             if n.connected { " (connected)" } else { "" }
         );
@@ -417,6 +440,27 @@ mod tests {
         assert_eq!(found[1].name, "Office");
         assert_eq!(found[2].name, "Cafe:Free");
         assert!(!found[2].secured);
+    }
+
+    #[test]
+    fn the_plain_console_gets_bars_its_fonts_can_draw() {
+        assert_eq!(console_bars(4), "████");
+        assert_eq!(console_bars(3), "███░");
+        assert_eq!(console_bars(1), "█░░░");
+        let nets = [Network {
+            name: "Home-5G".into(),
+            bars: 3,
+            secured: true,
+            connected: false,
+        }];
+        let console = render_for(&nets, true);
+        assert_eq!(console, "   1. Home-5G  ███░  secured\n");
+        // Only ░ and █: both in every console font (kbd's eurlatgr and the
+        // kernel's own).
+        assert!(console
+            .chars()
+            .all(|c| c.is_ascii() || c == '█' || c == '░'));
+        assert!(render_for(&nets, false).contains("▂▄▆ "));
     }
 
     #[test]
