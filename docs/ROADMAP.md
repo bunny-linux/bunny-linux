@@ -338,6 +338,18 @@ everything. Bunny's likely shape, to be designed properly first:
   schedule on OpenRC (cron or a bunny service; NixOS uses systemd timers).
   Flatpak's dependencies (dbus, xdg-desktop-portal, elogind) and how
   `[desktop]` covers them.
+- **Answered December 15** (the maintainer: "look into what we should do for
+  Flatpak … I trust your judgement"); the design is in DESIGN.md, "Flatpak
+  in bunny.toml". Ready to build, in this order, one PR each:
+  - [ ] `[flatpak] apps` / `remotes`: parsed and checked (`bunny check`:
+        an app ID looks like `org.videolan.VLC`), shown in `bunny plan`,
+        installed and removed (asking) by `bunny switch`, system-wide.
+  - [ ] `bunny update` updates them after Portage; `bunny.lock` records
+        each app's commit; `bunny status`/`diff` show drift.
+  - [ ] `bunny import` writes the system's Flatpak apps into `[flatpak]`;
+        `bunny add --flatpak <id>` (and `remove`).
+  - [ ] The plan warns when no portal backend is installed (file pickers
+        and screen sharing need one); Guide page updates (#328's recipe 2).
 - Fits docs/DESIGN.md's order for apps (Gentoo packages first, Flatpak for
   large GUI apps such as Steam).
 

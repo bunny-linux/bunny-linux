@@ -823,6 +823,44 @@ just needs fewer settings. Bunny's own profiles are fork step 3.
    track.
 3. **Flatpak** for large GUI apps.
 
+**Flatpak in bunny.toml (designed December 15, 2026; not built yet).**
+
+```toml
+[flatpak]
+apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
+# remotes = { flathub = "https://dl.flathub.org/repo/flathub.flatpakrepo" }   (the default)
+```
+
+- **System-wide, convergent.** bunny runs as root and installs to
+  `/var/lib/flatpak` (`flatpak install --system --noninteractive`). It only
+  installs and removes the apps it lists (removing asks, like packages);
+  apps you install yourself, and every `--user` app in your home folder, are
+  left alone. A non-empty `apps` adds `sys-apps/flatpak` (stable 1.18.x on
+  amd64; Polkit isn't needed, since bunny installs as root) and the Flathub
+  remote (`remote-add --if-not-exists`).
+- **Undo includes them.** `/var/lib/flatpak` is inside `@` (it isn't one of
+  the layout's own subvolumes), so a generation holds the Flatpak apps as
+  they were and a rollback puts them back with everything else, as "every
+  change is undoable as a whole" promises. The cost is space: an old
+  generation keeps old runtimes alive until it's cleaned, which auto clean
+  (`[generations] keep`) bounds. Said plainly in the Guide.
+- **Updates only with `bunny update`.** Flatpak's own update timer is
+  systemd-only; on Bunny nothing changes behind your back, so `bunny update`
+  runs `flatpak update --system --noninteractive` after Portage, and
+  `bunny.lock` records each app's commit (`flatpak list --system --app
+  --columns=application,active`). `bunny status`/`diff` show drift. A switch
+  doesn't downgrade an app to the locked commit by itself: Flathub doesn't
+  keep every old build, so the lock records, and says so, rather than
+  promising a pin. (Pinning, `flatpak update --commit`, can come later.)
+- **What a desktop needs.** Flatpak pulls in `xdg-desktop-portal`; apps'
+  file pickers and screen sharing also need a backend (gtk, kde or
+  hyprland), which the desktop recipes add. `bunny plan` warns when a
+  `[flatpak]` list exists and no backend is installed. `[desktop] wayland`
+  already turns on D-Bus and elogind.
+- **Later:** permission overrides (`[flatpak.overrides."org.x.Y"]`, written
+  with `flatpak override --system`), per-user apps with the planned
+  `[users]`.
+
 **Current behaviour (repositories and testing versions, November 2026):**
 `repositories = ["guru"]` in `bunny.toml` names repositories from Gentoo's
 list (`api.gentoo.org/overlays/repositories.xml`). A switch writes
