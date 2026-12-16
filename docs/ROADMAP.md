@@ -125,6 +125,32 @@ unattended sessions.
       promoting a release or baseline, and in GOVERNANCE.md exactly what
       a second person would need to take over (access, the scripts, where
       the tests run).
+4h. **A newcomer test kit** (a fourth debate, December 15: is Bunny really
+   easier, or does it only feel easier to the people who built it? Nobody
+   new has installed it while being watched). For the first 5 to 8
+   testers before the 0.2 launch: `docs/NEWCOMER-TEST.md` with
+   - **who:** a year or more of Linux (Ubuntu, Mint, Fedora, Arch), knows
+     a terminal, never used Gentoo or NixOS (the Guide's own reader);
+   - **setup:** the same VM image, the Guide only, no coaching ("use what
+     you'd normally use; I'm watching"), screen-shared on the Fluxer
+     server and recorded if they agree;
+   - **tasks:** install and first start (90 min cap); find and explain a
+     line of `bunny.toml` (a USE flag); make a change, read the plan,
+     apply it; meet a staged package error and find the way out in the
+     Guide; find and use "Undo the last change" in the boot menu (30 min
+     cap for these);
+   - **record:** time per task, done unaided or not, every help request
+     and wrong turn, and after each task "what did you expect?";
+     debrief: "what felt like a waste of time?" and "what was scary?";
+   - **the bar, set before testing:** 5 of 6 (80%) finish the install and
+     the change unaided, with at most 2 help requests each; every stall
+     two people share is a fix-first issue.
+   Kept separate from the "Tested on" page (hardware trouble would hide
+   Guide trouble): hardware reports come after, as their own pilot.
+   Frictions to watch for this reader, most likely first: how long a
+   "compile everything" install takes (say it before they choose),
+   turning Secure Boot off, `bunny.toml` and USE flags as ideas; the
+   terminal installer and `bunny wifi` matter less for them.
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
