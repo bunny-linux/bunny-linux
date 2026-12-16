@@ -54,6 +54,7 @@ section "Taking it out removes it"
 sed -i 's/^apps = \["'"$app"'"\]$/apps = []/' bunny.toml
 b plan bunny.toml
 expect "the plan removes it" "- $app"
+expect "under its heading" "Flatpak apps to remove (no longer in [flatpak] apps):"
 expect "and says why" "bunny installed them, so it removes them"
 ANSWERS='y
 y

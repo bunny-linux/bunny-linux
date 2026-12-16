@@ -116,8 +116,8 @@ Flatpak remotes to add ([flatpak]):
 
 Flatpak apps to install ([flatpak] apps, from flathub, for every user):
   + org.videolan.VLC
-  The first app also downloads the runtime it's built on (often a few hundred
-  MB).
+  The first app also downloads the runtime it's built on (often a few
+  hundred MB).
 ```
 
 - **`sys-apps/flatpak`** is the Flatpak program itself. bunny adds it
@@ -161,9 +161,10 @@ Each line is an app ID and where it came from (`flathub`).
 Take its ID out of `apps`, save, and run `bunny switch`. The plan shows:
 
 ```text
-Flatpak apps no longer in your config (bunny installed them, so it removes them):
+Flatpak apps to remove (no longer in [flatpak] apps):
   - org.videolan.VLC
-  Their settings in your home folder (~/.var/app) are kept.
+  bunny installed them, so it removes them. Their settings in your home
+  folder (~/.var/app) are kept.
 ```
 
 bunny removes the app, then any runtime no other app uses. If you empty the
@@ -172,8 +173,8 @@ leaves your config. When apps you installed yourself still need it, the
 plan warns first:
 
 ```text
-⚠ Flatpak itself (sys-apps/flatpak) leaves with the last app in [flatpak] apps, but
-  these Flatpak apps you installed yourself still need it:
+⚠ Flatpak itself (sys-apps/flatpak) leaves with the last app in [flatpak]
+  apps, but these Flatpak apps you installed yourself still need it:
   com.example.App
   To keep them working, add "sys-apps/flatpak" to `packages`.
 ```

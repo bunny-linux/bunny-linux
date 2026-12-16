@@ -472,23 +472,27 @@ pub fn render(changes: &Changes) -> String {
             let _ = writeln!(out, "  + {app}");
         }
         out.push_str(
-            "  The first app also downloads the runtime it's built on (often a few hundred MB).\n\n",
+            "  The first app also downloads the runtime it's built on (often a few\n  \
+             hundred MB).\n\n",
         );
     }
     if !changes.remove.is_empty() {
-        out.push_str(
-            "Flatpak apps no longer in your config (bunny installed them, so it removes them):\n",
-        );
+        // Short lines: the plan is wrapped to the terminal's width, and a
+        // heading cut in two reads badly (and can't be searched for).
+        out.push_str("Flatpak apps to remove (no longer in [flatpak] apps):\n");
         for app in &changes.remove {
             let _ = writeln!(out, "  - {app}");
         }
-        out.push_str("  Their settings in your home folder (~/.var/app) are kept.\n\n");
+        out.push_str(
+            "  bunny installed them, so it removes them. Their settings in your home\n  \
+             folder (~/.var/app) are kept.\n\n",
+        );
     }
     if !changes.stranded.is_empty() {
         let _ = writeln!(
             out,
-            "⚠ Flatpak itself ({PACKAGE}) leaves with the last app in [flatpak] apps, but\n  \
-             these Flatpak apps you installed yourself still need it:\n  {}\n  \
+            "⚠ Flatpak itself ({PACKAGE}) leaves with the last app in [flatpak]\n  \
+             apps, but these Flatpak apps you installed yourself still need it:\n  {}\n  \
              To keep them working, add \"{PACKAGE}\" to `packages`.\n",
             changes.stranded.join(", ")
         );
@@ -616,6 +620,7 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("+ flathub (https://dl.flathub.org"), "{text}");
+        assert!(text.lines().all(|l| l.chars().count() <= 76), "{text}");
 
         // Once Flathub is set up, it isn't added again.
         write(
@@ -638,7 +643,15 @@ mod tests {
         assert_eq!(c.left_alone, vec!["com.yours.Handmade"]);
         assert!(c.add_remotes.is_empty(), "no apps, no remote needed");
         let text = render(&c);
-        assert!(text.contains("  - org.videolan.VLC"), "{text}");
+        assert!(
+            text.contains(
+                "Flatpak apps to remove (no longer in [flatpak] apps):\n  - org.videolan.VLC\n  \
+                 bunny installed them, so it removes them."
+            ),
+            "{text}"
+        );
+        // The plan is wrapped to the terminal: no line may need it.
+        assert!(text.lines().all(|l| l.chars().count() <= 76), "{text}");
         assert!(text.contains("  · com.yours.Handmade"), "{text}");
         assert!(text.contains("left alone"), "{text}");
 
@@ -650,6 +663,7 @@ mod tests {
             text.contains("⚠ Flatpak itself (sys-apps/flatpak)"),
             "{text}"
         );
+        assert!(text.lines().all(|l| l.chars().count() <= 76), "{text}");
         assert!(
             text.contains("add \"sys-apps/flatpak\" to `packages`"),
             "{text}"
