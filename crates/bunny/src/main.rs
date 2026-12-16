@@ -40,6 +40,7 @@ mod profile;
 mod progress;
 mod psf;
 mod repo;
+mod restart;
 mod rollback;
 mod secureboot;
 mod security;

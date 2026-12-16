@@ -23,7 +23,18 @@ it's Gentoo's ready-made ("distribution") kernel.
 
 You don't do anything special. `bunny update` updates the kernel along with
 everything else, builds the small start-up image it needs, and adds it to
-the boot menu. The new kernel is used from the **next restart**.
+the boot menu. The new kernel is used from the **next restart**. bunny
+reminds you at the end of the update, and `bunny status` says it too until
+you restart:
+
+```
+⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is 6.18.67-gentoo-dist): doas reboot
+```
+
+The same goes for the NVIDIA driver: after it updates, the old one stays
+loaded until a restart, and bunny says "Restart to use the new NVIDIA
+driver". (If you picked an older kernel in the boot menu on purpose, the
+reminder is expected; it goes away when you start the newest one again.)
 
 Every update saves the system first, kernel included, so if a new kernel
 gives you trouble, pick the earlier version in the boot menu. See

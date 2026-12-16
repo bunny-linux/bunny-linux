@@ -14,6 +14,9 @@ a minor version can change how things work).
   with "Module 'btrfs' cannot be installed": the tools the kernel's
   startup image needs (btrfs, and cryptsetup for an encrypted disk) are
   installed first.
+- After a kernel or NVIDIA driver update, `bunny apply`/`update` end with
+  "Restart to use the new kernel" (or driver), and `bunny status` keeps
+  saying it until you restart.
 - `bunny install`'s plan says what this install really does: Limine or GRUB,
   compiled or prebuilt, and, with your own config, that everything it lists
   (a desktop too) comes before you restart. It no longer says "with sudo"
