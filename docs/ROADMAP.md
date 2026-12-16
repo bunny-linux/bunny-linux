@@ -83,6 +83,13 @@ unattended sessions.
     (`media`, `dev`, … so the list stays readable) and `bunny status
     --share` (one block to paste when asking for help). Each needs its
     design written in DESIGN.md first, then one PR each.
+15b. **Disks and encryption, Guide first** (the maintainer, December 15;
+    design: DESIGN.md "Disks, swap and encryption: the plan"). For 0.2,
+    one PR each: the Guide pages "Encryption, explained", "Partitioning by
+    hand" (`--mounted`, encrypted and not) and "Choosing your base"; the
+    installer's password test before restarting; a recovery key at
+    install; `[swap]` in bunny.toml. For 0.3: `[disk]` (with the graphical
+    installer) and ugrd.
 16. **A tidy install screen (0.3, no rush)** (the maintainer, December 15,
     from the G16 compile: "as a new user this can feel confusing to look
     at"): the part of the install that runs inside the new system
@@ -1152,9 +1159,12 @@ to-do list. Appearance work comes last and a little at a time.
       `--compile-all`; written to `[system] licenses` and the host file's
       `[build]`; applies from the first package (the kernel too). Guide page
       "Licences". Still to do: the graphical installer's Advanced panel (0.3).
-- [ ] **`[disk]` section:** describe the disk layout in the config (like
-      NixOS's disko), and `bunny install` partitions to match. Used only at
-      install, never on a running system.
+- [ ] **`[disk]` section (0.3; redesigned December 15, see DESIGN.md
+      "Disks, swap and encryption: the plan"):** describe the disk in the
+      host file, like NixOS's disko and `hardware-configuration.nix`
+      together. `bunny install` partitions to match; after install it
+      manages mounts, subvolumes and the unlock chain. Destructive parts
+      stay install-only.
 - [ ] **One-step install from a config:** `bunny install --config
       github:you/my-system` partitions from `[disk]`, writes the Baseline
       image and switches to your config and lock in one command, compiling
@@ -1402,11 +1412,15 @@ Decided November 24, 2026. The default install stays one tested path
 choose differently should be writable in `bunny.toml`, with bunny adapting
 instead of assuming. btrfs stays required for undo.
 
-- [ ] **Initramfs choice**: `[boot] initramfs = "dracut" | "ugrd"`, behind one
+- [ ] **Initramfs choice (0.3, with `[disk]`; decided December 15)**: `[boot] initramfs = "dracut" | "ugrd"`, behind one
       interface (like `InitSystem`). bunny's boot features follow it: the
       boot-menu undo step gets a ugrd version (or says plainly it's
       dracut-only), and `bunny check` warns about combinations that won't
-      boot. Plymouth stays dracut-only until ugrd's support matures.
+      boot. Plymouth stays dracut-only until ugrd's support matures (the
+      installer says so when ugrd is picked: no boot animation yet).
+      The boot-menu undo step is a dracut module today
+      (`crates/bunny/src/boot/module-setup.sh`, `bunny-rollback.sh`), so
+      ugrd needs its own version of it.
       `bunny install --initramfs ugrd` and the installer's Advanced panel.
 - [ ] **Bootloader choice**: GRUB (default), systemd-boot, Limine, EFI stub,
       the alternatives Gentoo documents. Each needs its own way to show the
@@ -1481,7 +1495,10 @@ instead of assuming. btrfs stays required for undo.
       - **no-multilib** (already read by `bunny import`): no 32-bit, so no
         Steam; the plan should say that when Steam is in the config.
       Changing profile on an installed system rebuilds a lot (and SELinux
-      relabels); the plan says so before asking. Some combinations won't
+      relabels); the plan says so before asking. Install-time ones
+      (no-multilib, musl, systemd) are refused later by `bunny check` with
+      the reason; LLVM, x32 and split-usr aren't offered (decided December
+      15; DESIGN.md "Install-time and switchable profiles"). Some combinations won't
       work together (SELinux with musl, a systemd profile on OpenRC):
       `bunny check` refuses them with the reason.
 - [ ] **Other init systems: when and how they're tested.** Decided
@@ -1500,7 +1517,8 @@ instead of assuming. btrfs stays required for undo.
       removed from the config is reported, not removed, since that loses
       their files). Passwords stay out of the config (set with `passwd`, or
       a hashed password file outside the repo, the secrets layer).
-- [ ] **Mounts in bunny.toml instead of hand-editing fstab**: the installer
+- [ ] **Mounts in bunny.toml instead of hand-editing fstab** (now part of
+      `[disk]`, 0.3, decided December 15; the notes below still apply): the installer
       writes fstab today and nothing manages it after. `[mounts."/data"]
       disk = "LABEL=data"` (or UUID, with `bunny disks` listing them by name,
       size and label so nobody copies UUIDs by hand), options and btrfs
