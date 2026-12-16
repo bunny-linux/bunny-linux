@@ -132,6 +132,60 @@ unattended sessions.
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
 
+## The 0.3 bulk, built at night (the maintainer, December 15)
+
+"Get started and build a lot of the bulk for the appearance… so when we
+finish 0.2, it'll be ready for 0.3. Doesn't need to be done." The night
+sessions take these **after the queue above**, one per session. They don't
+go into 0.2:
+
+- **Base branch `next/0.3`, not `main`.** Branch from `origin/next/0.3`, open
+  the PR against it. After its automated VM test passes it's merged into
+  `next/0.3`; `next/0.3` goes into `main` as one piece once 0.2 has
+  shipped. The daytime session merges `main` into `next/0.3` now and then
+  so it doesn't drift.
+- **The look is already decided** (DESIGN.md "Look and feel" and "Boot
+  experience", December 5): black and monochrome, the palette, Geist /
+  Geist Mono, the placeholder logo. Build to that; no new design decision
+  is needed for these. A screen a script can't judge gets a LOOK line and,
+  where the VM can take one, a screenshot.
+- Everything new has an off switch and is off on the terminal installer's
+  systems unless asked for, so nothing changes for 0.2 systems.
+
+1. [ ] **The boot animation, part 1 (Plymouth):** a `bunny` two-step theme
+   built to the December 5 choices: the placeholder logo, a thin progress
+   line (140 × 2 px, warm white on a dark grey track), a faint
+   `esc · details`; the disk password as a row of dots with "Enter your
+   password to unlock"; restart and shut-down with a small spinner and
+   "Restarting…" / "Shutting down…". `[boot] splash = true` installs
+   Plymouth (and its OpenRC plugin), sets the theme, adds Plymouth to the
+   startup image and `quiet splash loglevel=3 vt.global_cursor_default=0`.
+   Both GRUB and Limine. VM test: a start with it on, Plymouth ran, Esc
+   behaviour as a LOOK line.
+2. [ ] **Limine's look:** its menu in Bunny's palette (black, warm white
+   text, the accent for the selection), "Bunny Linux" branding, the font
+   size right on high-resolution screens, and `[boot] menu = "hidden" |
+   "always" | "timeout"` (DESIGN.md's `[boot]` block).
+3. [ ] **GRUB's look:** a `bunny` GRUB theme in the same palette, the menu
+   hidden by default (Esc shows it), `GRUB_GFXPAYLOAD_LINUX=keep` for a
+   flicker-free handoff to Plymouth.
+4. [ ] **The login screen, part 1:** greetd with a Quickshell greeter in
+   the look (black, centred clock, the user, a password field, the accent
+   on focus), `[desktop] login = "bunny"`; falls back to greetd's text
+   greeter if Quickshell fails. VM test: the greeter starts and a login
+   works (seatd/elogind in the VM).
+5. [ ] **The console's look:** the console font fix (see "Needs the
+   maintainer's hardware" below for the G16 findings) and bunny's palette
+   for the plain console (`setterm`/`/etc/issue` colours), so the text
+   before Plymouth and the live USB match.
+6. [ ] **Secure Boot, part 2:** Limine (BLAKE2B hashes in its menu and
+   `limine enroll-config`), signing the undo copies in `/boot/bunny/files`
+   and older kernels, and NVIDIA's module (`MODULES_SIGN_KEY` from sbctl's
+   key). Needs part 1 (#386) merged first.
+7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
+   (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
+   and `[build] sources`. Builds on `bunny serve` part 1.
+
 ## Where we are
 
 | Phase | What it gives you | Status |
