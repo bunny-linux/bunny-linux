@@ -58,7 +58,10 @@ has, and work backwards to the technology.
    it (a safety net: a check, a test, a recovery key). Everything else,
    the Guide teaches, plainly and completely: technical is fine, assuming
    is not. A new bunny command has to earn its place; often a clear Guide
-   page with the real Gentoo command is the better answer.
+   page with the real Gentoo command is the better answer. The Guide never
+   assumes you understand: pages are written for jobs, not tools, layered
+   (what it is, the block to paste, the why), and say what doesn't work
+   yet (the page rules in CLAUDE.md, December 15).
 
 ## Architecture overview
 

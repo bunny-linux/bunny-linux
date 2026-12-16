@@ -68,6 +68,30 @@ unattended sessions.
    Limine page, never both on one page. Then a "where am I" line at the top
    of every install page, and every "(optional)" heading saying what
    skipping it costs. One PR per section of the Guide.
+11c. **Guide: "Share your screen"** (the maintainer, December 15: on Mango,
+    sharing one window was only hinted at in a man page, and they found out
+    it was possible from a stranger on Discord). The first page written
+    to the "never assume" rules in CLAUDE.md. One page per desktop, after
+    a short overview of how sharing works on Wayland (the app asks the
+    portal, the portal asks the compositor, PipeWire carries the picture):
+    - **Hyprland:** `xdg-desktop-portal-hyprland` (hyproverlay); windows
+      and screens both work.
+    - **Mango, Sway and other wlroots compositors:**
+      `xdg-desktop-portal-wlr`. Whole screens work; slurp picks which.
+      **One window** needs all of: xdpw 0.8.2 or newer, a compositor that
+      offers `ext_foreign_toplevel_list_v1` and
+      `ext_foreign_toplevel_image_capture_source_manager_v1` (check:
+      `wayland-info`), and a chooser that can list windows (`chooser_type`
+      in xdpw's config, see xdg-desktop-portal-wlr(5): a `Window:` line
+      picks one). Known bug as of 0.8.2: resizing the shared window can
+      stop the share (upstream #340). xdpw's own FAQ still says only whole
+      screens work: the page says so.
+    - **Plasma:** works out of the box (its own portal).
+    - **OpenRC block:** starting the portals without systemd user services
+      (dbus activation, `XDG_CURRENT_DESKTOP`, and
+      `dbus-update-activation-environment`), and an "If you see this" box
+      for the usual blank share.
+    Tested on a fresh install with Firefox, Discord and OBS.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
 13. Then the Flatpak items (`[flatpak]`), in their order below.
 
