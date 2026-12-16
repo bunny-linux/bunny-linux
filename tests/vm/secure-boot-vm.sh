@@ -157,7 +157,8 @@ sb=$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d
 [ "$sb" = 1 ] && ok "it started with Secure Boot on" || no "it started with Secure Boot on" "SecureBoot variable: ${sb:-unreadable}"
 out=$(bunny status 2>&1)
 case "$out" in *"on, with your own keys (sbctl)"*) ok "bunny status says Secure Boot is on, with your own keys" ;;
-    *) no "bunny status says Secure Boot is on, with your own keys" "$(echo "$out" | grep -i secure)" ;; esac
+    *) no "bunny status says Secure Boot is on, with your own keys" "$(echo "$out" | grep -i secure || echo "$out" | head -n 15)"
+       echo "      (which bunny: $(command -v bunny || echo none))" ;; esac
 grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "/ is the @ subvolume"
 lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null)
 echo "      (kernel lockdown: ${lockdown:-not shown})"

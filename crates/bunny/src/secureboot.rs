@@ -47,7 +47,22 @@ pub fn read(root: &Path) -> State {
     State::Uefi {
         on: flag(root, "SecureBoot"),
         setup_mode: flag(root, "SetupMode"),
-        own_keys: root.join("var/lib/sbctl/keys/db/db.key").exists(),
+        own_keys: own_keys(
+            root.join(DB_KEY).try_exists(),
+            root.join("var/lib/sbctl").exists(),
+        ),
+    }
+}
+
+/// Whether sbctl's keys are there. sbctl keeps them where only root can
+/// look, so for anyone else (`bunny status` as your user) the check can't
+/// be answered: then sbctl's folder being there counts, since sbctl makes
+/// the keys when it makes the folder (bunny status said only "on" before,
+/// for a system with your own keys).
+fn own_keys(key: std::io::Result<bool>, sbctl_dir: bool) -> bool {
+    match key {
+        Ok(found) => found,
+        Err(_) => sbctl_dir,
     }
 }
 
@@ -371,6 +386,18 @@ pub fn has_tpm(root: &Path) -> bool {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn own_keys_counts_sbctls_folder_when_root_only_files_cant_be_checked() {
+        let denied = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        assert!(own_keys(Ok(true), true));
+        assert!(!own_keys(Ok(false), true), "looked, and there are none");
+        assert!(
+            own_keys(denied(), true),
+            "as your user: sbctl's folder is there"
+        );
+        assert!(!own_keys(denied(), false));
+    }
 
     /// A minimal PE32+ header with a certificate table of `cert_size` bytes.
     pub(crate) fn pe(cert_size: u32) -> Vec<u8> {
