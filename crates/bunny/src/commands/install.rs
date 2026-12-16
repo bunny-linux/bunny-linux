@@ -729,6 +729,14 @@ pub(crate) fn install_cmd(args: Args) -> anyhow::Result<ExitCode> {
         if !online() {
             bail!("{}", OFFLINE);
         }
+        // The stage3's signature is checked after the disk is prepared, so
+        // what that check needs is looked for now, before anything changes.
+        if let Some(problem) = crate::install::signature::missing(
+            &crate::install::signature::key_path(),
+            std::env::var_os("PATH").as_deref(),
+        ) {
+            bail!("{problem}");
+        }
     }
 
     // Your own config is fetched and checked before anything is erased.

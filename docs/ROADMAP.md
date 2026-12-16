@@ -37,7 +37,7 @@ unattended sessions.
    `[flatpak]` items below, in their order, one PR each, starting with
    `[flatpak] apps` / `remotes` (system-wide, so undo covers them; design in
    DESIGN.md "Flatpak in bunny.toml").
-4c. **Check the stage3's GPG signature** (outside reviews, December 15:
+4c. [~] **Check the stage3's GPG signature** (outside reviews, December 15:
    the install compares the stage3 with a SHA512 digest from the same
    mirror, so a bad mirror could change both). Verify the `.DIGESTS` (or
    `.asc`) with Gentoo's release key shipped on the USB (`sec-keys/openpgp-keys-gentoo-release`),
