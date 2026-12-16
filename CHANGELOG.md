@@ -10,6 +10,15 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Secure Boot, from the milestone's outside review: `bunny status` says
+  "with your own keys" only when the firmware's list of trusted keys has
+  your certificate (also as your user, from a public copy bunny keeps),
+  and otherwise says it couldn't check; "signed with your key" before
+  enrolling matches the signature's signer record exactly and stops when
+  your certificate can't be read. The Guide says plainly what Secure Boot
+  doesn't check (GRUB's menu, the kernel's options, the startup image) and
+  why disk encryption matters.
+
 - Flatpak apps can be listed in `bunny.toml` (`[flatpak] apps =
   ["org.videolan.VLC"]`): `bunny check` checks the IDs, `bunny plan` shows
   them, and `bunny switch` installs them for every user (adding Flatpak and

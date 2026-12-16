@@ -3636,19 +3636,14 @@ fn secure_boot_makes_keys_first_then_sets_up_and_signs_grub() {
 /// Once GRUB is signed, a switch without a GRUB update leaves it alone.
 #[test]
 fn secure_boot_leaves_signed_grub_alone() {
+    use crate::secureboot::tests::{pe_signed_with, OWN};
     let root = installed_with_grub();
     let r = root.path();
-    // A PE file with a certificate table: what sbctl leaves.
-    let mut pe = vec![0u8; 0x200];
-    pe[0..2].copy_from_slice(b"MZ");
-    pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
-    pe[0x80..0x84].copy_from_slice(b"PE\0\0");
-    pe[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes());
-    let cert = 0x98 + 112 + 32;
-    pe[cert + 4..cert + 8].copy_from_slice(&0x40u32.to_le_bytes());
+    // What sbctl leaves: signed with your key.
     for file in [NAMED_GRUB, FALLBACK_GRUB] {
-        std::fs::write(r.join(file), &pe).unwrap();
+        std::fs::write(r.join(file), pe_signed_with(OWN)).unwrap();
     }
+    write(r, crate::secureboot::DB_CERT, OWN);
     write(r, crate::secureboot::DB_KEY, "key");
     let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
     let config = Config::parse(&text).unwrap();
@@ -3710,6 +3705,31 @@ fn secure_boot_signs_kernels_not_signed_with_your_key() {
         "{:?}",
         outcome.notes
     );
+}
+
+/// With Secure Boot on, a switch keeps a public copy of your certificate,
+/// readable by anyone, so `bunny status` as your user can check the
+/// firmware has it.
+#[test]
+fn secure_boot_keeps_a_public_copy_of_your_certificate() {
+    use crate::secureboot::tests::{pe_signed_with, OWN};
+    use std::os::unix::fs::PermissionsExt;
+    let root = installed_with_grub();
+    let r = root.path();
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        std::fs::write(r.join(file), pe_signed_with(OWN)).unwrap();
+    }
+    write(r, crate::secureboot::DB_KEY, "key");
+    write(r, crate::secureboot::DB_CERT, OWN);
+    let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let copy = r.join(crate::secureboot::PUBLIC_CERT);
+    assert_eq!(std::fs::read_to_string(&copy).unwrap(), OWN);
+    let mode = std::fs::metadata(&copy).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o644);
 }
 
 /// Limine needs a hash of every file in its menu first: refused, plainly.
