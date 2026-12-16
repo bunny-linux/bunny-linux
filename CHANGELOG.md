@@ -20,6 +20,10 @@ a minor version can change how things work).
 - "Restart to use the new kernel" no longer stays on forever after you remove
   a newer kernel: a leftover drivers folder in `/lib/modules` doesn't count,
   only kernels that are installed.
+- The install list is easier to read on wide screens: one long rebuild reason
+  no longer pushes every `compile` label to the far edge, and when
+  everything compiles (or everything is ready-made) the first line says so
+  instead of every row.
 
 - Secure Boot, from the milestone's outside review: `bunny status` says
   "with your own keys" only when the firmware's list of trusted keys has

@@ -146,17 +146,23 @@ USE flag changes:
 sudo bunny switch
 ```
 
-Before installing, the switch shows emerge's own list. Look for
-**`compile`** next to the package:
+Before installing, the switch shows emerge's own list. Look at its first
+line, and for **`compile`** next to a package:
 
 ```
 emerge will install 1 package, 1 to compile:
-  ~ www-client/firefox  153.7.0 (rebuild: USE +hwaccel -telemetry)  compile
+  ~ www-client/firefox  153.7.0 (rebuild: USE +hwaccel -telemetry)
 ```
 
-(That's with Firefox already installed. Installing it for the first time
-shows `+ www-client/firefox  153.7.0  compile`, often with packages it
-needs.)
+When everything on the list compiles, the first line says so and the rows
+don't repeat it. In a mixed list (some prebuilt, some compiled), each
+package to compile has `compile` at the end of its row:
+
+```
+emerge will install 2 packages (1 prebuilt, 1 to compile):
+  ~ www-client/firefox  153.7.0 (rebuild: USE +hwaccel -telemetry)  compile
+  + media-libs/libvpx   1.15.0
+```
 
 Gentoo's prebuilt packages are built with one set of flags. Change a flag
 away from that set and the package is compiled on your computer instead,

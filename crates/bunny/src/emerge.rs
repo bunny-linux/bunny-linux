@@ -180,6 +180,10 @@ pub fn parse_merge_list(output: &str) -> Vec<Merge> {
 /// Dependencies shown in full up to this many; more are folded.
 const SHOWN_NEEDED: usize = 15;
 
+/// The widest version text the "compile" column waits for (see
+/// `render_merge_list`).
+const WHAT_MAX: usize = 28;
+
 /// The merge list, explained. `asked` are the packages the user asked for.
 /// They come first; new packages they need follow under their own heading
 /// (folded when there are many), so every line stays short enough not to
@@ -235,11 +239,19 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
     };
     let visible: Vec<&Merge> = main.iter().chain(shown_deps.iter()).copied().collect();
     let width = visible.iter().map(|m| m.name.len()).max().unwrap_or(0);
+    // The "compile" column lines up after the versions, but one long
+    // rebuild reason ("rebuild: USE +elogind +gnome-keyring") mustn't push
+    // it to the far edge of a wide screen: past WHAT_MAX, a row's label
+    // just follows its own text.
     let what_width = visible
         .iter()
         .map(|m| what(m).chars().count())
         .max()
-        .unwrap_or(0);
+        .unwrap_or(0)
+        .min(WHAT_MAX);
+    // When everything is compiled (or everything ready-made), the first
+    // line already says so: a label on every row is only noise.
+    let label_rows = !(build == list.len() || ready == list.len());
     let row = |out: &mut String, m: &Merge| {
         let mark = match m.action {
             Action::New => "+",
@@ -248,8 +260,10 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
             Action::Downgrade => "↓",
         };
         let w = what(m);
-        let pad = what_width - w.chars().count();
-        let how = if is_ready_made(m) {
+        let pad = what_width.saturating_sub(w.chars().count());
+        let how = if !label_rows {
+            ""
+        } else if is_ready_made(m) {
             "ready-made"
         } else if compiles(m) {
             "compile"
@@ -753,15 +767,16 @@ Dependency resolution took 2.31 s (backtrack: 0/20).
         let list = parse_merge_list(PRETEND);
         let text = render_merge_list(&list[..5], &["app-admin/sudo".into()]);
         assert!(text.starts_with("emerge will install 5 packages (2 prebuilt, 3 to compile):\n"));
-        // "compile" lines up in one column, whatever the version's length.
+        // "compile" lines up in one column, whatever the version's length
+        // (up to WHAT_MAX: sudo's long rebuild reason just follows its text).
         let column = |needle: &str, what: &str| {
             text.lines()
                 .find(|l| l.contains(needle))
-                .and_then(|l| l.find(what))
+                .and_then(|l| l.find(what).map(|i| l[..i].chars().count()))
         };
         assert_eq!(
             column("nullmailer", "compile"),
-            column("sudo", "compile"),
+            column("python", "compile"),
             "{text}"
         );
         assert!(text.contains("+ acct-group/nullmail  0-r2"), "{text}");
@@ -779,6 +794,50 @@ Dependency resolution took 2.31 s (backtrack: 0/20).
         let heading = text.find("And 2 packages they need").expect(&text);
         assert!(sudo < heading && heading < text.find("acct-group/nullmail").unwrap());
         assert!(!text.contains("needed by"), "{text}");
+    }
+
+    /// One long rebuild reason doesn't push every label to the far edge.
+    #[test]
+    fn a_long_rebuild_reason_doesnt_push_the_column_out() {
+        let pretend = "\
+[ebuild  N     ] app-misc/nwg-look-1.0.6::gentoo
+[ebuild   R    ] sys-auth/pambase-20251104-r1::gentoo  USE=\"elogind* gnome-keyring* -debug\"
+[binary  N     ] sys-apps/miscfiles-1.5-r4::gentoo
+";
+        let list = parse_merge_list(pretend);
+        let text = render_merge_list(&list, &["app-misc/nwg-look".into()]);
+        let line = |needle: &str| {
+            text.lines()
+                .find(|l| l.contains(needle))
+                .unwrap()
+                .to_string()
+        };
+        let nwg = line("nwg-look");
+        let at = nwg.find("compile").expect(&text);
+        assert!(
+            at <= 2 + 2 + "sys-apps/miscfiles".len() + 2 + WHAT_MAX + 3,
+            "{text}"
+        );
+        assert!(line("pambase").ends_with("compile"), "{text}");
+    }
+
+    /// Everything compiled: the first line says so, the rows don't repeat it.
+    #[test]
+    fn all_to_compile_drops_the_labels() {
+        let pretend = "\
+[ebuild  N     ] app-misc/nwg-look-1.0.6::gentoo
+[ebuild  N     ] sys-apps/miscfiles-1.5-r4::gentoo
+";
+        let list = parse_merge_list(pretend);
+        let text = render_merge_list(&list, &["app-misc/nwg-look".into()]);
+        assert!(
+            text.starts_with("emerge will install 2 packages, 2 to compile:"),
+            "{text}"
+        );
+        assert!(
+            !text.lines().skip(1).any(|l| l.ends_with("compile")),
+            "{text}"
+        );
     }
 
     #[test]
