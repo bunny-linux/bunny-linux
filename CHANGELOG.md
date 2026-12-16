@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Two wrong explanations fixed, found by the canary's new checks on the newest
+  Portage: a package blocked on purpose (`package.mask`) was explained as a
+  testing version when some versions were also testing, and a package that
+  only needed its licence accepted was called "not available for your kind
+  of computer". bunny now explains the easiest version's real obstacles:
+  the block first, then a licence and a testing keyword, both when both are
+  needed.
+
 - Secure Boot, from the milestone's outside review: `bunny status` says
   "with your own keys" only when the firmware's list of trusted keys has
   your certificate (also as your user, from a public copy bunny keeps),

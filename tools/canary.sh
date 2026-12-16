@@ -114,6 +114,74 @@ else
     pass "emerge would install mpv here (nothing to explain this week)"
 fi
 
+section "Explaining the common refusals"
+# bunny recognises most of emerge's refusals by their wording, so a Portage
+# release that rewords one would make bunny go quiet without anyone
+# noticing. Each common refusal is staged here on the newest Portage, and
+# bunny must explain it (roadmap: "Error explanations against the newest
+# Portage", from the December 16 debate). Each: what to stage, then the
+# words bunny's explanation must contain.
+explains() {
+    name="$1"; file="$2"; words="$3"
+    said="$("$bunny" explain "$file" 2>&1)"
+    if printf '%s\n' "$said" | grep -q "doesn't recognise"; then
+        fail "bunny explains $name" "emerge's wording changed; what emerge said:"
+        sed 's/^/      | /' "$file" | tail -30
+    elif printf '%s\n' "$said" | grep -qi -- "$words"; then
+        pass "bunny explains $name"
+    else
+        fail "bunny explains $name" "it said something, but not \"$words\":"
+        printf '%s\n' "$said" | head -8 | sed 's/^/      | /'
+        echo "      emerge said:"
+        sed 's/^/      | /' "$file" | tail -20
+    fi
+}
+cache=/var/db/repos/gentoo/metadata/md5-cache
+mkdir -p /etc/portage/package.mask /etc/portage/package.use
+
+# A package blocked on purpose (package.mask).
+echo "app-misc/tmux" > /etc/portage/package.mask/zz-canary
+emerge --pretend --color=n app-misc/tmux >"$work/masked.txt" 2>&1
+rm -f /etc/portage/package.mask/zz-canary
+explains "a masked package" "$work/masked.txt" "masked"
+
+# A licence the default ACCEPT_LICENSE (@FREE) doesn't cover.
+emerge --pretend --color=n sys-kernel/linux-firmware >"$work/licence.txt" 2>&1
+if grep -q '^\[\(ebuild\|binary\)' "$work/licence.txt" && ! grep -qi 'license' "$work/licence.txt"; then
+    echo "SKIP  linux-firmware's licence is accepted here (nothing to explain)"
+else
+    explains "a licence that needs accepting" "$work/licence.txt" "licence"
+fi
+
+# A feature (USE flag) something needs but this system has turned off.
+flag="$(sed -n 's/^IUSE=//p' "$cache"/app-misc/tmux-[0-9]* 2>/dev/null | tail -n 1 \
+    | tr ' ' '\n' | grep -v '^[+-]' | grep -v -e '^selinux$' -e '^test$' | head -n 1)"
+if [ -n "$flag" ]; then
+    echo "app-misc/tmux -$flag" > /etc/portage/package.use/zz-canary
+    emerge --pretend --color=n "app-misc/tmux[$flag]" >"$work/use.txt" 2>&1
+    rm -f /etc/portage/package.use/zz-canary
+    explains "a needed feature change (tmux[$flag])" "$work/use.txt" "features turned"
+else
+    echo "SKIP  tmux has no optional feature to stage a USE change with"
+fi
+
+# A package that only exists as a testing version (~amd64): the first one
+# in app-misc that the default settings can't install.
+testing=""
+for dir in /var/db/repos/gentoo/app-misc/*/; do
+    cp="app-misc/$(basename "$dir")"
+    grep -lq '^KEYWORDS=.*~amd64' "$cache/$cp"-[0-9]* 2>/dev/null || continue
+    [ -z "$(portageq best_visible / "$cp" 2>/dev/null)" ] || continue
+    grep -q '^KEYWORDS=\(.* \)\?amd64' "$cache/$cp"-[0-9]* 2>/dev/null && continue
+    testing="$cp"; break
+done
+if [ -n "$testing" ]; then
+    emerge --pretend --color=n "$testing" >"$work/testing.txt" 2>&1
+    explains "a testing-only package ($testing)" "$work/testing.txt" "testing version"
+else
+    echo "SKIP  no testing-only package found in app-misc this week"
+fi
+
 section "Security advisories"
 # bunny status reads `glsa-check --nocolor --list affected` (gentoolkit),
 # lines like "202501-03 [N] Title ( cat/pkg )".
