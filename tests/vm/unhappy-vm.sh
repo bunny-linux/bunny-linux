@@ -101,8 +101,9 @@ fi
 # ---------------------------------------------------------------------------
 section "3. grub-install fails half-way after a GRUB update"
 # A GRUB rebuild (one USE flag off) makes bunny refresh the boot code. A
-# stand-in grub-install half-writes the boot files and fails; Portage is
-# told not to install the real one over it (INSTALL_MASK).
+# stand-in grub-install half-writes the boot files and fails. Replacing
+# GRUB can take the stand-in away (the old package owned that path), so a
+# Portage hook puts it back right after the rebuild, before bunny runs it.
 # The EFI partition can be at /boot/efi, /efi or /boot (as bunny looks).
 efi_dirs=""
 for d in /boot/efi /efi /boot; do
@@ -116,22 +117,34 @@ if [ -z "$efi_files" ]; then
 fi
 sums() { printf '%s\n' "$efi_files" | while IFS= read -r f; do doas md5sum "$f"; done; }
 sums_before=$(sums)
-doas mkdir -p /etc/portage/env /etc/portage/package.env
-echo 'INSTALL_MASK="/usr/sbin/grub-install"' | doas tee /etc/portage/env/test-no-grub-install.conf >/dev/null
-echo 'sys-boot/grub test-no-grub-install.conf' | doas tee /etc/portage/package.env/test-grub >/dev/null
-doas mv /usr/sbin/grub-install /usr/sbin/grub-install.real
-doas tee /usr/sbin/grub-install >/dev/null <<'WRAP'
+gi=$(doas sh -c 'command -v grub-install' 2>/dev/null)
+gi=${gi:-/usr/sbin/grub-install}
+standin=/usr/local/sbin/grub-install-test-standin
+doas rm -f /tmp/grub-standin-ran
+doas mkdir -p /usr/local/sbin /etc/portage/env/sys-boot
+doas mv "$gi" "$gi.real"
+doas tee "$standin" >/dev/null <<'WRAP'
 #!/bin/sh
 # Test stand-in: stops half-way, as a real grub-install can.
+touch /tmp/grub-standin-ran
 find /boot/efi /efi /boot -ipath '*/EFI/*' \( -iname 'grubx64.efi' -o -iname 'BOOTX64.EFI' \) 2>/dev/null | sort -u | while IFS= read -r f; do
     printf 'half-written' > "$f"
 done
 echo "grub-install: error: (test) stopped half-way" >&2
 exit 1
 WRAP
-doas chmod 755 /usr/sbin/grub-install
+doas chmod 755 "$standin"
+doas cp "$standin" "$gi"
+# Portage's per-package hook: after GRUB is rebuilt, the stand-in again.
+printf 'post_pkg_postinst() {\n\tcp -f %s %s && chmod 755 %s\n}\n' "$standin" "$gi" "$gi" |
+    doas tee /etc/portage/env/sys-boot/grub >/dev/null
 printf '\n[pkg."sys-boot/grub"]\nuse = ["-themes"]\n' >>bunny.toml
 ANSWERS=$(printf 'y\ny') b switch bunny.toml
+if [ -e /tmp/grub-standin-ran ]; then
+    pass "bunny ran grub-install (the stand-in)"
+else
+    fail "bunny ran grub-install (the stand-in)" "it didn't run, so the checks below prove nothing"
+fi
 expect "it says the old boot code was put back" "put the old boot code back"
 [ "$(sums)" = "$sums_before" ] && pass "the boot files are exactly as before" ||
     fail "the boot files are exactly as before" "$(sums)"
