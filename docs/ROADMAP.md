@@ -2089,6 +2089,25 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
+- **The "compile" column drifts on wide screens** (the G16's fresh install,
+  December 16): in the install list, long names and versions push the
+  `compile` labels out of line, so they wander down the right edge. Line
+  the column up from the longest name and version shown (capped at the
+  terminal's width), as `bunny plan` does. Goes with the tidy install
+  screen (item 16).
+- **GitHub skipped both scheduled VM test runs on the night of December
+  15** (`pr-tests.yml`, 3:37 and 8:37 UTC): GitHub's timer doesn't
+  promise to run, so a quiet night can leave PRs untested until someone
+  starts a run by hand. Fix: start the run from a scheduled task outside
+  GitHub as well (it calls the workflow's `workflow_dispatch`), and the
+  morning review checks a run happened and starts one if not.
+- **The console font still fails on a fresh G16 install** (December 16:
+  `setfont: … Unable to load such font with such kernel version`, then
+  `consolefont failed to start`; the kernel's own 16x32 font stays, which
+  the maintainer likes). Diagnosis commands are with the maintainer
+  (`setfont eurlatgr`, `setfont bunny`, `setfont -d eurlatgr`,
+  `cat /proc/fb`); the fix should keep HiDPI screens at a large size.
+
 - **Error explanations against the newest Portage** (the "just a script"
   debate, December 16): `explain.rs` recognises most problems by emerge's
   wording, so a Portage release that rewords a message makes bunny go quiet
