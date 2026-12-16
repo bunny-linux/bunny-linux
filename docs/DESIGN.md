@@ -902,7 +902,9 @@ and why (principle 8: people who want one can still build it by hand).
    track.
 3. **Flatpak** for large GUI apps.
 
-**Flatpak in bunny.toml (designed December 15, 2026; not built yet).**
+**Flatpak in bunny.toml (designed December 15, 2026; `apps` and `remotes` built
+December 16: plan, check and switch; updates, the lock, import and the portal
+warning still to come).**
 
 ```toml
 [flatpak]
@@ -917,6 +919,19 @@ apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
   left alone. A non-empty `apps` adds `sys-apps/flatpak` (stable 1.18.x on
   amd64; Polkit isn't needed, since bunny installs as root) and the Flathub
   remote (`remote-add --if-not-exists`).
+  - **As built (December 16):** "installed" means `/var/lib/flatpak/app/<ID>/current`
+    exists and remotes are read from `/var/lib/flatpak/repo/config`, so the
+    plan works on a fake root and without root. bunny records the apps it
+    installed in `/var/lib/bunny/flatpak-apps` (inside `@`, so it rolls back
+    with the apps) and removes only those; an app you installed yourself
+    stays yours even after you list it. The switch runs Flatpak after the
+    packages are installed and before the cleanup (which takes Flatpak away
+    when `apps` empties; the plan warns when your own apps still need it).
+    Failures are notes, never a stop. Setting `remotes` replaces Flathub;
+    apps come from `flathub` when it's listed, otherwise the first remote by
+    name (a remote per app can come with the outside-the-config item). A
+    remote that leaves the list stays on the system. On a test root the
+    commands are printed with `FLATPAK_SYSTEM_DIR` pointing inside it.
 - **Undo includes them.** `/var/lib/flatpak` is inside `@` (it isn't one of
   the layout's own subvolumes), so a generation holds the Flatpak apps as
   they were and a rollback puts them back with everything else, as "every

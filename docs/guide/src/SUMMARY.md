@@ -23,6 +23,7 @@
 
 - [Check that everything is in order](tasks/status.md)
 - [Install a program](tasks/install.md)
+- [Install desktop apps with Flatpak](tasks/flatpak.md)
 - [Software that isn't in Gentoo](tasks/outside-software.md)
 - [Remove a program](tasks/remove.md)
 - [Add a repository (GURU, hyproverlay and others)](tasks/repositories.md)

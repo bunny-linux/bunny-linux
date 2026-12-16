@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Flatpak apps can be listed in `bunny.toml` (`[flatpak] apps =
+  ["org.videolan.VLC"]`): `bunny check` checks the IDs, `bunny plan` shows
+  them, and `bunny switch` installs them for every user (adding Flatpak and
+  Flathub itself) and removes the ones it installed once they leave the
+  list. Apps you installed yourself are left alone, and undo puts the apps
+  back as they were. New Guide page: "Install desktop apps with Flatpak".
 - The Guide has a Credits page: Gentoo, NixOS's idea, OpenRC, the boot tools,
   the desktops, the libraries bunny uses, and how Bunny Linux was made.
 

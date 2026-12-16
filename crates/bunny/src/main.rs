@@ -20,6 +20,7 @@ mod explain;
 mod files;
 mod finish_undo;
 mod firewall;
+mod flatpak;
 mod glsa;
 mod hardware;
 mod helper;

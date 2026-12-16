@@ -247,6 +247,15 @@ pub fn switch(
             )),
         }
     }
+    // 4d. [flatpak]: remotes, apps to install, and apps bunny installed
+    //     that left the list. After the install (Flatpak itself is a
+    //     package) and before the cleanup in step 6, which takes Flatpak
+    //     away when no app is left. Failures are notes, never a stop.
+    if !plan.flatpak.is_empty() {
+        println!("\nFlatpak apps…");
+        let notes = crate::flatpak::apply(&plan.flatpak, root, runner)?;
+        outcome.notes.extend(notes);
+    }
     // 5. Admin rights. After the install (so the tool and its checker exist)
     //    and before depclean (so the old tool is only removed once the new
     //    one works).

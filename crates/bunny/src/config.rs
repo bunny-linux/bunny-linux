@@ -59,6 +59,9 @@ pub struct Config {
     /// A DNS cache (and later more of the network).
     #[serde(default)]
     pub network: crate::network::Network,
+    /// Flatpak apps, installed system-wide.
+    #[serde(default)]
+    pub flatpak: crate::flatpak::Flatpak,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -460,6 +463,11 @@ impl Config {
         package || flags
     }
 
+    /// Whether a package is in the world set only because of `[flatpak]`.
+    pub fn added_by_flatpak(&self, name: &str) -> bool {
+        self.flatpak.packages().contains(&name) && !self.packages.iter().any(|p| p == name)
+    }
+
     /// Whether a package is in the world set only because of `[network]`.
     pub fn added_by_network(&self, name: &str) -> bool {
         self.network.packages().contains(&name) && !self.packages.iter().any(|p| p == name)
@@ -623,6 +631,7 @@ impl Config {
         let mut problems = Vec::new();
         problems.extend(crate::files::problems(&self.files, &self.files_dir()));
         problems.extend(self.network.problems(&self.wanted_services()));
+        problems.extend(self.flatpak.problems());
 
         for atom in &self.packages {
             if !is_package_name(atom) {

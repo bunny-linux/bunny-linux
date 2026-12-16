@@ -790,7 +790,7 @@ everything. Bunny's likely shape, to be designed properly first:
 - **Answered December 15** (the maintainer: "look into what we should do for
   Flatpak … I trust your judgement"); the design is in DESIGN.md, "Flatpak
   in bunny.toml". Ready to build, in this order, one PR each:
-  - [ ] `[flatpak] apps` / `remotes`: parsed and checked (`bunny check`:
+  - [~] `[flatpak] apps` / `remotes`: parsed and checked (`bunny check`:
         an app ID looks like `org.videolan.VLC`), shown in `bunny plan`,
         installed and removed (asking) by `bunny switch`, system-wide.
   - [ ] `bunny update` updates them after Portage; `bunny.lock` records

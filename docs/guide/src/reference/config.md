@@ -663,6 +663,33 @@ exit node it's what keeps your lookups private; `bunny plan` says so. To use
 the cache instead, `tailscale set --accept-dns=false`, which also stops
 Tailscale's names and sending lookups through the exit node.
 
+## `[flatpak]`
+
+```toml
+[flatpak]
+apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
+# remotes = { flathub = "https://dl.flathub.org/repo/flathub.flatpakrepo" }   (the default)
+```
+
+Step by step: [Install desktop apps with Flatpak](../tasks/flatpak.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `apps` | `[]` | Flatpak apps to install system-wide (`/var/lib/flatpak`, for every user), by ID. `bunny check` checks each looks like an ID (three or more parts separated by dots, like `org.videolan.VLC`) and isn't listed twice. A non-empty list adds `sys-apps/flatpak` to the packages, marked "(from [flatpak]: installs the apps)". |
+| `remotes` | Flathub | Where apps come from: name = address (a `.flatpakrepo` file or a repository, `https://` or `http://`). Setting it replaces Flathub. Apps install from `flathub` when it's listed, otherwise from the first remote by name. Remotes are added (`flatpak remote-add --system --if-not-exists`) only while `apps` has something in it; one taken out of the list stays on the system. |
+
+| | |
+|---|---|
+| `bunny plan` | Remotes to add (`+`), apps to install (`+`), apps bunny installed that left the list (`-`), and system-wide apps it didn't install, as "left alone" (`·`). An app counts as installed when `/var/lib/flatpak/app/<ID>/current` exists. A warning when Flatpak itself would be removed while apps you installed yourself still need it. |
+| `bunny switch` | After the packages are installed and before unused ones are removed: `flatpak remote-add`, then `flatpak install --system --noninteractive <remote> <ID>` for each app, then `flatpak uninstall --system --noninteractive <ID>` for each one leaving and `flatpak uninstall --system --noninteractive --unused` for runtimes nothing uses. A failure is a note at the end, never a stop; the next switch tries again. bunny keeps the IDs it installed in `/var/lib/bunny/flatpak-apps`. |
+| Taking an app out | Removed only if bunny installed it (it's in `/var/lib/bunny/flatpak-apps`). Apps you installed yourself, and every `--user` app, are never touched. Settings in `~/.var/app` stay. |
+| Undo | `/var/lib/flatpak` is inside each generation, so a rollback puts the apps back as they were. |
+
+Not yet: `bunny update` updating them, their versions in `bunny.lock`,
+`bunny import` and `bunny add --flatpak`, a warning when no portal is
+installed, choosing a remote per app, permission overrides and per-user
+apps (all planned).
+
 ## Host files
 
 A file named after a computer, in a `hosts/` folder next to `bunny.toml`,
@@ -739,6 +766,7 @@ mistake and tells you how to fix it.
 - Some settings in `/etc/portage/make.conf`, like `LINGUAS` and the Python
   and Lua versions (left as they are; the rest is in [`[build]`](#build),
   and graphics cards and CPU features in [`[hardware]`](#hardware))
-- Flatpaks
+- Flatpak updates, permission overrides and per-user Flatpak apps (the
+  apps themselves are in [`[flatpak]`](#flatpak))
 
 These are planned. Until then, manage them the usual Gentoo way.
