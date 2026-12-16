@@ -111,6 +111,23 @@ unattended sessions.
     its last lines and the log's path. `--verbose` keeps today's view.
     Same for prebuilt installs ("Downloading", "Unpacking"). Check: a VM
     install's screen shows no `>>>` lines.
+17. **The install's disk list says what's on each disk** (the maintainer,
+    December 15: with several drives, telling them apart before choosing).
+    Under each disk in `bunny install`'s list, what can be read without
+    mounting or changing anything (`lsblk`/`blkid`): each partition's type,
+    size and label ("NTFS, 400 GB, \"Windows\"", "ext4, 1.8 TB, \"Games\"",
+    "encrypted (LUKS)", "empty"). A friendly hint only when it's certain
+    (Windows: its EFI folder `EFI/Microsoft` or its reserved partition;
+    an existing Bunny Linux: our labels and subvolumes); never a guess. The
+    graphical installer shows the same. Check: a VM with two spare disks
+    (one NTFS-labelled, one empty) lists both with their contents.
+18. **Ctrl+C during the install's compile leaves the disk mounted and
+    unlocked** (the G16, December 15): running `bunny install` again then
+    says the disk is in use (`mounted at /mnt/bunny/boot`). After Ctrl+C
+    (or any stop) inside the new system, bunny should stop what's still
+    running in it, unmount `/mnt/bunny` and close the LUKS mapping, so the
+    same command can simply be run again. Check: Ctrl+C a VM install during
+    the boot-tools emerge, then the install runs again without help.
 
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
