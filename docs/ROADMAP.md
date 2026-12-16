@@ -32,6 +32,11 @@ unattended sessions.
    December 15): OVMF with Secure Boot, sbctl keys, signed GRUB or Limine
    and kernel, `bunny status` says it's on. The G16 comes after. A signed
    gaming kernel for anti-cheat is not planned for now (decided December 15).
+4b. **Flatpak in `bunny.toml`** (moved up by the maintainer, December 15: "I
+   definitely like to get a look at that Flatpak thing going"): the
+   `[flatpak]` items below, in their order, one PR each, starting with
+   `[flatpak] apps` / `remotes` (system-wide, so undo covers them; design in
+   DESIGN.md "Flatpak in bunny.toml").
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
@@ -115,7 +120,7 @@ unattended sessions.
       queue. Ties in with owning the addresses (LESSONS-FROM-GENTOO-AND-
       GITHUB in the project notes), so reports don't depend on GitHub.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
-13. Then the Flatpak items (`[flatpak]`), in their order below.
+13. (Flatpak moved up to 4b, December 15.)
 
 14. **Live USB: "cached"** (the maintainer, December 15; the entry is called
     "Bunny Linux (cached)", short for the menu): a boot
