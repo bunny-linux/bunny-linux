@@ -91,6 +91,40 @@ unattended sessions.
    Also from it: re-check the chosen disk's serial number right before
    wiping (item 17), and keep repositories to Gentoo's official list by
    name with the plan showing what each one supplies (already so).
+4g. **From a second debate: keeping users safe if the project stalls**
+   (GPT-6 Luna and Gemma 4 31B on Duck.ai, December 15: the bus factor,
+   upkeep and Gentoo drift). Both agreed the floor is good (every Bunny
+   system is ordinary Gentoo underneath) and converged on five cheap
+   actions, in this order:
+   1. **`bunny leave`**, tested: a preview, then it removes only bunny's
+      own markers, blocks, hooks and timers, keeps every package and your
+      files, and the result still starts and updates with plain Gentoo
+      tools. A Guide page beside it: "Carrying on with plain Gentoo". VM
+      test: leave, reboot, `emerge --sync && emerge -uDN @world` works.
+   2. **A one-page support promise** (Guide): **Tier 1** is tested every
+      night and blocks a release (GRUB, prebuilt packages, encrypted, KDE
+      Plasma); **Tier 2** is "works, less tested", tested weekly, failures
+      are known issues, never blockers (Limine, compile everything,
+      Hyprland, Secure Boot); everything else is "experimental, may
+      break". If Tier 2 can't be tested weekly, it says experimental
+      instead. Also how long a release is supported, what happens if
+      releases stop, and plainly that there's no second maintainer yet.
+   3. **Every release says which Gentoo it was tested on:** the tree
+      snapshot, profile and binary host it was tested against, in the
+      release notes and `/etc/bunny-release`. Then the smallest weekly
+      baseline one person can run: one candidate snapshot, one install →
+      update → boot → rollback test (and the `bunny leave` test),
+      promoted only when all pass, paused otherwise, with an
+      out-of-schedule path for urgent security fixes.
+   4. **The VM tests on a hosted runner too**, as a parallel check first
+      (GitHub's standard runners' KVM support is disputed: one reviewer
+      said it's unsupported, the other that only paid larger runners
+      have it; try it before relying on it, keep the desktop runner).
+      A paid KVM runner is the maintainer's call.
+   5. **A release-stop checklist and a takeover page**: the checks before
+      promoting a release or baseline, and in GOVERNANCE.md exactly what
+      a second person would need to take over (access, the scripts, where
+      the tests run).
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
