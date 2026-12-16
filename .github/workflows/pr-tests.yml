@@ -18,6 +18,9 @@ on:
     # Every night at 3:37 UTC: 10:37 PM in Toronto in winter, 11:37 PM in
     # summer, before the night's work sessions, so they see the results.
     - cron: "37 3 * * *"
+    # And again at 8:37 UTC (3:37 AM in Toronto in winter): the PRs the
+    # first night sessions opened are tested before the morning review.
+    - cron: "37 8 * * *"
   workflow_dispatch:
     inputs:
       prs:
