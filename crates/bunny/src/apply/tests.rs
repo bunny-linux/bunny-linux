@@ -296,6 +296,85 @@ fn new_dracut_settings_for_the_console_rebuild_the_startup_images() {
 }
 
 #[test]
+fn splash_sets_up_the_boot_animation_and_off_takes_it_away() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/bin/dracut", "");
+    write(
+        r,
+        "etc/plymouth/plymouthd.conf",
+        "# Administrator customizations\n",
+    );
+    write(r, "boot/initramfs-6.18.67.img", "old image");
+    std::fs::create_dir_all(r.join("lib/modules/6.18.67")).unwrap();
+    let on = Config::parse(
+        "packages = [\"app-editors/neovim\", \"app-misc/old\"]\n[boot]\nsplash = true\n",
+    )
+    .unwrap();
+    let plan = plan::make(&on, r).unwrap();
+    assert!(plan.splash.theme && plan.splash.dracut && plan.splash.set_theme);
+    assert!(plan.add_packages.iter().any(|p| p == "sys-boot/plymouth"));
+    assert!(plan.from_splash.contains("sys-boot/plymouth-openrc-plugin"));
+    assert!(plan.boot.kernel_options.add.iter().any(|o| o == "splash"));
+    let text = plan.render();
+    assert!(
+        text.contains("sys-boot/plymouth   (from [boot] splash: the boot animation)"),
+        "{text}"
+    );
+    assert!(text.contains("Boot animation ([boot] splash):"), "{text}");
+    assert!(
+        text.contains(
+            "  ~ sys-boot/plymouth-openrc-plugin: stable only → ~amd64   \
+             (from [boot] splash: the boot animation)"
+        ),
+        "the plugin's testing version is accepted, not asked about: {text}"
+    );
+
+    let mut runner = ImageBuilder::default();
+    let outcome = switch(&on, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(r
+        .join(crate::splash::THEME_DIR)
+        .join("bunny.plymouth")
+        .is_file());
+    assert!(r.join(crate::splash::DRACUT_CONF).is_file());
+    let conf = std::fs::read_to_string(r.join(crate::splash::PLYMOUTHD_CONF)).unwrap();
+    assert!(conf.contains("[Daemon]\nTheme=bunny\n"), "{conf}");
+    let image = r.join("boot/initramfs-6.18.67.img");
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c == &format!("dracut --force {}.bunny-new 6.18.67", image.display())),
+        "{:#?}",
+        runner.commands
+    );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("Press Esc"))
+        .unwrap_or_else(|| panic!("{:#?}", outcome.notes));
+    assert!(
+        note.contains("see the text underneath") && !note.contains("  "),
+        "one space between words: {note:?}"
+    );
+
+    // Off again: bunny's pieces go, and the image is rebuilt without them.
+    let off = Config::parse("packages = [\"app-editors/neovim\", \"app-misc/old\"]\n").unwrap();
+    let plan = plan::make(&off, r).unwrap();
+    assert!(plan.splash.remove, "{:?}", plan.splash);
+    let mut runner = ImageBuilder::default();
+    switch(&off, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(!r.join(crate::splash::THEME_DIR).exists());
+    assert!(!r.join(crate::splash::DRACUT_CONF).exists());
+    let conf = std::fs::read_to_string(r.join(crate::splash::PLYMOUTHD_CONF)).unwrap();
+    assert!(!conf.contains("Theme=bunny"), "{conf}");
+    assert!(runner
+        .commands
+        .iter()
+        .any(|c| c.starts_with("dracut --force")));
+}
+
+#[test]
 fn a_switch_sets_up_the_console_font_on_an_existing_system() {
     // An existing Gentoo system: kbd's font and OpenRC's consolefont
     // service, with Gentoo's stock setting. Only bunny install set the

@@ -321,22 +321,41 @@ pub fn switch(
         &mut services,
     )?;
     outcome.notes.extend(font_notes);
-    // dracut's settings for the console changed: rebuild the startup images
-    // now, so the disk password prompt has the keyboard layout and font
-    // without waiting for the next kernel update.
-    if plan
+    // 7b'. [boot] splash: the boot animation's theme and Plymouth's
+    //      settings (after the packages, so Plymouth is there).
+    crate::splash::apply(&plan.splash, root, runner.dry())
+        .context("Couldn't set up the boot animation")?;
+    if !plan.splash.is_empty() && !runner.dry() {
+        let on = !plan.splash.remove;
+        outcome.notes.push(if on {
+            "The boot animation shows from the next start. Press Esc while it plays to see \
+             the text underneath."
+                .to_string()
+        } else {
+            "The boot animation is off: the next start shows the text again.".to_string()
+        });
+    }
+    // dracut's settings changed (the console's, or Plymouth for the boot
+    // animation): rebuild the startup images now, so the disk password
+    // prompt has them without waiting for the next kernel update.
+    let console_dracut = plan
         .console_font
-        .contains(&crate::console_font::Step::Dracut)
-    {
+        .contains(&crate::console_font::Step::Dracut);
+    if console_dracut || plan.splash.rebuilds_image() {
         let versions = crate::boot::kernels(root);
         if !versions.is_empty() {
-            println!("\nRebuilding the startup image with the console's keyboard layout and font…");
+            let what = match (console_dracut, plan.splash.rebuilds_image()) {
+                (true, true) => "the console's keyboard layout and font, and the boot animation",
+                (true, false) => "the console's keyboard layout and font",
+                (false, _) => "the boot animation",
+            };
+            println!("\nRebuilding the startup image with {what}…");
             if let Err(why) =
                 boot_menu::rebuild_images(root, &versions, runner, &outcome.backup_dir)?
             {
                 outcome.notes.push(format!(
                     "{why}\nThe old startup image is still there and starts the computer as \
-                     before; it gets the console settings at the next kernel update."
+                     before; it gets the new settings at the next kernel update."
                 ));
             }
         }

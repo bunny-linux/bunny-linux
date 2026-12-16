@@ -232,6 +232,7 @@ kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 |---|---|---|---|
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
 | `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
+| `splash` | `true` / `false` | `false` | The boot animation (Plymouth) instead of text while the computer starts, asks for the disk password and shuts down. See [The boot animation](../tasks/boot-animation.md) and below. |
 | `loader` | `"grub"` / `"limine"` | `"grub"` | Which boot menu starts the computer. Chosen at install (`bunny install --loader limine`, written to the host file); bunny doesn't move an installed system to the other one, and says so in `bunny plan` if the config and the system disagree. See [Limine](install.md#limine). |
 
 `undo_entry` is off by default for now, while it's new, because it changes the
@@ -263,6 +264,36 @@ menu (`/boot/limine/limine.conf`) instead.
 `bunny import` writes the options already in bunny's block as
 `kernel_options`, and lists any others the system started with as a comment,
 for you to add.
+
+**`splash = true`** turns on the boot animation. bunny adds, as if they were
+written in the file:
+
+- the packages `sys-boot/plymouth` (with the USE flags `-gtk pango`: no GTK
+  for its preview window, Pango for the text under the logo) and
+  `sys-boot/plymouth-openrc-plugin` (OpenRC tells Plymouth how far start-up
+  is and starts the shut-down screen). Gentoo only has testing versions of
+  the plugin, so bunny accepts `~amd64` for it alone, as if you'd written
+  `keywords = ["~amd64"]` under `[pkg."sys-boot/plymouth-openrc-plugin"]`. `bunny plan` marks them
+  "(from [boot] splash: the boot animation)"; your own `[pkg."sys-boot/plymouth"]`
+  entry wins over those flags;
+- the kernel options `quiet splash loglevel=3 vt.global_cursor_default=0`,
+  after your own `kernel_options` (one you already list isn't added twice).
+  They go wherever kernel options go: bunny's block in `/etc/default/grub`, or
+  Limine's menu;
+- Bunny Linux's look for Plymouth in `/usr/share/plymouth/themes/bunny` (a
+  two-step theme: black, the logo, a 140 × 2 px progress line, a faint
+  `esc · details`, a row of dots for the disk password, a spinner with
+  "Restarting…" / "Shutting down…");
+- `Theme=bunny` under `[Daemon]` in `/etc/plymouth/plymouthd.conf` (the rest
+  of that file is kept; a theme you set there before is replaced, and the
+  plan says which);
+- `add_dracutmodules+=" plymouth "` in `/etc/dracut.conf.d/bunny-splash.conf`,
+  and the startup images are rebuilt during the switch, so the animation
+  shows from the first second.
+
+Taking the line out (or `splash = false`) removes the theme, the dracut
+setting, the `Theme=bunny` line and the kernel options, rebuilds the startup
+images, and the packages go like any other.
 
 ## `[desktop]`
 

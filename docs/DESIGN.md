@@ -1299,6 +1299,26 @@ kernel_args = ["quiet", "splash"]
     Intel next to NVIDIA on hybrid laptops) and `vt.global_cursor_default=0`
     so the handoffs don't flicker; Plymouth's dracut module.
 
+- **Current behaviour (`[boot] splash = true`, December 16, 2026; part 1):**
+  `crates/bunny/src/splash.rs`. bunny adds `sys-boot/plymouth` (USE
+  `-gtk pango`) and `sys-boot/plymouth-openrc-plugin` to the world set
+  ("(from [boot] splash)" in the plan), the kernel options `quiet splash
+  loglevel=3 vt.global_cursor_default=0` to `[boot] kernel_options` when
+  the config is read (so GRUB's block and Limine's menu both get them),
+  writes the `bunny` two-step theme to `/usr/share/plymouth/themes/bunny`
+  (images drawn by `tools/plymouth-theme.py`, layout checked with Plymouth
+  24's X11 renderer), sets `Theme=bunny` under `[Daemon]` in
+  `/etc/plymouth/plymouthd.conf` itself (what `plymouth-set-default-theme`
+  does, but works with `--root`), adds `add_dracutmodules+=" plymouth "` in
+  `/etc/dracut.conf.d/bunny-splash.conf` and rebuilds the startup images in
+  the same switch. Two-step hides the logo (its header image) while asking
+  for a password, so the dialog's box image carries the logo at the same
+  place, with the dots under it. Off removes all of it and rebuilds the
+  images. Not done yet: the password question is dracut's own words ("Enter
+  your password to unlock" needs a dracut hook), the running bunny, Geist
+  in the boot screen (not packaged in Gentoo; the theme uses "Sans"), and
+  turning it on from the graphical installer.
+
 - **aarambh** (graphical UEFI menu) can become an option if it stays
   maintained or is forked. A Bunny Linux bootloader in Rust (`uefi` crate) is a
   long-term idea.
