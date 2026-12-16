@@ -160,6 +160,22 @@ unattended sessions.
     request still installed. Guide box on "Install a program". Check: a VM
     `bunny add` of a package that hard-needs systemd next to one that
     doesn't; the second installs, the first is explained.
+4j. **Use the desktop's idle nights for more testing** (the maintainer,
+    December 16: "push my hardware… I barely make use of it"). The PR tests
+    already use 15 of the desktop's 16 threads, so more testing comes from
+    the hours after them, not more VMs: once a run's PRs are tested
+    (its page on GitHub says how long that took), the desktop sits idle
+    for the rest of the night. Two
+    items below were planned for the Dell; they move to the desktop runner
+    (`bunny-vm`), one PR each, run after the PR tests in the same night:
+    (1) **Nightly job, part 1: a full install in a VM** from the newest
+    Preview image, the terminal installer, prebuilt; then once a week a
+    compile-everything install (hours, so Saturday night only). (2)
+    **Nightly job, part 3: the unhappy paths in a VM.** Each its own VM
+    name and port, never while the PR tests run, and a run stops itself
+    by 7 AM Toronto time so the computer is free in the morning. If the
+    desktop freezes or crashes during a night (it has with a high
+    MAKEOPTS), the VMs drop to 4 threads each before anything else is added.
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
