@@ -38,7 +38,7 @@ maintainer's desktop, as a separate `runner` user
 - **How:** GitHub's machines build bunny for each PR; the test machine runs
   `tools/test-prs.sh` with those builds (`BUNNY_BUILDS`), so nothing from a
   PR runs on the test machine itself, only inside the VM. Three PRs are tested
-  side by side (`JOBS`), each in its own VM with 5 CPUs and 7 GB (`CPUS`
+  side by side (`JOBS`), each in its own VM with 5 CPUs and 8 GB (`CPUS`
   and `MEM`), so the whole pile takes about a third of the time.
 - **Results:** one comment on each PR, starting "Automated VM test", with the
   commit it tested, PASS/FAIL counts, the FAIL and LOOK lines, and everything
