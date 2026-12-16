@@ -622,9 +622,14 @@ impl Plan {
                         k.join(" ")
                     }
                 };
+                let mark = if self.from_splash.contains(&change.atom) {
+                    format!("   {FROM_SPLASH}")
+                } else {
+                    String::new()
+                };
                 let _ = writeln!(
                     out,
-                    "  ~ {}: {} → {}",
+                    "  ~ {}: {} → {}{mark}",
                     change.atom,
                     show(&change.from),
                     show(&change.to)

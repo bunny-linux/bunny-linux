@@ -271,7 +271,9 @@ written in the file:
 - the packages `sys-boot/plymouth` (with the USE flags `-gtk pango`: no GTK
   for its preview window, Pango for the text under the logo) and
   `sys-boot/plymouth-openrc-plugin` (OpenRC tells Plymouth how far start-up
-  is and starts the shut-down screen). `bunny plan` marks them
+  is and starts the shut-down screen). Gentoo only has testing versions of
+  the plugin, so bunny accepts `~amd64` for it alone, as if you'd written
+  `keywords = ["~amd64"]` under `[pkg."sys-boot/plymouth-openrc-plugin"]`. `bunny plan` marks them
   "(from [boot] splash: the boot animation)"; your own `[pkg."sys-boot/plymouth"]`
   entry wins over those flags;
 - the kernel options `quiet splash loglevel=3 vt.global_cursor_default=0`,

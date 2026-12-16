@@ -22,8 +22,12 @@ expect "the startup image" "Plymouth in the startup image"
 refuse "no panic" "panicked at"
 
 section "Switching turns it on"
-ANSWERS='y' b switch bunny.toml
+# Yes to the switch (and to taking over package.use, which a fresh VM asks).
+ANSWERS='y
+y
+y' b switch bunny.toml
 status_is "the switch works" 0
+refuse "the OpenRC plugin's testing version isn't asked about" "only a testing version, needed by what you asked for"
 expect "the startup image is rebuilt" "Rebuilding the startup image with the boot animation"
 expect "it says when it shows" "The boot animation shows from the next start"
 doas test -f "$theme/bunny.plymouth" && pass "the theme is installed" || fail "the theme is installed" "no $theme/bunny.plymouth"

@@ -12,7 +12,8 @@
 //! - **Packages:** `sys-boot/plymouth`, and `sys-boot/plymouth-openrc-plugin`,
 //!   which lets OpenRC tell Plymouth how far start-up is and show the
 //!   shut-down screen. Plymouth gets `-gtk` (its X11 preview window would
-//!   pull in GTK) and `pango` (the text under the logo).
+//!   pull in GTK) and `pango` (the text under the logo). The plugin only
+//!   has testing versions in Gentoo, so it's accepted as `~amd64`.
 //! - **Kernel options:** `quiet splash loglevel=3 vt.global_cursor_default=0`
 //!   ([`KERNEL_OPTIONS`]): no kernel text, Plymouth on, no blinking cursor
 //!   in the hand-offs. They go through `[boot] kernel_options`
@@ -41,6 +42,10 @@ pub const PACKAGES: &[&str] = &["sys-boot/plymouth", "sys-boot/plymouth-openrc-p
 
 /// Plymouth's flags: no GTK (only its X11 preview uses it), Pango for text.
 pub const USE_FLAGS: &[(&str, &[&str])] = &[("sys-boot/plymouth", &["-gtk", "pango"])];
+
+/// Gentoo only has testing versions of Plymouth's OpenRC plugin (found by
+/// the VM test: without this, the switch stops to ask).
+pub const KEYWORDS: &[(&str, &[&str])] = &[("sys-boot/plymouth-openrc-plugin", &["~amd64"])];
 
 /// Start-up options for the kernel: quiet text, Plymouth on, no cursor.
 pub const KERNEL_OPTIONS: &[&str] = &[

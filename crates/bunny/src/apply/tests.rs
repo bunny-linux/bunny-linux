@@ -322,6 +322,13 @@ fn splash_sets_up_the_boot_animation_and_off_takes_it_away() {
         "{text}"
     );
     assert!(text.contains("Boot animation ([boot] splash):"), "{text}");
+    assert!(
+        text.contains(
+            "  ~ sys-boot/plymouth-openrc-plugin: stable only → ~amd64   \
+             (from [boot] splash: the boot animation)"
+        ),
+        "the plugin's testing version is accepted, not asked about: {text}"
+    );
 
     let mut runner = ImageBuilder::default();
     let outcome = switch(&on, r, &plan, &mut runner, &opts()).unwrap();

@@ -45,6 +45,9 @@ You should see, among the rest:
   + sys-boot/plymouth   (from [boot] splash: the boot animation)
   + sys-boot/plymouth-openrc-plugin   (from [boot] splash: the boot animation)
 …
+Versions to accept beyond stable ones ([pkg] keywords):
+  ~ sys-boot/plymouth-openrc-plugin: stable only → ~amd64   (from [boot] splash: the boot animation)
+…
 Kernel options ([boot] kernel_options, /etc/default/grub):
   + quiet
   + splash
@@ -102,7 +105,9 @@ The pieces, in the order the computer meets them:
 > **OpenRC:** `sys-boot/plymouth-openrc-plugin` lets OpenRC tell Plymouth
 > how far start-up has got (that's what moves the progress line) and start
 > Plymouth's screen when the computer shuts down or restarts. bunny adds it
-> with Plymouth. Without it the progress line wouldn't move and shutting
+> with Plymouth. Gentoo only has a *testing* version of it (one not yet
+> marked stable, called `~amd64`), so bunny accepts that for this one
+> package; the plan shows it under "Versions to accept beyond stable ones". Without it the progress line wouldn't move and shutting
 > down would show text.
 <!-- /OpenRC -->
 

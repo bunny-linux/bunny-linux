@@ -484,12 +484,26 @@ impl Config {
     }
 
     /// Accepted keywords per package, from `[pkg] keywords`.
+    /// With `[boot] splash`, Plymouth's OpenRC plugin too: Gentoo only has
+    /// a testing version of it. Your own `[pkg]` entry for it wins.
     pub fn keywords(&self) -> BTreeMap<String, Vec<String>> {
-        self.pkg
+        let mut keywords: BTreeMap<String, Vec<String>> = self
+            .pkg
             .iter()
             .filter(|(_, s)| !s.keywords.is_empty())
             .map(|(atom, s)| (atom.clone(), s.keywords.clone()))
-            .collect()
+            .collect();
+        if self.boot.splash {
+            for (atom, words) in crate::splash::KEYWORDS {
+                if !self.pkg.contains_key(*atom) {
+                    keywords.insert(
+                        atom.to_string(),
+                        words.iter().map(|w| w.to_string()).collect(),
+                    );
+                }
+            }
+        }
+        keywords
     }
 
     /// Accepted licences per package, from `[pkg] license`, plus `*/*` for
@@ -1375,9 +1389,16 @@ mod tests {
         assert!(c.problems().is_empty(), "{:?}", c.problems());
         assert!(c.added_by_splash("sys-boot/plymouth"));
         assert_eq!(c.use_flags()["sys-boot/plymouth"], ["-gtk", "pango"]);
+        assert_eq!(
+            c.keywords()["sys-boot/plymouth-openrc-plugin"],
+            ["~amd64"],
+            "only a testing version in Gentoo"
+        );
+        assert!(c.added_by_splash("sys-boot/plymouth-openrc-plugin"));
         let off = Config::parse("packages = []\n").unwrap();
         assert!(off.boot.kernel_options.is_empty());
         assert!(!off.added_by_splash("sys-boot/plymouth"));
         assert!(!off.use_flags().contains_key("sys-boot/plymouth"));
+        assert!(off.keywords().is_empty());
     }
 }
