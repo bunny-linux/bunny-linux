@@ -28,7 +28,7 @@ unattended sessions.
    about this today"): the release workflow signs every download with
    GitHub's keyless attestations (Sigstore; no key to keep or lose), and the
    Guide's install page shows `gh attestation verify`. Done in the daytime.
-4. [~] **Secure Boot in the VM** (`daily/secure-boot-vm`, part 1: GRUB; part 2: Limine hashes, signed undo copies, NVIDIA's module) (phase 8; moved first by the maintainer,
+4. [x] **Secure Boot in the VM** (part 1 merged December 16, #386: the installed system starts with Secure Boot on, with your own keys; the undo copies are signed in #415, the review's fixes in #420; part 2 below) (phase 8; moved first by the maintainer,
    December 15): OVMF with Secure Boot, sbctl keys, signed GRUB or Limine
    and kernel, `bunny status` says it's on. The G16 comes after. A signed
    gaming kernel for anti-cheat is not planned for now (decided December 15).
@@ -418,9 +418,26 @@ go into 0.2:
    for the plain console (`setterm`/`/etc/issue` colours), so the text
    before Plymouth and the live USB match.
 6. [ ] **Secure Boot, part 2:** Limine (BLAKE2B hashes in its menu and
-   `limine enroll-config`), signing the undo copies in `/boot/bunny/files`
-   and older kernels, and NVIDIA's module (`MODULES_SIGN_KEY` from sbctl's
-   key). Needs part 1 (#386) merged first.
+   `limine enroll-config`), and NVIDIA's module (`MODULES_SIGN_KEY` from
+   sbctl's key). The undo copies are #415. From the milestone review
+   (December 16), also:
+   - **Prove the TPM claim:** a VM run that starts the installed system
+     *without* a TPM (`bunny-vm.sh` without `-tpmdev`, a `# boot: no-tpm`
+     marker for the runner). If GRUB starts Linux anyway, drop enroll's TPM
+     refusal and the Guide's "not possible yet" row; if it refuses, the
+     Guide quotes the real message.
+   - **NVIDIA, checked on the G16 first:** the VM's kernel showed lockdown
+     `none` with Secure Boot on (Gentoo's kernel doesn't lock down by
+     itself), so NVIDIA's unsigned module may load anyway (tainting the
+     kernel). Try it before building module signing; the Guide's NVIDIA
+     row says "don't" until then.
+   - **A unified kernel image** (kernel, options and startup image signed as
+     one file) so GRUB's menu, `init=` and the initramfs can't be changed
+     unnoticed; the Guide's warning box says what isn't checked until then.
+   - **`bunny secure-boot enroll` through the Runner**, so `--root` tests
+     see its command (it runs sbctl itself today; the VM test relies on
+     `--root` doing it for real, so this needs a way to say "the firmware
+     is this computer's" first).
 7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
    (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
    and `[build] sources`. Builds on `bunny serve` part 1.
