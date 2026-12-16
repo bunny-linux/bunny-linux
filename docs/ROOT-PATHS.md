@@ -115,6 +115,9 @@ markers).
 | `grub-mkconfig` | `boot.rs`, `apply/boot_menu.rs` | **Before the new `grub.cfg` is used, `boot::cfg_problem` checks that the main entry still has `rd.luks.uuid=` when the system started with one**, and stops with an explanation if not (a laptop once stopped asking for its disk password) |
 | GRUB's boot code on the EFI partition (`grub-install`, both copies), only after emerge installed `sys-boot/grub` | `apply/boot_code.rs` | Old files copied to `grub-boot-code/` in the backup and put back if grub-install fails; only copies that are there are refreshed; a fallback that isn't GRUB is left alone; the EFI partition is found from what's mounted, never guessed. **Not in the snapshot** |
 
+| With `[boot] secure_boot`: your Secure Boot keys (`sbctl create-keys`, under `/var/lib/sbctl`) and the signatures on GRUB and the kernel (`sbctl sign -s`) | `apply/secure_boot.rs`, `apply/boot_code.rs` (`sign`) | Keys made before anything is installed, once; signing goes through the Runner; GRUB's old boot code is backed up and put back as above. **Keys and signed files on /boot aren't in the snapshot** |
+| `bunny secure-boot enroll`: your keys into the **firmware** (`sbctl enroll-keys --microsoft`) | `commands/secure_boot.rs` | Refuses without keys, without a TPM, or when GRUB or the newest kernel isn't signed with your key; shows what it will do and asks. **Firmware isn't in the snapshot and bunny can't back it up**: undo is the firmware setup's "reset to Setup Mode / default keys" (the Guide says how). Runs sbctl directly, not through the Runner (a follow-up) |
+
 **Look at first:** `apply/boot_code.rs` (a mistake here can leave a
 computer that doesn't start, and the snapshot can't undo it: check the
 EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
