@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny install` checks Gentoo's signature on the base system (stage3) it
+  downloads, with Gentoo's key from the USB, before using it, and says which
+  key signed it. A checksum from the same mirror could be changed along with
+  the file; the signature can't. A download that fails the check is deleted,
+  never unpacked, and the install stops with the reason. If the computer
+  lacks what the check needs (`gpgv`, Gentoo's key), the install says so
+  before touching any disk.
 - `bunny install` with "compile everything" no longer stops at the kernel
   with "Module 'btrfs' cannot be installed": the tools the kernel's
   startup image needs (btrfs, and cryptsetup for an encrypted disk) are

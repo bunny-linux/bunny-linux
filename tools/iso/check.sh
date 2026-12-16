@@ -20,6 +20,11 @@ while IFS= read -r -d '' file; do
 done < <(find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin \
     /usr/lib64 /usr/libexec /lib64 -xdev -type f \( -perm -u+x -o -name '*.so*' \) -print0 2>/dev/null)
 
+# Gentoo's release keys: bunny install checks the stage3's signature with
+# them (and refuses to start without them).
+[ -s /usr/share/openpgp-keys/gentoo-release.asc ] || problem "Gentoo's release key (gentoo-release.asc) is missing."
+gpgv --version >/dev/null 2>&1 || problem "\"gpgv --version\" doesn't run."
+
 # kitty's terminal description, for people who SSH in from kitty.
 [ -e /usr/share/terminfo/x/xterm-kitty ] || problem "kitty's terminfo (xterm-kitty) is missing."
 
@@ -29,7 +34,7 @@ echo "Checking the commands the USB uses"
 for cmd in bunny bash sh chronyd wget sha512sum tar xz sfdisk wipefs lsblk \
     blkid findmnt mkfs.vfat mkfs.btrfs btrfs cryptsetup mount umount chroot \
     udevadm cp git nano vim dhcpcd iwd iwctl ip ping loadkeys setfont kbd_mode agetty \
-    openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch cpuid2cpuflags; do
+    openrc rc-service modprobe lspci lsusb mkfifo bunny-usb-watch cpuid2cpuflags gpgv; do
     command -v "$cmd" >/dev/null 2>&1 \
         || [ -x "/usr/libexec/$cmd" ] || [ -x "/usr/libexec/iwd/$cmd" ] \
         || problem "$cmd is missing."

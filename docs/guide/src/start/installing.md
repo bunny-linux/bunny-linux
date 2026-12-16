@@ -409,6 +409,18 @@ If a step fails, bunny says which and why, puts the disk back to a state
 where you can simply run `bunny install` again, and changes nothing else.
 The most common cause is the network dropping.
 
+Under "Checking the download", bunny shows which key signed Gentoo's base
+system: `Signed by Gentoo's release key 13EB BDBE …`. That's Gentoo's own
+signature, checked with the key on the USB, so a mirror can't hand you a
+changed system. How it works, and what each refusal means:
+[Gentoo's signature](../reference/install.md#gentoos-signature).
+
+> **If you see this:** `didn't pass Gentoo's signature check, so it wasn't
+> used.` The download didn't come out as Gentoo signed it. Nothing was
+> unpacked. Run `bunny install` again; it downloads a fresh copy. If it
+> happens again, the line under it says why (an old USB image with expired
+> keys is the likeliest: download the latest one, step 1).
+
 > **If you see this:** `dracut[E]: Module 'btrfs' cannot be installed.`,
 > then `Kernel install failed, please fix the problems and run emerge
 > --config`, near the end of a "compile everything" install. USB images

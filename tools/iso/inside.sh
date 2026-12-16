@@ -47,6 +47,8 @@ emerge -q --noreplace --usepkg --getbinpkg \
     sys-apps/usbutils \
     app-portage/cpuid2cpuflags \
     x11-terms/kitty-terminfo \
+    app-crypt/gnupg \
+    sec-keys/openpgp-keys-gentoo-release \
     app-editors/vim
 
 say "Start-up: log in as root on the screen, with the welcome"

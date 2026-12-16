@@ -140,9 +140,20 @@ pub fn copy_wifi_networks(from: &Path, to: &Path, runner: &dyn Runner) -> Result
     Ok(Some(networks.len()))
 }
 
-/// Downloads the newest OpenRC stage3, checks it, and unpacks it into the
-/// new system.
+/// Downloads the newest OpenRC stage3, checks Gentoo's signature and its
+/// checksum, and unpacks it into the new system.
 pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
+    unpack_stage3_with_key(choices, &super::signature::key_path(), runner)
+}
+
+/// [`unpack_stage3`], checking the signature with the keys in `key` (an
+/// armored file, normally Gentoo's on the live system).
+pub fn unpack_stage3_with_key(
+    choices: &Choices,
+    key: &Path,
+    runner: &mut dyn Runner,
+) -> Result<()> {
+    use super::signature::{dearmor, refused_message, spaced, verdict, Verdict};
     let mnt = &choices.mnt;
     say(
         runner,
@@ -164,7 +175,7 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
         runner,
         "Downloading Gentoo's newest base system (stage3)",
         "Downloads the newest OpenRC stage3 (Gentoo's starting point: a small,\n\
-         working system) and its checksums from distfiles.gentoo.org.",
+         working system), its signature and its checksums from distfiles.gentoo.org.",
     );
     let listing = runner.output(&s(&[
         "wget",
@@ -181,9 +192,17 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
     };
     let file = path.rsplit('/').next().unwrap_or(&path).to_string();
     let tarball = mnt.join(&file);
+    let signature = mnt.join(format!("{file}.asc"));
     let digests = mnt.join(format!("{file}.DIGESTS"));
+    let keyring = mnt.join(".bunny-gentoo-release.gpg");
+    let tidy = || {
+        for f in [&tarball, &signature, &digests, &keyring] {
+            let _ = std::fs::remove_file(f);
+        }
+    };
     for (url, to) in [
         (format!("{MIRROR}/{path}"), &tarball),
+        (format!("{MIRROR}/{path}.asc"), &signature),
         (format!("{MIRROR}/{path}.DIGESTS"), &digests),
     ] {
         if !runner.run(&s(&[
@@ -194,6 +213,9 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
             &to.to_string_lossy(),
             &url,
         ]))? {
+            if !runner.dry() {
+                tidy();
+            }
             bail!("Couldn't download {url}. Check the connection, then run bunny install again.");
         }
     }
@@ -201,12 +223,55 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
     say(
         runner,
         "Checking the download",
-        "Compares the download with Gentoo's SHA512 checksum, so a damaged\n\
-         file is never used.",
+        "Checks Gentoo's signature on the download with Gentoo's release key from\n\
+         this USB (never a key from the mirror), then its SHA512 checksum, so a\n\
+         changed or damaged file is never used.",
     );
-    if !runner.dry() {
+    let gpgv = s(&[
+        "gpgv",
+        "--status-fd",
+        "1",
+        "--keyring",
+        &keyring.to_string_lossy(),
+        &signature.to_string_lossy(),
+        &tarball.to_string_lossy(),
+    ]);
+    if runner.dry() {
+        runner.run(&gpgv)?;
+    } else {
+        let armored = std::fs::read_to_string(key).unwrap_or_default();
+        let Some(binary) = dearmor(&armored) else {
+            tidy();
+            bail!(
+                "Gentoo's release key ({}) is missing or can't be read, so the download\n  \
+                 can't be checked. Nothing was unpacked. Reinstall it\n  \
+                 (emerge --oneshot sec-keys/openpgp-keys-gentoo-release), then run bunny install again.",
+                key.display()
+            );
+        };
+        std::fs::write(&keyring, binary).context("Couldn't write Gentoo's key for gpgv")?;
+        let checked = runner.run_quiet(&gpgv, &mut |_| {});
+        let _ = std::fs::remove_file(&keyring);
+        let (_, status) = match checked {
+            Ok(done) => done,
+            Err(e) => {
+                tidy();
+                return Err(e.context("Couldn't check Gentoo's signature"));
+            }
+        };
+        match verdict(&status) {
+            Verdict::Good { fingerprint } => {
+                println!("  Signed by Gentoo's release key {}.", spaced(&fingerprint))
+            }
+            Verdict::Refused(why) => {
+                tidy();
+                bail!("{}", refused_message(&file, &why));
+            }
+        }
+
         let text = std::fs::read_to_string(&digests).context("Couldn't read the checksum file")?;
         let Some(expected) = sha512_for(&text, &file) else {
+            tidy();
             bail!("The checksum file doesn't list {file}, so the download can't be checked.");
         };
         let got = runner
@@ -214,6 +279,7 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
             .and_then(|o| o.split_whitespace().next().map(String::from))
             .unwrap_or_default();
         if got != expected {
+            tidy();
             bail!("The download is damaged (its checksum doesn't match). Run bunny install again.");
         }
     }
@@ -235,8 +301,7 @@ pub fn unpack_stage3(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
         bail!("Couldn't unpack the base system. Run bunny install again.");
     }
     if !runner.dry() {
-        let _ = std::fs::remove_file(&tarball);
-        let _ = std::fs::remove_file(&digests);
+        tidy();
     }
     Ok(())
 }
@@ -776,6 +841,163 @@ mod tests {
             Some(hash)
         );
         assert_eq!(sha512_for(&digests, "other.tar.xz"), None);
+    }
+
+    /// Pretends to be the mirror, sha512sum and gpgv: downloads write a
+    /// small file, gpgv answers `status`, and every command is recorded.
+    struct Mirror {
+        status: &'static str,
+        ran: Vec<String>,
+        hash: String,
+    }
+    const STAGE: &str = "20261213T170000Z/stage3-amd64-openrc-20261213T170000Z.tar.xz";
+    impl Mirror {
+        fn new(status: &'static str) -> Self {
+            Mirror {
+                status,
+                ran: Vec::new(),
+                hash: "c".repeat(128),
+            }
+        }
+    }
+    impl Runner for Mirror {
+        fn run(&mut self, cmd: &[String]) -> Result<bool> {
+            self.ran.push(cmd.join(" "));
+            if cmd[0] == "wget" {
+                let to = &cmd[cmd.iter().position(|c| c == "-O").unwrap() + 1];
+                let text = if to.ends_with(".DIGESTS") {
+                    format!(
+                        "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n# SHA512 HASH\n{}  {}\n",
+                        self.hash,
+                        STAGE.rsplit('/').next().unwrap()
+                    )
+                } else {
+                    "data".to_string()
+                };
+                std::fs::write(to, text).unwrap();
+            }
+            Ok(true)
+        }
+        fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+            self.ran.push(cmd.join(" "));
+            Ok(match cmd[0].as_str() {
+                "wget" => Some(format!("# latest\n{STAGE} 285913212\n")),
+                "sha512sum" => Some(format!("{}  {}\n", "c".repeat(128), cmd[1])),
+                _ => None,
+            })
+        }
+        fn run_quiet(&mut self, cmd: &[String], _: &mut dyn FnMut(&str)) -> Result<(bool, String)> {
+            self.ran.push(cmd.join(" "));
+            if cmd[0] == "gpgv" {
+                // gpgv gets the key in its binary form, beside the download.
+                let keyring = &cmd[cmd.iter().position(|c| c == "--keyring").unwrap() + 1];
+                assert_eq!(std::fs::read(keyring).unwrap(), b"key");
+            }
+            Ok((self.status.contains("GOODSIG"), self.status.to_string()))
+        }
+    }
+
+    const GOOD: &str = "[GNUPG:] GOODSIG 2C44695DB9F6043D Gentoo\n\
+        [GNUPG:] VALIDSIG 534E 2026-12-13 1797120000 0 4 0 1 10 00 13EBBDBEDE7A12775DFDB1BABB572E0E2D182910\n";
+
+    /// A new system's folder and a file with Gentoo's (pretend) key.
+    fn mirror_setup() -> (tempfile::TempDir, Choices, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let mnt = dir.path().join("mnt");
+        std::fs::create_dir(&mnt).unwrap();
+        let key = dir.path().join("gentoo-release.asc");
+        // "key", armored.
+        std::fs::write(
+            &key,
+            "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\na2V5\n=abcd\n-----END PGP PUBLIC KEY BLOCK-----\n",
+        )
+        .unwrap();
+        let choices = Choices {
+            disk: "/dev/vda".into(),
+            mnt,
+            ..Default::default()
+        };
+        (dir, choices, key)
+    }
+
+    #[test]
+    fn a_stage3_signed_by_gentoo_is_unpacked() {
+        let (_dir, choices, key) = mirror_setup();
+        let mut mirror = Mirror::new(GOOD);
+        unpack_stage3_with_key(&choices, &key, &mut mirror).unwrap();
+        let ran = mirror.ran.join("\n");
+        let base = choices.mnt.join(STAGE.rsplit('/').next().unwrap());
+        let base = base.display();
+        // The signature is downloaded with it, from the same place.
+        assert!(ran.contains(&format!("{MIRROR}/{STAGE}.asc")), "{ran}");
+        assert!(ran.contains("gpgv --status-fd 1 --keyring "), "{ran}");
+        assert!(ran.contains(&format!("{base}.asc {base}\n")), "{ran}");
+        // Checked before it's unpacked.
+        let gpgv = ran.find("gpgv").unwrap();
+        assert!(gpgv < ran.find("sha512sum").unwrap());
+        assert!(gpgv < ran.find("tar xpf").unwrap());
+        // Nothing is left beside the new system.
+        let left: Vec<_> = std::fs::read_dir(&choices.mnt).unwrap().collect();
+        assert!(left.is_empty(), "{left:?}");
+    }
+
+    #[test]
+    fn a_stage3_without_gentoos_signature_is_never_unpacked() {
+        for status in [
+            "[GNUPG:] BADSIG 2C44695DB9F6043D Gentoo\n",
+            "[GNUPG:] ERRSIG 1111222233334444 1 10 00 1797120000 9 -\n",
+            "[GNUPG:] NODATA 1\n",
+            "",
+        ] {
+            let (_dir, choices, key) = mirror_setup();
+            let mut mirror = Mirror::new(status);
+            let err = unpack_stage3_with_key(&choices, &key, &mut mirror)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                err.contains("didn't pass\n  Gentoo's signature check"),
+                "{err}"
+            );
+            assert!(err.contains("Run bunny install again"), "{err}");
+            assert!(
+                !mirror.ran.iter().any(|c| c.starts_with("tar ")),
+                "{status}"
+            );
+            // The bad download is removed, not left on the new disk.
+            let left: Vec<_> = std::fs::read_dir(&choices.mnt).unwrap().collect();
+            assert!(left.is_empty(), "{left:?}");
+        }
+    }
+
+    #[test]
+    fn no_key_means_no_install() {
+        let (_dir, choices, key) = mirror_setup();
+        std::fs::write(&key, "not a key\n").unwrap();
+        let mut mirror = Mirror::new(GOOD);
+        let err = unpack_stage3_with_key(&choices, &key, &mut mirror)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("Gentoo's release key"), "{err}");
+        assert!(
+            err.contains("sec-keys/openpgp-keys-gentoo-release"),
+            "{err}"
+        );
+        assert!(!mirror
+            .ran
+            .iter()
+            .any(|c| c.starts_with("gpgv") || c.starts_with("tar ")));
+    }
+
+    #[test]
+    fn a_good_signature_still_needs_the_right_checksum() {
+        let (_dir, choices, key) = mirror_setup();
+        let mut mirror = Mirror::new(GOOD);
+        mirror.hash = "d".repeat(128);
+        let err = unpack_stage3_with_key(&choices, &key, &mut mirror)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("checksum doesn't match"), "{err}");
+        assert!(!mirror.ran.iter().any(|c| c.starts_with("tar ")));
     }
 
     #[test]

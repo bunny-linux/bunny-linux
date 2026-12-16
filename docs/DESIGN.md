@@ -1544,7 +1544,12 @@ by hand. Following principles 8 and 9:
   `@ @home @log @cache @build @snapshots` (+ `@swap` with a swapfile).
   `/boot` on the EFI partition means kernels sit outside `@`, so undo relies
   on the kernel copies in `/boot/bunny/`. Then: the newest OpenRC stage3
-  (SHA512-checked), fstab, Portage settings with signed binary packages, a
+  (Gentoo's detached signature `.asc` checked with `gpgv` against
+  `/usr/share/openpgp-keys/gentoo-release.asc` from the live system,
+  dearmored by bunny, never a key from the mirror; any status but
+  GOODSIG + VALIDSIG refuses and deletes the download; then the SHA512 in
+  `.DIGESTS`; `gpgv` and the key are checked for before any disk is
+  touched; `BUNNY_GENTOO_KEY` names another key file; December 16), fstab, Portage settings with signed binary packages, a
   dracut config, the sudo file from `security::render`, and an embedded
   `inside.sh` run in a chroot (packages from the binhost, GRUB named
   "Bunny Linux" plus the fallback path, the kernel's startup image, the

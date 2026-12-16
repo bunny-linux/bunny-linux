@@ -114,7 +114,9 @@ Sizes are written like `512M`, `2G` or `1.5G`.
    (LUKS2) and opened as `bunny-root`, formatted as btrfs, and the
    subvolumes are created and mounted at `/mnt/bunny`.
 8. **The base system.** Gentoo's newest OpenRC base system (stage3) is
-   downloaded, its SHA512 checksum is checked, and it's unpacked.
+   downloaded with its signature (`.asc`) and checksums (`.DIGESTS`).
+   Gentoo's signature is checked first, then the SHA512 checksum, and only
+   then is it unpacked. See [Gentoo's signature](#gentoos-signature) below.
 9. **Settings.** bunny writes `/etc/fstab`, Portage settings (prebuilt
    packages with signatures checked), the startup image's settings (btrfs,
    encryption, hibernation), the sudo file, and copies itself in.
@@ -302,6 +304,82 @@ These layouts are allowed and checked, but only the standard one is tested
 in every release. `--mounted` can't be combined with the options that
 describe a disk (`--disk`, `--no-encrypt`, `--efi-size`, `--swap`,
 `--hibernate`, `--home-disk`); a swapfile is yours to set up.
+
+## Gentoo's signature
+
+Everything the install downloads is checked against Gentoo's own keys, not
+only against a checksum from the same mirror.
+
+**The base system (stage3).** Gentoo signs every stage3 with its release
+key (the "Automated Weekly Release Key") and puts the signature beside it,
+as `<stage3>.tar.xz.asc`. bunny downloads it with the stage3 and checks it
+with `gpgv`, GnuPG's verify-only tool, using the keys already on the USB:
+`/usr/share/openpgp-keys/gentoo-release.asc`, from Gentoo's
+`sec-keys/openpgp-keys-gentoo-release` package. The key never comes from
+the mirror. A checksum alone can't prove where a file came from: whoever
+can change the file on a mirror can change the checksum file beside it
+too. A signature can only be made with Gentoo's private key.
+
+When it passes, the step says which key signed it:
+
+```text
+==> Checking the download
+  Signed by Gentoo's release key 13EB BDBE DE7A 1277 5DFD  B1BA BB57 2E0E 2D18 2910.
+  ✓ Done
+```
+
+You can compare that fingerprint with the one on
+[Gentoo's release signatures page](https://www.gentoo.org/downloads/signatures/).
+The SHA512 checksum is still checked after the signature, as a second check
+that the file isn't damaged.
+
+When it doesn't pass, nothing from the download is unpacked, the download
+is deleted, and the install stops with the reason:
+
+```text
+✗ bunny install stopped: the base system it downloaded (stage3-amd64-openrc-….tar.xz) didn't pass
+  Gentoo's signature check, so it wasn't used.
+  The download doesn't match Gentoo's signature: it was changed or damaged
+  after Gentoo signed it.
+  Run bunny install again: it downloads a fresh copy. If this keeps happening,
+  the mirror may be serving a bad file; nothing from it was unpacked.
+```
+
+The other reasons it gives: signed, but not with any of Gentoo's release
+keys; signed with a key your copy says has expired (your copy of Gentoo's
+keys is old: use a newer USB image) or one that was revoked; or no
+signature at all. There's no option to skip the check.
+
+**Before anything is erased**, bunny checks that the check can run: that
+`gpgv` and Gentoo's key file are there. The Bunny Linux USB has both, and
+so does Gentoo's own minimal install USB. From another live system,
+`bunny install` stops before asking anything:
+
+```text
+✗ bunny install checks Gentoo's signature on the base system it downloads,
+  but this computer doesn't have gpgv (GnuPG's signature checker, from app-crypt/gnupg).
+  Nothing was changed.
+```
+
+followed by the command that installs it. If your live system keeps
+Gentoo's keys somewhere else, point bunny at the file with
+`BUNNY_GENTOO_KEY=/path/to/gentoo-release.asc bunny install` (check its
+fingerprint against Gentoo's page first: bunny trusts every key in it).
+
+**The package list.** Inside the new system, `emerge-webrsync` downloads
+Gentoo's package list as a snapshot, and Portage checks the snapshot's
+signature with the same Gentoo key itself, before using it. That's
+Portage's `sync-webrsync-verify-signature` setting, which Gentoo's own
+`repos.conf` turns on.
+
+**Prebuilt packages.** Each one is checked against Gentoo's binary
+package key (`binpkg-request-signature` in `make.conf`, with the keys set
+up by `getuto`); see the step list above.
+
+**What isn't checked yet:** the small file that names the newest stage3
+(`latest-stage3-amd64-openrc.txt`). A mirror could point to an older,
+genuinely signed stage3; the install then updates it to today's packages
+anyway, from the signed package list.
 
 ## Limine
 
