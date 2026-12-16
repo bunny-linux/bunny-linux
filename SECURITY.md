@@ -34,6 +34,10 @@ rather we didn't).
   [Releases page](https://github.com/bunny-linux/bunny-linux/releases), and
   the GitHub Actions workflows that build them.
 
+Looking for where to start? [docs/ROOT-PATHS.md](docs/ROOT-PATHS.md) maps
+every part of bunny that changes a system as root, with its safety net and
+what to look at first.
+
 ## What doesn't
 
 - **Problems in Gentoo's packages** (the kernel, OpenSSH, a desktop, any

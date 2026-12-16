@@ -60,6 +60,7 @@
 - [bunny install, in detail](reference/install.md)
 - [Testing Bunny Linux in a virtual machine](reference/testing-in-a-vm.md)
 - [Developer mode: sending reports](reference/developer-mode.md)
+- [Tested on: computers Bunny Linux has run on](reference/tested-hardware.md)
 
 ---
 

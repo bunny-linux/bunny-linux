@@ -76,7 +76,8 @@ tests.
 | `glsa.rs` | Gentoo security advisories, through `glsa-check`. |
 | `notes.rs` | The small notes next to each snapshot, and the last action. |
 
-**Changing a system:**
+**Changing a system** ([ROOT-PATHS.md](ROOT-PATHS.md) lists every place
+that writes as root, with its safety net and what to review first):
 
 | Module | Does |
 |---|---|

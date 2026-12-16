@@ -1,0 +1,187 @@
+# Where bunny changes the system as root
+
+**The map for reviewers.** bunny runs as root, so the parts of it that
+write to a system matter more than the rest. This page lists each of them:
+which module does it, what it writes or runs, what protects you if it goes
+wrong, and what a reviewer should look at first.
+
+Everything else in `crates/bunny/src/` only reads (config, plan, diff,
+status, explain, and `import` except the file it writes with `-o`). If you find a place that writes as root and isn't
+here, that's a bug in this page: please say so.
+
+The user-facing list of files is the Guide's
+[What bunny changes on your system](guide/src/reference/what-bunny-changes.md).
+This page is the same ground seen from the code. The overall flow of a
+switch is in [ARCHITECTURE.md](ARCHITECTURE.md#how-bunny-switch-flows-through-the-files).
+
+## The safety nets, in short
+
+These come up in every section below.
+
+| Net | What it is | Where |
+|---|---|---|
+| **`--root`** | Pointed at anything but `/`, a command writes only inside that folder and prints external commands instead of running them (`PrintRunner`). Tests use fake roots and fake runners. | `apply/runner.rs` |
+| **Preview** | The plan is shown and bunny asks before changing anything (`bunny plan` shows the same without asking). | `plan.rs`, `commands/switch.rs` |
+| **Backup** | Files bunny replaces are copied to `/var/lib/bunny/backups/<time>/` first. | each module, into the switch's backup folder |
+| **Snapshot** | A read-only btrfs snapshot of `/` before a switch changes anything. Undo (`bunny rollback`, or the boot menu) puts the whole system back. | `apply/mod.rs` (`take_snapshot`), `rollback.rs` |
+| **Checker** | A tool's own checker runs on a new file before it goes in place (`visudo -cf`, `doas -C`; the boot menu's disk-unlock check). | `security.rs`, `boot.rs` |
+| **Written beside, then swapped in** | The world file, package.use, repos.conf, sudoers/doas.conf and `[files]` are written to `.<name>.bunny-new` next to the old file, then renamed over it, so a full disk or a crash never leaves a half-written file; a full disk says so in plain words and keeps the old file. | `atomic.rs` |
+| **Put back on refusal** | If emerge refuses at `--pretend`, or you say no, bunny puts the world file, package.use and make.conf back, so nothing changed. | `apply/install.rs`, `apply/package_use.rs` |
+
+`/boot` on its own partition (the encrypted layout) is **not** in the
+snapshot, so anything written there needs its own net. Those places are
+marked below.
+
+## Install: disks
+
+**`bunny install`** is the only command that touches disks. It erases a
+whole disk (or, with `--mounted`, uses partitions you made yourself).
+
+| | |
+|---|---|
+| **Modules** | `commands/install.rs` (questions, preview, confirmation), `install/disks.rs` (which disks can be used), `install/layout.rs` (partitions, LUKS2, btrfs subvolumes, fstab), `install/system.rs` (stage3, Portage settings, then `install/inside.sh` in a chroot), `install/mounted.rs` (`--mounted`), `install/first_config.rs` and `install/starter.rs` (the new system's `/etc/bunny`, its first switch, its git history) |
+| **What it runs and writes** | `wipefs --all --force`, a GPT with `sfdisk`, `mkfs.vfat`, `cryptsetup luksFormat`/`open`, `mkfs.btrfs --force`, subvolumes; downloads Gentoo's stage3 from `distfiles.gentoo.org` and unpacks it; writes fstab, make.conf, the kernel and GRUB inside the new system; with `--home-disk`, a key file for the second disk (kept out of git by `.gitignore`). |
+| **Safety net** | Only disks with nothing in use are offered (nothing mounted, including the USB it runs from; no swap; nothing opened on top). The preview lists everything on the disk that will be erased, and you **type the disk's name** to confirm. A config given with `--config` is checked before any disk is touched. The stage3 is compared with the SHA512 checksum in Gentoo's `.DIGESTS` file. |
+| **Look at first** | `install/disks.rs` (the "in use" rules: a mistake here offers the wrong disk), the confirmation in `commands/install.rs`, and **`--yes`, which skips typing the disk's name** (it's for the graphical installer and tests: check every caller). The stage3 check uses a checksum file from the same mirror over HTTPS; Gentoo's GPG signature isn't checked yet. `--mounted`'s "is it empty" check in `install/mounted.rs`. |
+
+## Switch and update: Portage's files and emerge
+
+**`bunny switch`**, **`bunny update`**, and `bunny add`/`remove` (which edit
+`bunny.toml` and then switch). The steps run in order from `apply::switch`
+in `apply/mod.rs`; each starts only when the one before worked.
+
+### emerge itself
+
+| | |
+|---|---|
+| **Modules** | `apply/install.rs` (step 4), `apply/mod.rs` (`remove_unused`, step 6), `apply/cycle.rs` and `apply/portage_first.rs` (install order for circular dependencies and Portage updates), `helper.rs` + `helper/bunny-portage.py`, `sync.rs` (`emerge --sync` at most once a day) |
+| **What it runs** | `emerge --update --deep --newuse @world`; `emerge --depclean` for the packages shown; `emerge --sync` on `update`. Writes `/var/log/bunny/<time>-emerge.log` and `/var/lib/bunny/last-sync`. |
+| **Safety net** | Snapshot first. Portage's own answer (or `emerge --pretend`) is shown, and bunny asks again if it's more than the plan said. depclean shows its list and asks, unless you already said yes to a plan that showed exactly those packages. Version pins from `bunny.lock` keep a switch from updating by surprise. |
+| **Look at first** | That depclean only removes the packages shown (`=<pkg>` per package; plain `emerge --depclean` only when the list came from emerge's text). That a "no" or a refusal really calls the put-back. |
+
+### Files bunny writes for Portage
+
+| What | Module | Safety net |
+|---|---|---|
+| `/var/lib/portage/world` | `portage.rs` | Backup, put back on refusal, snapshot |
+| `package.use/zz-bunny`, `package.use/00-bunny-kept` (the takeover moves your own files into the backup) | `apply/package_use.rs`, `portage.rs`, `hardware.rs` (`*/*` lines) | Backup of the whole folder, put back on refusal, snapshot |
+| make.conf: bunny's block between `# BEGIN bunny` and `# END bunny` (or `make.conf/zz-bunny`) | `make_conf.rs` | Only written when a value differs; the rest of the file kept word for word; backup, put back on refusal, snapshot. The plan warns when `FEATURES` would drop `getbinpkg` |
+| `package.accept_keywords/zz-bunny`, `package.license/zz-bunny` (a single file is moved in as `00-yours`) | `portage.rs` | Backup, snapshot |
+| `package.mask/zz-bunny-lock` (version pins) | `lock.rs` | Snapshot |
+| `repos.conf/bunny-<name>.conf`, then `emaint sync --repo <name>` into `/var/db/repos/<name>` | `apply/repositories.rs`, `overlays.rs` | Snapshot (taken just before); the address comes from Gentoo's list at `api.gentoo.org` |
+| `package.env/bunny-grub`, `env/bunny-grub.conf`, `env/sys-boot/grub:2` (keeps GRUB's menu tidy on reinstall) | `boot/tidy.rs` | Backup, snapshot |
+| The Gentoo profile (`[system] profile`): the `/etc/portage/make.profile` link | `profile.rs` | Only between "minimal" and "desktop"; any other profile is left alone; the old link is backed up and put back if the switch stops; snapshot |
+| Waiting `._cfg0000_*` config updates | `config_updates.rs` | bunny's own files keep bunny's version; files you changed are never replaced without asking; the replaced file goes to the backup |
+
+**Look at first:** `apply/package_use.rs` (the takeover moves the user's
+own files; `restore_files` and `put_back` are what make a "no" safe), and
+`make_conf.rs`'s block parsing (it must never eat a line outside its
+markers).
+
+### Admin rights: sudoers and doas.conf
+
+| | |
+|---|---|
+| **Modules** | `security.rs`, `apply/admin.rs` (step 5) |
+| **What it writes** | `/etc/sudoers.d/bunny` or `/etc/doas.conf` (rights for `wheel`); `gpasswd -a <user> wheel` for each admin |
+| **Safety net** | The new file is checked with `visudo -cf` or `doas -C` **before** it goes in place. Nobody is ever removed from `wheel`, so a config mistake can't lock you out. Backup, snapshot. Runs after the install, so the tool and its checker exist. |
+| **Look at first** | That a failed check leaves the old file in place. That the file's owner and mode are what sudo and doas insist on. `doas.conf` is a whole file, not a drop-in: check what happens to lines the user wrote. |
+
+### Services, firewall, network, desktop settings
+
+| What | Module | Safety net |
+|---|---|---|
+| `rc-update add/del`, `rc-service start` (step 7); a removed package's services taken out | `init.rs` (`InitSystem` trait), `apply/services.rs`, `apply/mod.rs` | Snapshot (runlevels are in `/etc`); OpenRC's output to `/var/log/bunny/<time>-services.log` |
+| ufw rules for SSH and KDE Connect, before ufw is turned on | `firewall.rs` | Only adds missing rules, never removes one; the plan says so |
+| `/etc/NetworkManager/conf.d/bunny-dns.conf` (`[network] dns_cache`) | `network.rs` | Snapshot |
+| dconf profile and `00-bunny-dark`, `/etc/gtk-3.0` and `gtk-4.0` `settings.ini`, `dconf update` (`[desktop] dark`) | `dark.rs` | A file of yours already there is left alone; turning it off removes bunny's files |
+| Console font: `/usr/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont`, the `consolefont` service, `/etc/dracut.conf.d/bunny-console.conf`, and one rebuild of the startup images | `console_font.rs`, `psf.rs` | Settings backed up; a font you chose is left alone; old startup images go to the backup; if dracut fails the old images stay |
+
+### `[files]`: your own files copied into place
+
+| | |
+|---|---|
+| **Module** | `files.rs` |
+| **What it writes** | Each listed file, copied from next to `bunny.toml` to its target, owned by root, mode 0644 unless given |
+| **Safety net** | Targets only under `/etc` and `/usr/local`, never a file bunny manages itself, never a folder or a home folder. The plan shows each one as new or changed. The old file is backed up; snapshot. |
+| **Look at first** | The target checks: path normalisation (`..`, symlinks in the target's folders), the "managed by bunny" list, and the mode parsing. This is the place where a config file decides a path that root writes to. |
+
+### GRUB defaults and boot code
+
+| What | Module | Safety net |
+|---|---|---|
+| `[boot] kernel_options`: bunny's block at the end of `/etc/default/grub` | `boot/options.rs` | Options bunny sets itself (`root`, `rd.luks.uuid`, `init`, …) are refused; backup; snapshot |
+| Boot menu tidying: `GRUB_THEME` commented out, `GRUB_DISTRIBUTOR`, `/etc/grub.d/10_bunny` (and `10_linux`, `31_efi_bootnext` made non-executable); the disk-unlock setting (`rd.luks.uuid`) put back if a GRUB update dropped it | `boot/tidy.rs` | Every file backed up; all in `/etc`, so in the snapshot |
+| `grub-mkconfig` | `boot.rs`, `apply/boot_menu.rs` | **Before the new `grub.cfg` is used, `boot::cfg_problem` checks that the main entry still has `rd.luks.uuid=` when the system started with one**, and stops with an explanation if not (a laptop once stopped asking for its disk password) |
+| GRUB's boot code on the EFI partition (`grub-install`, both copies), only after emerge installed `sys-boot/grub` | `apply/boot_code.rs` | Old files copied to `grub-boot-code/` in the backup and put back if grub-install fails; only copies that are there are refreshed; a fallback that isn't GRUB is left alone; the EFI partition is found from what's mounted, never guessed. **Not in the snapshot** |
+
+**Look at first:** `apply/boot_code.rs` (a mistake here can leave a
+computer that doesn't start, and the snapshot can't undo it: check the
+EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
+
+## Undo: rollback and finish-undo
+
+| | |
+|---|---|
+| **Modules** | `rollback.rs` (`bunny rollback`, `bunny clean`), `commands/undo.rs`, `boot.rs` + `boot/bunny-rollback.sh` + `boot/module-setup.sh` (the same swap from the startup image, with `bunny.rollback=<generation>`), `finish_undo.rs` + `boot/bunny-finish-undo.initd` (`bunny finish-undo` early in the next start), `applied.rs` (puts the matching config back) |
+| **What it changes** | On the btrfs top level: the current `@` is kept as a snapshot, then replaced by a writable copy of the chosen generation (takes effect on restart). `bunny clean` deletes old snapshots. finish-undo puts `/boot`'s kernel files back, rebuilds the boot menu, and writes `/var/lib/bunny/boot-undo-done.toml`. The config and lock in `/etc/bunny` are replaced by the copy in `/var/lib/bunny/applied/`. |
+| **Safety net** | The current system is snapshotted first, so a rollback can itself be undone. It refuses when `/` isn't mounted from `@` ("reboot first"). The generation must exist. `clean` and `rollback` show what they'll do and ask (unless `--yes`). finish-undo keeps a copy of the newer kernel before putting the old one back, and tries again at the next start if rebuilding the menu fails. |
+| **Look at first** | The subvolume swap in `rollback.rs` (`rollback`, `root_mount`, `nested_subvolumes`): an error between "move `@` away" and "put the copy in place" is the worst case. Then `boot/bunny-rollback.sh`, which does the same in the startup image with no bunny around to explain errors. |
+
+## Boot menu entries and kernel copies on /boot
+
+| | |
+|---|---|
+| **Modules** | `boot.rs` (the "Undo the last change" and "Earlier versions" entries), `apply/boot_menu.rs` (step 0 and step 8), `kernels.rs` (a kernel per generation) |
+| **What it writes** | `/boot/grub/bunny.cfg` and `/etc/grub.d/11_bunny`; the dracut module in `/usr/lib/dracut/modules.d/90bunny-rollback/` and a rebuild of the startup images; `/etc/init.d/bunny-finish-undo` in the boot runlevel; when `/boot` is its own partition, `/boot/bunny/files/` and `/boot/bunny/generations/`. An older `custom.cfg` entry is moved. |
+| **Safety net** | Old startup images go to the backup folder before a rebuild. bunny checks the image really has the undo step (`lsinitrd`). Identical kernel files are stored once; `bunny clean` removes only copies no generation uses. **`/boot` on its own partition isn't in the snapshot**, which is why `kernels.rs` exists. |
+| **Look at first** | `kernels.rs`'s bookkeeping (a generation that points at a missing file can't put its kernel back) and space on `/boot` (a full EFI partition halfway through a copy). |
+
+## Wi-Fi: iwd password files
+
+| | |
+|---|---|
+| **Modules** | `wifi.rs`, `commands/wifi.rs` |
+| **What it writes** | With iwd: `/var/lib/iwd/<name>.psk` with the password, then `iwctl` connects. With NetworkManager: `nmcli` stores it itself. On an installed system it can add `iwd` to `bunny.toml`'s services (after asking). |
+| **Safety net** | The file is created with mode 0600 (root only), so the password never appears on a command line or in `ps`. Network names are turned into iwd's file names the way iwd does it (names with odd characters get the `=<hex>` form). |
+| **Look at first** | The file-name encoding (a network name chosen by a stranger becomes a path root writes to: check `/`, `..` and the hex form), and that the 0600 mode is set when the file is created, not after. |
+
+## Publish: git and GitHub
+
+| | |
+|---|---|
+| **Modules** | `commands/publish.rs`, `config_repo.rs`; `dev.rs` and `commands/report.rs` for `bunny report` |
+| **What it runs** | `git` in `/etc/bunny` (commit, remote, `push`); `gh repo create --private` and `gh api` run **as you**, not root, so root's git asks your own `gh` for the password each time. `bunny report` files an issue with `gh api` as you. |
+| **Safety net** | The preview lists every step and says the repository will be private. `.gitignore` keeps `/keys/` (the `/home` disk's key) and editor leftovers out. No token is copied into root's files. `bunny report` swaps personal details for placeholders and asks before sending; `--dry-run` shows it. |
+| **Look at first** | That the `gh` calls really run as the invoking user (`run_as`), the `.gitignore` list (anything secret in `/etc/bunny` that isn't on it gets pushed), and `dev.rs`'s placeholder swaps. |
+
+## Small writes worth knowing
+
+- `/var/lib/bunny/applied/` (`applied.rs`), `/var/lib/bunny/news-seen`
+  (`notes.rs`), the snapshot notes, and `/var/log/bunny/`: bunny's own
+  state and logs.
+- `bunny.toml` and `bunny.lock` themselves (`edit.rs`, `lock.rs`): `bunny
+  add` and `remove` edit the config keeping comments, and `switch` rewrites
+  the lock.
+- `/etc/bunny-preview.toml` (`dev.rs`): developer mode's settings on the
+  live USB.
+
+## For reviewers: where to start
+
+If you have an hour, in this order:
+
+1. `apply/runner.rs`: every external command goes through `Runner`. If
+   something writes without it (or without `--root`), that's the first bug.
+2. `apply/mod.rs`: the order of a switch, and what runs before the snapshot
+   (only step 0, the startup image).
+3. `install/disks.rs` and the confirmation in `commands/install.rs`.
+4. `apply/boot_code.rs` and `rollback.rs`: the two places the snapshot
+   can't save you.
+5. `files.rs` and `wifi.rs`: paths that come from outside bunny.
+
+Found something that looks like a security problem? Please report it
+privately rather than in a public issue: use the **Report a
+vulnerability** button on the repository's
+[Security tab](https://github.com/bunny-linux/bunny-linux/security);
+[SECURITY.md](../SECURITY.md) says what counts and what happens next.
+Anything else: open an issue.

@@ -90,8 +90,20 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - Work on the first unchecked, unblocked item in `docs/ROADMAP.md`.
 - One branch and one pull request per item (`daily/<short-name>`). Never push
   to `main` and never merge; the maintainer tests in the VM and merges.
-- If two or more daily PRs are still open, don't start a new item. Leave a
+- If ten or more daily PRs are still open, don't start a new item. Leave a
   short comment on the oldest one instead.
+- **The two-week cycle** (since 0.1 alpha; see "After alpha: a two-week
+  cycle" in `docs/ROADMAP.md`):
+  - **Week 1, the merge window:** the PRs waiting since the last cycle are
+    tested in the VM and merged. New items can be started as usual.
+  - **Week 2, fixes only:** `main` runs on the laptop and in the VMs; only
+    fixes are merged. The daily task picks only fixes, from the roadmap and
+    the reports.
+  - **End of week 2: a release** (`docs/RELEASING.md`).
+  - A serious bug (the system doesn't start, data loss) is fixed and merged
+    right away, with a fix-only release if needed.
+  - Keep PRs independent so they merge in any order; rebase them on `main`
+    before the merge session.
 - Mark the item `[~]` in the PR's copy of the roadmap.
 - Every PR carries an automated VM test, `tests/vm/<branch name>.sh`
   (see `docs/VM-TESTS.md`); `tools/test-prs.sh` runs them all for the
