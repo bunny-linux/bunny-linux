@@ -16,6 +16,9 @@ a minor version can change how things work).
   Flathub itself) and removes the ones it installed once they leave the
   list. Apps you installed yourself are left alone, and undo puts the apps
   back as they were. New Guide page: "Install desktop apps with Flatpak".
+- The Guide has a Credits page: Gentoo, NixOS's idea, OpenRC, the boot tools,
+  the desktops, the libraries bunny uses, and how Bunny Linux was made.
+
 - `bunny install` checks Gentoo's signature on the base system (stage3) it
   downloads, with Gentoo's key from the USB, before using it, and says which
   key signed it. A checksum from the same mirror could be changed along with

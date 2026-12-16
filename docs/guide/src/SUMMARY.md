@@ -66,3 +66,5 @@
 ---
 
 [Glossary](glossary.md)
+
+[Credits](credits.md)
