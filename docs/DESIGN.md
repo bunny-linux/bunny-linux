@@ -48,6 +48,17 @@ has, and work backwards to the technology.
 7. **Don't depend on others for the core.** Things outside our control (game
    anti-cheat trust, Microsoft-signed shim, third-party bootloaders) stay
    optional.
+8. **Gentoo stays Gentoo** (the maintainer, December 15, 2026). Bunny's
+   default is one tested path, never the only path. Any choice Gentoo
+   allows stays possible on Bunny, even before bunny supports it: bunny
+   then steps aside and says so, instead of refusing or undoing it. The
+   only hard requirement is btrfs for the system disk (undo needs it).
+9. **bunny catches, the Guide teaches** (the maintainer, December 15,
+   2026). If a mistake could lock you out or lose your data, bunny catches
+   it (a safety net: a check, a test, a recovery key). Everything else,
+   the Guide teaches, plainly and completely: technical is fine, assuming
+   is not. A new bunny command has to earn its place; often a clear Guide
+   page with the real Gentoo command is the better answer.
 
 ## Architecture overview
 
@@ -830,6 +841,27 @@ note: bunny only switches between these two, for now. New installs write
 one of the two. A desktop works from either (the resolver); "desktop"
 just needs fewer settings. Bunny's own profiles are fork step 3.
 
+**Install-time and switchable profiles** (decided December 15, 2026, from
+Gentoo's list of stage archives). Some choices can change on an installed
+system, some can't, and bunny treats the second kind like disk encryption:
+chosen at install, and `bunny check` refuses a later change with the reason.
+
+| Gentoo stage / profile | Bunny | Change later? |
+|---|---|---|
+| plain, desktop | `minimal`, `desktop` today | Yes |
+| systemd variants | When systemd arrives | No |
+| no-multilib | Planned (no Steam; the plan says so) | No (Gentoo doesn't support it either way) |
+| hardened | Planned | Yes, with a big rebuild |
+| hardened/SELinux | Planned, permissive first | Yes, relabels the whole disk |
+| musl, hardened musl | Planned, supported by contributors (few prebuilt packages) | No |
+| LLVM, musl + LLVM | Not offered: Gentoo calls them experimental, and libc++ doesn't mix with other stages. Clang as the compiler is a separate `[build]` setting | No |
+| x32 | Not offered (rarely needed) | No |
+| split-usr | Not offered (the old layout; Bunny uses merged /usr) | No |
+
+"Not offered" means the installer doesn't make it and bunny doesn't test
+it. The Guide's "Choosing your base" page still explains every one of them
+and why (principle 8: people who want one can still build it by hand).
+
 ### Init systems
 
 - **OpenRC is the default and the only init system in v1.**
@@ -1279,9 +1311,55 @@ GPT
 
 - zstd compression, `noatime`, async discard.
 - Swap: zram by default; `hibernate = true` creates an encrypted swapfile.
-- `[disk]` is applied **only at install**. Later changes are reported, never
-  applied automatically.
 - ext4/xfs allowed, but generations need btrfs (bunny says so).
+
+### Disks, swap and encryption: the plan (decided December 15, 2026)
+
+Partitioning and encryption are the most painful part of installing Gentoo
+by hand. Following principles 8 and 9:
+
+**0.2: the Guide, two safety nets, and `[swap]`**
+- **Guide pages**, each one path (the page rules in CLAUDE.md):
+  "Encryption, explained" (what LUKS is, the pieces that must agree: the
+  kernel option, the startup image's unlock module, crypttab for extra
+  disks, fstab and the UUIDs; how they connect; changing the password and
+  backing up the header with `cryptsetup` itself), "Partitioning by hand"
+  with `bunny install --mounted` (encrypted and not encrypted, each its own
+  full recipe), and "Choosing your base" (the profiles table above).
+- **Password test before restarting:** the installer unlocks the new disk
+  once with the password just typed (`cryptsetup open --test-passphrase`)
+  before the first restart, so a typo or the wrong keyboard layout is
+  caught while it can still be fixed.
+- **A recovery key** (like FileVault): at install, a second LUKS key slot
+  with a random line of words, shown once, to write down. A forgotten
+  password no longer means wiping the computer. Never stored by bunny.
+- **`[swap]` in bunny.toml** (zram size or off, a swapfile and its size,
+  hibernation), applied by `bunny apply`, since all of it is safe to change.
+
+**0.3: `[disk]`, with the graphical installer and ugrd**
+- **One `[disk]` section that does what NixOS's disko and
+  `hardware-configuration.nix` do together.** It lives in the computer's
+  host file (disks differ per computer); `device = "ask"` lets the same
+  file reinstall on new hardware. The installer writes it (replacing
+  today's `[machine]` record), so you see exactly what was made.
+- At install it partitions, encrypts and makes the subvolumes. After
+  install it keeps working: it replaces hand-edited fstab (mounts, mount
+  options, a second data disk: the planned `[mounts]` becomes part of it),
+  adds new subvolumes (non-destructive), can mark a subvolume
+  `rollback = false`, and keeps the encryption pieces in agreement on every
+  apply; `bunny status` checks the whole unlock chain. Only destructive
+  parts (partition sizes, encryption on or off, wiping) stay install-only,
+  and bunny says "that changes at the next install".
+- The password never goes in the file.
+- **ugrd** as the initramfs choice comes in 0.3 too, since it touches the
+  same unlock chain (see the roadmap's "Initramfs choice").
+
+**Later or maybe never**
+- `bunny disk` commands (password, recovery key, header backup, status):
+  only if people find the Guide's `cryptsetup` steps hard.
+- TPM unlock (with the password kept as a fallback): after Secure Boot.
+- Encrypting an existing install in place: not planned. One power cut
+  midway can lose the disk; reinstalling from your config is safer.
 
 ## Secure Boot and gaming
 
