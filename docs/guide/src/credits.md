@@ -84,7 +84,7 @@ installer. Their licences are checked on every change (cargo-deny).
 ## How it was made
 
 Bunny Linux is designed by its maintainer. Most of the code, tests and
-pages were written with [Claude](https://claude.ai), Anthropic's AI, and
+pages were written with [Claude](https://www.anthropic.com/claude), Anthropic's AI, and
 every change is tested in a virtual machine before it counts as working
 (the [README](https://github.com/bunny-linux/bunny-linux#about-ai) says
 why it was made this way, and how the maintainer would like that to
