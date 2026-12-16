@@ -17,6 +17,9 @@ a minor version can change how things work).
   of computer". bunny now explains the easiest version's real obstacles:
   the block first, then a licence and a testing keyword, both when both are
   needed.
+- "Restart to use the new kernel" no longer stays on forever after you remove
+  a newer kernel: a leftover drivers folder in `/lib/modules` doesn't count,
+  only kernels that are installed.
 
 - Secure Boot, from the milestone's outside review: `bunny status` says
   "with your own keys" only when the firmware's list of trusted keys has

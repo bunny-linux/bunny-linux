@@ -63,14 +63,63 @@ pub fn words(reasons: &[Reason]) -> Vec<String> {
         .collect()
 }
 
-/// The newest kernel with drivers in `/lib/modules`.
+/// The newest kernel with drivers in `/lib/modules` that is still
+/// installed. A folder alone isn't enough: `depmod` writes `modules.dep`
+/// and no package owns it, so it stays behind when a kernel is removed
+/// (going back to an older one), and the reminder would never go away. So
+/// a version counts when its kernel is there too: Gentoo's distribution
+/// kernels keep a copy at `/lib/modules/<version>/vmlinuz`, and every
+/// kernel has `/boot/vmlinuz-<version>` (or `kernel-<version>`). When no
+/// version has a kernel bunny can find (a layout it doesn't know, or
+/// `/boot` not mounted), the folders count, as before.
 fn newest_kernel(root: &Path) -> Option<String> {
-    std::fs::read_dir(root.join("lib/modules"))
+    let with_drivers: Vec<String> = std::fs::read_dir(root.join("lib/modules"))
         .ok()?
         .flatten()
         .filter(|e| e.path().join("modules.dep").is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    let boot: Vec<String> = std::fs::read_dir(root.join("boot"))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let installed: Vec<&String> = with_drivers
+        .iter()
+        .filter(|v| has_kernel(root, v, &boot))
+        .collect();
+    let pick = if installed.is_empty() {
+        with_drivers.iter().collect()
+    } else {
+        installed
+    };
+    pick.into_iter()
         .max_by(|a, b| numbers(a).cmp(&numbers(b)).then_with(|| a.cmp(b)))
+        .cloned()
+}
+
+/// Whether kernel `version` itself is installed, not only its drivers.
+fn has_kernel(root: &Path, version: &str, boot: &[String]) -> bool {
+    if root
+        .join("lib/modules")
+        .join(version)
+        .join("vmlinuz")
+        .is_file()
+    {
+        return true;
+    }
+    boot.iter().any(|name| {
+        ["vmlinuz-", "kernel-"].iter().any(|kind| {
+            name.strip_prefix(kind)
+                .and_then(|rest| rest.strip_prefix(version))
+                // 6.18.6 mustn't match vmlinuz-6.18.67, nor 6.12 match
+                // 6.12.1: only an end, a `-suffix`, or installkernel's
+                // `.old` may follow.
+                .is_some_and(|tail| tail.is_empty() || tail.starts_with('-') || tail == ".old")
+        })
+    })
 }
 
 /// Whether version `a` is newer than `b`, by their numbers (6.18.10 > 6.18.9).
@@ -178,6 +227,53 @@ mod tests {
         kernel(dir.path(), "6.18.67-gentoo-dist");
         std::fs::create_dir_all(dir.path().join("lib/modules/6.18.99-leftover")).unwrap();
         assert!(check(dir.path(), "6.18.67-gentoo-dist").is_empty());
+    }
+
+    /// Going back to an older kernel leaves the newer one's folder (with
+    /// `modules.dep`, which no package owns): it isn't a reason to restart.
+    #[test]
+    fn a_removed_kernels_leftover_folder_doesnt_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        kernel(r, "6.18.67-gentoo-dist");
+        kernel(r, "6.18.68-gentoo-dist");
+        std::fs::write(r.join("lib/modules/6.18.67-gentoo-dist/vmlinuz"), "k").unwrap();
+        // 6.18.68 was removed: its folder stays, its kernel is gone.
+        assert!(check(r, "6.18.67-gentoo-dist").is_empty());
+        // Installed again (Gentoo's copy, or /boot's): the reminder is back.
+        std::fs::create_dir_all(r.join("boot")).unwrap();
+        std::fs::write(r.join("boot/vmlinuz-6.18.68-gentoo-dist"), "k").unwrap();
+        assert_eq!(check(r, "6.18.67-gentoo-dist").len(), 1);
+    }
+
+    /// `/boot`'s names, with what may follow the version.
+    #[test]
+    fn a_kernel_in_boot_is_matched_by_its_whole_version() {
+        let boot: Vec<String> = [
+            "vmlinuz-6.18.67-gentoo-dist.old",
+            "kernel-6.12.1",
+            "vmlinuz-6.18.67",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        assert!(has_kernel(r, "6.18.67-gentoo-dist", &boot));
+        assert!(has_kernel(r, "6.12.1", &boot));
+        assert!(has_kernel(r, "6.18.67", &boot));
+        assert!(!has_kernel(r, "6.18.6", &boot), "6.18.6 isn't 6.18.67");
+        assert!(!has_kernel(r, "6.12", &boot), "6.12 isn't 6.12.1");
+    }
+
+    /// When bunny finds no kernel files for any version (a layout it
+    /// doesn't know, /boot not mounted), the folders count, as before.
+    #[test]
+    fn without_any_kernel_files_the_folders_count() {
+        let dir = tempfile::tempdir().unwrap();
+        kernel(dir.path(), "6.18.67-gentoo-dist");
+        kernel(dir.path(), "6.18.68-gentoo-dist");
+        assert_eq!(check(dir.path(), "6.18.67-gentoo-dist").len(), 1);
     }
 
     #[test]

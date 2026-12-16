@@ -2191,7 +2191,7 @@ switch); Wi-Fi checked on its own now and then.
   mask problems (`from_problems`, through the helper). (3) already holds:
   an unrecognised message says so and shows the end of emerge's own words.
 
-- **The restart reminder can be fooled by a leftover kernel folder**
+- [~] **The restart reminder can be fooled by a leftover kernel folder**
   (outside review, December 16; `restart.rs`, `newest_kernel`). It picks the
   newest `/lib/modules/<version>` that has `modules.dep`, but `depmod` writes
   that file and no package owns it, so it can stay behind when a newer

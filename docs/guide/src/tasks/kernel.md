@@ -35,6 +35,10 @@ The same goes for the NVIDIA driver: after it updates, the old one stays
 loaded until a restart, and bunny says "Restart to use the new NVIDIA
 driver". (If you picked an older kernel in the boot menu on purpose, the
 reminder is expected; it goes away when you start the newest one again.)
+The reminder counts only kernels that are installed: if you remove a newer
+kernel to go back to an older one, its leftover drivers folder in
+`/lib/modules` doesn't keep the reminder on. Check which kernels bunny
+sees with `ls /lib/modules/*/vmlinuz /boot/vmlinuz-*`.
 
 Every update saves the system first, kernel included, so if a new kernel
 gives you trouble, pick the earlier version in the boot menu. See
