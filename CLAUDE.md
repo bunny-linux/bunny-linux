@@ -38,6 +38,23 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   in the recipe (or make bunny do it) before it bites someone. Real errors
   that come from a missing one go in an "If you see this" box, with the
   exact message and the fix.
+- Page rules (the maintainer, December 15; from the Gentoo Handbook's
+  problems):
+  - **One path per page.** A choice is a fork: "Using GRUB? → this page.
+    Limine? → that page." Never two instructions that don't go together on
+    one page (dracut and ugrd, GRUB and Limine, OpenRC and systemd).
+  - **Optional steps say what skipping them costs**, and link to where to go
+    next. Never call a required step optional.
+  - **Warnings go in a box** (`> **Warning:**` or "If you see this"), never
+    in the middle of a paragraph.
+  - **Every page starts with where you are**: one line saying who the page is
+    for, what comes before it and what comes after.
+  - **Say where each command runs**: "On the live USB", "On your new system",
+    "As your user". Never leave the reader guessing which machine.
+  - **OpenRC-only steps go in their own marked block**, so adding another
+    init system later is a cut, not a rewrite.
+  - **Show the result first**: a long page opens with what you'll have at
+    the end.
 - Check it builds: `mdbook build docs/guide`.
 
 ## Code
