@@ -679,8 +679,9 @@ set = { PasswordAuthentication = "no" }
 - Package details come from Gentoo's own metadata (USE descriptions, mask
   reasons, news items), pinned by the lock.
 - Docs link to the Handbook and wiki instead of copying them.
-- **Keeping the Guide current** (decided December 15, 2026; the checks below
-  are planned, not built: today the Guide workflow only builds the site):
+- **Keeping the Guide current** (decided December 15, 2026; the link check
+  is built: `.github/workflows/links.yml`, on PRs and every Monday; the
+  other checks below are planned, not built):
   - Every PR: a command change updates its Guide page (CLAUDE.md). CI checks
     that every `bunny` command and option the Guide mentions exists
     (against `bunny --help` and each subcommand's help), and that links work.

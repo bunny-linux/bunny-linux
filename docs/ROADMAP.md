@@ -266,11 +266,12 @@ unattended sessions.
     installer's password test before restarting; a recovery key at
     install; `[swap]` in bunny.toml. For 0.3: `[disk]` (with the graphical
     installer) and ugrd.
-15c. **Keeping the Guide current** (the maintainer, December 15; design:
+15c. [~] **Keeping the Guide current** (the maintainer, December 15; design:
     DESIGN.md "Keeping explanations current"). One PR each, in this order:
     (1) CI: every `bunny` command and option named in the Guide exists
-    (checked against the built binary's help), plus a link check (lychee or
-    mdbook-linkcheck) in `guide.yml`; (2) a weekly scheduled workflow that
+    (checked against the built binary's help), plus a link check (built:
+    lychee, in its own workflow `links.yml`, on every PR that changes the
+    Guide or the website, and every Monday); (2) a weekly scheduled workflow that
     hashes the Gentoo Handbook and wiki pages the Guide links to and opens
     an issue when one changed; (3) "Last checked: <version>" at the bottom
     of each page. The two-week section rotation starts at alpha (see the
