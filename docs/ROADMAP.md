@@ -361,6 +361,34 @@ go into 0.2:
 7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
    (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
    and `[build] sources`. Builds on `bunny serve` part 1.
+8. [ ] **Binky, part 1: bunny writes its status file** (the maintainer,
+   December 15: "I'll feel comfortable once we get Binky on Bunny").
+   `/run/bunny/status` exactly as Binky's `docs/STATUS-FORMAT.md` says
+   (format 1: state, doing, step/total over the whole job, package,
+   started/finished, message, changed, updates), written beside and
+   renamed into place, during `apply`/`update`/`add`/`remove` and their
+   stops, from the progress line bunny already has. Readable by everyone,
+   gone when idle. Unit tests for each state; VM test: `cat` it during a
+   switch. This is what makes Binky's pill real.
+9. [ ] **Binky, part 2: installing it.** `gui-apps/binky` in the overlay
+   (cargo.eclass, like `app-admin/bunny`), and `[desktop] name = "bunny"`
+   with `compositor = "mango" | "hyprland"` (DESIGN.md "Binky and both
+   compositors"): installs Binky and the compositor, starts Binky with it
+   (Mango's `exec_once`, Hyprland's `exec-once`), and the plan says so.
+   VM test: the switch, then Binky starts on a headless Sway/Mango.
+10. [ ] **Binky, part 3: polish what exists** (Binky's own rule: refine
+   before adding). In the `bunny-linux/binky` repo, against its `main`:
+   go through the pill's states, the launcher, media, volume and
+   notifications with screenshots from a headless Sway, and fix layout,
+   spacing, motion and wording that don't match the palette and the
+   mockups' calm look. Screenshots in the PR.
+11. [ ] **Binky, part 4: the power menu**, as decided December 5 (just
+   above, "Restarting and shutting down, the macOS way"): a small confirm
+   with a 60-second countdown, apps asked to close one by one, then fade
+   to black into the boot animation. In the binky repo; Binky asks the
+   system to restart through the normal session tools (elogind), never
+   through bunny.
+
 
 ## Where we are
 
