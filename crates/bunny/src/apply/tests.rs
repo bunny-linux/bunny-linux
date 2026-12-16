@@ -3660,6 +3660,58 @@ fn secure_boot_leaves_signed_grub_alone() {
     assert!(!runner.commands.iter().any(|c| c.starts_with("sbctl")));
 }
 
+/// A kernel from a ready-made package keeps the signature it was built
+/// with, which the firmware refuses once only your keys are in: bunny
+/// signs it with yours. One already signed with yours is left alone.
+#[test]
+fn secure_boot_signs_kernels_not_signed_with_your_key() {
+    use crate::secureboot::tests::{pe_signed_with, OTHER, OWN};
+    let root = installed_with_grub();
+    let r = root.path();
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        std::fs::write(r.join(file), pe_signed_with(OWN)).unwrap();
+    }
+    write(r, crate::secureboot::DB_KEY, "key");
+    write(r, crate::secureboot::DB_CERT, OWN);
+    std::fs::write(
+        r.join("boot/vmlinuz-6.18.10-gentoo-dist"),
+        pe_signed_with(OTHER),
+    )
+    .unwrap();
+    std::fs::write(
+        r.join("boot/vmlinuz-6.18.9-gentoo-dist"),
+        pe_signed_with(OWN),
+    )
+    .unwrap();
+    let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let signed: Vec<&String> = runner
+        .commands
+        .iter()
+        .filter(|c| c.starts_with("sbctl sign -s "))
+        .collect();
+    assert_eq!(signed.len(), 1, "{:?}", runner.commands);
+    assert!(
+        signed[0].ends_with("boot/vmlinuz-6.18.10-gentoo-dist"),
+        "{signed:?}"
+    );
+    assert!(
+        runner.grub_installs().is_empty(),
+        "GRUB is signed with yours"
+    );
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.starts_with("Signed 1 kernel with your Secure Boot keys")),
+        "{:?}",
+        outcome.notes
+    );
+}
+
 /// Limine needs a hash of every file in its menu first: refused, plainly.
 #[test]
 fn secure_boot_with_limine_is_refused_for_now() {

@@ -354,9 +354,9 @@ fn efi_path(root: &Path, efi: &str, copy: &Copy) -> String {
         .into_owned()
 }
 
-/// Whether a copy of GRUB's boot code is signed.
+/// Whether a copy of GRUB's boot code is signed with your key.
 fn is_signed(root: &Path, efi: &str, copy: &Copy) -> bool {
-    crate::secureboot::is_signed(Path::new(&efi_path(root, efi, copy)))
+    crate::secureboot::signed_by_you(root, Path::new(&efi_path(root, efi, copy)))
 }
 
 /// grub-install's extra options with Secure Boot: no shim (your own keys

@@ -35,6 +35,12 @@ if [ ! -b /dev/vdb ]; then
     finish
 fi
 
+section "This VM has a TPM"
+# GRUB set up for your own keys (no shim) only starts Linux with Secure Boot
+# on when there's a TPM: without one it refuses every kernel.
+if [ -e /sys/class/tpm/tpm0 ]; then pass "there's a TPM (GRUB needs one with Secure Boot)"
+else fail "there's a TPM (GRUB needs one with Secure Boot)" "no /sys/class/tpm/tpm0: enroll will refuse"; fi
+
 section "A real install with secure_boot = true"
 rm -f sb.toml
 # Answer 1 to "How should programs be installed?" (ready-made).
@@ -53,6 +59,11 @@ expect "the first switch makes the keys first" "Secure Boot: making your own key
 expect "it made them" "Made your Secure Boot keys"
 expect "it signed GRUB" "GRUB's boot code is signed with your Secure Boot keys"
 refuse "no panic" "panicked at"
+case "$out" in
+    *"with your Secure Boot keys (sbctl): vmlinuz-"*)
+        look "bunny signed the kernel itself: it came signed by someone else (a ready-made package)" ;;
+    *) look "bunny didn't need to sign the kernel: Gentoo's secureboot USE flag signed it with your key" ;;
+esac
 
 section "Enroll the installed system's keys into this VM's firmware"
 doas udevadm settle 2>/dev/null || true
@@ -78,7 +89,10 @@ doas grep -q 'secureboot' "$m/etc/portage/make.conf" && pass "make.conf has the 
     fail "make.conf has the secureboot USE flag" "$(doas grep '^USE' "$m/etc/portage/make.conf")"
 ANSWERS='n' broot secure-boot enroll --root "$m"
 expect "it shows what it will do first" "This puts your own Secure Boot keys into the firmware"
-expect "GRUB and the kernel are checked" "checked and signed: GRUB and the newest kernel"
+# "Signed" now means signed with this system's own key, as sbctl made it:
+# a kernel signed only by whoever built it would stop enroll here.
+expect "GRUB and the kernel are signed with your key" "checked and signed: GRUB and the newest kernel"
+refuse "nothing is signed only by someone else" "signed, but not with your key"
 expect "no means nothing changed" "Nothing was changed."
 broot secure-boot enroll --root "$m" --yes
 status_is "enroll finishes" 0

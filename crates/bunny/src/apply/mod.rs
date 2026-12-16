@@ -247,6 +247,12 @@ pub fn switch(
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
     //     boot menu is rebuilt with the new GRUB in step 8).
     let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
+    //     Secure Boot: kernels the firmware wouldn't start (unsigned, or
+    //     signed by whoever built a ready-made package) get your signature,
+    //     before the boot menu's undo copies are made from them.
+    if outcome.secure_boot {
+        secure_boot::sign_kernels(root, runner, &mut outcome.notes)?;
+    }
     // 4c. bunny is a package now: the installer's copy in /usr/local/bin
     //     would keep running instead of it (it comes first on the PATH).
     if plan.bunny_copy && !runner.dry() {
@@ -606,6 +612,16 @@ pub(super) fn refresh_after_failure(
     outcome: &mut Outcome,
     text: String,
 ) -> Result<String> {
+    // A kernel installed before emerge stopped still needs your signature.
+    let mut text = text;
+    if outcome.secure_boot {
+        let mut notes = Vec::new();
+        secure_boot::sign_kernels(root, runner, &mut notes)?;
+        for note in notes {
+            text.push_str("\n\n");
+            text.push_str(&note);
+        }
+    }
     if !boot_code::grub_installed(outcome) {
         return Ok(text);
     }
@@ -613,7 +629,6 @@ pub(super) fn refresh_after_failure(
     if boot_code::refresh(root, runner, outcome)? {
         outcome.notes.extend(rebuild_menu(root, runner)?);
     }
-    let mut text = text;
     for note in outcome.notes.drain(before..) {
         text.push_str("\n\n");
         text.push_str(&note);

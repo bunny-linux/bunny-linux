@@ -64,13 +64,13 @@ pub(crate) fn check(root: &Path) -> Check {
         .collect();
     for file in grub.iter().chain(newest.iter()) {
         out.looked_at += 1;
-        if !secureboot::is_signed(file) {
+        if !secureboot::signed_by_you(root, file) {
             out.needed.push(file.clone());
         }
     }
     for file in kernels.iter().chain(copies.iter()) {
         out.looked_at += 1;
-        if !secureboot::is_signed(file) {
+        if !secureboot::signed_by_you(root, file) {
             out.others.push(file.clone());
         }
     }
@@ -141,17 +141,30 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
         );
     }
 
+    // GRUB without shim needs a TPM to start Linux with Secure Boot on: its
+    // TPM module is what accepts the kernel (GRUB 2.12 refuses every kernel
+    // without one). The TPM is the running computer's, whatever the root.
+    if !secureboot::has_tpm(Path::new("/")) {
+        bail!("{}", no_tpm_text());
+    }
+
     let found = check(root);
     if !found.needed.is_empty() {
         let list: Vec<String> = found
             .needed
             .iter()
-            .map(|p| format!("    {}", shown(root, p)))
+            .map(|p| {
+                if secureboot::is_signed(p) {
+                    format!("    {} (signed, but not with your key)", shown(root, p))
+                } else {
+                    format!("    {}", shown(root, p))
+                }
+            })
             .collect();
         bail!(
             "These files the computer starts with aren't signed, so with Secure Boot on it \
              wouldn't start. Nothing was changed.\n{}\n  Fix: run `bunny apply` (it signs \
-             GRUB, and the kernel is signed when it's installed), then run this again. \
+             GRUB and the kernels with your keys), then run this again. \
              `{admin} sbctl verify` lists every file.",
             list.join("\n")
         );
@@ -224,6 +237,18 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// Why enroll stops on a computer without a TPM, and what to do.
+fn no_tpm_text() -> String {
+    "This computer has no TPM that Linux can see (it's missing, or turned off in the \
+     firmware's settings). Nothing was changed.\n  GRUB, set up for your own keys, needs one \
+     to start Linux with Secure Boot on: without it, GRUB refuses every kernel \
+     (\"verification requested but nobody cares\"), so the computer wouldn't start.\n  Fix: \
+     turn the TPM on in the firmware's settings (it may be called TPM, fTPM, PTT or Security \
+     Chip), start Bunny Linux, check `ls /sys/class/tpm` shows tpm0, and run this again. \
+     Computers without a TPM can't use Secure Boot with Bunny Linux yet."
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -262,6 +287,34 @@ mod tests {
         assert_eq!(c.needed, vec![r.join("boot/EFI/BOOT/BOOTX64.EFI")]);
         assert_eq!(c.others.len(), 2, "{c:?}");
         assert_eq!(c.looked_at, 5);
+    }
+
+    /// A kernel signed by someone else (from a ready-made package) is as
+    /// good as unsigned once your keys are the firmware's: it's needed.
+    #[test]
+    fn a_kernel_signed_by_someone_else_is_not_enough() {
+        use crate::secureboot::tests::{pe_signed_with, OTHER, OWN};
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        put(r, crate::secureboot::DB_CERT, OWN.as_bytes());
+        put(r, "boot/EFI/BOOT/BOOTX64.EFI", &pe_signed_with(OWN));
+        put(
+            r,
+            "boot/vmlinuz-6.18.10-gentoo-dist",
+            &pe_signed_with(OTHER),
+        );
+        let c = check(r);
+        assert_eq!(c.needed, vec![r.join("boot/vmlinuz-6.18.10-gentoo-dist")]);
+        put(r, "boot/vmlinuz-6.18.10-gentoo-dist", &pe_signed_with(OWN));
+        assert!(check(r).needed.is_empty());
+    }
+
+    #[test]
+    fn no_tpm_says_why_and_what_to_do() {
+        let text = no_tpm_text();
+        assert!(text.contains("Nothing was changed."), "{text}");
+        assert!(text.contains("verification requested but nobody cares"));
+        assert!(text.contains("ls /sys/class/tpm"));
     }
 
     #[test]
