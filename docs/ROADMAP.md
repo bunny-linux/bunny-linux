@@ -37,6 +37,29 @@ unattended sessions.
    `[flatpak]` items below, in their order, one PR each, starting with
    `[flatpak] apps` / `remotes` (system-wide, so undo covers them; design in
    DESIGN.md "Flatpak in bunny.toml").
+4c. **Check the stage3's GPG signature** (outside reviews, December 15:
+   the install compares the stage3 with a SHA512 digest from the same
+   mirror, so a bad mirror could change both). Verify the `.DIGESTS` (or
+   `.asc`) with Gentoo's release key shipped on the USB (`sec-keys/openpgp-keys-gentoo-release`),
+   refuse on a bad or missing signature with a plain message. Unit tests
+   with a good, a bad and a missing signature; the VM install test shows
+   the check. Same for `emerge-webrsync` (already GPG-checked: say so).
+4d. **The website's download section, honestly** (outside reviews,
+   December 15): beside the download, a short "Before you install":
+   alpha, try it in a VM first (link), it erases the whole disk you pick,
+   what you need (UEFI, Secure Boot off, internet, a USB stick), back up
+   first, and how to get back if it won't start. A "How it works" strip:
+   `bunny.toml` → preview → apply (a btrfs snapshot first) → undo from
+   bunny or the boot menu. A before/after: a real emerge error wall next
+   to bunny's explanation. A link to the roadmap (issue #321).
+4e. **Review gates for the risky parts** (outside reviews, December 15):
+   in CONTRIBUTING.md and CLAUDE.md, the files ROOT-PATHS.md marks as
+   hotspots (disk selection and confirmation, `[files]` path checks, boot
+   code and boot menus, rollback, the release workflows) need, in the same
+   PR: a VM test of the failure case (not only the happy path), the
+   reviewer checklist from ROOT-PATHS.md answered in the PR, and the label
+   `root-path`. The morning review reads those PRs line by line; a human
+   review joins when someone volunteers (GOVERNANCE.md).
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
@@ -46,7 +69,18 @@ unattended sessions.
 7. **Wi-Fi signal bars** show as `#▆#` on the plain console: plain-text bars
    when the console font lacks the glyphs.
 8. **"What bunny promises (and what it doesn't)"**: one Guide page (see #321,
-   Trust).
+   Trust). From the outside reviews (December 15), it must answer:
+   **"the same system" means** the same package versions, repository
+   snapshots, USE flags, profile, make.conf settings and listed files, not
+   byte-for-byte builds; an example of two installs that match and one
+   that won't (different CPU flags or `-march=native`, a file edited by
+   hand, a package outside the config). **What undo restores and what it
+   doesn't**: `/` is snapshotted; `/home`, logs and caches aren't; `/boot`
+   (the EFI partition) has its own kernel copies; firmware and the boot
+   entry aren't touched. And how to recover when it won't start. Linked
+   from the undo and install pages, and `bunny rollback`'s preview names
+   what it won't restore. Plus a VM test for a full `/boot`.
+
 8b. **`bunny flags <package>`** (the maintainer, December 15, from a Gentoo
    video: the same flag means different things in different packages, e.g.
    Hyprland's `X` starts XWayland, and the wiki doesn't list them). Read-only,
