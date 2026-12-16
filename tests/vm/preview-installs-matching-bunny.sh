@@ -7,14 +7,14 @@
 section "On a preview USB: bunny from its newest code"
 doas touch /etc/bunny-preview.toml
 rm -f preview.toml
-b install --new-config preview.toml --yes --user you --hostname laptop
+ANSWERS='1' b install --new-config preview.toml --user you --hostname laptop --licenses firmware
 doas rm -f /etc/bunny-preview.toml
 if grep -q '"app-admin/bunny",' preview.toml; then pass "the starter installs app-admin/bunny"; else fail "the starter installs app-admin/bunny" "$(grep bunny preview.toml)"; fi
 grep -q 'app-admin/bunny-bin' preview.toml && fail "no ready-made release" "it has app-admin/bunny-bin" || pass "no ready-made release"
 
 section "On a release USB: the ready-made release, as before"
 rm -f release.toml
-b install --new-config release.toml --yes --user you --hostname laptop
+ANSWERS='1' b install --new-config release.toml --user you --hostname laptop --licenses firmware
 if grep -q '"app-admin/bunny-bin",' release.toml; then pass "the starter installs app-admin/bunny-bin"; else fail "the starter installs app-admin/bunny-bin" "$(grep bunny release.toml)"; fi
 
 section "A host file that accepts the live version reads back"
