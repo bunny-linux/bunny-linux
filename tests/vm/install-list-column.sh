@@ -13,9 +13,12 @@ cat >>bunny.toml <<'TOML'
 prebuilt = false
 TOML
 sed -i 's/^packages = \[/packages = [\n    "app-text\/tree",/' bunny.toml
-ANSWERS='n' b switch bunny.toml
+# The first question applies bunny's own settings; the second is the
+# install list's: no, so nothing is installed.
+ANSWERS='y n' b switch bunny.toml
 expect "the list says it compiles" "to compile:"
-row=$(printf '%s\n' "$out" | grep -E '^ +[+~↑↓] .*app-text/tree')
+# Only emerge's list (the plan above it lists packages the same way).
+row=$(printf '%s\n' "$out" | sed -n '/^emerge will install/,$p' | grep -E '^ +[+~↑↓] .*app-text/tree')
 if [ -z "$row" ]; then
     fail "a list where everything compiles doesn't repeat it on the row" "tree isn't in the list"
 elif printf '%s\n' "$row" | grep -q 'compile$'; then
