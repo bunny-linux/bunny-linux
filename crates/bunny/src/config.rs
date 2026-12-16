@@ -113,6 +113,9 @@ pub struct HostBoot {
     /// Set by `bunny install --loader limine`; replaces the main config's.
     #[serde(default)]
     pub loader: Option<crate::boot::Loader>,
+    /// Secure Boot on this computer; replaces the main config's.
+    #[serde(default)]
+    pub secure_boot: Option<bool>,
 }
 
 /// How this computer was set up (written by `bunny install`).
@@ -399,6 +402,11 @@ impl Config {
                 .map(|f| f.to_string())
                 .collect();
         }
+        // Secure Boot: Gentoo's packages that make boot files (the
+        // distribution kernels) sign them with sbctl's key.
+        if self.boot.secure_boot && !build.added_use.iter().any(|f| f == "secureboot") {
+            build.added_use.push("secureboot".to_string());
+        }
         build
     }
 
@@ -577,6 +585,9 @@ impl Config {
         self.files.extend(host.files);
         if let Some(loader) = host.boot.loader {
             self.boot.loader = loader;
+        }
+        if let Some(on) = host.boot.secure_boot {
+            self.boot.secure_boot = on;
         }
         for option in host.boot.kernel_options {
             if !self.boot.kernel_options.contains(&option) {
@@ -1326,5 +1337,20 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c.use_flags()["app-admin/doas"], ["-pam"]);
+    }
+
+    #[test]
+    fn secure_boot_adds_sbctl_and_the_secureboot_flag() {
+        let c = Config::parse("packages = []\n[boot]\nsecure_boot = true\n").unwrap();
+        assert!(c.boot.secure_boot);
+        assert!(c.wanted_build().added_use.iter().any(|f| f == "secureboot"));
+        let world = crate::portage::wanted_world(&c, std::path::Path::new("/nonexistent"));
+        assert!(world.contains("app-crypt/sbctl"), "{world:?}");
+        let off = Config::parse("packages = []\n").unwrap();
+        assert!(!off
+            .wanted_build()
+            .added_use
+            .iter()
+            .any(|f| f == "secureboot"));
     }
 }

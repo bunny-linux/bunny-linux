@@ -104,6 +104,9 @@ pub struct Plan {
     /// The installer's copy of bunny in /usr/local/bin goes, now that bunny
     /// is (or is about to be) a package ([`crate::bunny_copy`]).
     pub bunny_copy: bool,
+    /// `[boot] secure_boot` is on and sbctl hasn't made keys yet: they're
+    /// made before anything is installed, so the kernel is signed with them.
+    pub secure_boot_keys: bool,
     /// Packages to compile instead of downloading (`prebuilt = false`),
     /// passed to emerge as `--usepkg-exclude`.
     pub compile_from_source: Vec<String>,
@@ -203,6 +206,7 @@ impl Plan {
             && self.dns_cache.is_none()
             && self.flatpak.is_empty()
             && !self.bunny_copy
+            && !self.secure_boot_keys
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
     }
 
@@ -317,6 +321,9 @@ impl Plan {
         }
         if self.bunny_copy {
             parts.push("bunny from its package".into());
+        }
+        if self.secure_boot_keys {
+            parts.push("Secure Boot keys".into());
         }
         if !self.firewall_rules.is_empty() {
             parts.push("firewall rules".into());
@@ -870,6 +877,17 @@ impl Plan {
             }
             out.push('\n');
         }
+        if self.secure_boot_keys {
+            let _ = writeln!(
+                out,
+                "Secure Boot ([boot] secure_boot):\n  + {} and your own keys (sbctl create-keys, \
+                 kept in /var/lib/sbctl, root only)\n    Made before anything is installed, so \
+                 the kernel is signed with them. GRUB is set up to start with them and \
+                 signed.\n    Nothing changes in the firmware: `bunny secure-boot enroll` \
+                 does that afterwards.\n",
+                crate::secureboot::SBCTL
+            );
+        }
         if self.bunny_copy {
             let _ = writeln!(
                 out,
@@ -1126,6 +1144,14 @@ fn plain_name(atom: &str) -> &str {
 
 /// Compare `config` to the system rooted at `root`.
 pub fn make(config: &Config, root: &Path) -> Result<Plan> {
+    if config.boot.secure_boot && config.boot.loader == crate::boot::Loader::Limine {
+        anyhow::bail!(
+            "[boot] secure_boot works with GRUB for now, and this computer starts with Limine.\n  \
+             Limine needs a hash of every file in its menu to start with Secure Boot, which \
+             bunny doesn't write yet.\n  Fix: take `secure_boot = true` out of [boot] until \
+             then; nothing was changed."
+        );
+    }
     let current_world = portage::read_world(root).context("Couldn't read the world set")?;
     let wanted_world = portage::wanted_world(config, root);
 
@@ -1289,6 +1315,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         ),
         dns_cache: crate::network::change(&config.network, root),
         bunny_copy: crate::bunny_copy::goes(root, &to_add),
+        secure_boot_keys: config.boot.secure_boot && !crate::secureboot::has_keys(root),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
         files: crate::files::changes(&config.files, &config.files_dir(), root),

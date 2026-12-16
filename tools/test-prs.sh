@@ -302,14 +302,6 @@ test_one() {
     else
         unset HOME_DISK
     fi
-    # A test that starts with "# changes: firmware" (Secure Boot keys) gets
-    # the firmware settings put back afterwards, so the next test starts with
-    # the same ones. (Lanes copy them fresh anyway; one VM at a time doesn't.)
-    vars_before=""
-    if [ -n "$own_test" ] && grep -q '^# changes: firmware' "$own_test"; then
-        vars_before="$lane_dir/vars.before"
-        cp "${VM_DIR:-$vm_dir}/OVMF_VARS.fd" "$vars_before" 2>/dev/null || vars_before=""
-    fi
     start_vm "$snapshot" || { say "  ✗ the VM didn't start"; result="VM didn't start"; return 0; }
     # The helpers and smoke test come from this checkout, so PRs made before
     # they existed are tested the same way.
@@ -333,7 +325,6 @@ test_one() {
     fi
     "$vm" stop >/dev/null 2>&1
     [ -n "$boot_check" ] && boot_installed "$boot_check"
-    [ -n "$vars_before" ] && cp "$vars_before" "${VM_DIR:-$vm_dir}/OVMF_VARS.fd"
 
     passes=$(grep -c '^PASS' "$out_file")
     fails=$(grep -c '^FAIL' "$out_file")

@@ -103,6 +103,9 @@ pub fn wanted_world(config: &Config, root: &Path) -> BTreeSet<String> {
     if let Some(sec) = &config.security {
         world.insert(sec.privilege.package().to_string());
     }
+    if config.boot.secure_boot {
+        world.insert(crate::secureboot::SBCTL.to_string());
+    }
     if let Some(own) = bunny_itself(root) {
         world.insert(own.to_string());
     }

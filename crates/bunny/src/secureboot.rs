@@ -1,5 +1,13 @@
-//! Secure Boot: what the firmware says today. Read-only. Turning Secure Boot
-//! on with bunny is planned (docs/DESIGN.md, "Secure Boot").
+//! Secure Boot: what the firmware says, and the pieces bunny uses to turn
+//! it on (docs/DESIGN.md, "Secure Boot and gaming").
+//!
+//! With `[boot] secure_boot = true` a switch installs sbctl, makes your own
+//! keys (`sbctl create-keys`, kept in /var/lib/sbctl, root only), turns on
+//! Gentoo's `secureboot` USE flag (distribution kernels sign themselves with
+//! sbctl's key) and sets GRUB up to start with them (grub-install
+//! `--disable-shim-lock` with its modules built in, then `sbctl sign -s`).
+//! `bunny secure-boot enroll` puts the keys into the firmware. GRUB only for
+//! now: Limine needs a hash of every file in its menu.
 
 use std::path::Path;
 
@@ -39,7 +47,22 @@ pub fn read(root: &Path) -> State {
     State::Uefi {
         on: flag(root, "SecureBoot"),
         setup_mode: flag(root, "SetupMode"),
-        own_keys: root.join("var/lib/sbctl/keys/db/db.key").exists(),
+        own_keys: own_keys(
+            root.join(DB_KEY).try_exists(),
+            root.join("var/lib/sbctl").exists(),
+        ),
+    }
+}
+
+/// Whether sbctl's keys are there. sbctl keeps them where only root can
+/// look, so for anyone else (`bunny status` as your user) the check can't
+/// be answered: then sbctl's folder being there counts, since sbctl makes
+/// the keys when it makes the folder (bunny status said only "on" before,
+/// for a system with your own keys).
+fn own_keys(key: std::io::Result<bool>, sbctl_dir: bool) -> bool {
+    match key {
+        Ok(found) => found,
+        Err(_) => sbctl_dir,
     }
 }
 
@@ -47,7 +70,8 @@ impl State {
     /// `bunny status`'s line: mark, text, and what to know (if anything).
     pub fn status_line(&self) -> (&'static str, String, Option<&'static str>) {
         const PLANNED: &str =
-            "Turning it on with bunny is planned; the Guide's \"Secure Boot\" page says where it stands.";
+            "To turn it on: `secure_boot = true` under [boot] in the host file, `bunny apply`, \
+             then `bunny secure-boot enroll` (the Guide's \"Secure Boot\" page).";
         match self {
             State::Legacy => (
                 "·",
@@ -88,9 +112,437 @@ impl State {
     }
 }
 
+/// The package that makes and enrolls the keys and signs boot files.
+pub const SBCTL: &str = "app-crypt/sbctl";
+
+/// Where sbctl keeps the key that signs boot files.
+pub const DB_KEY: &str = "var/lib/sbctl/keys/db/db.key";
+
+/// Whether sbctl has made keys on the system at `root`.
+pub fn has_keys(root: &Path) -> bool {
+    root.join(DB_KEY).exists()
+}
+
+/// Whether sbctl is installed.
+pub fn has_sbctl(root: &Path) -> bool {
+    ["usr/bin/sbctl", "usr/sbin/sbctl", "usr/local/bin/sbctl"]
+        .iter()
+        .any(|p| root.join(p).is_file())
+}
+
+/// GRUB's modules, built into its boot file: with Secure Boot on, GRUB
+/// won't load modules from the disk. What a Bunny Linux system needs to
+/// start (btrfs on LUKS, the FAT EFI partition), plus the menu's own.
+pub const GRUB_MODULES: &[&str] = &[
+    "all_video",
+    "boot",
+    "btrfs",
+    "cat",
+    "chain",
+    "configfile",
+    "cryptodisk",
+    "echo",
+    "efifwsetup",
+    "efinet",
+    "ext2",
+    "fat",
+    "font",
+    "gcry_rijndael",
+    "gcry_sha256",
+    "gcry_sha512",
+    "gettext",
+    "gfxmenu",
+    "gfxterm",
+    "gfxterm_background",
+    "gzio",
+    "halt",
+    "help",
+    "keystatus",
+    "loadenv",
+    "linux",
+    "ls",
+    "luks2",
+    "minicmd",
+    "normal",
+    "part_gpt",
+    "part_msdos",
+    "png",
+    "probe",
+    "reboot",
+    "regexp",
+    "search",
+    "search_fs_file",
+    "search_fs_uuid",
+    "search_label",
+    "sleep",
+    "test",
+    "tpm",
+    "true",
+    "video",
+    "zstd",
+];
+
+/// Whether an EFI program (a PE file) carries a signature: its certificate
+/// table isn't empty. Says nothing about whose signature it is: see
+/// [`signed_by_you`].
+pub fn is_signed(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|bytes| pe_has_signature(&bytes))
+}
+
+/// Where sbctl keeps the certificate that goes with [`DB_KEY`]: the one the
+/// firmware checks signatures against once the keys are enrolled.
+pub const DB_CERT: &str = "var/lib/sbctl/keys/db/db.pem";
+
+/// Whether an EFI program is signed with *your* key (sbctl's, on the system
+/// at `root`), not only signed. A kernel can arrive signed by someone else:
+/// Gentoo's `secureboot.eclass` doesn't sign files from a ready-made
+/// package, they keep the signature they were built with, and the firmware
+/// refuses those once only your keys and Microsoft's are enrolled.
+///
+/// Checked the way the firmware finds the signer: the signature names its
+/// certificate by issuer and serial number, and both must be your
+/// certificate's. When your certificate can't be read, any signature counts
+/// (the old check), so this never calls a file unsigned by mistake.
+pub fn signed_by_you(root: &Path, path: &Path) -> bool {
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
+    match own_certificate(root) {
+        Some(cert) => pe_signed_by(&bytes, &cert),
+        None => pe_has_signature(&bytes),
+    }
+}
+
+/// Your db certificate (DER), from sbctl's PEM file.
+pub fn own_certificate(root: &Path) -> Option<Vec<u8>> {
+    let pem = std::fs::read_to_string(root.join(DB_CERT)).ok()?;
+    let der = pem_to_der(&pem)?;
+    signer_id(&der)?;
+    Some(der)
+}
+
+/// The certificate table of a PE file: (file offset, size). Empty when
+/// unsigned; `None` when it isn't a PE file.
+fn certificate_table(bytes: &[u8]) -> Option<(usize, usize)> {
+    let u16_at = |at: usize| -> Option<usize> {
+        Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize)
+    };
+    let u32_at = |at: usize| -> Option<usize> {
+        Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize)
+    };
+    if bytes.get(0..2)? != b"MZ" {
+        return None;
+    }
+    let pe = u32_at(0x3c)?;
+    if bytes.get(pe..pe + 4)? != b"PE\0\0" {
+        return None;
+    }
+    let optional = pe + 24;
+    // The data directories start after the optional header's fixed part: 96
+    // bytes for PE32, 112 for PE32+. The certificate table is the fifth
+    // (index 4), 8 bytes each; its "address" is a file offset.
+    let directories = match u16_at(optional)? {
+        0x10b => optional + 96,
+        0x20b => optional + 112,
+        _ => return None,
+    };
+    let entry = directories + 4 * 8;
+    Some((u32_at(entry)?, u32_at(entry + 4)?))
+}
+
+fn pe_has_signature(bytes: &[u8]) -> bool {
+    certificate_table(bytes).is_some_and(|(_, size)| size > 0)
+}
+
+/// Whether the PE file's signatures name `cert` (DER) as their signer.
+fn pe_signed_by(bytes: &[u8], cert: &[u8]) -> bool {
+    let Some((offset, size)) = certificate_table(bytes) else {
+        return false;
+    };
+    let Some(table) = offset
+        .checked_add(size)
+        .and_then(|end| bytes.get(offset..end))
+    else {
+        return false;
+    };
+    let Some((issuer, serial)) = signer_id(cert) else {
+        return false;
+    };
+    size > 0 && contains(table, issuer) && contains(table, serial)
+}
+
+fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty() && haystack.windows(needle.len()).any(|w| w == needle)
+}
+
+/// One DER element at the start of `b`: (header length, content length).
+fn der_element(b: &[u8]) -> Option<(usize, usize)> {
+    let first = *b.get(1)? as usize;
+    if first < 0x80 {
+        return Some((2, first));
+    }
+    let count = first & 0x7f;
+    if count == 0 || count > 4 {
+        return None;
+    }
+    let mut len = 0usize;
+    for i in 0..count {
+        len = (len << 8) | *b.get(2 + i)? as usize;
+    }
+    Some((2 + count, len))
+}
+
+/// Splits off the first DER element (tag, length and content) of `b`.
+fn der_take(b: &[u8]) -> Option<(&[u8], &[u8])> {
+    let (head, len) = der_element(b)?;
+    let end = head.checked_add(len)?;
+    Some((b.get(..end)?, b.get(end..)?))
+}
+
+/// The contents of a DER element.
+fn der_inside(element: &[u8]) -> Option<&[u8]> {
+    let (head, len) = der_element(element)?;
+    element.get(head..head + len)
+}
+
+/// A certificate's issuer name and serial number, each as its whole DER
+/// element: what a signature's "issuer and serial number" holds, byte for
+/// byte.
+fn signer_id(cert: &[u8]) -> Option<(&[u8], &[u8])> {
+    if cert.first()? != &0x30 {
+        return None;
+    }
+    let (tbs, _) = der_take(der_inside(cert)?)?;
+    let mut rest = der_inside(tbs)?;
+    // [0] version, only present from version 2 on.
+    if rest.first()? == &0xa0 {
+        rest = der_take(rest)?.1;
+    }
+    let (serial, rest) = der_take(rest)?;
+    if serial.first()? != &0x02 {
+        return None;
+    }
+    let (_algorithm, rest) = der_take(rest)?;
+    let (issuer, _) = der_take(rest)?;
+    if issuer.first()? != &0x30 {
+        return None;
+    }
+    Some((issuer, serial))
+}
+
+/// The first certificate in a PEM file, decoded.
+fn pem_to_der(pem: &str) -> Option<Vec<u8>> {
+    let body: String = pem
+        .lines()
+        .skip_while(|l| !l.starts_with("-----BEGIN CERTIFICATE-----"))
+        .skip(1)
+        .take_while(|l| !l.starts_with("-----END"))
+        .collect::<Vec<_>>()
+        .concat();
+    base64(&body)
+}
+
+fn base64(text: &str) -> Option<Vec<u8>> {
+    let value = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32)
+    };
+    let clean: Vec<u8> = text
+        .bytes()
+        .filter(|c| !c.is_ascii_whitespace() && *c != b'=')
+        .collect();
+    if clean.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(clean.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in clean {
+        acc = (acc << 6) | value(c)?;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Whether the computer has a TPM the system can see. GRUB set up for your
+/// own keys (no shim) can only start Linux with Secure Boot on when it has
+/// one: its TPM module is what accepts the kernel GRUB loads (the firmware
+/// then checks the kernel's signature). Without a TPM, GRUB 2.12 refuses
+/// every kernel with "verification requested but nobody cares".
+pub fn has_tpm(root: &Path) -> bool {
+    root.join("sys/class/tpm/tpm0").exists()
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn own_keys_counts_sbctls_folder_when_root_only_files_cant_be_checked() {
+        let denied = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        assert!(own_keys(Ok(true), true));
+        assert!(!own_keys(Ok(false), true), "looked, and there are none");
+        assert!(
+            own_keys(denied(), true),
+            "as your user: sbctl's folder is there"
+        );
+        assert!(!own_keys(denied(), false));
+    }
+
+    /// A minimal PE32+ header with a certificate table of `cert_size` bytes.
+    pub(crate) fn pe(cert_size: u32) -> Vec<u8> {
+        let mut b = vec![0u8; 0x200];
+        b[0..2].copy_from_slice(b"MZ");
+        b[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        b[0x80..0x84].copy_from_slice(b"PE\0\0");
+        let optional = 0x80 + 24;
+        b[optional..optional + 2].copy_from_slice(&0x20bu16.to_le_bytes());
+        let cert = optional + 112 + 4 * 8;
+        b[cert..cert + 4].copy_from_slice(&0x180u32.to_le_bytes());
+        b[cert + 4..cert + 8].copy_from_slice(&cert_size.to_le_bytes());
+        b
+    }
+
+    /// A test db certificate, as sbctl writes it (a public certificate,
+    /// made for these tests only).
+    pub(crate) const OWN: &str = "-----BEGIN CERTIFICATE-----\nMIIBjTCCATOgAwIBAgIUaewyK7TSJBEqxlcNkMP9jOtIQ+QwCgYIKoZIzj0EAwIw\nHDEaMBgGA1UEAwwRQnVubnkgdGVzdCBkYiBrZXkwHhcNMjYxMjE2MDUyNTI4WhcN\nMzYxMjEzMDUyNTI4WjAcMRowGAYDVQQDDBFCdW5ueSB0ZXN0IGRiIGtleTBZMBMG\nByqGSM49AgEGCCqGSM49AwEHA0IABIVaDhZY2I9Q+gTkdZYr4jXxZy6se5EES1NN\nI3aThiMMeoXM+r+FIWIg83DXwYFaDhDLPAx9yMQU+vO4d7SZ0RijUzBRMB0GA1Ud\nDgQWBBT3YD99P3CyrSD6mnWkY+9SOg0hezAfBgNVHSMEGDAWgBT3YD99P3CyrSD6\nmnWkY+9SOg0hezAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCICuH\nk5qGGGPu7MTj+Pi+Q/P7VrPvzyzHNrCJhd7BFxw+AiEAkM1ZdpC3lb6OoQNsCEf7\n7P1oIM20eYszLL0dtTB220w=\n-----END CERTIFICATE-----";
+    /// Someone else's (like a kernel signed when its package was built).
+    pub(crate) const OTHER: &str = "-----BEGIN CERTIFICATE-----\nMIIBgjCCASmgAwIBAgIUdVuQFMyfivNvmiWbkTvHZGBDddMwCgYIKoZIzj0EAwIw\nFzEVMBMGA1UEAwwMU29tZW9uZSBlbHNlMB4XDTI2MTIxNjA1MjUyOFoXDTM2MTIx\nMzA1MjUyOFowFzEVMBMGA1UEAwwMU29tZW9uZSBlbHNlMFkwEwYHKoZIzj0CAQYI\nKoZIzj0DAQcDQgAEWZfybzjVsmscZ3L2kM3HWXsDsxEbncK7Tgp9dTSzpX7JBcXs\nydy9cOdaK61Yw06YdUEfSM40tFYNT0yTaoOPxaNTMFEwHQYDVR0OBBYEFP8WNMLd\nAzaNaAXofBEYyCHjIbY0MB8GA1UdIwQYMBaAFP8WNMLdAzaNaAXofBEYyCHjIbY0\nMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgYPs06Hqz3+0EUIzZ\nxIIRbNSi7ifVqBah4+Q1VtyOshYCICadtPB0vB0/s7hyPlf4+tFMhuCFO9p4NhuH\n5L3O5Y7q\n-----END CERTIFICATE-----";
+
+    /// A PE32+ file whose certificate table holds a signature naming the
+    /// signer the way PKCS#7 does (issuer and serial number), and padding.
+    pub(crate) fn pe_signed_with(cert_pem: &str) -> Vec<u8> {
+        let der = pem_to_der(cert_pem).unwrap();
+        let (issuer, serial) = signer_id(&der).unwrap();
+        let mut id = vec![0x30, (issuer.len() + serial.len()) as u8];
+        id.extend_from_slice(issuer);
+        id.extend_from_slice(serial);
+        // WIN_CERTIFICATE: length, revision 2.0, type PKCS#7, then the data.
+        let mut blob = vec![0u8; 8];
+        blob.extend_from_slice(b"pkcs7 signed data around it:");
+        blob.extend_from_slice(&id);
+        blob.extend_from_slice(&[0u8; 16]);
+        let len = blob.len() as u32;
+        blob[0..4].copy_from_slice(&len.to_le_bytes());
+        blob[4..6].copy_from_slice(&0x0200u16.to_le_bytes());
+        blob[6..8].copy_from_slice(&0x0002u16.to_le_bytes());
+        let mut b = pe(0);
+        let at = b.len() as u32;
+        let cert = 0x80 + 24 + 112 + 4 * 8;
+        b[cert..cert + 4].copy_from_slice(&at.to_le_bytes());
+        b[cert + 4..cert + 8].copy_from_slice(&len.to_le_bytes());
+        b.extend_from_slice(&blob);
+        b
+    }
+
+    #[test]
+    fn reads_a_certificates_issuer_and_serial_number() {
+        let der = pem_to_der(OWN).unwrap();
+        assert_eq!(der[0], 0x30);
+        let (issuer, serial) = signer_id(&der).unwrap();
+        assert_eq!(serial[0], 0x02);
+        assert_eq!(issuer[0], 0x30);
+        assert!(contains(issuer, b"Bunny test db key"));
+        assert!(signer_id(b"not a certificate").is_none());
+        assert!(pem_to_der("no pem here").is_none());
+    }
+
+    #[test]
+    fn base64_matches_known_values() {
+        assert_eq!(base64("TWFu").unwrap(), b"Man");
+        assert_eq!(base64("TWE=").unwrap(), b"Ma");
+        assert_eq!(base64("TQ==").unwrap(), b"M");
+        assert!(base64("!!!!").is_none());
+    }
+
+    /// A kernel signed by someone else counts as not signed by you: the
+    /// firmware refuses it once only your keys and Microsoft's are in.
+    #[test]
+    fn tells_your_signature_from_someone_elses() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("var/lib/sbctl/keys/db")).unwrap();
+        std::fs::write(r.join(DB_CERT), OWN).unwrap();
+        assert!(own_certificate(r).is_some());
+        let file = |name: &str, bytes: &[u8]| {
+            let p = r.join(name);
+            std::fs::write(&p, bytes).unwrap();
+            p
+        };
+        let yours = file("yours", &pe_signed_with(OWN));
+        let theirs = file("theirs", &pe_signed_with(OTHER));
+        let unsigned = file("unsigned", &pe(0));
+        assert!(signed_by_you(r, &yours));
+        assert!(!signed_by_you(r, &theirs));
+        assert!(is_signed(&theirs), "it is signed, only not by you");
+        assert!(!signed_by_you(r, &unsigned));
+        assert!(!signed_by_you(r, &r.join("missing")));
+        // A certificate table pointing past the end of the file.
+        let mut broken = pe_signed_with(OWN);
+        broken.truncate(broken.len() - 10);
+        assert!(!signed_by_you(r, &file("broken", &broken)));
+    }
+
+    /// Without your certificate (unreadable, or a test root without
+    /// sbctl's files) any signature counts, as before.
+    #[test]
+    fn without_your_certificate_any_signature_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::write(r.join("theirs"), pe_signed_with(OTHER)).unwrap();
+        assert!(signed_by_you(r, &r.join("theirs")));
+        std::fs::create_dir_all(r.join("var/lib/sbctl/keys/db")).unwrap();
+        std::fs::write(r.join(DB_CERT), "garbage").unwrap();
+        assert!(own_certificate(r).is_none());
+        assert!(signed_by_you(r, &r.join("theirs")));
+    }
+
+    /// Real files, checked by hand: `BUNNY_SB_CERT=db.pem
+    /// BUNNY_SB_YOURS=a.efi BUNNY_SB_THEIRS=b.efi cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn real_signed_files() {
+        let cert = std::env::var("BUNNY_SB_CERT").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("var/lib/sbctl/keys/db")).unwrap();
+        std::fs::copy(cert, r.join(DB_CERT)).unwrap();
+        let yours = std::env::var("BUNNY_SB_YOURS").unwrap();
+        let theirs = std::env::var("BUNNY_SB_THEIRS").unwrap();
+        assert!(signed_by_you(r, Path::new(&yours)), "{yours}");
+        assert!(!signed_by_you(r, Path::new(&theirs)), "{theirs}");
+        assert!(is_signed(Path::new(&theirs)));
+    }
+
+    #[test]
+    fn sees_a_tpm() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!has_tpm(dir.path()));
+        std::fs::create_dir_all(dir.path().join("sys/class/tpm/tpm0")).unwrap();
+        assert!(has_tpm(dir.path()));
+    }
+
+    #[test]
+    fn tells_signed_efi_programs_from_unsigned_ones() {
+        assert!(pe_has_signature(&pe(0x40)));
+        assert!(!pe_has_signature(&pe(0)));
+        assert!(!pe_has_signature(b"half-written"));
+        assert!(!pe_has_signature(b""));
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("grubx64.efi"), pe(0x40)).unwrap();
+        assert!(is_signed(&dir.path().join("grubx64.efi")));
+        assert!(!is_signed(&dir.path().join("missing.efi")));
+    }
 
     fn efivar(root: &Path, name: &str, value: u8) {
         let dir = root.join("sys/firmware/efi/efivars");
@@ -122,7 +574,7 @@ mod tests {
         let (mark, text, more) = s.status_line();
         assert_eq!(mark, "·");
         assert!(text.contains("Setup Mode"), "{text}");
-        assert!(more.unwrap().contains("planned"));
+        assert!(more.unwrap().contains("bunny secure-boot enroll"));
 
         efivar(root.path(), "SecureBoot", 1);
         efivar(root.path(), "SetupMode", 0);

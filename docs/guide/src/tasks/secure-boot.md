@@ -4,60 +4,240 @@ Secure Boot is a firmware setting: the computer only starts programs signed
 with a key it trusts. It stops a tampered bootloader or kernel from
 starting.
 
-**Bunny Linux doesn't turn it on yet.** The live USB isn't signed, so you
-switch Secure Boot off to install, and it stays off. Turning it on with
-bunny, with your own keys, is planned (below).
+Bunny Linux can turn it on with **your own keys**: keys made on your
+computer, which never leave it. The live USB isn't signed, so you install
+with Secure Boot off, then turn it on afterwards with the steps below.
 
-## See where it stands
+> **New, tested in a VM, not on real computers yet.** Try it on a computer
+> you can afford to fiddle with first. If a computer ever won't start with
+> Secure Boot on, turning Secure Boot off in the firmware's settings always
+> gets you back in, and nothing on the disk changes.
+
+What works today, and what doesn't yet:
+
+| | |
+|---|---|
+| GRUB (the default boot menu) | ✓ |
+| Limine | not yet: bunny refuses, and says why (Limine needs a hash of every file in its menu, which bunny doesn't write yet) |
+| The newest kernel | ✓ signed with your key when it's installed, and on every update |
+| A computer without a TPM (or with it turned off) | **not possible yet:** GRUB needs a TPM to start Linux with your own keys; `bunny secure-boot enroll` checks and refuses without one |
+| Older kernels and the boot menu's "Undo the last change" entries | not signed yet, so they won't start with Secure Boot on |
+| NVIDIA's driver | **not yet: don't turn Secure Boot on with an NVIDIA card.** With Secure Boot on, the kernel only loads signed drivers, and bunny doesn't sign NVIDIA's yet, so you'd get no graphics. |
+
+## 1. See where it stands
+
+First, check the computer has a TPM (a security chip most computers made
+since about 2016 have; Windows 11 needs one):
+
+```sh
+ls /sys/class/tpm
+```
+
+You should see `tpm0`. If you see nothing, or `No such file or directory`,
+the TPM is missing or turned off: look for "TPM", "fTPM", "PTT" or
+"Security Chip" in the firmware's settings and turn it on. Without a TPM,
+Secure Boot with your own keys isn't possible on Bunny Linux yet (why: see
+[What it needs](#what-it-needs-and-why) at the bottom).
+
+Then:
 
 ```sh
 bunny status
 ```
 
-Near the end:
+Near the end there's a Secure Boot line:
 
 ```
 · Secure Boot   off; the firmware is in Setup Mode, ready for your own keys
-                Turning it on with bunny is planned; the Guide's "Secure Boot" page says where it stands.
+                To turn it on: `secure_boot = true` under [boot] in the host file, `bunny apply`, then `bunny secure-boot enroll` (the Guide's "Secure Boot" page).
 ```
 
 What the line can say:
 
 | It says | What it means |
 |---|---|
-| `off` | Secure Boot is switched off in the firmware. That's expected on Bunny Linux today. |
-| `off; the firmware is in Setup Mode…` | Off, and the firmware has no keys of its own installed, so your own could be added. |
-| `on` | The firmware only starts signed programs. If Bunny Linux starts like this, something else signed it (Shim, or keys you added yourself). |
-| `on, with your own keys (sbctl)` | Your own keys, made with sbctl. |
+| `off` | Secure Boot is switched off in the firmware, and the firmware has keys of its own (usually Microsoft's and the maker's). |
+| `off; the firmware is in Setup Mode…` | Off, and the firmware has no platform key, so your own keys can be added. This is what step 3 needs. |
+| `on` | The firmware only starts signed programs. If Bunny Linux starts like this, something else signed it. |
+| `on, with your own keys (sbctl)` | Your own keys, made with sbctl. This is where you end up. |
 | `not available: … legacy BIOS mode` | The computer started the old way, without UEFI. There's no Secure Boot. |
 
 It's information only: an `off` is never marked as a problem, and
 `bunny status --check` doesn't fail because of it.
 
-## What's planned
+## 2. Make your keys and sign the boot files
 
-You'll add `secure_boot = true` under `[boot]` in your computer's
-[host file](../reference/config.md#host-files), and bunny will:
+Secure Boot depends on the computer's firmware, so it goes in this
+computer's **host file**, `/etc/bunny/hosts/<host name>.toml` (see
+[host files](../reference/config.md#host-files)). Open it:
 
-1. Install `sbctl` and make **your own keys** (they stay on this computer,
-   readable only by root, never in your config or git).
-2. Sign the kernel and GRUB, and keep them signed on every update,
-   including the kernels kept for rollback.
-3. Check every boot file is signed, show you what it will do, and ask before
-   adding your keys to the firmware. **Microsoft's keys are kept**: graphics
-   cards' firmware and Windows need them.
-4. Tell you to turn Secure Boot on in the firmware.
+```sh
+doas nano /etc/bunny/hosts/$(hostname).toml
+```
 
-If a computer ever won't start with Secure Boot on, turning it off in the
-firmware settings gets you back in. The plan is in `docs/DESIGN.md`
-("Secure Boot and gaming").
+Under `[boot]` (add the line `[boot]` if the file doesn't have one), add:
 
-## Doing it by hand today
+```toml
+[boot]
+secure_boot = true
+```
 
-It's possible with Gentoo's own tools; see Gentoo's
-[Secure Boot](https://wiki.gentoo.org/wiki/Secure_Boot) and
-[sbctl](https://wiki.gentoo.org/wiki/Sbctl) pages. bunny doesn't know about
-it yet: when GRUB updates, bunny re-runs `grub-install` and the new GRUB isn't
-signed, so the next start fails until you sign it (`sudo sbctl sign -s
-/efi/EFI/…/grubx64.efi`; bunny reminds you when `sbctl` is installed). Try it
-in a VM first.
+Save (Ctrl+O, Enter) and close (Ctrl+X). Then:
+
+```sh
+bunny apply
+```
+
+The plan shows a Secure Boot part:
+
+```
+Secure Boot ([boot] secure_boot):
+  + app-crypt/sbctl and your own keys (sbctl create-keys, kept in /var/lib/sbctl, root only)
+```
+
+and the `secureboot` USE flag under make.conf's changes. Say yes. bunny:
+
+1. installs `sbctl` and makes **your keys** first (they stay on this
+   computer, readable only by root, never in your config or git),
+2. reinstalls the kernel with Gentoo's `secureboot` USE flag, which signs
+   it with your key when it's built on this computer. A kernel from a
+   ready-made package keeps the signature it came with (whoever built it),
+   which your firmware won't accept, so bunny signs it with your key
+   itself,
+3. sets GRUB up to start with your keys (no Shim, its modules built in) and
+   signs it.
+
+At the end you should see:
+
+```
+GRUB's boot code is signed with your Secure Boot keys (sbctl), so it starts with Secure Boot on.
+```
+
+Nothing has changed in the firmware yet, and the computer starts as before.
+
+## 3. Put the firmware into Setup Mode
+
+Only the firmware itself can do this. If step 1 already said "Setup Mode",
+skip to step 4.
+
+1. Restart into the firmware's settings: `doas reboot`, then press the key
+   your computer shows at start (often F2, F10, F12 or Del).
+2. Find the Secure Boot settings. Choose the option that clears the keys:
+   it's called "Reset to Setup Mode", "Clear Secure Boot keys", "Delete all
+   keys" or similar, depending on the maker. **Leave Secure Boot off.**
+3. Save and start Bunny Linux.
+
+`bunny status` should now say `off; the firmware is in Setup Mode`.
+
+## 4. Enroll your keys
+
+```sh
+bunny secure-boot enroll
+```
+
+It checks that the computer has a TPM and that GRUB and the newest kernel
+are signed **with your key** (signed by someone else isn't enough), then
+shows what it will do:
+
+```
+This puts your own Secure Boot keys into the firmware:
+  + your keys (made by sbctl, in /var/lib/sbctl/keys)
+  + Microsoft's keys, kept: graphics cards' firmware and Windows need them
+  ✓ 3 boot files checked and signed: GRUB and the newest kernel
+```
+
+and asks `Enroll the keys? [y/N]`. Type `y`. You should see:
+
+```
+✓ Your keys are in the firmware (Microsoft's kept).
+```
+
+**Microsoft's keys are kept** on purpose: many graphics cards' firmware is
+signed with them, and without them some computers show no picture at all.
+
+## 5. Restart
+
+```sh
+doas reboot
+```
+
+Many computers turn Secure Boot on by themselves once keys are in. Check:
+
+```sh
+bunny status
+```
+
+```
+✓ Secure Boot   on, with your own keys (sbctl)
+```
+
+If it still says `off`, go into the firmware's settings again and turn
+Secure Boot on there.
+
+From now on, `bunny update` keeps the kernel and GRUB signed: a new kernel
+is signed with your key when it's installed (by Gentoo's `secureboot` USE
+flag, or by bunny when it came ready-made and signed by someone else), and
+when GRUB updates bunny sets it up again and signs it.
+
+> **Warning:** a kernel installed with plain `emerge` (not `bunny apply`
+> or `bunny update`) from a ready-made package isn't signed with your key,
+> so it won't start with Secure Boot on. Run `bunny apply` afterwards, or
+> sign it yourself: `doas sbctl sign -s /boot/vmlinuz-<version>`.
+
+## If you see this
+
+> **If you see this:** `The firmware isn't in Setup Mode, so it won't take
+> new keys.` from `bunny secure-boot enroll`. The firmware still has its
+> maker's keys. Do step 3, then run the command again.
+
+> **If you see this:** `These files the computer starts with aren't
+> signed, so with Secure Boot on it wouldn't start.` Run `bunny apply`
+> (step 2) first. A file marked `(signed, but not with your key)` was
+> signed by whoever built it, which your firmware won't accept; `bunny
+> apply` signs it with yours. `doas sbctl verify` lists every file on the
+> EFI partition and whether it's signed with your key.
+
+> **If you see this:** `This computer has no TPM that Linux can see` from
+> `bunny secure-boot enroll`. Turn the TPM on in the firmware's settings
+> (step 1), start Bunny Linux, check `ls /sys/class/tpm` shows `tpm0`, and
+> run the command again. Nothing was changed.
+
+> **If you see this:** GRUB's menu stays on screen, and choosing an entry
+> shows `error: cannot load image.` The kernel isn't signed with your key.
+> Turn Secure Boot off in the firmware, start Bunny Linux, run `bunny
+> apply`, and turn Secure Boot back on. If it shows `error: verification
+> requested but nobody cares`, GRUB can't see a TPM: turn the TPM on in the
+> firmware's settings.
+
+> **If you see this:** `[boot] secure_boot works with GRUB for now, and this
+> computer starts with Limine.` Limine isn't supported yet (see the table at
+> the top). Take the line out again; nothing was changed.
+
+> **If you see this:** the computer won't start after turning Secure Boot
+> on, or shows "Security violation" or "Access denied". Go into the
+> firmware's settings and turn Secure Boot off. Everything starts as before.
+> Then run `bunny status` and `doas sbctl verify`, and
+> [report it](https://github.com/bunny-linux/bunny-linux/issues).
+
+## What it needs, and why
+
+Bunny Linux starts GRUB directly with your keys, without Shim (the small
+Microsoft-signed program most distributions start first). That keeps
+Microsoft out of the chain, but GRUB 2.12 then needs a TPM to start Linux
+with Secure Boot on: its TPM module is the part that accepts the kernel
+file, and the firmware then checks the kernel's signature against your
+keys. Without a TPM, GRUB refuses every kernel with "verification
+requested but nobody cares" (tested in a VM, December 16). Limine and a
+unified kernel image, planned, won't need one.
+
+## What it doesn't protect
+
+The firmware checks GRUB's and the kernel's signatures, but nothing checks
+the startup image (initramfs) or the kernel's options. That's how Secure Boot with GRUB works on most
+distributions; a unified kernel image would cover them, and comes later.
+
+## Undoing it
+
+To turn Secure Boot off again: turn it off in the firmware's settings. To
+stop bunny managing it, take `secure_boot = true` out of the host file and
+run `bunny apply`. The keys stay in `/var/lib/sbctl` until you delete them.

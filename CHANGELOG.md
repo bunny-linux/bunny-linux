@@ -19,6 +19,13 @@ a minor version can change how things work).
 - The Guide has a Credits page: Gentoo, NixOS's idea, OpenRC, the boot tools,
   the desktops, the libraries bunny uses, and how Bunny Linux was made.
 
+- Secure Boot with your own keys (new, VM-tested, GRUB only):
+  `secure_boot = true` under `[boot]` makes the keys, signs the kernel and
+  GRUB, and `bunny secure-boot enroll` puts the keys into the firmware. A
+  kernel that comes ready-made, signed by whoever built it, is signed with
+  your key too, and enroll checks for your key, not just any signature. It
+  needs a TPM, and enroll refuses without one. Not yet with Limine or an
+  NVIDIA card. See the Guide's Secure Boot page.
 - `bunny install` checks Gentoo's signature on the base system (stage3) it
   downloads, with Gentoo's key from the USB, before using it, and says which
   key signed it. A checksum from the same mirror could be changed along with

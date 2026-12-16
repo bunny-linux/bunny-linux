@@ -117,11 +117,21 @@ pub(super) fn has_boot_code(root: &Path) -> bool {
 /// with the new GRUB). Does nothing when GRUB wasn't installed, or when
 /// this computer doesn't start with GRUB.
 pub(super) fn refresh(root: &Path, runner: &mut dyn Runner, outcome: &mut Outcome) -> Result<bool> {
-    if !grub_installed(outcome) {
+    let updated = grub_installed(outcome);
+    if !updated && !outcome.secure_boot {
         return Ok(false);
     }
+    let found = find(root, &crate::kernels::mountinfo(root));
+    if !updated {
+        // Secure Boot without a GRUB update: only GRUB copies that aren't
+        // signed yet need setting up (the first switch with it on).
+        match &found {
+            Found::Code { efi, copies } if copies.iter().any(|c| !is_signed(root, efi, c)) => {}
+            _ => return Ok(false),
+        }
+    }
     let admin = crate::security::admin();
-    match find(root, &crate::kernels::mountinfo(root)) {
+    match found {
         Found::NotGrub => Ok(false),
         Found::NotMounted(place) => {
             let efi = place.clone().unwrap_or_else(|| "/boot".to_string());
@@ -152,6 +162,7 @@ pub(super) fn refresh(root: &Path, runner: &mut dyn Runner, outcome: &mut Outcom
                 &efi,
                 &[Copy::Named(BUNNY_ID.to_string()), Copy::Fallback],
                 admin,
+                outcome.secure_boot,
             ));
             outcome.notes.push(text);
             Ok(false)
@@ -165,7 +176,14 @@ pub(super) fn refresh(root: &Path, runner: &mut dyn Runner, outcome: &mut Outcom
             ));
             Ok(false)
         }
-        Found::Code { efi, copies } => run(root, &efi, &copies, runner, outcome, admin),
+        Found::Code { efi, copies } => {
+            let why = if updated {
+                "GRUB itself was updated"
+            } else {
+                "Secure Boot is on ([boot] secure_boot)"
+            };
+            run(root, &efi, &copies, runner, outcome, admin, why)
+        }
     }
 }
 
@@ -178,8 +196,19 @@ fn run(
     runner: &mut dyn Runner,
     outcome: &mut Outcome,
     admin: &str,
+    why: &str,
 ) -> Result<bool> {
-    let commands: Vec<Vec<String>> = copies.iter().map(|c| command(root, efi, c)).collect();
+    let secure = outcome.secure_boot;
+    // "GRUB itself was updated, so … its boot code"; otherwise name GRUB.
+    let its = if why.starts_with("GRUB") {
+        "its"
+    } else {
+        "GRUB's"
+    };
+    let commands: Vec<Vec<String>> = copies
+        .iter()
+        .map(|c| command(root, efi, c, secure))
+        .collect();
     if runner.dry() {
         for command in &commands {
             runner.run(command)?;
@@ -191,15 +220,15 @@ fn run(
     let files: Vec<String> = copies.iter().map(|c| c.file()).collect();
     if let Err(e) = back_up(root, &efi_dir, &files, &backup) {
         outcome.notes.push(format!(
-            "GRUB itself was updated, but bunny couldn't back up its boot code on the EFI \
+            "{why}, but bunny couldn't back up {its} boot code on the EFI \
              partition ({e:#}), so it didn't touch it. The computer still starts with the \
              GRUB it had before. Refresh the boot code with:\n{}",
-            commands_to_paste(efi, copies, admin)
+            commands_to_paste(efi, copies, admin, secure)
         ));
         return Ok(false);
     }
 
-    println!("\nGRUB itself was updated: refreshing its boot code on the EFI partition…");
+    println!("\n{why}: refreshing {its} boot code on the EFI partition…");
     for command in &commands {
         let (ok, said) = runner.run_quiet(command, &mut |_| {})?;
         if ok {
@@ -214,17 +243,17 @@ fn run(
                 .collect::<Vec<_>>()
                 .join("\n")
         };
-        let to_run = commands_to_paste(efi, copies, admin);
+        let to_run = commands_to_paste(efi, copies, admin, secure);
         let text = match restore(root, &efi_dir, &files, &backup) {
             Ok(()) => format!(
-                "GRUB itself was updated, but refreshing its boot code on the EFI partition \
+                "{why}, but refreshing {its} boot code on the EFI partition \
                  ({efi}) failed. grub-install said:\n{said}\n\
                  bunny put the old boot code back, so the computer starts with the GRUB it \
                  had before this update. Fix what grub-install said (a full EFI partition is \
                  a common cause: `df -h {efi}`), then refresh it with:\n{to_run}"
             ),
             Err(e) => format!(
-                "GRUB itself was updated, but refreshing its boot code on the EFI partition \
+                "{why}, but refreshing {its} boot code on the EFI partition \
                  ({efi}) failed. grub-install said:\n{said}\n\
                  Putting the old boot code back failed too ({e:#}), so the computer may not \
                  start. Don't restart yet: fix what grub-install said, then run:\n{to_run}\n\
@@ -244,12 +273,14 @@ fn run(
         })
         .collect();
     outcome.notes.push(format!(
-        "GRUB itself was updated, so bunny refreshed its boot code on the EFI partition \
+        "{why}, so bunny refreshed {its} boot code on the EFI partition \
          ({efi}): {}. The old boot code is in {}.",
         listed.join(" and "),
         backup.display()
     ));
-    if let Some(note) = secure_boot_note(root, efi, copies, admin) {
+    if secure {
+        sign(root, efi, copies, runner, outcome, admin)?;
+    } else if let Some(note) = secure_boot_note(root, efi, copies, admin) {
         outcome.notes.push(note);
     }
     // GRUB's own message says to do what bunny just did (and the boot menu
@@ -271,8 +302,75 @@ fn run(
     Ok(true)
 }
 
+/// Signs each copy with sbctl's key (`-s` saves it in sbctl's list, so
+/// `sbctl sign-all` and `sbctl verify` know it).
+fn sign(
+    root: &Path,
+    efi: &str,
+    copies: &[Copy],
+    runner: &mut dyn Runner,
+    outcome: &mut Outcome,
+    admin: &str,
+) -> Result<()> {
+    let mut failed = Vec::new();
+    for copy in copies {
+        let path = efi_path(root, efi, copy);
+        let (ok, said) = runner.run_quiet(&cmd(&["sbctl", "sign", "-s", &path]), &mut |_| {})?;
+        if !ok {
+            failed.push((path, crate::emerge::tail(&said, 3)));
+        }
+    }
+    if failed.is_empty() {
+        outcome.notes.push(
+            "GRUB's boot code is signed with your Secure Boot keys (sbctl), so it starts \
+             with Secure Boot on."
+                .into(),
+        );
+    } else {
+        let mut text = String::from(
+            "GRUB's new boot code couldn't be signed with your Secure Boot keys. With \
+             Secure Boot on, the computer won't start GRUB until it is, so sign it before \
+             restarting:\n",
+        );
+        for (path, said) in &failed {
+            text.push_str(&format!("    {admin} sbctl sign -s '{path}'\n"));
+            if !said.trim().is_empty() {
+                text.push_str(&format!("      (sbctl said: {})\n", said.trim()));
+            }
+        }
+        text.push_str(&format!(
+            "Then `{admin} sbctl verify` should list them as signed."
+        ));
+        outcome.notes.push(text);
+    }
+    Ok(())
+}
+
+/// A copy's file, as a path to pass to a command (inside a test root).
+fn efi_path(root: &Path, efi: &str, copy: &Copy) -> String {
+    root.join(efi.trim_start_matches('/'))
+        .join(copy.file())
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Whether a copy of GRUB's boot code is signed with your key.
+fn is_signed(root: &Path, efi: &str, copy: &Copy) -> bool {
+    crate::secureboot::signed_by_you(root, Path::new(&efi_path(root, efi, copy)))
+}
+
+/// grub-install's extra options with Secure Boot: no shim (your own keys
+/// sign GRUB directly), and the modules built in, since GRUB won't load
+/// them from the disk with Secure Boot on.
+fn secure_boot_options() -> Vec<String> {
+    vec![
+        "--disable-shim-lock".to_string(),
+        format!("--modules={}", crate::secureboot::GRUB_MODULES.join(" ")),
+    ]
+}
+
 /// grub-install for one copy. On a test root the paths are inside it.
-fn command(root: &Path, efi: &str, copy: &Copy) -> Vec<String> {
+fn command(root: &Path, efi: &str, copy: &Copy, secure_boot: bool) -> Vec<String> {
     let real = root == Path::new("/");
     let efi_dir = if real {
         efi.to_string()
@@ -290,17 +388,35 @@ fn command(root: &Path, efi: &str, copy: &Copy) -> Vec<String> {
         command.push(format!("--boot-directory={}", root.join("boot").display()));
     }
     command.push(copy.option());
+    if secure_boot {
+        command.extend(secure_boot_options());
+    }
     command
 }
 
 /// The commands for a note, one per line, ready to paste.
-fn commands_to_paste(efi: &str, copies: &[Copy], admin: &str) -> String {
+fn commands_to_paste(efi: &str, copies: &[Copy], admin: &str, secure_boot: bool) -> String {
     let mut text = String::new();
+    let extra = if secure_boot {
+        format!(
+            " --disable-shim-lock --modules=\"{}\"",
+            crate::secureboot::GRUB_MODULES.join(" ")
+        )
+    } else {
+        String::new()
+    };
     for copy in copies {
         text.push_str(&format!(
-            "    {admin} grub-install --target=x86_64-efi --efi-directory={efi} {}\n",
+            "    {admin} grub-install --target=x86_64-efi --efi-directory={efi} {}{extra}\n",
             copy.shell_option()
         ));
+        if secure_boot {
+            text.push_str(&format!(
+                "    {admin} sbctl sign -s '{}/{}'\n",
+                efi.trim_end_matches('/'),
+                copy.file()
+            ));
+        }
     }
     text.push_str(&format!("    {admin} grub-mkconfig -o /boot/grub/grub.cfg"));
     text
@@ -596,7 +712,7 @@ mod tests {
     fn commands_match_bunny_install() {
         let root = Path::new("/");
         assert_eq!(
-            command(root, "/boot", &Copy::Named("Bunny Linux".into())),
+            command(root, "/boot", &Copy::Named("Bunny Linux".into()), false),
             cmd(&[
                 "grub-install",
                 "--target=x86_64-efi",
@@ -605,7 +721,7 @@ mod tests {
             ])
         );
         assert_eq!(
-            command(root, "/boot", &Copy::Fallback),
+            command(root, "/boot", &Copy::Fallback, false),
             cmd(&[
                 "grub-install",
                 "--target=x86_64-efi",
@@ -617,6 +733,7 @@ mod tests {
             "/boot",
             &[Copy::Named("Bunny Linux".into()), Copy::Fallback],
             "doas",
+            false,
         );
         assert!(
             text.contains(
@@ -626,6 +743,36 @@ mod tests {
             "{text}"
         );
         assert!(text.ends_with("doas grub-mkconfig -o /boot/grub/grub.cfg"));
+    }
+
+    /// With Secure Boot: no shim, the modules built in, and each copy
+    /// signed after.
+    #[test]
+    fn secure_boot_commands_build_in_the_modules_and_sign() {
+        let root = Path::new("/");
+        let c = command(root, "/boot", &Copy::Fallback, true);
+        assert!(c.contains(&"--disable-shim-lock".to_string()), "{c:?}");
+        let modules = c.iter().find(|a| a.starts_with("--modules=")).unwrap();
+        for needed in [
+            "btrfs",
+            "luks2",
+            "cryptodisk",
+            "part_gpt",
+            "fat",
+            "linux",
+            "normal",
+        ] {
+            assert!(
+                modules.split([' ', '=']).any(|m| m == needed),
+                "{needed}: {modules}"
+            );
+        }
+        let text = commands_to_paste("/boot", &[Copy::Fallback], "doas", true);
+        assert!(text.contains("--disable-shim-lock --modules=\""), "{text}");
+        assert!(
+            text.contains("doas sbctl sign -s '/boot/EFI/BOOT/BOOTX64.EFI'"),
+            "{text}"
+        );
     }
 
     #[test]

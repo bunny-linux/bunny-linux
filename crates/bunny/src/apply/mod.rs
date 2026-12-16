@@ -26,6 +26,7 @@ mod package_use;
 mod portage_first;
 mod repositories;
 mod runner;
+mod secure_boot;
 pub mod services;
 #[cfg(test)]
 mod tests;
@@ -137,6 +138,9 @@ pub struct Outcome {
     pub snapshot: Option<PathBuf>,
     pub backup_dir: PathBuf,
     pub notes: Vec<String>,
+    /// `[boot] secure_boot`: GRUB's boot code is set up to start with your
+    /// own keys and signed ([`boot_code`]).
+    pub secure_boot: bool,
     /// emerge's notices (news, reminders), explained. Shown after the summary.
     pub tips: Vec<String>,
     /// Messages packages left after installing, by package.
@@ -168,6 +172,7 @@ pub fn switch(
 ) -> Result<Outcome> {
     let mut outcome = Outcome {
         backup_dir: root.join("var/lib/bunny/backups").join(&opts.stamp),
+        secure_boot: config.boot.secure_boot,
         ..Default::default()
     };
 
@@ -230,11 +235,24 @@ pub fn switch(
     if let Err(err) = written {
         return Err(put_back_after(err, root, runner, &mut outcome));
     }
+    // 3b. Secure Boot: your own keys before anything is installed, so the
+    //     kernel this switch builds is signed with them.
+    if plan.secure_boot_keys && !runner.dry() {
+        if let Err(err) = secure_boot::make_keys(root, runner) {
+            return Err(put_back_after(err, root, runner, &mut outcome));
+        }
+    }
     // 4. Install and update.
     install_and_update(root, plan, runner, opts, &mut outcome)?;
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
     //     boot menu is rebuilt with the new GRUB in step 8).
     let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
+    //     Secure Boot: kernels the firmware wouldn't start (unsigned, or
+    //     signed by whoever built a ready-made package) get your signature,
+    //     before the boot menu's undo copies are made from them.
+    if outcome.secure_boot {
+        secure_boot::sign_kernels(root, runner, &mut outcome.notes)?;
+    }
     // 4c. bunny is a package now: the installer's copy in /usr/local/bin
     //     would keep running instead of it (it comes first on the PATH).
     if plan.bunny_copy && !runner.dry() {
@@ -594,6 +612,16 @@ pub(super) fn refresh_after_failure(
     outcome: &mut Outcome,
     text: String,
 ) -> Result<String> {
+    // A kernel installed before emerge stopped still needs your signature.
+    let mut text = text;
+    if outcome.secure_boot {
+        let mut notes = Vec::new();
+        secure_boot::sign_kernels(root, runner, &mut notes)?;
+        for note in notes {
+            text.push_str("\n\n");
+            text.push_str(&note);
+        }
+    }
     if !boot_code::grub_installed(outcome) {
         return Ok(text);
     }
@@ -601,7 +629,6 @@ pub(super) fn refresh_after_failure(
     if boot_code::refresh(root, runner, outcome)? {
         outcome.notes.extend(rebuild_menu(root, runner)?);
     }
-    let mut text = text;
     for note in outcome.notes.drain(before..) {
         text.push_str("\n\n");
         text.push_str(&note);
