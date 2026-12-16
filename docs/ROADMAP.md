@@ -328,6 +328,15 @@ unattended sessions.
     running in it, unmount `/mnt/bunny` and close the LUKS mapping, so the
     same command can simply be run again. Check: Ctrl+C a VM install during
     the boot-tools emerge, then the install runs again without help.
+19. **Skip software that needs systemd** (the maintainer, December 16:
+    moved into 0.2; DESIGN.md "Init systems"): while `init = "openrc"`,
+    `sys-apps/systemd` in `package.mask/zz-bunny`, the resolver keeping the
+    `systemd` USE flag off (the elogind side of any either-or), and a plain
+    explanation instead of emerge's blocker wall ("X needs systemd, which
+    this system doesn't use, so it was left out"), with the rest of the
+    request still installed. Guide box on "Install a program". Check: a VM
+    `bunny add` of a package that hard-needs systemd next to one that
+    doesn't; the second installs, the first is explained.
 
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
@@ -426,18 +435,11 @@ go into 0.2:
    to black into the boot animation. In the binky repo; Binky asks the
    system to restart through the normal session tools (elogind), never
    through bunny.
-12. [ ] **Skip software that needs systemd** (the maintainer, December 16;
-   DESIGN.md "Init systems"): while `init = "openrc"`, `sys-apps/systemd`
-   in `package.mask/zz-bunny`, the resolver keeping the `systemd` USE flag
-   off, and a plain explanation instead of emerge's blocker wall ("X needs
-   systemd, which this system doesn't use, so it was left out"), with the
-   rest of the request still installed. Guide box on "Install a program".
-   Small and about stability, so it can move into 0.2 if the maintainer
-   wants. VM test: `bunny add` of a package that hard-needs systemd next to
-   one that doesn't; the second installs, the first is explained.
+12. (Skipping software that needs systemd moved into 0.2, the queue's item
+   19, December 16.)
 13. [ ] **COSMIC's apps without COSMIC** (the maintainer, December 16;
-   DESIGN.md "COSMIC's apps without COSMIC"; after item 12 and package
-   groups): check the Store, Files, Terminal, Text Editor and Media Player
+   DESIGN.md "COSMIC's apps without COSMIC"; after the queue's item 19
+   and package groups): check the Store, Files, Terminal, Text Editor and Media Player
    from the COSMIC overlay on OpenRC (any ebuild that wrongly needs
    systemd gets a `::bunny` copy), the `cosmic-apps` group, the Guide page
    "COSMIC's apps on Bunny" (what works, that they compile, how they look),
