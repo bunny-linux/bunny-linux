@@ -1,0 +1,24 @@
+# Settings for the link check (.github/workflows/links.yml).
+
+# Check that a link's #heading exists on the page, not only the page
+# (lychee 0.24: "anchor-only"; older versions took true).
+include_fragments = "anchor-only"
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+# 429 is "too many requests": the page is there, we asked too often.
+accept = ["200..=299", "429"]
+
+exclude = [
+    # The Guide's "edit this page" links: GitHub's editor, needs a login.
+    "^https://github\\.com/bunny-linux/bunny-linux/edit/",
+    # Examples of local addresses in the Guide, not real pages.
+    "^https?://localhost",
+    "^https?://127\\.0\\.0\\.1",
+    "^https?://desktop[:/]",
+]
+
+# mdBook's all-pages-in-one copy repeats every link a second time; its
+# "page not found" page points at the site's root ("/"), which only works
+# once it's published.
+exclude_path = ["_site/guide/print\\.html", "_site/guide/404\\.html"]
