@@ -19,6 +19,15 @@ a minor version can change how things work).
   doesn't check (GRUB's menu, the kernel's options, the startup image) and
   why disk encryption matters.
 
+- A computer installed from a **preview USB** gets bunny compiled from its
+  newest code, the same code as the USB, instead of the last release. The
+  release could be older than the USB and unable to read what the install
+  wrote (`loader = "limine"` stopped every bunny command on a laptop
+  installed from a preview). Its `hosts/<computer>.toml` says so, with the
+  two lines to remove once a newer release is out. A config of your own that
+  installs the released bunny (`app-admin/bunny-bin`) from a preview USB
+  stops before the first switch and says what to change. Release USBs are
+  unchanged.
 - Flatpak apps can be listed in `bunny.toml` (`[flatpak] apps =
   ["org.videolan.VLC"]`): `bunny check` checks the IDs, `bunny plan` shows
   them, and `bunny switch` installs them for every user (adding Flatpak and

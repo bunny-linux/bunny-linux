@@ -87,6 +87,38 @@ pub fn host_services(wifi: bool) -> Vec<&'static str> {
     }
 }
 
+/// bunny's package on a computer installed from a preview USB: compiled
+/// from its newest code ([`PREVIEW_KEYWORDS`] accepts the live version),
+/// the same code the USB runs. The last release can be older than the USB
+/// and fail to read what this install wrote (a preview wrote
+/// `loader = "limine"` that the 0.2.0 release didn't know, December 16,
+/// 2026), which stops every bunny command on the new system.
+pub const PREVIEW_BUNNY: &str = "app-admin/bunny";
+
+/// Added to a preview install's host file, so the live version of
+/// [`PREVIEW_BUNNY`] (which has no keywords) can be installed.
+pub const PREVIEW_KEYWORDS: &str =
+    "\n# Installed from a preview USB, so bunny is compiled from its newest code\n\
+# (the same as the USB's): the last release may not read everything this\n\
+# install wrote. Once a release newer than your USB is out, remove these\n\
+# two lines and run `bunny update` to go back to releases.\n\
+[pkg.\"app-admin/bunny\"]\n\
+keywords = [\"**\"]\n";
+
+/// Whether bunny runs from a preview USB (see [`crate::dev::PREVIEW`]).
+pub fn on_preview_usb() -> bool {
+    Path::new(crate::dev::PREVIEW).is_file()
+}
+
+/// bunny itself, as a package, for this install.
+pub fn bunny_package(software: super::software::Software, preview: bool) -> &'static str {
+    if preview {
+        PREVIEW_BUNNY
+    } else {
+        software.bunny()
+    }
+}
+
 /// Whether this computer has a Wi-Fi card (a network device with a
 /// `wireless` folder in /sys), looked at from the live USB during install.
 pub fn has_wifi(root: &Path) -> bool {
@@ -160,6 +192,10 @@ pub fn example_lines() -> Vec<&'static str> {
 
 /// The starter `bunny.toml`.
 pub fn config(account: &Account, software: super::software::Software) -> String {
+    config_with(account, software, on_preview_usb())
+}
+
+fn config_with(account: &Account, software: super::software::Software, preview: bool) -> String {
     format!(
         "# bunny.toml: your whole system in one file.
 #
@@ -215,7 +251,12 @@ undo_entry = true
 ",
         host = account.hostname,
         packages = list_with_examples(
-            &[&BASE_PACKAGES[..], &OWN_PACKAGES[..], &[software.bunny()]].concat(),
+            &[
+                &BASE_PACKAGES[..],
+                &OWN_PACKAGES[..],
+                &[bunny_package(software, preview)]
+            ]
+            .concat(),
             &PACKAGE_EXAMPLES
         ),
         own = crate::overlays::OWN,
@@ -236,10 +277,22 @@ undo_entry = true
 
 /// `hosts/<host name>.toml`, for the computer bunny install runs on.
 pub fn host_file(choices: &Choices, account: &Account, uuids: &Uuids) -> String {
-    host_file_with(choices, account, uuids, has_wifi(Path::new("/")))
+    host_file_with(
+        choices,
+        account,
+        uuids,
+        has_wifi(Path::new("/")),
+        on_preview_usb(),
+    )
 }
 
-fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: bool) -> String {
+fn host_file_with(
+    choices: &Choices,
+    account: &Account,
+    uuids: &Uuids,
+    wifi: bool,
+    preview: bool,
+) -> String {
     let mut machine = format!(
         "disk = \"{}\"\nencrypted = {}\n",
         choices.disk, choices.encrypt
@@ -271,7 +324,7 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
          packages = {packages}\n\
          {services}\
          \n\
-         {boot}\
+         {boot}{preview}\
          \n\
          # How bunny install set up this computer. A record only: bunny never\n\
          # changes your disks from it.\n\
@@ -280,6 +333,7 @@ fn host_file_with(choices: &Choices, account: &Account, uuids: &Uuids, wifi: boo
         host = account.hostname,
         packages = list(&boot_packages(choices)),
         boot = boot_settings(choices.loader),
+        preview = if preview { PREVIEW_KEYWORDS } else { "" },
         build = choices.applied().host_build.unwrap_or_default(),
         services = if wifi {
             format!(
@@ -349,13 +403,45 @@ mod tests {
     }
 
     #[test]
+    fn a_preview_install_gets_bunny_from_its_newest_code() {
+        use super::super::software::{Build, Software};
+        let prebuilt = Software::default();
+        assert_eq!(prebuilt.build, Build::Prebuilt);
+        // A release USB: the ready-made release, as before.
+        let release = config_with(&account(), prebuilt, false);
+        let c = Config::parse(&release).unwrap();
+        assert!(c.packages.contains(&"app-admin/bunny-bin".to_string()));
+        // A preview USB: compiled from git, even with ready-made programs.
+        let preview = config_with(&account(), prebuilt, true);
+        let c = Config::parse(&preview).unwrap_or_else(|e| panic!("{e:#}\n{preview}"));
+        assert!(c.packages.contains(&PREVIEW_BUNNY.to_string()), "{preview}");
+        assert!(!c.packages.contains(&"app-admin/bunny-bin".to_string()));
+        assert!(c.problems().is_empty(), "{:?}", c.problems());
+
+        // Its host file accepts the live version, with GRUB and with Limine.
+        for loader in [crate::boot::Loader::Grub, crate::boot::Loader::Limine] {
+            let choices = Choices {
+                loader,
+                ..Default::default()
+            };
+            let text = host_file_with(&choices, &account(), &Uuids::default(), false, true);
+            let host: Host = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+            assert_eq!(host.pkg[PREVIEW_BUNNY].keywords, ["**"], "{text}");
+            assert!(host.machine.is_some(), "{text}");
+            let plain = host_file_with(&choices, &account(), &Uuids::default(), false, false);
+            let host: Host = toml::from_str(&plain).unwrap();
+            assert!(!host.pkg.contains_key(PREVIEW_BUNNY), "{plain}");
+        }
+    }
+
+    #[test]
     fn wifi_starts_on_a_computer_that_has_it_only() {
         let choices = Choices::default();
         let uuids = Uuids::default();
-        let with = host_file_with(&choices, &account(), &uuids, true);
+        let with = host_file_with(&choices, &account(), &uuids, true, false);
         let host: Host = toml::from_str(&with).unwrap_or_else(|e| panic!("{e}\n{with}"));
         assert_eq!(host.services, ["iwd"], "{with}");
-        let without = host_file_with(&choices, &account(), &uuids, false);
+        let without = host_file_with(&choices, &account(), &uuids, false, false);
         let host: Host = toml::from_str(&without).unwrap();
         assert!(host.services.is_empty(), "{without}");
         // The main config, shared by every computer, never starts it.

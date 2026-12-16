@@ -1379,6 +1379,15 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
       asking anything, and the clock step gives up after a minute.
+- [~] **A preview install got an older bunny than the USB** (December 16,
+      the G16 with Limine, compile everything): the USB wrote
+      `loader = "limine"`, the system got the 0.2.0 release (from before
+      Limine), and every bunny command failed with "unknown field `loader`".
+      Serious: bunny is unusable until fixed by hand. Preview installs now
+      get bunny compiled from git (`app-admin/bunny-9999`, accepted in the
+      host file); a config of your own with `app-admin/bunny-bin` stops
+      before the first switch and says what to change. Later: preview
+      builds say "0.2.0+preview" in `bunny --version`, so the gap shows.
 - [ ] **The console font doesn't load on the G16** (December 13): the live
       USB shows "setfont: ERROR … Unable to load such font with such kernel
       version" and "consolefont failed to start" at boot, and the installed
