@@ -210,14 +210,20 @@ the install stops before the first switch and says what to change: put
 >
 > ```sh
 > echo "=app-admin/bunny-9999 **" | doas tee /etc/portage/package.accept_keywords/bunny-preview
+> doas mkdir -p /etc/portage/package.unmask
+> echo "=app-admin/bunny-9999" | doas tee /etc/portage/package.unmask/bunny-preview
 > doas emerge --ask --oneshot =app-admin/bunny-9999
 > ```
 >
-> Then add the two lines above to `/etc/bunny/bunny.toml` (or your
-> `hosts/<computer>.toml`), and remove the temporary file:
-> `doas rm /etc/portage/package.accept_keywords/bunny-preview`. Don't delete
-> the `loader` line instead: the older bunny would then treat the computer
-> as a GRUB one.
+> The first line accepts bunny's newest code (it has no version number, so
+> Portage needs `**`). The unmask line lets it past bunny's own version lock
+> (`/etc/portage/package.mask/zz-bunny-lock`, which holds every package at
+> the version in `bunny.lock`); without it, emerge says "masked by:
+> package.mask". Then add the two lines above to `/etc/bunny/bunny.toml`
+> (or your `hosts/<computer>.toml`), and keep both small files until your
+> next `bunny update` has recorded the new bunny in `bunny.lock`. Don't
+> delete the `loader` line instead: the older bunny would then treat the
+> computer as a GRUB one.
 
 ## The graphical installer
 
