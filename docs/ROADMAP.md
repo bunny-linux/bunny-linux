@@ -42,12 +42,32 @@ unattended sessions.
    when the console font lacks the glyphs.
 8. **"What bunny promises (and what it doesn't)"**: one Guide page (see #321,
    Trust).
+8b. **`bunny flags <package>`** (the maintainer, December 15, from a Gentoo
+   video: the same flag means different things in different packages, e.g.
+   Hyprland's `X` starts XWayland, and the wiki doesn't list them). Read-only,
+   no root, no network: reads the package's own `metadata.xml` (its local
+   flags) and the repository's `profiles/use.desc` (global ones), from every
+   repository on disk, overlays included (the wiki can't cover those). One
+   line per flag: on or off, where that comes from (profile, `bunny.toml`,
+   the package's default), and what it does in plain words. A local flag
+   that shares a global name gets marked: "In this package, X means: …".
+   `bunny check`'s "closest real flag" hint and the "Finding and using USE
+   flags" page point to it. Check: unit tests from fixture `metadata.xml`
+   files; in the VM, `bunny flags gui-wm/hyprland` after `bunny repo add
+   hyproverlay`.
 9. **Unhappy paths in the VM** (Nightly job, part 3, below): a power cut or
    Ctrl+C mid-switch, a full disk, a failed bootloader update.
 10. **Releases:** GitHub tags releases itself with compact notes.
 11. **Guide rewrite, one page per PR:** GPU, make.conf and CPU, sound,
    firewall, security, kernel, services, "Reading Gentoo's docs the Bunny
-   way". Each tested on a fresh install.
+   way". Each tested on a fresh install, and each following the page rules
+   in CLAUDE.md ("The Guide": one path per page, and the rest).
+11b. **Guide structure pass** (the maintainer, December 15, from the Gentoo
+   Handbook complaints): bring the existing pages up to the same page rules.
+   First the boot pages, since Limine makes them branch: a GRUB page and a
+   Limine page, never both on one page. Then a "where am I" line at the top
+   of every install page, and every "(optional)" heading saying what
+   skipping it costs. One PR per section of the Guide.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
 13. Then the Flatpak items (`[flatpak]`), in their order below.
 
