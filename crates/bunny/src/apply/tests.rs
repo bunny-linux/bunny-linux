@@ -341,10 +341,14 @@ fn splash_sets_up_the_boot_animation_and_off_takes_it_away() {
         "{:#?}",
         runner.commands
     );
+    let note = outcome
+        .notes
+        .iter()
+        .find(|n| n.contains("Press Esc"))
+        .unwrap_or_else(|| panic!("{:#?}", outcome.notes));
     assert!(
-        outcome.notes.iter().any(|n| n.contains("Press Esc")),
-        "{:#?}",
-        outcome.notes
+        note.contains("see the text underneath") && !note.contains("  "),
+        "one space between words: {note:?}"
     );
 
     // Off again: bunny's pieces go, and the image is rebuilt without them.
