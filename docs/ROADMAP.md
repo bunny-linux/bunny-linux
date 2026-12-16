@@ -2156,12 +2156,15 @@ switch); Wi-Fi checked on its own now and then.
   the column up from the longest name and version shown (capped at the
   terminal's width), as `bunny plan` does. Goes with the tidy install
   screen (item 16).
-- **GitHub skipped both scheduled VM test runs on the night of December
+- [x] **GitHub skipped both scheduled VM test runs on the night of December
   15** (`pr-tests.yml`, 3:37 and 8:37 UTC): GitHub's timer doesn't
   promise to run, so a quiet night can leave PRs untested until someone
   starts a run by hand. Fix: start the run from a scheduled task outside
   GitHub as well (it calls the workflow's `workflow_dispatch`), and the
   morning review checks a run happened and starts one if not.
+  Done (December 16): the night's first work session (0:13 AM) starts a
+  run when none was created since about 9:30 PM, and the morning review
+  (5:43 AM) when none since 3 AM; both say so in their summaries.
 - **The console font still fails on a fresh G16 install** (December 16:
   `setfont: … Unable to load such font with such kernel version`, then
   `consolefont failed to start`; the kernel's own 16x32 font stays, which
