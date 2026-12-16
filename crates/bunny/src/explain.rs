@@ -1707,6 +1707,49 @@ mod tests {
         assert!(fix.contains("use = [\"pkcs11\", \"tools\"]"), "{fix}");
     }
 
+    /// The text inside `<pre ... id="{id}">…</pre>` on a website page.
+    fn site_pre(page: &str, id: &str) -> String {
+        let marker = format!("id=\"{id}\">");
+        let start = page
+            .find(&marker)
+            .unwrap_or_else(|| panic!("no <pre id=\"{id}\"> on the page"))
+            + marker.len();
+        let end = start + page[start..].find("</pre>").expect("the <pre> ends");
+        page[start..end]
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&amp;", "&")
+    }
+
+    /// The download page shows emerge's message beside bunny's explanation
+    /// of it. Both must be real: the emerge side from the captured fixture,
+    /// the bunny side exactly what bunny prints today. If this fails after
+    /// changing a message, update site/download.html to match.
+    #[test]
+    fn the_download_page_shows_what_bunny_really_says() {
+        let page_path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/download.html");
+        // A source tarball of bunny alone (an ebuild's) has no website.
+        if !page_path.exists() {
+            eprintln!("No site/download.html here; skipping the website check.");
+            return;
+        }
+        let page = std::fs::read_to_string(&page_path)
+            .unwrap_or_else(|e| panic!("{}: {e}", page_path.display()));
+        let emerge = fixture("use-change-swtpm.txt");
+
+        let shown_emerge = site_pre(&page, "emerge-says");
+        assert!(
+            emerge.contains(shown_emerge.trim()),
+            "the page's emerge message isn't the captured one:\n{shown_emerge}"
+        );
+
+        let shown_bunny = site_pre(&page, "bunny-says");
+        let said: String = explain(&emerge).iter().map(|e| e.render()).collect();
+        assert_eq!(shown_bunny.trim_end(), strip_ansi(&said).trim_end());
+    }
+
     #[test]
     fn use_change_list_form() {
         let found = explain(&fixture("use-change-list.txt"));
