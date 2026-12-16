@@ -2160,7 +2160,7 @@ switch); Wi-Fi checked on its own now and then.
   (`setfont eurlatgr`, `setfont bunny`, `setfont -d eurlatgr`,
   `cat /proc/fb`); the fix should keep HiDPI screens at a large size.
 
-- **Error explanations against the newest Portage** (the "just a script"
+- [~] **Error explanations against the newest Portage** (the "just a script"
   debate, December 16): `explain.rs` recognises most problems by emerge's
   wording, so a Portage release that rewords a message makes bunny go quiet
   without anyone noticing. Fixes: (1) the weekly canary (`canary.yml`, a
@@ -2172,6 +2172,12 @@ switch); Wi-Fi checked on its own now and then.
   (3) when nothing matches, bunny says plainly it couldn't explain it and
   shows Portage's own words and the log, never a guess. VM test: each
   staged failure on today's Portage.
+  Status (December 16): (1) is built for a masked package, a licence, a
+  USE change and a testing-only package (`tools/canary.sh`, "Explaining
+  the common refusals"); slot conflicts and blockers can't be staged
+  reliably on a bare stage3 yet. (2) already holds for USE, keyword and
+  mask problems (`from_problems`, through the helper). (3) already holds:
+  an unrecognised message says so and shows the end of emerge's own words.
 
 - **The restart reminder can be fooled by a leftover kernel folder**
   (outside review, December 16; `restart.rs`, `newest_kernel`). It picks the
