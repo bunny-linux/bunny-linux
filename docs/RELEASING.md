@@ -40,6 +40,12 @@ alpha (bunny 0.2.1)".
      number in `tools/iso/distro-version` (see "Two version numbers").
    - In `CHANGELOG.md`, rename `## [Unreleased]` to `## [0.2.0] - <date>`
      (dates as `2026-11-30`) and add a new empty `## [Unreleased]` above it.
+   - **The Guide matches the release** (decided December 15, 2026): every
+     new feature in the changelog has its Guide page or section; planned
+     things are still marked planned; this cycle's Guide section review
+     (week 2) is done. For a bigger version (0.2, 0.3…), also the
+     maintainer's newcomer read-through and a review by a separate agent
+     that hasn't seen the code.
 2. Open a PR titled "Release v0.2.0" and merge it once the checks pass.
 3. Tag `main` and push the tag. The commands are for the maintainer's machine:
 

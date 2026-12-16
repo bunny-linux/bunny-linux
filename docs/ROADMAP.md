@@ -90,6 +90,15 @@ unattended sessions.
     installer's password test before restarting; a recovery key at
     install; `[swap]` in bunny.toml. For 0.3: `[disk]` (with the graphical
     installer) and ugrd.
+15c. **Keeping the Guide current** (the maintainer, December 15; design:
+    DESIGN.md "Keeping explanations current"). One PR each, in this order:
+    (1) CI: every `bunny` command and option named in the Guide exists
+    (checked against the built binary's help), plus a link check (lychee or
+    mdbook-linkcheck) in `guide.yml`; (2) a weekly scheduled workflow that
+    hashes the Gentoo Handbook and wiki pages the Guide links to and opens
+    an issue when one changed; (3) "Last checked: <version>" at the bottom
+    of each page. The two-week section rotation starts at alpha (see the
+    cycle below).
 16. **A tidy install screen (0.3, no rush)** (the maintainer, December 15,
     from the G16 compile: "as a new user this can feel confusing to look
     at"): the part of the install that runs inside the new system
@@ -374,7 +383,11 @@ come. From 0.1 on:
   tested in the VM and merged, in one session or a few.
 - **Week 2, fixes only:** `main` runs on the laptop and in the VMs; only
   fixes are merged. The daily task picks only fixes from the roadmap and
-  the reports this week.
+  the reports this week. **Guide review:** one Guide section is read in
+  full, in rotation (Start here → Desktops → Everyday tasks → Going
+  further), fixed where it's wrong or stale, its pages' "Last checked"
+  line updated; and the test machine runs a fresh VM install using the
+  install page's own commands (decided December 15).
 - **End of week 2: a release** (version tag, release notes, a new live USB
   image).
 - A serious bug (the system doesn't start, data loss) is still merged right
