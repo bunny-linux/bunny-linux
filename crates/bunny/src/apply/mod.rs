@@ -328,7 +328,8 @@ pub fn switch(
     if !plan.splash.is_empty() && !runner.dry() {
         let on = !plan.splash.remove;
         outcome.notes.push(if on {
-            "The boot animation shows from the next start. Press Esc while it plays to see              the text underneath."
+            "The boot animation shows from the next start. Press Esc while it plays to see \
+             the text underneath."
                 .to_string()
         } else {
             "The boot animation is off: the next start shows the text again.".to_string()
