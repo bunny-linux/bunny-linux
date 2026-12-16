@@ -275,6 +275,29 @@ unattended sessions.
     an issue when one changed; (3) "Last checked: <version>" at the bottom
     of each page. The two-week section rotation starts at alpha (see the
     cycle below).
+    **From a fifth debate (December 16, the Guide itself; GPT-6 Luna, with
+    Gemma 4 31B as a second opinion).** Both: keep the Guide and its rules,
+    no word-count target; the gap is proving it's still right. Their
+    points, in their order, folded into the parts above:
+    - (1) goes further: the VM tests run the Guide's own commands for the
+      busiest and riskiest paths (install, add/remove, switch, undo,
+      recovery), not only check that the names exist. Today 2 of 30 VM
+      tests run a Guide page's commands.
+    - (3) is written by the tests, not by hand: a high-risk page, and each
+      "If you see this" box, says which bunny version it was last run
+      against (and on what: VM or real hardware), so nobody has to remember.
+    - **Risk decides the order on a page:** on disk, boot, Secure Boot,
+      firewall, kernel and undo pages, what it changes and the way back
+      come before the block to paste; routine pages keep "block first".
+      A change to the "Layer every page" rule in CLAUDE.md, for the
+      maintainer to approve, then one PR for those pages.
+    - **What undo can't undo**, in two or three lines, near the first
+      command that changes the system (after-installing, install a program),
+      linking to the promises page.
+    - **A table of contents** at the top of the long reference pages
+      (every setting, install in detail).
+    - Cuts come from the newcomer test kit (4h): prose that two testers
+      stumble on or skip is rewritten or cut, never by size alone.
 16. **A tidy install screen (0.3, no rush)** (the maintainer, December 15,
     from the G16 compile: "as a new user this can feel confusing to look
     at"): the part of the install that runs inside the new system
