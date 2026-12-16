@@ -81,9 +81,13 @@ unattended sessions.
       **One window** needs all of: xdpw 0.8.2 or newer, a compositor that
       offers `ext_foreign_toplevel_list_v1` and
       `ext_foreign_toplevel_image_capture_source_manager_v1` (check:
-      `wayland-info`), and a chooser that can list windows (`chooser_type`
-      in xdpw's config, see xdg-desktop-portal-wlr(5): a `Window:` line
-      picks one). Known bug as of 0.8.2: resizing the shared window can
+      `wayland-info`), and a chooser that can list windows. **slurp, the
+      usual default, only picks a whole screen** (you click one); wmenu,
+      wofi and bemenu show a menu of screens *and* windows (Arch wiki, XDG
+      Desktop Portal, read December 15: said once, under Troubleshooting,
+      as "several monitors"). The page says which chooser to install and
+      how to set it (`chooser_type` in xdpw's config,
+      xdg-desktop-portal-wlr(5)). Known bug as of 0.8.2: resizing the shared window can
       stop the share (upstream #340). xdpw's own FAQ still says only whole
       screens work: the page says so.
     - **Plasma:** works out of the box (its own portal).
@@ -91,7 +95,25 @@ unattended sessions.
       (dbus activation, `XDG_CURRENT_DESKTOP`, and
       `dbus-update-activation-environment`), and an "If you see this" box
       for the usual blank share.
-    Tested on a fresh install with Firefox, Discord and OBS.
+    Tested on a fresh install with Firefox, Discord and OBS. The Arch
+    wiki's portal page is all systemd (`systemctl --user`, unit drop-ins);
+    the OpenRC block is the part nobody has written.
+11d. **"Something missing?" on every Guide page** (the maintainer,
+    December 15: answers that live only in forums should end up in the
+    Guide). Real problems decide what goes in: a gap that tripped a real
+    person earns a page, a section or an "If you see this" box; something
+    only theoretically possible gets a link out instead.
+    - **Part 1 (now, small):** a footer line on every page, "Something
+      missing or wrong here? Tell us", linking to a "Guide gap" issue form
+      (page address filled in, what you tried, what you expected) and to a
+      Guide-gaps channel in the Fluxer server, for people without a GitHub
+      account. Reports get the `guide-gap` label; the two-week Guide review
+      goes through them; whoever reported it is credited in the change.
+    - **Part 2 (once there are users and bunnylinux.org exists):** a form
+      on the documentation site itself, no account needed, no tracking,
+      only what you typed, with spam protection, filing into the same
+      queue. Ties in with owning the addresses (LESSONS-FROM-GENTOO-AND-
+      GITHUB in the project notes), so reports don't depend on GitHub.
 12. **Guide: X11 desktops** (i3, then dwm with `savedconfig`).
 13. Then the Flatpak items (`[flatpak]`), in their order below.
 
