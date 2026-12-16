@@ -6,7 +6,7 @@ which module does it, what it writes or runs, what protects you if it goes
 wrong, and what a reviewer should look at first.
 
 Everything else in `crates/bunny/src/` only reads (config, plan, diff,
-status, import, explain). If you find a place that writes as root and isn't
+status, explain, and `import` except the file it writes with `-o`). If you find a place that writes as root and isn't
 here, that's a bug in this page: please say so.
 
 The user-facing list of files is the Guide's
@@ -25,6 +25,7 @@ These come up in every section below.
 | **Backup** | Files bunny replaces are copied to `/var/lib/bunny/backups/<time>/` first. | each module, into the switch's backup folder |
 | **Snapshot** | A read-only btrfs snapshot of `/` before a switch changes anything. Undo (`bunny rollback`, or the boot menu) puts the whole system back. | `apply/mod.rs` (`take_snapshot`), `rollback.rs` |
 | **Checker** | A tool's own checker runs on a new file before it goes in place (`visudo -cf`, `doas -C`; the boot menu's disk-unlock check). | `security.rs`, `boot.rs` |
+| **Written beside, then swapped in** | The world file, package.use, repos.conf, sudoers/doas.conf and `[files]` are written to `.<name>.bunny-new` next to the old file, then renamed over it, so a full disk or a crash never leaves a half-written file; a full disk says so in plain words and keeps the old file. | `atomic.rs` |
 | **Put back on refusal** | If emerge refuses at `--pretend`, or you say no, bunny puts the world file, package.use and make.conf back, so nothing changed. | `apply/install.rs`, `apply/package_use.rs` |
 
 `/boot` on its own partition (the encrypted layout) is **not** in the
