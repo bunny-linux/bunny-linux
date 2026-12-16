@@ -1,0 +1,39 @@
+# Checks every link on the website and in the Guide: links to other sites
+# (the Gentoo wiki, GitHub, packages.gentoo.org…), links between pages, and
+# the #headings they point to. Runs on pull requests that change the Guide or
+# the website, every Monday (outside pages move without telling us), and by
+# hand. Settings and exceptions: .lychee.toml.
+#
+# Runs on GitHub's machines only. A failure lists each broken link and the
+# page it's on; GitHub emails the maintainer when the Monday run fails.
+name: Links
+
+on:
+  pull_request:
+    paths: ["docs/guide/**", "site/**", "tools/build-site.sh", ".github/workflows/links.yml", ".lychee.toml"]
+  schedule:
+    # Mondays at 14:17 UTC (9:17 AM in Toronto in winter).
+    - cron: "17 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Check links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook
+      - run: tools/build-site.sh
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config .lychee.toml "_site/**/*.html"
+          fail: true
+          jobSummary: true
+        env:
+          # Fewer "too many requests" from GitHub.
+          GITHUB_TOKEN: ${{ github.token }}
