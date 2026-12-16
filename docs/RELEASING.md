@@ -88,6 +88,26 @@ alpha (bunny 0.2.1)".
 If the tag doesn't match the version in `Cargo.toml`, or `CHANGELOG.md` has no
 section for it, the release stops before publishing anything and says which.
 
+## An outside review at each milestone
+
+The maintainer's rule (December 16, 2026): at every milestone (a release,
+and any big piece that's finished, such as Secure Boot working or Binky on
+Bunny), other AIs review it before or right after it ships. It happens in a
+live session, in the maintainer's browser, on [Duck.ai](https://duck.ai)
+with Web Search turned on (it can open public pages):
+
+1. **The docs:** give the links to the Guide pages that changed (the
+   published ones, `https://bunny-linux.github.io/bunny-linux/guide/…`).
+2. **The code:** give GitHub links to the changed files
+   (`https://github.com/bunny-linux/bunny-linux/blob/main/…`; it can't open
+   `raw.githubusercontent.com` links) and ask for real bugs and wrong
+   assumptions first, no style notes. Small files and the risky parts
+   (`tools/root-paths.list`) first: the free limits are per day.
+3. **A debate:** argue back with facts, then agree a conclusion; use its
+   "2nd Opinion" for a second model.
+4. Findings that hold up go on the roadmap (one PR), and the maintainer gets
+   the conclusion and the feedback in plain words.
+
 ## Installing a release
 
 ```sh
