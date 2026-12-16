@@ -217,6 +217,26 @@ pub fn missing(cfg: &Config, choices: &Choices) -> Vec<&'static str> {
         .collect()
 }
 
+/// On a preview USB, a config of your own that installs the released bunny
+/// (`app-admin/bunny-bin`): the first switch would replace the USB's newer
+/// bunny with a release that may not read the config this install wrote,
+/// and every bunny command after that would fail. The switch is skipped,
+/// with what to change; until then the USB's copy of bunny stays.
+pub fn release_bunny_on_preview(cfg: &Config, preview: bool) -> Option<String> {
+    let release = "app-admin/bunny-bin";
+    if !preview || !cfg.packages.iter().any(|p| p == release) {
+        return None;
+    }
+    Some(format!(
+        "\n⚠ This USB is a preview (bunny's newest code), but your config installs the\n  \
+         released bunny ({release}), which may not read what this install wrote.\n  \
+         So bunny didn't run the first switch. After restarting, change\n  \
+         {release} to {} in your config and run: sudo bunny switch\n  \
+         (hosts/<this computer>.toml already accepts its newest version.)",
+        starter::PREVIEW_BUNNY
+    ))
+}
+
 /// Which editor opens the config: `--editor`, else `$EDITOR`, else nano
 /// (the maintainer's choice for everyone new), else vi.
 pub fn editor(chosen: Option<Editor>) -> String {
@@ -323,6 +343,10 @@ pub fn first_switch(
                 gone.join("\n    "),
                 account.hostname
             );
+            return Ok(false);
+        }
+        if let Some(why) = release_bunny_on_preview(&cfg, starter::on_preview_usb()) {
+            println!("{why}");
             return Ok(false);
         }
     }
@@ -503,6 +527,21 @@ mod tests {
         assert!(err.contains("there's no file called /nope.toml"), "{err}");
         assert_eq!(prepare(None, &mut r).unwrap(), Source::Starter);
         assert!(r.0.is_empty());
+    }
+
+    #[test]
+    fn a_preview_stops_before_installing_an_older_bunny() {
+        let release = Config::parse("packages = [\"app-admin/bunny-bin\"]\n").unwrap();
+        let why = release_bunny_on_preview(&release, true).expect("stops on a preview");
+        assert!(
+            why.contains("change\n  app-admin/bunny-bin to app-admin/bunny"),
+            "{why}"
+        );
+        // A release USB installs the release, as before.
+        assert_eq!(release_bunny_on_preview(&release, false), None);
+        // The compiled bunny is fine: the host file accepts its newest version.
+        let compiled = Config::parse("packages = [\"app-admin/bunny\"]\n").unwrap();
+        assert_eq!(release_bunny_on_preview(&compiled, true), None);
     }
 
     #[test]

@@ -186,6 +186,45 @@ system ("Keeping the recording of this install"), so `bunny report` can send
 it after you restart. See
 [Developer mode](developer-mode.md#recording-an-install-preview-usbs).
 
+A preview USB also installs **bunny compiled from its newest code** (the
+same code as the USB), not the last release, even when you chose ready-made
+programs: a release can be older than the USB and unable to read what the
+install wrote, and then every bunny command fails with "unknown field".
+The computer's `hosts/<computer>.toml` ends with:
+
+```toml
+[pkg."app-admin/bunny"]
+keywords = ["**"]
+```
+
+which accepts that newest version. Once a release newer than your USB is
+out, remove those two lines and run `bunny update` to go back to releases.
+If your own config installs the ready-made release (`app-admin/bunny-bin`),
+the install stops before the first switch and says what to change: put
+`app-admin/bunny` in its place, restart, and run `sudo bunny switch`.
+
+> **If you see this:** `unknown field `loader`, expected `undo_entry` or
+> `kernel_options`` (or another "unknown field") on a computer installed
+> from a preview USB before December 17, 2026, its bunny is older than the
+> USB. Install bunny's newest code, then make it stick:
+>
+> ```sh
+> echo "=app-admin/bunny-9999 **" | doas tee /etc/portage/package.accept_keywords/bunny-preview
+> doas mkdir -p /etc/portage/package.unmask
+> echo "=app-admin/bunny-9999" | doas tee /etc/portage/package.unmask/bunny-preview
+> doas emerge --ask --oneshot =app-admin/bunny-9999
+> ```
+>
+> The first line accepts bunny's newest code (it has no version number, so
+> Portage needs `**`). The unmask line lets it past bunny's own version lock
+> (`/etc/portage/package.mask/zz-bunny-lock`, which holds every package at
+> the version in `bunny.lock`); without it, emerge says "masked by:
+> package.mask". Then add the two lines above to `/etc/bunny/bunny.toml`
+> (or your `hosts/<computer>.toml`), and keep both small files until your
+> next `bunny update` has recorded the new bunny in `bunny.lock`. Don't
+> delete the `loader` line instead: the older bunny would then treat the
+> computer as a GRUB one.
+
 ## The graphical installer
 
 > **Not on the USB for now** (decided December 12, 2026). It couldn't join
