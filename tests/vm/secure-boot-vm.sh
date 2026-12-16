@@ -55,7 +55,7 @@ else
     printf '\n[boot]\nsecure_boot = true\nkernel_options = ["console=tty0", "console=ttyS0,115200"]\n' >>sb.toml
 fi
 ANSWERS='bunny-test-pw-1' broot install --config sb.toml --disk /dev/vdb --yes --no-encrypt \
-    --user tester --hostname secure --timezone UTC --keymap us --password-stdin
+    --user tester --hostname secure --timezone UTC --keymap us --ssh --password-stdin
 status_is "the install finishes" 0
 expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
 expect "the first switch makes the keys first" "Secure Boot: making your own keys before anything is installed"
