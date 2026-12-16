@@ -187,6 +187,7 @@ unattended sessions.
    hyproverlay`.
 9. **Unhappy paths in the VM** (Nightly job, part 3, below): a power cut or
 9. [~] **Unhappy paths in the VM** (`daily/unhappy-vm`: one VM test, `tests/vm/unhappy-paths.sh`, for Ctrl+C, a full disk and a failed grub-install; the encrypted-rollback case is still to do) (Nightly job, part 3, below): a power cut or
+9. [~] **Unhappy paths in the VM** (`daily/unhappy-vm`: one VM test, `tests/vm/unhappy-vm.sh`, for Ctrl+C, a full disk and a failed grub-install; the encrypted-rollback case is still to do) (Nightly job, part 3, below): a power cut or
    Ctrl+C mid-switch, a full disk, a failed bootloader update.
 10. **Releases:** GitHub tags releases itself with compact notes.
 11. **Guide rewrite, one page per PR:** GPU, make.conf and CPU, sound,
