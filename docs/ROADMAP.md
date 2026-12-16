@@ -339,6 +339,20 @@ finish 0.2, it'll be ready for 0.3. Doesn't need to be done." The night
 sessions take these **after the queue above**, one per session. They don't
 go into 0.2:
 
+- **From the "is it just a script?" debate (December 16; GPT-6 Luna and
+  Gemma 4 31B, with the code and the Guide to read):** both ended on
+  *partly fair*: Bunny is a real Gentoo-based distro (its own boot menus,
+  undo from the boot menu before the system mounts, Portage's own
+  resolver through its Python API, an installer, a release process), but
+  what a new user *sees* today is mostly Gentoo (OpenRC's text service
+  list, a text login, no Bunny look yet), and its best work is less
+  visible and more fragile than it should be. Their order for one
+  maintainer with little money: (1) error explanations that can't
+  silently break (see Known issues, "Error explanations against the
+  newest Portage"); (2) a modest, coherent first start (graphical
+  login and a working desktop first; the boot animation and artwork
+  polish after, not before); (3) `bunny serve` before any Bunny-run
+  package cache, which is too costly to promise yet.
 - **Base branch `next/0.3`, not `main`.** Branch from `origin/next/0.3`, open
   the PR against it. After its automated VM test passes it's merged into
   `next/0.3`; `next/0.3` goes into `main` as one piece once 0.2 has
@@ -2074,6 +2088,19 @@ switch); Wi-Fi checked on its own now and then.
       G16 week.
 
 ## Known issues / small fixes
+
+- **Error explanations against the newest Portage** (the "just a script"
+  debate, December 16): `explain.rs` recognises most problems by emerge's
+  wording, so a Portage release that rewords a message makes bunny go quiet
+  without anyone noticing. Fixes: (1) the weekly canary (`canary.yml`, a
+  fresh Gentoo with the newest tree) also stages the common failures (a
+  missing USE change, a testing-only package, a licence, a slot conflict,
+  a missing package) and checks bunny still explains each one, opening the
+  canary issue if not; (2) wherever the Portage helper can give the same
+  answer as data, it's used first and the text is only the fallback;
+  (3) when nothing matches, bunny says plainly it couldn't explain it and
+  shows Portage's own words and the log, never a guess. VM test: each
+  staged failure on today's Portage.
 
 - **The restart reminder can be fooled by a leftover kernel folder**
   (outside review, December 16; `restart.rs`, `newest_kernel`). It picks the
