@@ -703,32 +703,34 @@ fn license_changes(lines: &[&str]) -> Vec<Explanation> {
             if names.is_empty() {
                 continue;
             }
-            let package = base_name(atom);
-            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
-            found.push(
-                Explanation::new(
-                    Severity::Problem,
-                    format!(
-                        "{} has a licence that isn't accepted by default ({}).",
-                        short(&package),
-                        names.join(" ")
-                    ),
-                )
-                .detail("Usually that means it isn't free software, or it can't be shared freely.")
-                .detail(format!(
-                    "The terms are in /var/db/repos/gentoo/licenses/{} (or the same folder in its repository).",
-                    names[0]
-                ))
-                .fix(format!(
-                    "if you agree to them, add this to bunny.toml, then run the command again:\n\
-                     [pkg.\"{package}\"]\n\
-                     license = [{}]",
-                    quoted.join(", ")
-                )),
-            );
+            found.push(licence_needed(&base_name(atom), &names));
         }
     }
     found
+}
+
+/// A licence that isn't accepted by default, and how to accept it.
+fn licence_needed(package: &str, names: &[&str]) -> Explanation {
+    let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+    Explanation::new(
+        Severity::Problem,
+        format!(
+            "{} has a licence that isn't accepted by default ({}).",
+            short(package),
+            names.join(" ")
+        ),
+    )
+    .detail("Usually that means it isn't free software, or it can't be shared freely.")
+    .detail(format!(
+        "The terms are in /var/db/repos/gentoo/licenses/{} (or the same folder in its repository).",
+        names[0]
+    ))
+    .fix(format!(
+        "if you agree to them, add this to bunny.toml, then run the command again:\n\
+         [pkg.\"{package}\"]\n\
+         license = [{}]",
+        quoted.join(", ")
+    ))
 }
 
 /// "It's needed because of: a → b."
@@ -835,24 +837,32 @@ fn masked(lines: &[&str]) -> Vec<Explanation> {
         let package = base_name(rest.split('"').next().unwrap_or(rest));
         let following = &lines[i + 1..];
         // One line per version, and they can differ: a live `-9999` version
-        // usually has no keyword at all while the releases are testing
-        // versions. Explain the easiest way in: a testing version first,
-        // then a deliberate mask, and "not for your computer" only when
-        // that's true of every version.
-        let reasons: Vec<String> = following
+        // usually has no keyword at all, the releases may be testing
+        // versions, blocked on purpose, or need a licence. Explain the
+        // easiest way in: the version with the fewest obstacles (the newest
+        // one first when they tie), skipping versions with no keyword for
+        // this computer unless every version is like that. Then say what
+        // stands in its way, the deliberate block first (a keyword or a
+        // licence wouldn't get past it).
+        let versions: Vec<Obstacles> = following
             .iter()
-            .take_while(|l| !l.trim().is_empty())
+            // The version lines ("- cat/pkg-1.0::repo (masked by: …)") run
+            // until "For more information", with a licence's notes and
+            // blank lines between them.
+            .take_while(|l| {
+                !l.starts_with("For more information") && !l.starts_with("!!! All ebuilds")
+            })
+            .filter(|l| l.trim_start().starts_with("- "))
             .filter_map(|l| l.split("(masked by: ").nth(1))
-            .map(|r| r.trim_end_matches(')').to_string())
+            // Only the closing one: "license(s))" ends in two.
+            .map(|r| Obstacles::read(r.trim_end().strip_suffix(')').unwrap_or(r)))
             .collect();
-        let testing = |r: &&String| r.contains("keyword") && r.contains('~');
-        let reason = reasons
+        let usable: Vec<&Obstacles> = versions.iter().filter(|o| !o.no_keyword).collect();
+        let easiest = usable
             .iter()
-            .find(testing)
-            .or_else(|| reasons.iter().find(|r| !r.contains("missing keyword")))
-            .or(reasons.first())
-            .cloned()
-            .unwrap_or_default();
+            .copied()
+            .min_by_key(|o| o.count())
+            .or_else(|| versions.first());
         // Gentoo's comment explaining the mask: the "# " lines after the
         // package.mask file name, minus the first (author and date).
         let comment: Vec<String> = following
@@ -863,23 +873,75 @@ fn masked(lines: &[&str]) -> Vec<Explanation> {
             .map(|l| l.trim_start_matches('#').trim().to_string())
             .collect();
 
-        let e = if reason.contains("keyword") && reason.contains('~') {
-            let keyword = reason
-                .split_whitespace()
-                .find(|w| w.starts_with('~'))
-                .map(|w| w.trim_matches(|c: char| c == ')' || c == ','))
-                .unwrap_or("~amd64")
-                .to_string();
-            // Same words as the helper's data gives, so the two agree.
-            testing_version(&package, &keyword, &[])
-        } else if reason.contains("missing keyword") {
-            not_for_this_computer(&package)
-        } else {
-            masked_on_purpose(&package, Some(&comment.join(" ")))
+        let Some(o) = easiest else {
+            found.push(masked_on_purpose(&package, Some(&comment.join(" "))));
+            continue;
         };
-        found.push(e);
+        if o.mask {
+            found.push(masked_on_purpose(&package, Some(&comment.join(" "))));
+            continue;
+        }
+        if !o.licences.is_empty() {
+            let names: Vec<&str> = o.licences.iter().map(String::as_str).collect();
+            found.push(licence_needed(&package, &names));
+        }
+        if let Some(keyword) = &o.keyword {
+            // Same words as the helper's data gives, so the two agree.
+            found.push(testing_version(&package, keyword, &[]));
+        }
+        if o.licences.is_empty() && o.keyword.is_none() {
+            found.push(not_for_this_computer(&package));
+        }
+        continue;
     }
     found
+}
+
+/// What stands in one version's way, from emerge's "(masked by: …)".
+struct Obstacles {
+    /// `package.mask`: blocked on purpose (Gentoo's, or your own file).
+    mask: bool,
+    /// A testing keyword it needs (`~amd64`).
+    keyword: Option<String>,
+    /// No keyword for this computer at all (a live `-9999` version, or
+    /// another architecture's package).
+    no_keyword: bool,
+    /// Licences to accept: `|| ( ) name license(s)`.
+    licences: Vec<String>,
+}
+
+impl Obstacles {
+    fn read(reason: &str) -> Obstacles {
+        let mut o = Obstacles {
+            mask: false,
+            keyword: None,
+            no_keyword: false,
+            licences: Vec::new(),
+        };
+        for part in reason.split(',').map(str::trim) {
+            if part == "package.mask" {
+                o.mask = true;
+            } else if part == "missing keyword" {
+                o.no_keyword = true;
+            } else if let Some(names) = part.strip_suffix("license(s)") {
+                o.licences = names
+                    .split_whitespace()
+                    .filter(|n| crate::config::is_licence_name(n))
+                    .map(str::to_string)
+                    .collect();
+            } else if let Some(kw) = part.strip_suffix(" keyword").filter(|k| k.starts_with('~')) {
+                o.keyword = Some(kw.to_string());
+            }
+        }
+        o
+    }
+
+    fn count(&self) -> usize {
+        usize::from(self.mask)
+            + usize::from(self.keyword.is_some())
+            + usize::from(!self.licences.is_empty())
+            + usize::from(self.no_keyword)
+    }
 }
 
 /// "there are no ebuilds to satisfy" (but not the "built with USE flags"
@@ -1604,6 +1666,78 @@ fn notices(lines: &[&str]) -> Vec<Explanation> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every version blocked on purpose: masked, even though some are
+    /// also testing versions (the canary's staged mask, December 16).
+    #[test]
+    fn masked_everywhere_beats_testing() {
+        let out = "\
+!!! All ebuilds that could satisfy \"app-misc/tmux\" have been masked.
+!!! One of the following masked packages is required to complete your request:
+- app-misc/tmux-9999::gentoo (masked by: package.mask, missing keyword)
+- app-misc/tmux-3.8a::gentoo (masked by: package.mask, ~amd64 keyword)
+- app-misc/tmux-3.8::gentoo (masked by: package.mask)
+
+For more information, see the MASKED PACKAGES section in the emerge
+";
+        let found = explain(out);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].render().contains("masked"),
+            "{}",
+            found[0].render()
+        );
+        assert!(
+            !found[0].render().contains("testing"),
+            "{}",
+            found[0].render()
+        );
+    }
+
+    /// A licence, written emerge's newer way ("|| ( ) name license(s)"),
+    /// with a licence note and a blank line between the versions: the
+    /// licence, not "not for your computer" (the canary, December 16).
+    #[test]
+    fn a_licence_in_the_masked_list() {
+        let out = "\
+!!! All ebuilds that could satisfy \"sys-kernel/linux-firmware\" have been masked.
+!!! One of the following masked packages is required to complete your request:
+- sys-kernel/linux-firmware-99999999::gentoo (masked by: || ( ) linux-fw-redistributable license(s), missing keyword)
+A copy of the 'linux-fw-redistributable' license is located at '/var/db/repos/gentoo/licenses/linux-fw-redistributable'.
+
+- sys-kernel/linux-firmware-20261124::gentoo (masked by: || ( ) linux-fw-redistributable license(s), ~amd64 keyword)
+- sys-kernel/linux-firmware-20261019::gentoo (masked by: || ( ) linux-fw-redistributable license(s))
+
+For more information, see the MASKED PACKAGES section in the emerge
+";
+        let found = explain(out);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let text = found[0].render();
+        assert!(text.contains("licence that isn't accepted"), "{text}");
+        assert!(text.contains("linux-fw-redistributable"), "{text}");
+        assert!(
+            text.contains("[pkg.\"sys-kernel/linux-firmware\"]"),
+            "{text}"
+        );
+    }
+
+    /// A version that needs both a licence and a testing keyword: both are
+    /// said, so one fix isn't followed by a second refusal.
+    #[test]
+    fn a_licence_and_a_testing_keyword_are_both_said() {
+        let out = "\
+!!! All ebuilds that could satisfy \"games-util/steam-launcher\" have been masked.
+!!! One of the following masked packages is required to complete your request:
+- games-util/steam-launcher-1.0::steam-overlay (masked by: || ( ) ValveSteamLicense license(s), ~amd64 keyword)
+
+For more information, see the MASKED PACKAGES section in the emerge
+";
+        let found = explain(out);
+        assert_eq!(found.len(), 2, "{found:?}");
+        let all: String = found.iter().map(|e| e.render()).collect();
+        assert!(all.contains("ValveSteamLicense"), "{all}");
+        assert!(all.contains("testing version"), "{all}");
+    }
 
     #[test]
     fn masked_explains_the_testing_version_when_only_the_live_one_has_no_keyword() {
