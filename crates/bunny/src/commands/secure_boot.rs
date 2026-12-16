@@ -253,15 +253,10 @@ fn no_tpm_text() -> String {
 mod tests {
     use super::*;
 
+    /// Signed with your key (the test certificate OWN), which the tests
+    /// put where sbctl keeps it.
     fn signed_pe() -> Vec<u8> {
-        let mut pe = vec![0u8; 0x200];
-        pe[0..2].copy_from_slice(b"MZ");
-        pe[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
-        pe[0x80..0x84].copy_from_slice(b"PE\0\0");
-        pe[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes());
-        let cert = 0x98 + 112 + 32;
-        pe[cert + 4..cert + 8].copy_from_slice(&0x40u32.to_le_bytes());
-        pe
+        crate::secureboot::tests::pe_signed_with(crate::secureboot::tests::OWN)
     }
 
     fn put(root: &Path, path: &str, bytes: &[u8]) {
@@ -274,6 +269,11 @@ mod tests {
     fn grub_and_the_newest_kernel_must_be_signed() {
         let dir = tempfile::tempdir().unwrap();
         let r = dir.path();
+        put(
+            r,
+            crate::secureboot::DB_CERT,
+            crate::secureboot::tests::OWN.as_bytes(),
+        );
         put(r, "boot/EFI/Bunny Linux/grubx64.efi", &signed_pe());
         put(r, "boot/EFI/BOOT/BOOTX64.EFI", b"unsigned");
         put(r, "boot/vmlinuz-6.18.9-gentoo-dist", b"old, unsigned");
@@ -321,6 +321,11 @@ mod tests {
     fn all_signed_needs_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let r = dir.path();
+        put(
+            r,
+            crate::secureboot::DB_CERT,
+            crate::secureboot::tests::OWN.as_bytes(),
+        );
         put(r, "boot/EFI/BOOT/BOOTX64.EFI", &signed_pe());
         put(r, "boot/vmlinuz-6.18.10-gentoo-dist", &signed_pe());
         let c = check(r);

@@ -116,3 +116,24 @@ pub(super) fn sign_kernels(
     notes.push(text);
     Ok(())
 }
+
+/// Keeps a copy of your db *certificate* (public: no key in it) where
+/// anyone can read it, so `bunny status` as your user can check the
+/// firmware has it (`secureboot::PUBLIC_CERT`). Done once; the
+/// certificate only changes when new keys are made.
+pub(super) fn save_public_cert(root: &Path, runner: &dyn Runner) -> Result<()> {
+    let to = root.join(crate::secureboot::PUBLIC_CERT);
+    if runner.dry() || to.exists() || !crate::secureboot::has_keys(root) {
+        return Ok(());
+    }
+    let Ok(pem) = std::fs::read_to_string(root.join(crate::secureboot::DB_CERT)) else {
+        return Ok(());
+    };
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(&to, pem)?;
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o644))?;
+    Ok(())
+}

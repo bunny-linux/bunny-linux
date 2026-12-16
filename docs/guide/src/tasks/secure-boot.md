@@ -58,8 +58,8 @@ What the line can say:
 |---|---|
 | `off` | Secure Boot is switched off in the firmware, and the firmware has keys of its own (usually Microsoft's and the maker's). |
 | `off; the firmware is in Setup Mode…` | Off, and the firmware has no platform key, so your own keys can be added. This is what step 3 needs. |
-| `on` | The firmware only starts signed programs. If Bunny Linux starts like this, something else signed it. |
-| `on, with your own keys (sbctl)` | Your own keys, made with sbctl. This is where you end up. |
+| `on` | The firmware only starts signed programs, but your certificate isn't in its list of trusted keys (something else signed Bunny Linux), or bunny couldn't check. When it couldn't, the line under it says so: run `doas bunny status` to check as root. |
+| `on, with your own keys (sbctl)` | The firmware's list of trusted keys (`db`) has your certificate: bunny compared them. This is where you end up. It works as your user too, from a public copy of your certificate bunny keeps in `/var/lib/bunny/secure-boot/db.pem` (a certificate, not a key: safe to read). |
 | `not available: … legacy BIOS mode` | The computer started the old way, without UEFI. There's no Secure Boot. |
 
 It's information only: an `off` is never marked as a problem, and
@@ -227,14 +227,29 @@ Microsoft out of the chain, but GRUB 2.12 then needs a TPM to start Linux
 with Secure Boot on: its TPM module is the part that accepts the kernel
 file, and the firmware then checks the kernel's signature against your
 keys. Without a TPM, GRUB refuses every kernel with "verification
-requested but nobody cares" (tested in a VM, December 16). Limine and a
+requested but nobody cares" (what GRUB 2.12's users report; a VM test
+without a TPM is planned, to confirm it for the GRUB Bunny Linux ships). Limine and a
 unified kernel image, planned, won't need one.
 
 ## What it doesn't protect
 
-The firmware checks GRUB's and the kernel's signatures, but nothing checks
-the startup image (initramfs) or the kernel's options. That's how Secure Boot with GRUB works on most
-distributions; a unified kernel image would cover them, and comes later.
+> **Warning:** Secure Boot here checks two files: GRUB and the kernel.
+> Nothing checks GRUB's menu (`/boot/grub/grub.cfg`), the kernel's options,
+> or the startup image (initramfs). They sit on the EFI partition, which
+> isn't encrypted, so someone with your computer in their hands (or root
+> on it) can change them, for example add `init=/bin/sh` to the kernel
+> line, and the computer still starts "with Secure Boot on".
+>
+> What still protects you: **disk encryption.** With an encrypted disk
+> (the installer's default), that person can't read or change your files
+> without your password, whatever the boot menu says. Without encryption,
+> Secure Boot alone doesn't keep a person with physical access out.
+
+That's how Secure Boot with GRUB works on most distributions. A unified
+kernel image (the kernel, its options and its startup image signed as one
+file) would cover all three, and is planned. Until then, see it as: Secure
+Boot stops someone swapping in a different bootloader or kernel; disk
+encryption protects your files.
 
 ## Undoing it
 

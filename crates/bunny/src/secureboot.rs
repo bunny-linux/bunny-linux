@@ -13,6 +13,13 @@ use std::path::Path;
 
 /// The EFI global variables' GUID (SecureBoot, SetupMode).
 const GLOBAL: &str = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
+/// The firmware's signature databases' GUID (`db`: who may start).
+const IMAGE_SECURITY: &str = "d719b2cb-3d3a-4596-a3bc-dad00e67656f";
+/// A copy of your db *certificate* (public, no key) that anyone can read,
+/// so `bunny status` as your user can check the firmware has it. bunny
+/// writes it when it makes the keys, and on any switch that finds it
+/// missing.
+pub const PUBLIC_CERT: &str = "var/lib/bunny/secure-boot/db.pem";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum State {
@@ -25,8 +32,10 @@ pub enum State {
         /// Setup Mode: the firmware has no platform key, so your own keys
         /// can be enrolled.
         setup_mode: Option<bool>,
-        /// sbctl has made keys (/var/lib/sbctl/keys/db).
-        own_keys: bool,
+        /// Your certificate is in the firmware's `db`: `None` when that
+        /// can't be checked (no certificate to compare, or the firmware's
+        /// list can't be read).
+        own_keys: Option<bool>,
     },
 }
 
@@ -48,22 +57,41 @@ pub fn read(root: &Path) -> State {
         on: flag(root, "SecureBoot"),
         setup_mode: flag(root, "SetupMode"),
         own_keys: own_keys(
+            own_certificate(root).or_else(|| public_certificate(root)),
+            std::fs::read(
+                root.join("sys/firmware/efi/efivars")
+                    .join(format!("db-{IMAGE_SECURITY}")),
+            )
+            .ok(),
             root.join(DB_KEY).try_exists(),
-            root.join("var/lib/sbctl").exists(),
         ),
     }
 }
 
-/// Whether sbctl's keys are there. sbctl keeps them where only root can
-/// look, so for anyone else (`bunny status` as your user) the check can't
-/// be answered: then sbctl's folder being there counts, since sbctl makes
-/// the keys when it makes the folder (bunny status said only "on" before,
-/// for a system with your own keys).
-fn own_keys(key: std::io::Result<bool>, sbctl_dir: bool) -> bool {
-    match key {
-        Ok(found) => found,
-        Err(_) => sbctl_dir,
+/// Whether the firmware's `db` holds your certificate: checked against
+/// what the firmware itself trusts, not only "sbctl made keys" (which
+/// says nothing about the firmware, and which only root can see).
+/// `None` when it can't be told: then `bunny status` says so instead of
+/// guessing.
+fn own_keys(
+    cert: Option<Vec<u8>>,
+    db: Option<Vec<u8>>,
+    key: std::io::Result<bool>,
+) -> Option<bool> {
+    match (cert, db) {
+        (Some(cert), Some(db)) => Some(contains(&db, &cert)),
+        // No keys made on this system at all: they can't be yours.
+        (None, _) if matches!(key, Ok(false)) => Some(false),
+        _ => None,
     }
+}
+
+/// bunny's public copy of your certificate (see [`PUBLIC_CERT`]).
+fn public_certificate(root: &Path) -> Option<Vec<u8>> {
+    let pem = std::fs::read_to_string(root.join(PUBLIC_CERT)).ok()?;
+    let der = pem_to_der(&pem)?;
+    signer_id(&der)?;
+    Some(der)
 }
 
 impl State {
@@ -89,12 +117,17 @@ impl State {
                 ..
             } => (
                 "✓",
-                if *own_keys {
-                    "on, with your own keys (sbctl)".into()
-                } else {
-                    "on".into()
+                match own_keys {
+                    Some(true) => "on, with your own keys (sbctl)".into(),
+                    _ => "on".into(),
                 },
-                None,
+                match own_keys {
+                    None => Some(
+                        "Whose keys the firmware has can't be checked from here: run `bunny \
+                         status` as root to see.",
+                    ),
+                    _ => None,
+                },
             ),
             State::Uefi {
                 on: Some(false),
@@ -199,17 +232,20 @@ pub const DB_CERT: &str = "var/lib/sbctl/keys/db/db.pem";
 /// package, they keep the signature they were built with, and the firmware
 /// refuses those once only your keys and Microsoft's are enrolled.
 ///
-/// Checked the way the firmware finds the signer: the signature names its
-/// certificate by issuer and serial number, and both must be your
-/// certificate's. When your certificate can't be read, any signature counts
-/// (the old check), so this never calls a file unsigned by mistake.
+/// Checked the way the firmware finds the signer: a signature names its
+/// signer by issuer and serial number (`IssuerAndSerialNumber`), and that
+/// pair, as one piece, must be your certificate's. This is a check before
+/// enrolling, so a file signed by someone else doesn't stop the computer
+/// from starting; it doesn't check the signature's maths (the firmware
+/// does). When your certificate can't be read, nothing counts as yours:
+/// it fails closed, so enroll stops rather than guess.
 pub fn signed_by_you(root: &Path, path: &Path) -> bool {
     let Ok(bytes) = std::fs::read(path) else {
         return false;
     };
     match own_certificate(root) {
         Some(cert) => pe_signed_by(&bytes, &cert),
-        None => pe_has_signature(&bytes),
+        None => false,
     }
 }
 
@@ -268,7 +304,30 @@ fn pe_signed_by(bytes: &[u8], cert: &[u8]) -> bool {
     let Some((issuer, serial)) = signer_id(cert) else {
         return false;
     };
-    size > 0 && contains(table, issuer) && contains(table, serial)
+    // IssuerAndSerialNumber ::= SEQUENCE { issuer Name, serialNumber }:
+    // the issuer directly followed by the serial, inside one SEQUENCE, as
+    // a signer record has it. (A certificate in the same table holds them
+    // the other way round, serial first, so it can't match by accident.)
+    let mut sid = vec![0x30];
+    der_length(issuer.len() + serial.len(), &mut sid);
+    sid.extend_from_slice(issuer);
+    sid.extend_from_slice(serial);
+    size > 0 && contains(table, &sid)
+}
+
+/// A DER length, appended to `out`.
+fn der_length(len: usize, out: &mut Vec<u8>) {
+    if len < 0x80 {
+        out.push(len as u8);
+        return;
+    }
+    let bytes: Vec<u8> = len
+        .to_be_bytes()
+        .into_iter()
+        .skip_while(|b| *b == 0)
+        .collect();
+    out.push(0x80 | bytes.len() as u8);
+    out.extend(bytes);
 }
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
@@ -388,15 +447,30 @@ pub(crate) mod tests {
     use super::*;
 
     #[test]
-    fn own_keys_counts_sbctls_folder_when_root_only_files_cant_be_checked() {
+    fn your_keys_means_the_firmware_has_your_certificate() {
         let denied = || Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
-        assert!(own_keys(Ok(true), true));
-        assert!(!own_keys(Ok(false), true), "looked, and there are none");
-        assert!(
-            own_keys(denied(), true),
-            "as your user: sbctl's folder is there"
+        let cert = b"CERT".to_vec();
+        let db_with = b"\x07\x00\x00\x00..MSFT..CERT..".to_vec();
+        let db_without = b"\x07\x00\x00\x00..MSFT..".to_vec();
+        assert_eq!(
+            own_keys(Some(cert.clone()), Some(db_with), Ok(true)),
+            Some(true)
         );
-        assert!(!own_keys(denied(), false));
+        assert_eq!(
+            own_keys(Some(cert.clone()), Some(db_without), Ok(true)),
+            Some(false)
+        );
+        assert_eq!(own_keys(Some(cert), None, Ok(true)), None, "db unreadable");
+        assert_eq!(
+            own_keys(None, None, Ok(false)),
+            Some(false),
+            "no keys were ever made"
+        );
+        assert_eq!(
+            own_keys(None, None, denied()),
+            None,
+            "as your user, no public copy"
+        );
     }
 
     /// A minimal PE32+ header with a certificate table of `cert_size` bytes.
@@ -493,18 +567,20 @@ pub(crate) mod tests {
         assert!(!signed_by_you(r, &file("broken", &broken)));
     }
 
-    /// Without your certificate (unreadable, or a test root without
-    /// sbctl's files) any signature counts, as before.
+    /// Without your certificate (unreadable, or never made) nothing counts
+    /// as yours: enroll stops instead of guessing.
     #[test]
-    fn without_your_certificate_any_signature_counts() {
+    fn without_your_certificate_nothing_counts_as_yours() {
         let dir = tempfile::tempdir().unwrap();
         let r = dir.path();
         std::fs::write(r.join("theirs"), pe_signed_with(OTHER)).unwrap();
-        assert!(signed_by_you(r, &r.join("theirs")));
+        std::fs::write(r.join("yours"), pe_signed_with(OWN)).unwrap();
+        assert!(!signed_by_you(r, &r.join("theirs")));
+        assert!(!signed_by_you(r, &r.join("yours")));
         std::fs::create_dir_all(r.join("var/lib/sbctl/keys/db")).unwrap();
         std::fs::write(r.join(DB_CERT), "garbage").unwrap();
         assert!(own_certificate(r).is_none());
-        assert!(signed_by_you(r, &r.join("theirs")));
+        assert!(!signed_by_you(r, &r.join("yours")));
     }
 
     /// Real files, checked by hand: `BUNNY_SB_CERT=db.pem
@@ -568,7 +644,7 @@ pub(crate) mod tests {
             State::Uefi {
                 on: Some(false),
                 setup_mode: Some(true),
-                own_keys: false
+                own_keys: Some(false)
             }
         );
         let (mark, text, more) = s.status_line();
@@ -580,6 +656,28 @@ pub(crate) mod tests {
         efivar(root.path(), "SetupMode", 0);
         std::fs::create_dir_all(root.path().join("var/lib/sbctl/keys/db")).unwrap();
         std::fs::write(root.path().join("var/lib/sbctl/keys/db/db.key"), "").unwrap();
+        // sbctl's keys alone don't make it "yours": the firmware must have
+        // your certificate.
+        let (mark, text, more) = read(root.path()).status_line();
+        assert_eq!((mark, text.as_str()), ("✓", "on"));
+        assert!(
+            more.unwrap().contains("as root"),
+            "can't tell without the certificate"
+        );
+        // As your user: bunny's public copy, compared with the firmware's db.
+        std::fs::create_dir_all(root.path().join("var/lib/bunny/secure-boot")).unwrap();
+        std::fs::write(root.path().join(PUBLIC_CERT), OWN).unwrap();
+        let der = pem_to_der(OWN).unwrap();
+        let mut db = vec![7, 0, 0, 0];
+        db.extend_from_slice(b"signature list header");
+        db.extend_from_slice(&der);
+        std::fs::write(
+            root.path()
+                .join("sys/firmware/efi/efivars")
+                .join(format!("db-{IMAGE_SECURITY}")),
+            &db,
+        )
+        .unwrap();
         let (mark, text, more) = read(root.path()).status_line();
         assert_eq!(
             (mark, text.as_str(), more),
