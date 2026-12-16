@@ -94,6 +94,10 @@ pub struct Plan {
     pub from_hardware: BTreeSet<String>,
     /// Packages only there because of `[network]`.
     pub from_network: BTreeSet<String>,
+    /// Packages and USE flags only there because of `[boot] splash`.
+    pub from_splash: BTreeSet<String>,
+    /// `[boot] splash`: the boot animation's theme and settings.
+    pub splash: crate::splash::Changes,
     /// `[network] dns_cache`: write NetworkManager's setting (true) or
     /// remove it (false).
     pub dns_cache: Option<bool>,
@@ -113,6 +117,7 @@ pub struct Plan {
 pub const FROM_DESKTOP: &str = "(from [desktop])";
 pub const FROM_HARDWARE: &str = "(from [hardware]: video decoding)";
 pub const FROM_NETWORK: &str = "(from [network]: DNS cache)";
+pub const FROM_SPLASH: &str = "(from [boot] splash: the boot animation)";
 
 #[derive(Debug, PartialEq)]
 pub struct UseChange {
@@ -165,6 +170,8 @@ impl Plan {
             format!("{name}   {FROM_HARDWARE}")
         } else if self.from_network.contains(name) {
             format!("{name}   {FROM_NETWORK}")
+        } else if self.from_splash.contains(name) {
+            format!("{name}   {FROM_SPLASH}")
         } else {
             name.to_string()
         }
@@ -193,6 +200,7 @@ impl Plan {
             && self.console_font.is_empty()
             && self.files.is_empty()
             && self.dark.is_empty()
+            && self.splash.is_empty()
             && self.dns_cache.is_none()
             && !self.bunny_copy
             && !matches!(self.profile, crate::profile::Wanted::Change(_))
@@ -288,6 +296,9 @@ impl Plan {
         }
         if !self.dark.is_empty() {
             parts.push("dark by default".into());
+        }
+        if !self.splash.is_empty() {
+            parts.push("boot animation".into());
         }
         if self.dns_cache.is_some() {
             parts.push("DNS cache".into());
@@ -501,6 +512,8 @@ impl Plan {
                     format!("   {FROM_DESKTOP}")
                 } else if self.from_hardware.contains(&change.atom) {
                     format!("   {FROM_HARDWARE}")
+                } else if self.from_splash.contains(&change.atom) {
+                    format!("   {FROM_SPLASH}")
                 } else if change.to.iter().any(|f| f == "dist-kernel")
                     && !change.from.iter().any(|f| f == "dist-kernel")
                 {
@@ -826,6 +839,11 @@ impl Plan {
                 "    The old files are backed up first, and undoing this change puts them back.\n\n",
             );
         }
+        let splash = crate::splash::describe(&self.splash);
+        if !splash.is_empty() {
+            out.push_str(&splash);
+            out.push('\n');
+        }
         if !self.dark.is_empty() || !self.dark.yours.is_empty() {
             out.push_str("Dark by default ([desktop] dark):\n");
             for path in &self.dark.write {
@@ -1134,6 +1152,12 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         .filter(|name| config.added_by_network(name) && !from_desktop.contains(*name))
         .cloned()
         .collect();
+    let from_splash: BTreeSet<String> = wanted_world
+        .iter()
+        .chain(config.use_flags().keys())
+        .filter(|name| config.added_by_splash(name) && !from_desktop.contains(*name))
+        .cloned()
+        .collect();
 
     let use_not_installed = {
         let installed: BTreeSet<String> = crate::lock::installed_packages(root)
@@ -1245,6 +1269,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         from_desktop,
         from_hardware,
         from_network,
+        from_splash,
+        splash: crate::splash::changes(config.boot.splash, root),
         dns_cache: crate::network::change(&config.network, root),
         bunny_copy: crate::bunny_copy::goes(root, &to_add),
         boot: crate::boot::changes(&config.boot, root),

@@ -1,0 +1,78 @@
+[Plymouth Theme]
+Name=Bunny Linux
+Description=Black, the logo and a thin progress line. Installed by bunny ([boot] splash = true in bunny.toml).
+ModuleName=two-step
+
+[two-step]
+Font=Sans 11
+TitleFont=Sans 12
+ImageDir=/usr/share/plymouth/themes/bunny
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
+Transition=none
+TransitionDuration=0.0
+# The logo (header-image.png) sits just above this point, the spinner on it.
+HorizontalAlignment=.5
+VerticalAlignment=.53
+# The thin progress line under the logo: 140 x 2, warm white on dark grey.
+ProgressBarHorizontalAlignment=.5
+ProgressBarVerticalAlignment=.535
+ProgressBarWidth=140
+ProgressBarHeight=2
+ProgressBarBackgroundColor=0x26262a
+ProgressBarForegroundColor=0xf2f1ee
+# "Restarting…" and "Shutting down…", under the spinner.
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.557
+# The disk password: the box carries the logo, the dots sit under it.
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.566
+# "esc · details", faint, at the bottom.
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.96
+MessageBelowAnimation=true
+
+[boot-up]
+UseProgressBar=true
+UseAnimation=false
+UseEndAnimation=false
+
+[shutdown]
+UseProgressBar=false
+UseAnimation=true
+UseEndAnimation=false
+Title=Shutting down…
+
+[reboot]
+UseProgressBar=false
+UseAnimation=true
+UseEndAnimation=false
+Title=Restarting…
+
+[updates]
+SuppressMessages=true
+UseProgressBar=true
+UseAnimation=false
+Title=Installing updates…
+SubTitle=Keep the computer on
+
+[system-upgrade]
+SuppressMessages=true
+UseProgressBar=true
+UseAnimation=false
+Title=Upgrading…
+SubTitle=Keep the computer on
+
+[firmware-upgrade]
+SuppressMessages=true
+UseProgressBar=true
+UseAnimation=false
+Title=Updating the firmware…
+SubTitle=Keep the computer on
+
+[system-reset]
+SuppressMessages=true
+UseProgressBar=true
+UseAnimation=false
+Title=Resetting…
+SubTitle=Keep the computer on

@@ -44,6 +44,9 @@ pub struct Boot {
     /// system from one to the other.
     #[serde(default)]
     pub loader: Loader,
+    /// The boot animation (Plymouth) instead of text ([`crate::splash`]).
+    #[serde(default)]
+    pub splash: bool,
 }
 
 /// `[boot] loader`.

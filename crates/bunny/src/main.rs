@@ -44,6 +44,7 @@ mod rollback;
 mod secureboot;
 mod security;
 mod space;
+mod splash;
 mod status;
 mod sync;
 mod use_check;

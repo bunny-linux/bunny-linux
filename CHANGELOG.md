@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A boot animation: `splash = true` under `[boot]` shows a black screen with
+  the Bunny Linux logo and a thin progress line while the computer starts,
+  asks for the disk password on that screen as a row of dots, and shows the
+  logo with a spinner and "Restarting…" / "Shutting down…" when it stops.
+  Esc shows the text underneath. bunny installs Plymouth, its look, its
+  OpenRC plugin and the kernel options, and rebuilds the startup image. Off
+  unless you turn it on. The Guide's new page "The boot animation" says how.
 - `bunny install` with "compile everything" no longer stops at the kernel
   with "Module 'btrfs' cannot be installed": the tools the kernel's
   startup image needs (btrfs, and cryptsetup for an encrypted disk) are

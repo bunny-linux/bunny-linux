@@ -99,6 +99,9 @@ pub fn wanted_world(config: &Config, root: &Path) -> BTreeSet<String> {
             .map(|p| p.to_string()),
     );
     world.extend(config.network.packages().iter().map(|p| p.to_string()));
+    if config.boot.splash {
+        world.extend(crate::splash::PACKAGES.iter().map(|p| p.to_string()));
+    }
     if let Some(sec) = &config.security {
         world.insert(sec.privilege.package().to_string());
     }

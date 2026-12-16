@@ -340,6 +340,15 @@ impl Config {
             .iter()
             .copied()
             .chain(self.hardware.decoding_use())
+            .chain(
+                if self.boot.splash {
+                    crate::splash::USE_FLAGS
+                } else {
+                    &[]
+                }
+                .iter()
+                .copied(),
+            )
         {
             if !self.pkg.contains_key(atom) {
                 let entry = flags.entry(atom.to_string()).or_default();
@@ -589,7 +598,7 @@ impl Config {
     }
 
     pub fn parse(text: &str) -> Result<Self> {
-        toml::from_str(text).map_err(|err| {
+        let mut config: Config = toml::from_str(text).map_err(|err| {
             let message = err.to_string();
             match misplaced_top_level_key(&message) {
                 Some(key) => anyhow::anyhow!(
@@ -600,7 +609,35 @@ impl Config {
                 ),
                 None => anyhow::Error::new(err),
             }
-        })
+        })?;
+        config.add_splash_options();
+        Ok(config)
+    }
+
+    /// `[boot] splash`: the kernel options the boot animation needs, on top
+    /// of `kernel_options` (ones already there aren't added twice).
+    fn add_splash_options(&mut self) {
+        if !self.boot.splash {
+            return;
+        }
+        for option in crate::splash::KERNEL_OPTIONS {
+            if !self.boot.kernel_options.iter().any(|o| o == option) {
+                self.boot.kernel_options.push(option.to_string());
+            }
+        }
+    }
+
+    /// Whether a package or package's USE flags are in effect only because
+    /// of `[boot] splash`, for "(from [boot] splash)".
+    pub fn added_by_splash(&self, name: &str) -> bool {
+        if !self.boot.splash {
+            return false;
+        }
+        let package =
+            crate::splash::PACKAGES.contains(&name) && !self.packages.iter().any(|p| p == name);
+        let flags = crate::splash::USE_FLAGS.iter().any(|(a, _)| *a == name)
+            && !self.pkg.contains_key(name);
+        package || flags
     }
 
     /// A warning, not a problem: repositories are listed but git, which
@@ -1317,5 +1354,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(c.use_flags()["app-admin/doas"], ["-pam"]);
+    }
+
+    #[test]
+    fn splash_adds_its_kernel_options_once() {
+        let c = Config::parse(
+            "packages = []\n[boot]\nsplash = true\nkernel_options = [\"quiet\", \"i915.enable_psr=0\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            c.boot.kernel_options,
+            [
+                "quiet",
+                "i915.enable_psr=0",
+                "splash",
+                "loglevel=3",
+                "vt.global_cursor_default=0"
+            ]
+        );
+        assert!(c.problems().is_empty(), "{:?}", c.problems());
+        assert!(c.added_by_splash("sys-boot/plymouth"));
+        assert_eq!(c.use_flags()["sys-boot/plymouth"], ["-gtk", "pango"]);
+        let off = Config::parse("packages = []\n").unwrap();
+        assert!(off.boot.kernel_options.is_empty());
+        assert!(!off.added_by_splash("sys-boot/plymouth"));
+        assert!(!off.use_flags().contains_key("sys-boot/plymouth"));
     }
 }
