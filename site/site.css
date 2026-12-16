@@ -61,4 +61,22 @@ ul.soft { margin: 0; padding-left: 20px; color: var(--soft); line-height: 1.8; f
 .links { display: flex; flex-wrap: wrap; gap: 24px; font-size: 15px; }
 .links a { color: var(--soft); }
 
+/* Download page: "Before you install", "How it works", the before/after. */
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.grid2 > * { min-width: 0; }
+ul.soft b { color: var(--text); font-weight: 500; }
+ul.soft li + li { margin-top: 6px; }
+ul.soft a, .card p a { color: var(--text); }
+.card.warn { border-color: rgba(245, 184, 92, 0.45); }
+.card.warn .num { color: var(--amber); }
+.card p b { color: var(--text); font-weight: 500; }
+ol.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; counter-reset: none; }
+ol.flow li { position: relative; padding: 22px; gap: 8px; }
+ol.flow li + li::before { content: "→"; position: absolute; left: -14px; top: 50%; transform: translate(-50%, -50%); color: var(--faint); font-size: 14px; }
+ol.flow .step { font-size: 15px; color: var(--text); }
+ol.flow p { font-size: 14px; }
+pre.term { margin: 0; background: #000; border: 1px solid var(--line); border-radius: 12px; padding: 18px; font-size: 13px; line-height: 1.6; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; height: 100%; }
+pre.term.bunny { color: var(--text); border-color: var(--edge); }
+
+@media (max-width: 620px) { ol.flow li + li::before { display: none; } }
 @media (max-width: 620px) { h1.hero { font-size: 44px; } .quote { padding: 28px; } }

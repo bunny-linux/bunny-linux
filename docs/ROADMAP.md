@@ -44,7 +44,7 @@ unattended sessions.
    refuse on a bad or missing signature with a plain message. Unit tests
    with a good, a bad and a missing signature; the VM install test shows
    the check. Same for `emerge-webrsync` (already GPG-checked: say so).
-4d. **The website's download section, honestly** (outside reviews,
+4d. [~] **The website's download section, honestly** (outside reviews,
    December 15): beside the download, a short "Before you install":
    alpha, try it in a VM first (link), it erases the whole disk you pick,
    what you need (UEFI, Secure Boot off, internet, a USB stick), back up

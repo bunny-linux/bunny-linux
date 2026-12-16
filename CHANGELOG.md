@@ -17,6 +17,13 @@ a minor version can change how things work).
   never unpacked, and the install stops with the reason. If the computer
   lacks what the check needs (`gpgv`, Gentoo's key), the install says so
   before touching any disk.
+- The website's download page says plainly what you're getting before you
+  download: it's an alpha (try it in a VM first), it erases the whole disk
+  you pick, what you need (UEFI, Secure Boot off, internet, a USB stick),
+  back up first, and how to get back if it won't start. It also shows how
+  bunny works in four steps and a real emerge error beside bunny's
+  explanation of it (a test keeps that explanation the same as what bunny
+  really prints).
 - `bunny install` with "compile everything" no longer stops at the kernel
   with "Module 'btrfs' cannot be installed": the tools the kernel's
   startup image needs (btrfs, and cryptsetup for an encrypted disk) are

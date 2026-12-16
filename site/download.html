@@ -28,21 +28,76 @@
 <div class="stack" style="gap:8px"><span class="num mono" style="color:var(--soft)">Latest · December 13, 2026</span><span style="font-size:30px;font-weight:600">Bunny Linux 0.1 alpha</span><span class="mono" style="font-size:14px;color:var(--soft)">with bunny 0.2.0 · x86-64</span></div>
 <a class="btn primary" href="https://github.com/bunny-linux/bunny-linux/releases/latest">Download the ISO</a>
 </div>
+
+<section id="before" class="stack" style="padding:0;gap:20px" aria-labelledby="before-title">
+<h2 id="before-title" class="section" style="font-size:28px;margin:0">Before you install</h2>
+<div class="grid2">
+<div class="card warn stack">
+<span class="num mono">Read this first</span>
+<ul class="soft">
+<li><b>It's an alpha.</b> So far it has been installed on two real laptops and in virtual machines (<a href="guide/reference/tested-hardware.html">the full list</a>). Expect things to break. <a href="guide/reference/testing-in-a-vm.html">Try it in a virtual machine first</a>, or on a spare computer.</li>
+<li><b>It erases the whole disk you pick.</b> Every partition on it, Windows included. The installer shows the disk and asks before it touches anything, but it can't undo an erase. (To keep another system, <a href="guide/reference/install.html#installing-onto-your-own-partitions">install onto your own partitions</a>.)</li>
+<li><b>Back up first.</b> Anything on that disk you want to keep, copy it somewhere else before you start.</li>
+</ul>
+</div>
+<div class="card stack">
+<span class="num mono">What you need</span>
+<ul class="soft">
+<li>A 64-bit (x86-64) computer that starts in <b>UEFI</b> mode. Almost every computer from the last ten years does; older BIOS-only computers can't start it.</li>
+<li><b>Secure Boot turned off</b> in the firmware settings. The USB isn't signed by Microsoft yet; keeping Secure Boot on is being worked on.</li>
+<li><b>The internet</b>, by cable or Wi-Fi, for the whole install: the system is downloaded while it installs.</li>
+<li><b>A USB stick</b> of 1 GB or more (it's erased), and a disk of 20 GB or more.</li>
+<li>About 30 minutes, or several hours if you choose to compile everything yourself.</li>
+</ul>
+</div>
+</div>
+<div class="card stack" style="background:transparent">
+<span class="num mono">If it won't start afterwards</span>
+<p>Every change bunny makes saves the system first. Restart, hold <b>Shift</b> (or press <b>Esc</b>) to show the boot menu, and pick <b>Undo the last change</b>: you're back to the system from before. If the very first start fails, start from the USB stick again and <a href="https://fluxer.gg/lsOH4EAo">ask on Fluxer</a> or <a href="https://github.com/bunny-linux/bunny-linux/issues">on GitHub</a>; your old system on that disk is already gone, so there is nothing to lose by trying again.</p>
+<a href="guide/reference/promises.html#5-when-things-go-wrong" style="font-size:15px">What undo restores, and what to do when nothing starts →</a>
+</div>
+</section>
+
 <div class="grid3">
-<div class="card stack"><span class="num mono">1 · Check it</span><p style="font-size:15px">Make sure the download wasn't damaged on the way. The output should end in <b style="color:var(--text);font-weight:400">OK</b>.</p><pre class="box">sha256sum -c bunny-linux-*.iso.sha256</pre></div>
+<div class="card stack"><span class="num mono">1 · Check it</span><p style="font-size:15px">Make sure the download wasn't damaged on the way. The output should end in <b style="color:var(--text);font-weight:400">OK</b>.</p><pre class="box">sha256sum -c bunny-linux-*.iso.sha256</pre><p style="font-size:13px">Newer images (the Preview, and every release from 0.2) are also signed: <a href="guide/start/installing.html#1-download-the-usb-image">how to check that they come from Bunny Linux</a>.</p></div>
 <div class="card stack"><span class="num mono">2 · Put it on a USB stick</span><p style="font-size:15px">Copy the file onto a Ventoy stick, or write it with any USB tool you like.</p><pre class="box">sudo cp bunny-linux-*.iso /mnt/ventoy/</pre></div>
 <div class="card stack"><span class="num mono">3 · Install</span><p style="font-size:15px">Start from the stick, join Wi-Fi, and run the installer. The Guide walks you through every question.</p><a href="guide/start/installing.html" style="font-size:15px">Install Bunny Linux, step by step →</a></div>
 </div>
-<div class="card stack" style="background:transparent;gap:14px">
-<h2 style="font-size:20px">Before you start</h2>
-<ul class="soft">
-<li>Installing erases the disk you choose. Back up first.</li>
-<li>Turn Secure Boot off in the firmware settings. Support for it is planned.</li>
-<li>A wired connection or Wi-Fi is needed during the install.</li>
-<li>The graphical installer comes back in a later version; this one uses the terminal.</li>
-</ul>
+
+<section id="how" class="stack" style="padding:0;gap:20px" aria-labelledby="how-title">
+<h2 id="how-title" class="section" style="font-size:28px;margin:0">How it works</h2>
+<ol class="flow">
+<li class="card stack"><span class="num mono">1 · Describe</span><span class="mono step">bunny.toml</span><p>One file lists your programs, settings and services.</p></li>
+<li class="card stack"><span class="num mono">2 · Preview</span><span class="mono step">bunny plan</span><p>bunny shows every change it would make, and changes nothing.</p></li>
+<li class="card stack"><span class="num mono">3 · Apply</span><span class="mono step">bunny switch</span><p>It saves a btrfs snapshot of the system first, then makes the changes.</p></li>
+<li class="card stack"><span class="num mono">4 · Undo</span><span class="mono step">bunny rollback</span><p>Go back with one command, or from the boot menu if it won't start.</p></li>
+</ol>
+</section>
+
+<section id="errors" class="stack" style="padding:0;gap:20px" aria-labelledby="errors-title">
+<h2 id="errors-title" class="section" style="font-size:28px;margin:0">When something goes wrong</h2>
+<p class="body" style="max-width:720px">A real error from installing <code>app-crypt/swtpm</code>. On plain Gentoo you get Portage's message; on Bunny Linux, bunny reads it and tells you what it means and what to change.</p>
+<div class="grid2">
+<div class="stack" style="gap:8px"><span class="num mono">What emerge says</span><pre class="term" id="emerge-says">emerge: there are no ebuilds built with USE flags to satisfy "net-libs/gnutls:=[pkcs11,tools]".
+!!! One of the following packages is required to complete your request:
+- net-libs/gnutls-3.8.13::gentoo (Change USE: +pkcs11 +tools)
+(dependency required by "app-crypt/swtpm-0.10.2::gentoo" [ebuild])
+(dependency required by "app-crypt/swtpm" [argument])</pre></div>
+<div class="stack" style="gap:8px"><span class="num mono">What bunny says</span><pre class="term bunny" id="bunny-says">✗ swtpm needs gnutls built with these features turned on: pkcs11, tools.
+  This only rebuilds gnutls; nothing else changes.
+  Fix: add this to your bunny.toml, then run `bunny switch` again:
+       [pkg."net-libs/gnutls"]
+       use = ["pkcs11", "tools"]</pre></div>
 </div>
-<div class="links"><a href="https://github.com/bunny-linux/bunny-linux/releases">Older versions</a><a href="https://github.com/bunny-linux/bunny-linux/blob/main/CHANGELOG.md">What changed</a><a href="guide/start/getting-bunny.html">Already on Gentoo? Get just bunny</a></div>
+<p style="font-size:14px;color:var(--faint);margin:0">bunny recognises the common ones (missing features, testing versions, licences, conflicts, failed downloads and builds). For the rest it shows Portage's own words and where the full log is.</p>
+</section>
+
+<div class="card stack" style="background:transparent;gap:10px">
+<span class="num mono">What's coming</span>
+<p>A graphical installer, Secure Boot, Flatpak apps in <code>bunny.toml</code>, and Bunny's own look are on the way. Everything planned, and in what order, is in <a href="https://github.com/bunny-linux/bunny-linux/issues/321">the roadmap</a>.</p>
+</div>
+
+<div class="links"><a href="https://github.com/bunny-linux/bunny-linux/releases">Older versions</a><a href="https://github.com/bunny-linux/bunny-linux/blob/main/CHANGELOG.md">What changed</a><a href="https://github.com/bunny-linux/bunny-linux/issues/321">Roadmap</a><a href="guide/start/getting-bunny.html">Already on Gentoo? Get just bunny</a></div>
 </main>
 <footer class="bottom"><div class="wrap mono"><span>Bunny Linux · GPL-3.0</span><span>Not affiliated with Gentoo. Built on its work, with thanks.</span></div></footer>
 </body>
