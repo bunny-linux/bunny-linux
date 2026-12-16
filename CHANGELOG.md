@@ -27,6 +27,8 @@ a minor version can change how things work).
   back as they were. New Guide page: "Install desktop apps with Flatpak".
 - The Guide has a Credits page: Gentoo, NixOS's idea, OpenRC, the boot tools,
   the desktops, the libraries bunny uses, and how Bunny Linux was made.
+- With Secure Boot on, the boot menu's "Undo the last change" entries start
+  too: `bunny apply` signs their kernel copies with your key.
 
 - Secure Boot with your own keys (new, VM-tested, GRUB only):
   `secure_boot = true` under `[boot]` makes the keys, signs the kernel and

@@ -137,3 +137,76 @@ pub(super) fn save_public_cert(root: &Path, runner: &dyn Runner) -> Result<()> {
     std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o644))?;
     Ok(())
 }
+
+/// The kernel copies kept for the boot menu's undo entries
+/// (`/boot/bunny/files/vmlinuz-*`, see `kernels.rs`) that the firmware
+/// wouldn't start: a copy made before Secure Boot was set up, or of a
+/// kernel signed by someone else.
+pub(super) fn unsigned_copies(root: &Path) -> Vec<String> {
+    let dir = root.join("boot/bunny/files");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("vmlinuz-"))
+        .filter(|name| !crate::secureboot::signed_by_you(root, &dir.join(name)))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Signs the undo entries' kernel copies that aren't signed with your key,
+/// so "Undo the last change" in the boot menu starts with Secure Boot on.
+/// Plain `sbctl sign`, without `-s`: `bunny clean` deletes old copies, and
+/// sbctl's own list would then name files that are gone.
+pub(super) fn sign_copies(
+    root: &Path,
+    runner: &mut dyn Runner,
+    notes: &mut Vec<String>,
+) -> Result<()> {
+    if !crate::secureboot::has_keys(root) {
+        return Ok(());
+    }
+    let copies = unsigned_copies(root);
+    if copies.is_empty() {
+        return Ok(());
+    }
+    let mut failed = Vec::new();
+    for name in &copies {
+        let path = root
+            .join("boot/bunny/files")
+            .join(name)
+            .to_string_lossy()
+            .into_owned();
+        let (ok, said) = runner.run_quiet(&cmd(&["sbctl", "sign", &path]), &mut |_| {})?;
+        if !ok {
+            failed.push((name, crate::emerge::tail(&said, 3)));
+        }
+    }
+    if failed.is_empty() {
+        notes.push(format!(
+            "Signed the boot menu's undo copies of the kernel with your Secure Boot keys ({}), \
+             so \"Undo the last change\" starts with Secure Boot on too.",
+            crate::words::count(copies.len(), "file", "files")
+        ));
+        return Ok(());
+    }
+    let admin = crate::security::admin();
+    let mut text = String::from(
+        "Some of the boot menu's undo copies of the kernel couldn't be signed with your \
+         Secure Boot keys, so \"Undo the last change\" won't start with Secure Boot on until \
+         they are:\n",
+    );
+    for (name, said) in &failed {
+        text.push_str(&format!(
+            "    {admin} sbctl sign '/boot/bunny/files/{name}'\n"
+        ));
+        if !said.trim().is_empty() {
+            text.push_str(&format!("      (sbctl said: {})\n", said.trim()));
+        }
+    }
+    notes.push(text.trim_end().to_string());
+    Ok(())
+}

@@ -3732,6 +3732,62 @@ fn secure_boot_keeps_a_public_copy_of_your_certificate() {
     assert_eq!(mode, 0o644);
 }
 
+/// The boot menu's undo entries start kernel copies in /boot/bunny/files:
+/// with Secure Boot on, a copy not signed with your key (made before Secure
+/// Boot was set up) is signed too, with plain `sbctl sign` (no `-s`: old
+/// copies are deleted later). Startup images aren't EFI programs: left alone.
+#[test]
+fn secure_boot_signs_the_undo_kernel_copies() {
+    use crate::secureboot::tests::{pe_signed_with, OWN};
+    let root = installed_with_grub();
+    let r = root.path();
+    for file in [NAMED_GRUB, FALLBACK_GRUB] {
+        std::fs::write(r.join(file), pe_signed_with(OWN)).unwrap();
+    }
+    write(r, crate::secureboot::DB_KEY, "key");
+    write(r, crate::secureboot::DB_CERT, OWN);
+    write(
+        r,
+        "boot/bunny/files/vmlinuz-6.18.9-gentoo-dist",
+        "not signed",
+    );
+    std::fs::write(
+        r.join("boot/bunny/files/vmlinuz-6.18.9-gentoo-dist~2"),
+        pe_signed_with(OWN),
+    )
+    .unwrap();
+    write(
+        r,
+        "boot/bunny/files/initramfs-6.18.9-gentoo-dist.img",
+        "image",
+    );
+    let text = format!("{CONFIG}\n    [boot]\n    secure_boot = true\n");
+    let config = Config::parse(&text).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = GrubRunner::new(r, NEOVIM_ONLY);
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    let copies: Vec<&String> = runner
+        .commands
+        .iter()
+        .filter(|c| c.contains("boot/bunny/files/"))
+        .collect();
+    assert_eq!(copies.len(), 1, "{:?}", runner.commands);
+    assert!(copies[0].starts_with("sbctl sign "), "{copies:?}");
+    assert!(!copies[0].starts_with("sbctl sign -s"), "{copies:?}");
+    assert!(
+        copies[0].ends_with("boot/bunny/files/vmlinuz-6.18.9-gentoo-dist"),
+        "{copies:?}"
+    );
+    assert!(
+        outcome
+            .notes
+            .iter()
+            .any(|n| n.starts_with("Signed the boot menu's undo copies")),
+        "{:?}",
+        outcome.notes
+    );
+}
+
 /// Limine needs a hash of every file in its menu first: refused, plainly.
 #[test]
 fn secure_boot_with_limine_is_refused_for_now() {
