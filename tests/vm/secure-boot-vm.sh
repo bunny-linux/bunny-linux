@@ -1,6 +1,7 @@
 #!/bin/sh
 # needs: spare-disk
 # changes: firmware
+# failure case: enroll with no keys refuses and changes nothing; answering no to enroll changes nothing
 # Secure Boot with your own keys, in the VM (OVMF with Secure Boot, in
 # Setup Mode): a real install from a config with `[boot] secure_boot = true`
 # (its first switch makes the keys, signs the kernel through Gentoo's
@@ -46,10 +47,12 @@ rm -f sb.toml
 # Answer 1 to "How should programs be installed?" (ready-made).
 ANSWERS='1' b install --new-config sb.toml --user tester --hostname secure --licenses firmware
 status_is "the config is written" 0
+# The kernel also writes to the serial port (console=ttyS0), so if the
+# installed system never answers, the runner shows how far it got.
 if grep -q '^\[boot\]' sb.toml; then
-    sed -i '/^\[boot\]/a secure_boot = true' sb.toml
+    sed -i '/^\[boot\]/a secure_boot = true\nkernel_options = ["console=tty0", "console=ttyS0,115200"]' sb.toml
 else
-    printf '\n[boot]\nsecure_boot = true\n' >>sb.toml
+    printf '\n[boot]\nsecure_boot = true\nkernel_options = ["console=tty0", "console=ttyS0,115200"]\n' >>sb.toml
 fi
 ANSWERS='bunny-test-pw-1' broot install --config sb.toml --disk /dev/vdb --yes --no-encrypt \
     --user tester --hostname secure --timezone UTC --keymap us --password-stdin
@@ -98,6 +101,41 @@ broot secure-boot enroll --root "$m" --yes
 status_is "enroll finishes" 0
 expect "it says the keys are in" "✓ Your keys are in the firmware (Microsoft's kept)."
 show
+
+section "What the installed system will start with"
+# Printed for the case where it doesn't start: which file the firmware
+# starts, what GRUB's menu loads, whose signatures are on what, and whether
+# the kernel's modules are signed (with Secure Boot on, the kernel locks
+# down and refuses modules it can't check).
+info() { printf '      %s\n' "$@"; }
+echo "  The firmware's boot entries:"
+doas efibootmgr -v 2>&1 | sed 's/^/      /' | head -n 12
+echo "  EFI files on the installed system:"
+doas find "$m/boot/EFI" -iname '*.efi' 2>/dev/null | sed "s|^$m|      |"
+echo "  sbctl verify (inside the installed system):"
+doas chroot "$m" sbctl verify 2>&1 | sed 's/^/      /' | head -n 20
+echo "  The kernel and the startup image in /boot:"
+doas ls -la "$m/boot" 2>&1 | grep -E 'vmlinuz|initramfs|kernel' | sed 's/^/      /'
+echo "  grub.cfg's insmod lines that GRUB's built-in list doesn't have:"
+# secureboot::GRUB_MODULES, the modules built into GRUB's signed file.
+builtin=" all_video boot btrfs cat chain configfile cryptodisk echo efifwsetup efinet ext2 fat font gcry_rijndael gcry_sha256 gcry_sha512 gettext gfxmenu gfxterm gfxterm_background gzio halt help keystatus loadenv linux ls luks2 minicmd normal part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep test tpm true video zstd "
+doas grep -ho 'insmod [a-z0-9_]*' "$m/boot/grub/grub.cfg" 2>/dev/null | sort -u | while read -r _ mod; do
+    case "$builtin" in
+        *" $mod "*) ;;
+        *) info "insmod $mod (not built in: refused with Secure Boot on)" ;;
+    esac
+done
+echo "  grub.cfg's linux lines:"
+doas grep -E '^[[:space:]]*linux' "$m/boot/grub/grub.cfg" 2>/dev/null | head -n 3 | sed 's/^[[:space:]]*/      /'
+kver=$(doas ls "$m/lib/modules" 2>/dev/null | sort -V | tail -n 1)
+echo "  Module signatures for kernel $kver:"
+for mod in virtio_blk virtio_net virtio_pci btrfs; do
+    f=$(doas find "$m/lib/modules/$kver" -name "$mod.ko*" 2>/dev/null | head -n 1)
+    if [ -z "$f" ]; then info "$mod: built into the kernel (or not there)"
+    else info "$mod: signer $(doas chroot "$m" modinfo -k "$kver" -F signer "$mod" 2>/dev/null || echo '?')"; fi
+done
+info "kernel config: $(doas grep -hE '^CONFIG_(MODULE_SIG_FORCE|MODULE_SIG_ALL|SECURITY_LOCKDOWN_LSM_EARLY|LOCK_DOWN_KERNEL_FORCE_[A-Z]*|EFI_STUB)=' "$m/lib/modules/$kver/build/.config" "$m/boot/config-$kver" 2>/dev/null | sort -u | tr '\n' ' ')"
+look "If the installed system doesn't answer, read 'What the installed system will start with' next to the serial port's last lines"
 for d in proc sys dev; do doas umount -R "$m/$d" 2>/dev/null; done
 doas umount "$m/boot"
 uid=$(doas grep '^tester:' "$m/etc/passwd" | cut -d: -f3,4)
