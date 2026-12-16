@@ -212,3 +212,10 @@ The test must install with `--ssh` and put `~/.ssh/authorized_keys` (the
 runner's test key) into that user's home on the new system. After the test,
 the runner starts the spare disk as its own VM, waits for SSH (up to 7
 minutes), and runs the checks there.
+
+If it never answers, the FAIL line shows the last 40 lines from the VM's
+serial port (the firmware and GRUB always write there; the kernel only with
+`console=ttyS0` on its command line), and a picture of the screen at that
+moment, `<number>-installed.png`, is in the run's `vm-test-results` files.
+By hand: start a VM with `SERIAL_LOG=serial.log MONITOR_SOCK=mon.sock`, then
+`tools/bunny-vm.sh screenshot screen.png`.
