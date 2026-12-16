@@ -172,6 +172,24 @@ Rules:
 - One test per PR, in the PR. The smoke test (`tests/vm/smoke.sh`) runs for
   every PR as well; add to it only what every build must do.
 
+### A test of the failure case (the risky parts)
+
+A PR that changes a hotspot (`tools/root-paths.list`, explained in
+[ROOT-PATHS.md](ROOT-PATHS.md#review-gates-the-hotspots)) also tests what
+happens when things go wrong. Say which, near the top:
+
+```sh
+#!/bin/sh
+# Boot menu: the undo entry survives a GRUB update.
+# failure case: grub-mkconfig fails halfway; the old grub.cfg stays
+. "$HOME/lib.sh"
+```
+
+and check it: break it on purpose (a fake failing tool earlier in `PATH`,
+a full disk, `timeout -s INT`, `ANSWERS='n'`, a wrong disk name), then check
+bunny's words and that nothing was left half done. The "Root paths" check
+on the PR looks for that line.
+
 ### A test that needs a spare disk
 
 Start the test with this line, right after the shebang:

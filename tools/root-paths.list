@@ -1,0 +1,46 @@
+# The hotspots: files where a mistake can wipe the wrong disk, write
+# where it shouldn't, leave a computer that doesn't start, or ship a bad
+# release. docs/ROOT-PATHS.md explains each area; this is the list the
+# check in .github/workflows/root-path.yml reads.
+#
+# One line per pattern: <kind> <pattern>   # <area>
+#   code  a change needs a VM test of the failure case (tests/vm/, with a
+#         "# failure case:" line saying what it breaks on purpose)
+#   ci    runs on GitHub, not in the VM: the PR says how the failure case
+#         was shown instead (a run on the branch, the check's self-test)
+# A pattern ending in /* covers everything under that folder.
+# Every pattern must match at least one file (`tools/root-path-check.sh
+# --self-test` checks), so a renamed file can't quietly drop off the list.
+
+# Disk selection and confirmation
+code crates/bunny/src/install/disks.rs        # which disks can be used
+code crates/bunny/src/install/layout.rs       # partitions, LUKS, btrfs
+code crates/bunny/src/install/mounted.rs      # --mounted's "is it empty"
+code crates/bunny/src/commands/install.rs     # the preview and typing the disk's name
+code crates/bunny-installer/src/*             # the graphical installer (uses --yes)
+
+# [files]: paths that come from a config
+code crates/bunny/src/files.rs                # [files] target checks
+
+# Boot code and boot menus (the snapshot can't undo these)
+code crates/bunny/src/boot.rs                 # boot menu entries, cfg_problem
+code crates/bunny/src/boot/*                  # GRUB and Limine files, the startup image's undo
+code crates/bunny/src/apply/boot_code.rs      # grub-install on the EFI partition
+code crates/bunny/src/apply/boot_menu.rs      # rebuilding the boot menu
+code crates/bunny/src/kernels.rs              # kernel copies on /boot
+code crates/bunny/src/secureboot.rs           # Secure Boot keys and signing
+
+# Rollback
+code crates/bunny/src/rollback.rs             # the subvolume swap
+code crates/bunny/src/commands/undo.rs        # bunny rollback / undo
+code crates/bunny/src/finish_undo.rs          # putting /boot back after an undo
+
+# Release workflows
+ci .github/workflows/release.yml              # signed release downloads
+ci .github/workflows/iso.yml                  # the USB images
+ci tools/release-notes.sh                     # what a release says
+
+# This gate itself (weakening it would be quiet)
+ci tools/root-paths.list
+ci tools/root-path-check.sh
+ci .github/workflows/root-path.yml
