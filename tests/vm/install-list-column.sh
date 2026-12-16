@@ -9,14 +9,14 @@ section "A package compiled on purpose"
 config
 cat >>bunny.toml <<'TOML'
 
-[pkg."app-misc/tree"]
+[pkg."app-text/tree"]
 prebuilt = false
 TOML
-sed -i 's/^packages = \[/packages = [\n    "app-misc\/tree",/' bunny.toml
+sed -i 's/^packages = \[/packages = [\n    "app-text\/tree",/' bunny.toml
 ANSWERS='n' b switch bunny.toml
 expect "the list says it compiles" "to compile:"
-if printf '%s\n' "$out" | grep -E '^ +[+~↑↓] .*app-misc/tree' | grep -q 'compile$'; then
-    fail "a list where everything compiles doesn't repeat it on the row" "$(printf '%s\n' "$out" | grep 'app-misc/tree')"
+if printf '%s\n' "$out" | grep -E '^ +[+~↑↓] .*app-text/tree' | grep -q 'compile$'; then
+    fail "a list where everything compiles doesn't repeat it on the row" "$(printf '%s\n' "$out" | grep 'app-text/tree')"
 else
     pass "a list where everything compiles doesn't repeat it on the row"
 fi
