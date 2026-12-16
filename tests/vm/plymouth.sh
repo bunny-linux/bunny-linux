@@ -28,7 +28,10 @@ y
 y' b switch bunny.toml
 status_is "the switch works" 0
 refuse "the OpenRC plugin's testing version isn't asked about" "only a testing version, needed by what you asked for"
-expect "the startup image is rebuilt" "Rebuilding the startup image with the boot animation"
+# "…with the boot animation…", or "…font, and the boot animation…" when the
+# console font's dracut setting is new too (a fresh VM): one rebuild for both.
+expect "the startup image is rebuilt" "Rebuilding the startup image with"
+expect "for the boot animation" "the boot animation…"
 expect "it says when it shows" "The boot animation shows from the next start"
 doas test -f "$theme/bunny.plymouth" && pass "the theme is installed" || fail "the theme is installed" "no $theme/bunny.plymouth"
 doas test -f "$theme/header-image.png" && pass "with its logo" || fail "with its logo" "no header-image.png"

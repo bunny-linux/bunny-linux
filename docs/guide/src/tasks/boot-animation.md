@@ -68,7 +68,9 @@ doas bunny switch
 ```
 
 It installs Plymouth, puts the look in place, and ends with
-"Rebuilding the startup image with the boot animation…" and the note "The
+"Rebuilding the startup image with the boot animation…" (or "…with the
+console's keyboard layout and font, and the boot animation…" if the console
+font's setting is new too: one rebuild does both) and the note "The
 boot animation shows from the next start." Restart to see it:
 
 ```sh
@@ -105,10 +107,18 @@ The pieces, in the order the computer meets them:
 > **OpenRC:** `sys-boot/plymouth-openrc-plugin` lets OpenRC tell Plymouth
 > how far start-up has got (that's what moves the progress line) and start
 > Plymouth's screen when the computer shuts down or restarts. bunny adds it
-> with Plymouth. Gentoo only has a *testing* version of it (one not yet
-> marked stable, called `~amd64`), so bunny accepts that for this one
-> package; the plan shows it under "Versions to accept beyond stable ones". Without it the progress line wouldn't move and shutting
+> with Plymouth. Without it the progress line wouldn't move and shutting
 > down would show text.
+>
+> Gentoo only has a *testing* version of the plugin (one not yet marked
+> stable, called `~amd64`), so bunny accepts that for this one package; the
+> plan shows it under "Versions to accept beyond stable ones".
+>
+> When it's installed, the plugin prints "The 'rc_interactive' feature in
+> /etc/rc.conf must be disabled for Plymouth work properly". It's already
+> off unless you turned it on. Check with
+> `grep '^rc_interactive' /etc/rc.conf`: no output, or `rc_interactive="NO"`,
+> means it's off. If it says `"YES"`, change it to `"NO"`.
 <!-- /OpenRC -->
 
 The other screens:
