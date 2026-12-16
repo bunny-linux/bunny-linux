@@ -148,6 +148,11 @@ if doas mount -o subvol=@home "$root" "$m"; then
     doas chown -R "${uid:-1000:1000}" "$m/tester/.ssh"
     doas chmod 700 "$m/tester/.ssh"
     doas chmod 600 "$m/tester/.ssh/authorized_keys"
+    # This PR's bunny: the installed system's own comes from the released
+    # package, which may not have this PR's changes yet.
+    doas cp "$BUNNY" "$m/tester/bunny-pr"
+    doas chown "${uid:-1000:1000}" "$m/tester/bunny-pr"
+    doas chmod 755 "$m/tester/bunny-pr"
     doas umount "$m"
     cat >"$HOME/boot-check.sh" <<'CHECK'
 # user: tester
@@ -155,10 +160,11 @@ ok() { echo "PASS  $1"; }
 no() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "      $2"; }
 sb=$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')
 [ "$sb" = 1 ] && ok "it started with Secure Boot on" || no "it started with Secure Boot on" "SecureBoot variable: ${sb:-unreadable}"
-out=$(bunny status 2>&1)
+out=$(~/bunny-pr status 2>&1)
 case "$out" in *"on, with your own keys (sbctl)"*) ok "bunny status says Secure Boot is on, with your own keys" ;;
     *) no "bunny status says Secure Boot is on, with your own keys" "$(echo "$out" | grep -i secure || echo "$out" | head -n 15)"
-       echo "      (which bunny: $(command -v bunny || echo none))" ;; esac
+       echo "      (/etc/bunny as your user: $(ls -la /etc/bunny 2>&1 | tr '\n' ' '))" ;; esac
+echo "      (status's Config line: $(echo "$out" | grep -m1 Config)) (/etc/bunny: $(ls -la /etc/bunny 2>&1 | tr '\n' ' '))"
 grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "/ is the @ subvolume"
 lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null)
 echo "      (kernel lockdown: ${lockdown:-not shown})"
