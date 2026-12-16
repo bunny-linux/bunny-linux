@@ -608,6 +608,14 @@ everything. Bunny's likely shape, to be designed properly first:
         `bunny add --flatpak <id>` (and `remove`).
   - [ ] The plan warns when no portal backend is installed (file pickers
         and screen sharing need one); Guide page updates (#328's recipe 2).
+  - [ ] **Apps installed outside the config** (December 15; DESIGN.md
+        "Flatpak in bunny.toml"): `bunny status` lists them with where they
+        came from, offers to adopt a developer's own repository into
+        `remotes` and `apps`, and says plainly that an app installed from a
+        bundle file won't update or come back on a reinstall; `bunny
+        import` puts bundle apps in a comment. Guide: a "Flatpaks from a
+        developer's website" section with an "If you see this" box. Tested
+        with a local bundle built by `flatpak build-bundle` in the VM.
 - Fits docs/DESIGN.md's order for apps (Gentoo packages first, Flatpak for
   large GUI apps such as Steam).
 

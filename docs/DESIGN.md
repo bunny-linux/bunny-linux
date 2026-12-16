@@ -935,6 +935,36 @@ apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
   hyprland), which the desktop recipes add. `bunny plan` warns when a
   `[flatpak]` list exists and no backend is installed. `[desktop] wayland`
   already turns on D-Bus and elogind.
+- **Apps installed outside the config** (decided December 15, 2026: "a
+  serious thing"; some developers offer their own Flatpak file or
+  repository on their website instead of Flathub). Never removed for not
+  being in `apps` (principle 8: bunny steps aside and says so). bunny looks
+  at where each one came from (`flatpak list --system --app
+  --columns=application,origin` and the remote's address) and tells them
+  apart:
+  - **From a remote in the config** (Flathub by default): managed as above.
+  - **From the developer's own repository** (a `.flatpakref` or
+    `.flatpakrepo` file adds a remote with a real address): `bunny status`
+    lists it as installed outside the config and offers to add the remote
+    to `[flatpak] remotes` and the app to `apps`, with the same trust
+    warning as adding a Gentoo repository. Then it updates with `bunny
+    update` and comes back on a reinstall or another computer.
+  - **From a bundle file** (`flatpak install something.flatpak`): it can't
+    be reproduced from the config, since the file is just sitting in your
+    Downloads, and often nothing updates it. bunny can't fix that, so it
+    says so plainly, in `bunny status` and when importing: "This app was
+    installed from a file. It won't update unless its maker set up a
+    repository, and installing from your config won't bring it back. Keep
+    the file, or ask the maker whether they have a repository." `bunny
+    import` lists these in a comment instead of `apps` (they'd fail to
+    install anywhere else). If the bundle's remote does have an address,
+    it's treated like the developer's-own-repository case.
+  - Undo still covers all of them, since system-wide Flatpaks live in `@`.
+    `--user` installs in your home folder are outside bunny entirely, and
+    the Guide says so.
+  - **AppImages have the same problem** (a file, updated only if the app
+    updates itself): the Guide's "Software that isn't in Gentoo" page says
+    so, and suggests keeping them in one folder you back up.
 - **Later:** permission overrides (`[flatpak.overrides."org.x.Y"]`, written
   with `flatpak override --system`), per-user apps with the planned
   `[users]`.
