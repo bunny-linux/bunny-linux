@@ -675,9 +675,24 @@ set = { PasswordAuthentication = "no" }
 - bunny explains its own actions, so the explanation can't drift from the code.
 - Package details come from Gentoo's own metadata (USE descriptions, mask
   reasons, news items), pinned by the lock.
-- Docs link to the Handbook and wiki instead of copying them. CI checks links.
-- A scheduled job watches relevant Handbook pages and opens an issue when one
-  changes.
+- Docs link to the Handbook and wiki instead of copying them.
+- **Keeping the Guide current** (decided December 15, 2026; the checks below
+  are planned, not built: today the Guide workflow only builds the site):
+  - Every PR: a command change updates its Guide page (CLAUDE.md). CI checks
+    that every `bunny` command and option the Guide mentions exists
+    (against `bunny --help` and each subcommand's help), and that links work.
+  - Weekly: a scheduled job watches the Gentoo Handbook and wiki pages the
+    Guide links to and opens an issue when one changes.
+  - Every two weeks, from alpha (week 2 of the release cycle, fixes only):
+    one Guide section is reviewed in full, in rotation (Start here →
+    Desktops → Everyday tasks → Going further), so the whole Guide is read
+    about every two months. The test machine runs a fresh VM install by the
+    install page's own commands.
+  - Every release: every new feature has its page; planned things are still
+    marked planned (docs/RELEASING.md).
+  - Every bigger version (0.2, 0.3…): the maintainer reads the Guide as a
+    newcomer, and a separate agent that hasn't seen the code reviews it.
+  - Each page ends with "Last checked: <version>", updated by the review.
 
 ## System options
 
