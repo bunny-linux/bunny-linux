@@ -71,10 +71,14 @@ if [ -n "$copies" ]; then pass "there are undo copies of the kernel"
 else fail "there are undo copies of the kernel" "$(doas ls -la "$m/boot/bunny/files" 2>&1 | tr '\n' ' ')"; fi
 said=$(doas chroot "$m" sbctl verify 2>&1)
 printf '%s\n' "$said" | sed 's/^/      /'
-case "$said" in
-    *"bunny/files/vmlinuz"*"is not signed"*) fail "every undo copy of the kernel is signed" "$(printf '%s\n' "$said" | grep 'bunny/files.*not signed')" ;;
-    *) pass "every undo copy of the kernel is signed" ;;
-esac
+# One line per file: only a copy's own line counts (GRUB's core.efi and
+# grub.efi are never signed and never started).
+unsigned=$(printf '%s\n' "$said" | grep 'bunny/files/vmlinuz' | grep 'not signed')
+if [ -z "$unsigned" ] && printf '%s\n' "$said" | grep -q 'bunny/files/vmlinuz.* is signed'; then
+    pass "every undo copy of the kernel is signed"
+else
+    fail "every undo copy of the kernel is signed" "${unsigned:-no undo copy listed by sbctl verify}"
+fi
 expect "the install says so" "Signed the boot menu's undo copies"
 for d in proc sys dev; do doas umount -R "$m/$d" 2>/dev/null; done
 doas umount "$m/boot"
