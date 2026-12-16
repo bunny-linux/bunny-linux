@@ -8,6 +8,10 @@ retry_wait_time = 5
 timeout = 30
 # 429 is "too many requests": the page is there, we asked too often.
 accept = ["200..=299", "429"]
+# A slow site (gnu.org times out from GitHub's machines now and then)
+# doesn't fail the check: it's listed in the summary as a timeout instead.
+# A page that's gone answers 404, which still fails.
+accept_timeouts = true
 
 exclude = [
     # The Guide's "edit this page" links: GitHub's editor, needs a login.
