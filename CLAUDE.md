@@ -55,6 +55,26 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
     init system later is a cut, not a rewrite.
   - **Show the result first**: a long page opens with what you'll have at
     the end.
+- Never assume (the maintainer, December 15; from years of the Arch wiki:
+  thorough, but it assumes you already understand):
+  - **Never cut an explanation to save space.** Someone who knows it skips
+    it; someone who doesn't is stuck without it.
+  - **Layer every page:** one line saying what this is, then the block to
+    paste, then the why underneath. Short on top, complete underneath, so
+    experts grab the blocks and newcomers read on.
+  - **Pages are for jobs, not tools.** "Share your screen", not
+    "xdg-desktop-portal". Everything the job needs is on that page, even
+    the pieces that belong to other tools (a portal, a chooser, an
+    environment variable, a service). When no tool's docs own a job, the
+    Guide does.
+  - **Before a fork, one short overview page** saying where that piece sits
+    in the system and how it ties in ("the startup image unlocks your disk
+    before anything else runs"), then one page per route (dracut, ugrd).
+  - **Say what it can't do.** Every page says what doesn't work, what needs
+    extra setup, and what isn't possible yet, with a command to check your
+    own system. "Not possible yet" is an answer; guessing for a week isn't.
+  - **When upstream docs are out of date, say what's true now**, with the
+    version it changed in, and link the upstream page anyway.
 - Check it builds: `mdbook build docs/guide`.
 
 ## Code
