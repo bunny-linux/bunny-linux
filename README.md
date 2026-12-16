@@ -148,6 +148,14 @@ assistance; [the maintainer's note](#why-im-making-bunny-linux) says why, and ho
 like that to change. Everything is tested in a VM before it's considered
 working.
 
+## Credits
+
+Bunny Linux is a thin layer over other people's work: Gentoo (Portage, its
+packages, the Handbook and wiki), the idea of NixOS, OpenRC, the boot tools,
+the desktops it sets up, and the libraries `bunny` is built from. The
+Guide's [Credits](https://bunny-linux.github.io/bunny-linux/guide/credits.html)
+page names them all.
+
 ## Licence
 
 GPL-3.0. See [LICENSE](LICENSE).

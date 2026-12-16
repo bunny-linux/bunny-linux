@@ -27,6 +27,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   or paths from the maintainer's machines, even as examples. Use `you`,
   `desktop`, `laptop`.
 - **Licence:** GPL-3.0 for this repo. Ebuilds in the overlay are GPL-2.
+- **Credit where it's due:** when Bunny Linux starts using something new (a
+  program it sets up, a library, a font, a file or an idea taken from
+  somewhere), the same PR adds a line to the Guide's Credits page
+  (`docs/guide/src/credits.md`).
 
 ## The Guide
 
