@@ -74,7 +74,14 @@ if doas sh -c 'echo x > /etc/portage/.probe' 2>/dev/null; then
 else
     pass "/etc/portage is full"
 fi
-config_add build 'makeopts = "-j1 -l1"'
+# The config from bunny import may already set makeopts: change that line
+# (a second one would be a TOML mistake, not a full disk).
+old_makeopts=$(grep -m1 '^makeopts *=' bunny.toml || true)
+if [ -n "$old_makeopts" ]; then
+    sed -i 's/^makeopts *=.*/makeopts = "-j1 -l1"/' bunny.toml
+else
+    config_add build 'makeopts = "-j1 -l1"'
+fi
 ANSWERS=y b switch bunny.toml
 failed_with_error "the switch stops"
 expect "it says the disk is full" "the disk is full"
@@ -85,16 +92,26 @@ expect "it says the disk is full" "the disk is full"
 half=$(doas find /etc/portage -name '*.bunny-new' 2>/dev/null)
 [ -z "$half" ] && pass "no half-written files are left" || fail "no half-written files are left" "$half"
 doas umount /etc/portage
-sed -i '/^makeopts = "-j1 -l1"/d' bunny.toml
+if [ -n "$old_makeopts" ]; then
+    sed -i "s|^makeopts = \"-j1 -l1\"\$|$old_makeopts|" bunny.toml
+else
+    sed -i '/^makeopts = "-j1 -l1"/d' bunny.toml
+fi
 
 # ---------------------------------------------------------------------------
 section "3. grub-install fails half-way after a GRUB update"
 # A GRUB rebuild (one USE flag off) makes bunny refresh the boot code. A
 # stand-in grub-install half-writes the boot files and fails; Portage is
 # told not to install the real one over it (INSTALL_MASK).
-efi_files=$(doas find /boot/EFI \( -iname 'grubx64.efi' -o -iname 'BOOTX64.EFI' \) 2>/dev/null)
+# The EFI partition can be at /boot/efi, /efi or /boot (as bunny looks).
+efi_dirs=""
+for d in /boot/efi /efi /boot; do
+    [ -d "$d" ] && efi_dirs="$efi_dirs $d"
+done
+# shellcheck disable=SC2086 # one word per folder
+efi_files=$(doas find $efi_dirs -ipath '*/EFI/*' \( -iname 'grubx64.efi' -o -iname 'BOOTX64.EFI' \) 2>/dev/null | sort -u)
 if [ -z "$efi_files" ]; then
-    look "No GRUB boot files under /boot/EFI in this VM, so the GRUB case was skipped"
+    look "No GRUB boot files under$efi_dirs in this VM, so the GRUB case was skipped"
     finish
 fi
 sums() { printf '%s\n' "$efi_files" | while IFS= read -r f; do doas md5sum "$f"; done; }
@@ -106,7 +123,7 @@ doas mv /usr/sbin/grub-install /usr/sbin/grub-install.real
 doas tee /usr/sbin/grub-install >/dev/null <<'WRAP'
 #!/bin/sh
 # Test stand-in: stops half-way, as a real grub-install can.
-find /boot/EFI \( -iname 'grubx64.efi' -o -iname 'BOOTX64.EFI' \) | while IFS= read -r f; do
+find /boot/efi /efi /boot -ipath '*/EFI/*' \( -iname 'grubx64.efi' -o -iname 'BOOTX64.EFI' \) 2>/dev/null | sort -u | while IFS= read -r f; do
     printf 'half-written' > "$f"
 done
 echo "grub-install: error: (test) stopped half-way" >&2
