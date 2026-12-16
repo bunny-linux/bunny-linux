@@ -61,7 +61,8 @@ What **neither** file pins:
   shared and kept in git.
 - **Anything done outside bunny**: a file you edited in `/etc` that isn't in
   `[files]`, settings in `make.conf` outside bunny's block, Flatpak apps
-  (Flatpak in `bunny.toml` is planned).
+  that aren't in [`[flatpak]`](config.md#flatpak), and their versions
+  (Flathub keeps only recent builds, so another computer gets the newest).
 
 ## 2. "The same system on another computer" means…
 

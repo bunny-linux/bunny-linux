@@ -3511,3 +3511,67 @@ fn a_verbose_update_keeps_going_too() {
         .any(|c| c.contains("--keep-going=y") && c.ends_with("@world")));
     assert_eq!(outcome.held_back.len(), 1);
 }
+
+#[test]
+fn flatpak_apps_come_after_flatpak_itself_and_before_the_cleanup() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/bin/flatpak", "");
+    let config = Config::parse(&format!(
+        "{CONFIG}\n[flatpak]\napps = [\"org.videolan.VLC\"]\n"
+    ))
+    .unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.add_packages.contains(&"sys-apps/flatpak".to_string()));
+    assert_eq!(plan.flatpak.install, vec!["org.videolan.VLC"]);
+    let text = plan.render();
+    assert!(
+        text.contains("sys-apps/flatpak   (from [flatpak]: installs the apps)"),
+        "{text}"
+    );
+    assert!(text.contains("  + org.videolan.VLC"), "{text}");
+    assert!(
+        plan.summary_parts().contains(&"+ flatpak VLC".to_string()),
+        "{:?}",
+        plan.summary_parts()
+    );
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("Flatpak")),
+        "{:#?}",
+        outcome.notes
+    );
+    let at = |what: &str| {
+        runner
+            .commands
+            .iter()
+            .position(|c| c.contains(what))
+            .unwrap_or_else(|| panic!("no `{what}` in {:#?}", runner.commands))
+    };
+    assert!(at("@world") < at("flatpak install"));
+    assert!(at("flatpak install") < at("--depclean"));
+    assert!(at("remote-add") < at("flatpak install"));
+    assert_eq!(
+        crate::flatpak::recorded(r),
+        ["org.videolan.VLC".to_string()].into_iter().collect()
+    );
+
+    // The app is there now (as Flatpak would leave it): nothing more to do.
+    let app = r.join("var/lib/flatpak/app/org.videolan.VLC");
+    std::fs::create_dir_all(&app).unwrap();
+    std::os::unix::fs::symlink("x86_64/stable", app.join("current")).unwrap();
+    write(r, "var/lib/flatpak/repo/config", "[remote \"flathub\"]\n");
+    let again = plan::make(&config, r).unwrap();
+    assert!(again.flatpak.is_empty(), "{:#?}", again.flatpak);
+
+    // Taken out of the list: bunny removes the app it installed.
+    let without = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&without, r).unwrap();
+    assert_eq!(plan.flatpak.remove, vec!["org.videolan.VLC"]);
+    assert!(plan
+        .remove_packages
+        .contains(&"sys-apps/flatpak".to_string()));
+    assert!(plan.flatpak.stranded.is_empty());
+}

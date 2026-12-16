@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Flatpak apps can be listed in `bunny.toml` (`[flatpak] apps =
+  ["org.videolan.VLC"]`): `bunny check` checks the IDs, `bunny plan` shows
+  them, and `bunny switch` installs them for every user (adding Flatpak and
+  Flathub itself) and removes the ones it installed once they leave the
+  list. Apps you installed yourself are left alone, and undo puts the apps
+  back as they were. New Guide page: "Install desktop apps with Flatpak".
 - `bunny install` checks Gentoo's signature on the base system (stage3) it
   downloads, with Gentoo's key from the USB, before using it, and says which
   key signed it. A checksum from the same mirror could be changed along with

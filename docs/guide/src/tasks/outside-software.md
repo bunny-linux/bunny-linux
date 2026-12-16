@@ -31,7 +31,7 @@ Try them in this order; the first one that works is the best one:
 | Recipe | In `bunny.toml`? | Survives `bunny rollback`? | Tested on Bunny |
 |---|---|---|---|
 | 1. A package | yes | it's part of the system | yes |
-| 2. Flatpak (`--user`) | not yet (planned) | yes (it's in your home folder) | see its page |
+| 2. Flatpak | yes, in `[flatpak]` (system-wide) | yes: undo puts the apps back as they were | bunny's tests and the test VM |
 | 3. AppImage | no (FUSE is) | yes (home folder) | steps 1–5, on a fresh install |
 | 4. `/opt` | no | **no**: rolling back to before you installed it removes it | not yet |
 | 5. distrobox | no (the `podman` package is) | the boxes yes (home folder) | not yet |
@@ -89,19 +89,26 @@ For desktop apps (Discord, Spotify, OBS, Bottles…), a Flatpak from
 runs in a sandbox, and it updates itself with `flatpak update`. Many
 companies publish their app there themselves.
 
-The step-by-step recipe is on
-[Install a program → Big programs with Flatpak](install.md#big-programs-with-flatpak).
+List them in `bunny.toml` and bunny installs them for every user, and
+they come back on another computer:
 
-Flatpaks aren't in `bunny.toml` yet: a `[flatpak]` section listing them
-is **planned**. Until then, on another computer you install them again.
-To keep a list you can copy:
+```toml
+[flatpak]
+apps = ["org.videolan.VLC"]
+```
+
+The step-by-step recipe is on
+[Install desktop apps with Flatpak](flatpak.md).
+
+Apps you installed with `--user` (in your home folder) aren't in
+`bunny.toml`. To keep a list of those you can copy:
 
 ```sh
 flatpak list --user --app --columns=application
 ```
 
-prints the ID of every app you installed, one per line (like
-`org.videolan.VLC`). Paste that list into a note (see
+prints the ID of every one, one per line (like `org.videolan.VLC`). Add
+them to `[flatpak] apps` instead, or paste the list into a note (see
 [Keep a note of what's outside bunny.toml](#keep-a-note-of-whats-outside-bunnytoml)).
 
 ## 3. An AppImage

@@ -271,9 +271,13 @@ Some big desktop programs are easier as **Flatpaks**: ready-made bundles from
 minutes instead of compiling, run in a sandbox, and update on their own
 schedule. Steam, Spotify, Discord and OBS are common examples.
 
-**bunny doesn't manage Flatpaks yet** (planned: a list of them in
-`bunny.toml`). bunny installs Flatpak itself; the apps you install with the
-`flatpak` command, and on another computer you install them again.
+**The usual way on Bunny Linux is to list them in `bunny.toml`**, so they
+come back after an undo and on another computer:
+[Install desktop apps with Flatpak](flatpak.md).
+
+The steps below are the other way: apps just for you, in your home folder,
+installed with the `flatpak` command. bunny doesn't track these, and on
+another computer you install them again.
 
 **1. Install Flatpak:**
 
@@ -323,10 +327,8 @@ flatpak update --user
 
 To remove one: `flatpak uninstall --user org.videolan.VLC`.
 
-> **For everyone on the computer instead?** Leave out `--user` and put
-> `sudo` in front (`sudo flatpak install flathub …`). The apps then go in
-> `/var/lib/flatpak` and every user sees them. On a full desktop with a
-> password pop-up (polkit), Flatpak can ask for your password itself
-> instead of needing `sudo`.
+> **For everyone on the computer instead?** List the app in `[flatpak]`
+> in `bunny.toml` ([Install desktop apps with Flatpak](flatpak.md)): bunny
+> installs it system-wide (`/var/lib/flatpak`), and every user sees it.
 
 (`bunny update` doesn't update Flatpaks yet.)
