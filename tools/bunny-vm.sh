@@ -21,6 +21,7 @@
 #   ./bunny-vm.sh forget-key       forget the VM's SSH key (after reinstalling it)
 #   ./bunny-vm.sh port             show the VM's SSH port
 #   ./bunny-vm.sh firmware         show the UEFI firmware file the VM starts with
+#   ./bunny-vm.sh screenshot <png> save a picture of the VM's screen (MONITOR_SOCK)
 #
 # Options (environment variables):
 #   MEM=8G CPUS=4 DISK_SIZE=60G GL=1   (GL=0 if 3D graphics won't start)
@@ -36,6 +37,10 @@
 #                   don't need it. Without one: "you".
 #   HOME_DISK=20G   also attach a second disk of this size (made once, kept
 #                   in the VM's folder), for testing /home on another disk
+#   SERIAL_LOG=file  also save everything the VM writes to its serial port
+#                    (the firmware, GRUB, and the kernel with console=ttyS0)
+#   MONITOR_SOCK=file  a QEMU monitor socket, for screenshots:
+#                    ./bunny-vm.sh screenshot out.png
 #
 # SSH ports: the main VM uses 2222. Each named VM gets its own port the
 # first time it's used, the lowest from 2223 up that no other named VM has,
@@ -215,6 +220,9 @@ run() {
         [ -f "$1" ] || { echo "✗ ISO not found: $1"; exit 1; }
         CDROM="-cdrom $1"
     fi
+    EXTRA=""
+    [ -n "${SERIAL_LOG:-}" ] && EXTRA="$EXTRA -serial file:$SERIAL_LOG"
+    [ -n "${MONITOR_SOCK:-}" ] && EXTRA="$EXTRA -monitor unix:$MONITOR_SOCK,server,nowait"
     SECOND=""
     if [ -n "${HOME_DISK:-}" ]; then
         SECOND="-drive file=$HOME_DISK_FILE,if=virtio,format=qcow2"
@@ -237,7 +245,31 @@ run() {
         -nic user,model=virtio-net-pci,hostfwd=tcp::$PORT-:22 \
         -device virtio-rng-pci \
         -usb -device usb-tablet \
+        $EXTRA \
         $CDROM
+}
+
+# A picture of the VM's screen as it is now (needs MONITOR_SOCK when it
+# was started). QEMU writes the file itself, so the path is the host's.
+screenshot() {
+    [ -n "${MONITOR_SOCK:-}" ] && [ -S "$MONITOR_SOCK" ] \
+        || { echo "✗ No monitor socket: start the VM with MONITOR_SOCK=..."; exit 1; }
+    out=$(realpath -m "$1")
+    python3 - "$MONITOR_SOCK" "$out" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.settimeout(5)
+time.sleep(0.3)
+s.sendall(("screendump %s -f png\n" % sys.argv[2]).encode())
+time.sleep(2)
+s.close()
+PY
+    if [ -s "$out" ]; then
+        echo "→ Saved the screen to $out"
+    else
+        echo "✗ QEMU didn't save a screenshot"; exit 1
+    fi
 }
 
 # ssh and scp with this VM's own known_hosts file. A new key is saved the
@@ -383,5 +415,6 @@ case "$CMD" in
     forget-key) forget_key ;;
     port)       echo "$PORT" ;;
     firmware)   find_firmware; echo "$CODE" ;;
-    *)          sed -n '2,44p' "$0" ;;
+    screenshot) screenshot "${2:?say where to save it, e.g. screen.png}" ;;
+    *)          sed -n '2,49p' "$0" ;;
 esac

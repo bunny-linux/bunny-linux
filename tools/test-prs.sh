@@ -101,8 +101,12 @@ boot_installed() {
     head -n 1 "$1" | sed -n 's/^# user: //p' >"$boot/user"
     [ -s "$boot/user" ] || echo tester >"$boot/user"
     (
+        # What the firmware, GRUB and (with console=ttyS0) the kernel write
+        # to the serial port, and a monitor socket for a screenshot, so a
+        # start that never answers can be seen afterwards.
         export VM_DIR="$boot" VM_NAME="${VM_NAME:-bunnyos-test}-installed" \
-            PORT=$((${PORT:-2222} + 30 + ${lane:-0}))
+            PORT=$((${PORT:-2222} + 30 + ${lane:-0})) \
+            SERIAL_LOG="$boot/serial.log" MONITOR_SOCK="$boot/monitor.sock"
         unset HOME_DISK
         "$vm" run >"$lane_dir/installed.log" 2>&1 &
         if "$vm" wait-ssh 420; then
@@ -110,8 +114,22 @@ boot_installed() {
             "$vm" put "$1" >/dev/null 2>&1
             "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
         else
-            printf 'FAIL  the installed system starts and answers SSH\n      no answer within 7 minutes; what QEMU said is in %s\n' \
-                "$lane_dir/installed.log" >>"$out_file"
+            shot="$results/${pr:-boot}-installed.png"
+            "$vm" screenshot "$shot" >/dev/null 2>&1 || shot=""
+            {
+                echo "FAIL  the installed system starts and answers SSH"
+                echo "      no answer within 7 minutes"
+                [ -n "$shot" ] && echo "      the screen at that moment: $(basename "$shot") in the run's vm-test-results files"
+                if [ -s "$boot/serial.log" ]; then
+                    echo "      the last lines on its serial port (firmware, GRUB, kernel):"
+                    # Without the colour and cursor codes, printable text only.
+                    sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r/\n/g' "$boot/serial.log" \
+                        | tr -cd '[:print:]\n' | grep -v '^[[:space:]]*$' | tail -n 40 \
+                        | sed 's/^/      | /'
+                else
+                    echo "      nothing came out of its serial port"
+                fi
+            } >>"$out_file"
         fi
         "$vm" stop >/dev/null 2>&1
     )
@@ -284,6 +302,14 @@ test_one() {
     else
         unset HOME_DISK
     fi
+    # A test that starts with "# changes: firmware" (Secure Boot keys) gets
+    # the firmware settings put back afterwards, so the next test starts with
+    # the same ones. (Lanes copy them fresh anyway; one VM at a time doesn't.)
+    vars_before=""
+    if [ -n "$own_test" ] && grep -q '^# changes: firmware' "$own_test"; then
+        vars_before="$lane_dir/vars.before"
+        cp "${VM_DIR:-$vm_dir}/OVMF_VARS.fd" "$vars_before" 2>/dev/null || vars_before=""
+    fi
     start_vm "$snapshot" || { say "  ✗ the VM didn't start"; result="VM didn't start"; return 0; }
     # The helpers and smoke test come from this checkout, so PRs made before
     # they existed are tested the same way.
@@ -307,6 +333,7 @@ test_one() {
     fi
     "$vm" stop >/dev/null 2>&1
     [ -n "$boot_check" ] && boot_installed "$boot_check"
+    [ -n "$vars_before" ] && cp "$vars_before" "${VM_DIR:-$vm_dir}/OVMF_VARS.fd"
 
     passes=$(grep -c '^PASS' "$out_file")
     fails=$(grep -c '^FAIL' "$out_file")
