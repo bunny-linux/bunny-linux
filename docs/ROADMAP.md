@@ -426,6 +426,23 @@ go into 0.2:
    to black into the boot animation. In the binky repo; Binky asks the
    system to restart through the normal session tools (elogind), never
    through bunny.
+12. [ ] **Skip software that needs systemd** (the maintainer, December 16;
+   DESIGN.md "Init systems"): while `init = "openrc"`, `sys-apps/systemd`
+   in `package.mask/zz-bunny`, the resolver keeping the `systemd` USE flag
+   off, and a plain explanation instead of emerge's blocker wall ("X needs
+   systemd, which this system doesn't use, so it was left out"), with the
+   rest of the request still installed. Guide box on "Install a program".
+   Small and about stability, so it can move into 0.2 if the maintainer
+   wants. VM test: `bunny add` of a package that hard-needs systemd next to
+   one that doesn't; the second installs, the first is explained.
+13. [ ] **COSMIC's apps without COSMIC** (the maintainer, December 16;
+   DESIGN.md "COSMIC's apps without COSMIC"; after item 12 and package
+   groups): check the Store, Files, Terminal, Text Editor and Media Player
+   from the COSMIC overlay on OpenRC (any ebuild that wrongly needs
+   systemd gets a `::bunny` copy), the `cosmic-apps` group, the Guide page
+   "COSMIC's apps on Bunny" (what works, that they compile, how they look),
+   and the Store's Flatpaks showing in `bunny status`. Later, Binky writes
+   COSMIC's theme files so they match. VM test on a Mango or Hyprland VM.
 
 
 ## Where we are

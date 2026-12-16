@@ -893,6 +893,37 @@ and why (principle 8: people who want one can still build it by hand).
   easy to add (Gentoo supports it officially). Others (dinit, runit, s6) are
   left to contributors, who add them as a new `InitSystem` implementation.
 
+**Software that needs systemd is skipped on OpenRC (decided December 16,
+2026; planned).** On an OpenRC system bunny never installs systemd to make a
+package work. A package that only works with systemd is left out, said
+plainly, and everything else still installs. The rule follows the init
+system, not a blanket ban, so a future systemd install isn't touched by it.
+
+- **Why it's needed:** on OpenRC, udev and tmpfiles come from
+  `sys-apps/systemd-utils`, which can't sit next to `sys-apps/systemd`. A
+  package that hard-depends on systemd already fails today, but as a
+  "blocked packages" wall from emerge that doesn't say why.
+- **The mask:** while `init = "openrc"`, bunny writes `sys-apps/systemd` to
+  `package.mask/zz-bunny` (shown in `plan` like its other files). Nothing
+  can pull it in, and when something tries, bunny's explanation says so:
+  "cosmic-session needs systemd, which this system doesn't use (it runs
+  OpenRC), so it was left out. Everything else was installed." A failed
+  `bunny add` for that package keeps the rest of the request, as `--keep-going`
+  already does.
+- **The resolver never turns `systemd` on.** Many packages have an optional
+  `systemd` USE flag (off on OpenRC profiles). When the resolver settles
+  flags in one go it keeps `systemd` off and picks the `elogind` side of any
+  either-or, without asking. elogind answers the "logind" D-Bus calls most
+  desktop apps make, so for them nothing is missing.
+- **When the ebuild is wrong, not the app:** sometimes an overlay's ebuild
+  lists systemd as required when the program runs fine without it. Then the
+  fix is an OpenRC-friendly copy of that one ebuild in `::bunny` (with a
+  comment linking the upstream report), never lifting the mask.
+- **Guide:** a short "Software that needs systemd" box on the "Install a
+  program" page: what the message means, how to check a package
+  (`equery depgraph`, or the ebuild's dependencies on packages.gentoo.org),
+  and that GNOME is the big example (see "Desktop").
+
 ## Packages and apps
 
 1. **Portage + binhost** for the base system.
@@ -1157,6 +1188,48 @@ init system. Bunny Desktop is the one that gets the polish and testing;
 the others are packaged and supported, the "set it up yourself" ones on
 purpose bare. Config: `[desktop] name = "bunny" | "plasma" | "xfce" |
 "hyprland" | "mango" | "none"`, `accent = "#…"`.
+
+**COSMIC's apps without COSMIC (decided December 16, 2026; planned for 0.3,
+optional).** System76's COSMIC desktop ships apps written in Rust
+(libcosmic, on iced, the same toolkit as Binky) that also run outside
+COSMIC, on Mango, Hyprland or Plasma. Bunny offers a few of them as an
+optional set. It doesn't offer the COSMIC desktop itself. Only these apps:
+
+| App | Why | Notes |
+|---|---|---|
+| COSMIC Store | A graphical store for Flatpak apps; nothing else in the plan covers that | See "With bunny's Flatpak list" below |
+| COSMIC Files | A fast, modern file manager | Network shares need `gvfs` |
+| COSMIC Terminal, Text Editor, Media Player | Match Files and the Store | Optional, one by one |
+
+- **Not offered:** cosmic-session, cosmic-comp, cosmic-panel and the
+  applets, cosmic-settings and cosmic-greeter. They're the desktop itself:
+  they need COSMIC's compositor, lean on systemd (skipped on OpenRC, see
+  "Init systems"), and would overlap with Binky's settings and greetd.
+- **Where they come from:** a COSMIC overlay (fsvm88's `cosmic-overlay` is
+  the one Gentoo's wiki points to), added by the user in `repositories`
+  like any other (bunny never adds one on its own guess). If it isn't in
+  Gentoo's repository list, this waits for custom repository addresses.
+  Each app is checked on OpenRC before the Guide recommends it; an ebuild
+  that wrongly requires systemd gets the `::bunny` copy described above.
+- **They compile.** Overlay packages have no prebuilt copies on Gentoo's
+  binhost, and these are large Rust builds, so every update compiles them.
+  The plan's time estimate says so. A Bunny binhost would fix it, but
+  that's the "too costly to promise yet" cache, so not before then.
+- **The look:** libcosmic apps ignore GTK themes and read COSMIC's own
+  theme settings (under `~/.config/cosmic`). Without cosmic-settings they
+  use COSMIC's default look, which won't match GTK apps (Nemo with
+  adw-gtk3). Binky (or the island) writes COSMIC's theme files whenever the
+  accent or light/dark changes, so all apps follow one setting. Until
+  then, the Guide says they'll look like COSMIC.
+- **With bunny's Flatpak list:** apps installed from the Store are "installed
+  outside the config", so `bunny status` lists them and offers to add them
+  to `[flatpak] apps` (see "Flatpak in bunny.toml"). Still to check: whether
+  the Store installs system-wide (needs Polkit for a normal user) or for the
+  user only, and what it shows when Flathub is the only source (no Gentoo
+  packages in it).
+- **Config:** once package groups exist (0.2), a `cosmic-apps` group brings
+  the set (its syntax comes with the groups design); single apps can still
+  be listed by name. Tested in a Mango or Hyprland VM on the desktop.
 
 **Current behaviour (`[desktop] wayland = true`, November 2026):** the base
 a Wayland desktop needs on the minimal install, found in the dry run:
