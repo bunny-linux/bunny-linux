@@ -40,6 +40,7 @@ the Nix store ([what that means](start/the-big-idea.md)).
 
 ## Starting, booting and the disk
 
+- [The Linux kernel](https://kernel.org) and everyone who works on it.
 - [OpenRC](https://github.com/OpenRC/openrc), which starts your services.
 - [GRUB](https://www.gnu.org/software/grub/) and
   [Limine](https://limine-bootloader.org), the two boot menus you can choose.

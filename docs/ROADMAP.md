@@ -2075,6 +2075,16 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
+- **The restart reminder can be fooled by a leftover kernel folder**
+  (outside review, December 16; `restart.rs`, `newest_kernel`). It picks the
+  newest `/lib/modules/<version>` that has `modules.dep`, but `depmod` writes
+  that file and no package owns it, so it can stay behind when a newer
+  kernel is removed (going back to an older one): "Restart to use the new
+  kernel" would then never go away. Fix: only count a version that also has
+  its kernel in `/boot` (or `/lib/modules/<version>/vmlinuz`, which Gentoo's
+  dist-kernels install). VM test: remove a newer kernel, check that the
+  reminder stops.
+
 From the test machine (November 28: today's PRs run on real hardware):
 - [x] **`bunny import` leaves out the package repositories**: `bunny plan` on
       the Dell's own imported config offers to stop using the bunny repository.
