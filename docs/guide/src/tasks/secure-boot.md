@@ -21,7 +21,7 @@ What works today, and what doesn't yet:
 | Limine | not yet: bunny refuses, and says why (Limine needs a hash of every file in its menu, which bunny doesn't write yet) |
 | The newest kernel | ✓ signed with your key when it's installed, and on every update |
 | A computer without a TPM (or with it turned off) | **not possible yet:** GRUB needs a TPM to start Linux with your own keys; `bunny secure-boot enroll` checks and refuses without one |
-| Older kernels and the boot menu's "Undo the last change" entries | not signed yet, so they won't start with Secure Boot on |
+| The boot menu's "Undo the last change" entries | ✓ their kernel copies (in `/boot/bunny/files`) are signed with your key at every `bunny apply`. One made before your first `bunny apply` with `secure_boot = true` is signed then. Check: `doas sbctl verify` lists `/boot/bunny/files/vmlinuz-…` as signed |
 | NVIDIA's driver | **not yet: don't turn Secure Boot on with an NVIDIA card.** With Secure Boot on, the kernel only loads signed drivers, and bunny doesn't sign NVIDIA's yet, so you'd get no graphics. |
 
 ## 1. See where it stands

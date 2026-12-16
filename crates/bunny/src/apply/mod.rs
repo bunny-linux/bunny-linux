@@ -253,6 +253,8 @@ pub fn switch(
     if outcome.secure_boot {
         secure_boot::sign_kernels(root, runner, &mut outcome.notes)?;
         secure_boot::save_public_cert(root, runner)?;
+        //  …and the undo entries' kernel copies, so undo starts too.
+        secure_boot::sign_copies(root, runner, &mut outcome.notes)?;
     }
     // 4c. bunny is a package now: the installer's copy in /usr/local/bin
     //     would keep running instead of it (it comes first on the PATH).
