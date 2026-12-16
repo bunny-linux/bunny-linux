@@ -60,6 +60,37 @@ unattended sessions.
    reviewer checklist from ROOT-PATHS.md answered in the PR, and the label
    `root-path`. The morning review reads those PRs line by line; a human
    review joins when someone volunteers (GOVERNANCE.md).
+4f. **From a debate with two other AIs** (GPT-6 Luna and Gemma 4 31B on
+   Duck.ai, the maintainer's request, December 15; they converged on
+   these three, in this order):
+   1. **The lockfile as an integrity boundary**, not only a version list:
+      per package its effective USE flags, whether it came from a prebuilt
+      package or was compiled here, and for prebuilt ones the package
+      file's SHA512 and the signing key that signed it (checked against a
+      key bunny trusts explicitly, not only because the digest is in the
+      repository's metadata); plus the profile and repository snapshots.
+      On apply, a mismatch stops with a plain explanation (fail closed).
+      Locally compiled packages also record the toolchain; bit-for-bit
+      rebuilds stay a separate, stronger promise for later. Item 8 says
+      which promise bunny makes.
+   2. **Trial boots with automatic fallback:** a switch that changes the
+      kernel or boot files marks the new generation "on trial"; a late
+      OpenRC service marks it good once a clear health point is reached
+      (the default runlevel's essential services started, the login
+      screen up); if it isn't marked good, the next start picks the
+      previous generation (GRUB's saved default / Limine's default entry),
+      with a cap on retries and the manual undo entry still there. VM
+      tests: a kernel that panics, power cut during the trial, a reboot
+      loop, both boot menus.
+   3. **Leftovers, shown and never removed by surprise:** `bunny status`
+      lists config files in /etc that no installed package owns and bunny
+      doesn't manage (`qfile -o`), and data left by removed packages, with
+      exact paths and sizes; removing is per item, backed up first, and
+      there's no "clean all". Its text says these are candidates, not
+      proof something is safe to delete.
+   Also from it: re-check the chosen disk's serial number right before
+   wiping (item 17), and keep repositories to Gentoo's official list by
+   name with the plan showing what each one supplies (already so).
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
