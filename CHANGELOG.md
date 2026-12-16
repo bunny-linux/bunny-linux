@@ -24,6 +24,12 @@ a minor version can change how things work).
   bunny works in four steps and a real emerge error beside bunny's
   explanation of it (a test keeps that explanation the same as what bunny
   really prints).
+- For contributors: a pull request that changes the risky parts of bunny
+  (picking the disk, `[files]` paths, boot code and menus, rollback, the
+  release workflows) now needs a VM test of what happens when it goes
+  wrong, an answered reviewer checklist and the label `root-path`. The new
+  "Root paths" check says, in plain words, what's still missing
+  (`docs/ROOT-PATHS.md`, "Review gates").
 - `bunny install` with "compile everything" no longer stops at the kernel
   with "Module 'btrfs' cannot be installed": the tools the kernel's
   startup image needs (btrfs, and cryptsetup for an encrypted disk) are

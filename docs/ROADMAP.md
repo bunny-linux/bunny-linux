@@ -52,7 +52,7 @@ unattended sessions.
    `bunny.toml` → preview → apply (a btrfs snapshot first) → undo from
    bunny or the boot menu. A before/after: a real emerge error wall next
    to bunny's explanation. A link to the roadmap (issue #321).
-4e. **Review gates for the risky parts** (outside reviews, December 15):
+4e. [~] **Review gates for the risky parts** (outside reviews, December 15):
    in CONTRIBUTING.md and CLAUDE.md, the files ROOT-PATHS.md marks as
    hotspots (disk selection and confirmation, `[files]` path checks, boot
    code and boot menus, rollback, the release workflows) need, in the same

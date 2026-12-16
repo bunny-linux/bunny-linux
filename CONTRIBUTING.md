@@ -31,6 +31,27 @@ code.
   for reviewers: every part of bunny that changes a system as root, and
   what to look at first.
 
+## Changing the risky parts
+
+bunny runs as root, and a few places in it can erase the wrong disk, leave a
+computer that won't start, or break the way back: picking and confirming
+the disk, the `[files]` path checks, boot code and boot menus, rollback, and
+the release workflows. [docs/ROOT-PATHS.md](docs/ROOT-PATHS.md#review-gates-the-hotspots)
+lists them (the exact files are in `tools/root-paths.list`). A pull request
+that changes one of them needs, in the same pull request:
+
+- **a VM test of what happens when it goes wrong**, not only when it works
+  (a tool that fails, a full disk, Ctrl+C, answering "no"): a line
+  `# failure case: …` in its `tests/vm/<branch>.sh` says which
+  ([docs/VM-TESTS.md](docs/VM-TESTS.md));
+- **the reviewer checklist**, pasted into the description with each item
+  answered in a few words (`tools/root-path-check.sh --checklist` prints it);
+- **the label `root-path`** (the check adds it for you when it can).
+
+The **Root paths** check on your pull request tells you, in plain words,
+which of these are still missing. These pull requests are read line by line
+before they're merged, so they take a little longer: that's the point.
+
 ## Your first step
 
 Come say hi on our **[Fluxer server](https://fluxer.gg/lsOH4EAo)** (a chat

@@ -11,6 +11,15 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - **Safety:** bunny runs as root. Anything that writes to a system must accept
   `--root` so it can be tested against a fake root, and must show a preview
   before destructive changes. Never touch disks outside of install.
+- **Review gates for the risky parts:** a PR that changes a hotspot
+  (`tools/root-paths.list`: disk selection and confirmation, `[files]` path
+  checks, boot code and boot menus, rollback, the release workflows) needs,
+  in the same PR: a VM test of the failure case (a `# failure case:` line
+  in `tests/vm/<branch>.sh`, not only the happy path), the reviewer
+  checklist from `docs/ROOT-PATHS.md` ticked and answered in the description
+  (`tools/root-path-check.sh --checklist` prints it), and the label
+  `root-path`. The "Root paths" check says what's missing. Never weaken the
+  list or the check on a daily branch without saying so plainly in the PR.
 - **Plain English:** user-facing messages explain what happened and what to do.
   Never print raw tool output as the only explanation.
 - **Commands for the maintainer use `doas`, not `sudo`.**

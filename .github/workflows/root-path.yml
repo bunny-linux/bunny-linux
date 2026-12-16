@@ -1,0 +1,76 @@
+# The review gate for the risky parts of bunny (docs/ROOT-PATHS.md, "Review
+# gates: the hotspots"). On every pull request: lists the hotspot files it
+# changes (tools/root-paths.list) and, if there are any, adds the label
+# root-path and checks that the PR has a VM test of the failure case and the
+# reviewer checklist, ticked. Fails with a plain list of what's missing.
+#
+# Runs on GitHub's machines only, never on the test machine. The PR's text
+# reaches the script through environment variables and a file, never pasted
+# into the commands.
+name: Root paths
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  gate:
+    name: Root paths
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The check's own tests
+        run: tools/root-path-check.sh --self-test
+
+      - name: Which hotspots it changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --name-only "$BASE...$HEAD" >"$RUNNER_TEMP/changed"
+          tools/root-path-check.sh --touched --changed "$RUNNER_TEMP/changed" | tee "$RUNNER_TEMP/touched"
+
+      # Forks get a read-only token: then the label can't be added here, and
+      # the check below says it's missing; the maintainer adds it by hand.
+      - name: Add the label root-path
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if [ -s "$RUNNER_TEMP/touched" ]; then
+            case ",$LABELS," in
+              *,root-path,*) echo "Already labelled." ;;
+              *)
+                if gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f "labels[]=root-path" >/dev/null; then
+                  echo "Added the label root-path."
+                  echo "LABELS=$LABELS,root-path" >>"$GITHUB_ENV"
+                else
+                  echo "Couldn't add the label (a pull request from a fork?)."
+                fi
+                ;;
+            esac
+          fi
+
+      - name: Label, VM test and checklist
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set +e
+          printf '%s\n' "$BODY" >"$RUNNER_TEMP/body.md"
+          labels="${LABELS:-$PR_LABELS}"
+          tools/root-path-check.sh --changed "$RUNNER_TEMP/changed" --body "$RUNNER_TEMP/body.md" \
+            --labels "$labels" --branch "$BRANCH" | tee "$RUNNER_TEMP/result"
+          status=${PIPESTATUS[0]}
+          { echo '```'; cat "$RUNNER_TEMP/result"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"

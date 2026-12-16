@@ -166,6 +166,64 @@ EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
 - `/etc/bunny-preview.toml` (`dev.rs`): developer mode's settings on the
   live USB.
 
+## Review gates: the hotspots
+
+Some of the places above can do harm the snapshot can't undo, or that
+nobody would notice until it's too late. These are the **hotspots**:
+
+| Area | Files | Why |
+|---|---|---|
+| Disk selection and confirmation | `install/disks.rs`, `install/layout.rs`, `install/mounted.rs`, `commands/install.rs`, the graphical installer (`crates/bunny-installer`) | A mistake erases the wrong disk |
+| `[files]` path checks | `files.rs` | A config decides where root writes |
+| Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs` | A computer that doesn't start; not in the snapshot |
+| Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
+| Release workflows | `.github/workflows/release.yml`, `.github/workflows/iso.yml`, `tools/release-notes.sh` | What everyone downloads |
+| This gate itself | `tools/root-paths.list`, `tools/root-path-check.sh`, `.github/workflows/root-path.yml` | Weakening it would be quiet |
+
+The exact list is [`tools/root-paths.list`](../tools/root-paths.list)
+(paths there start at the repository's top; `crates/bunny/src/` is left out
+in the table). A pull request that changes any of them needs, **in the same
+pull request**:
+
+1. **A VM test of the failure case**, not only the happy path: its
+   `tests/vm/<branch>.sh` has a line `# failure case: <what it breaks on
+   purpose>` and checks what bunny does then (a tool that fails, a full
+   disk, Ctrl+C, a "no", a wrong disk name). For the files that run on
+   GitHub (`ci` in the list) there's no VM: the checklist's "Failure case"
+   says how it was shown instead (a run on the branch, the check's own
+   self-test).
+2. **The reviewer checklist below**, copied into the description under a
+   heading "Root-path checklist", each item ticked and answered in a few
+   words.
+3. **The label `root-path`.**
+
+The check **"Root paths"** (`.github/workflows/root-path.yml`) runs on every
+pull request: it lists the hotspots touched, adds the label when it can,
+and fails with a plain list of what's missing. `tools/root-path-check.sh
+--checklist` prints the checklist to paste.
+
+The morning review reads `root-path` pull requests line by line, starting
+with this page's "Look at first" for each file. A second, human review joins
+when someone volunteers ([GOVERNANCE.md](../GOVERNANCE.md)).
+
+### The reviewer checklist
+
+```markdown
+## Root-path checklist
+
+- [ ] **Runner and --root:** every external command goes through the Runner, and every write stays inside --root.
+- [ ] **Preview:** the change is shown before anything destructive happens, and answering no changes nothing.
+- [ ] **Failure case:** what happens when it stops halfway (a tool fails, the disk is full, Ctrl+C), and the test that shows it.
+- [ ] **Outside the snapshot:** anything written outside the btrfs snapshot (/boot, the EFI partition, a disk, firmware) has its own backup and put-back.
+- [ ] **Outside input:** paths and names that come from outside bunny (the config, a network name, a disk name) are checked before root uses them.
+- [ ] **This map:** docs/ROOT-PATHS.md still describes this code, or this PR updates it.
+```
+
+Tick an item by answering it after the colon, for example `- [x] **Preview:**
+the plan lists the new boot entry; "no" leaves grub.cfg untouched (the VM
+test answers no and compares it)`. "Doesn't apply" is a fine answer when you
+say why ("no external commands here: it only builds a string").
+
 ## For reviewers: where to start
 
 If you have an hour, in this order:

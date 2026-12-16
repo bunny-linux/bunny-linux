@@ -44,7 +44,12 @@ There's no form. It goes like this:
    test in the VM" steps, and say what you saw. Reviews from people who
    tested a change count for a lot. [docs/ROOT-PATHS.md](docs/ROOT-PATHS.md)
    is the map of the code that changes a system as root, the most
-   important part to review.
+   important part to review. Pull requests labelled `root-path` change
+   its hotspots (the disk, boot, rollback, releases): they come with a
+   test of the failure case and an answered checklist, and they're where a
+   second, human review helps most. Today the maintainer and the morning
+   review read them line by line; a volunteer reviewer joins that as soon
+   as there is one.
 3. **Be asked.** After a few months of good reviews, the maintainer asks
    whether you'd like to be a **reviewer** (your approval is part of what a
    change needs to be merged) and, later, a **maintainer** (you can merge,
