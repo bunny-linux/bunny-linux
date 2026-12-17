@@ -46,6 +46,10 @@ It's safe to stop bunny at any point:
     • Undo the whole attempt: `bunny rollback`, then restart. …
     • Finish it later: `bunny switch` picks up where this stopped.
   ```
+- **During `bunny install`** (on the live USB), bunny stops what's running
+  in the new system, unmounts it and locks the disk again, so the same
+  `bunny install` command can be run again from the beginning. See
+  [Install](../start/installing.md#6-install).
 
 ## If the disk is full
 

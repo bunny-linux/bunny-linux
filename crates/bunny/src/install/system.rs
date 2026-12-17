@@ -733,8 +733,58 @@ pub fn resume_offset(choices: &Choices, runner: &mut dyn Runner) -> Result<Optio
     }
 }
 
-/// Unmounts everything and locks the disks again. Best effort: the system
-/// is already complete, and a restart unmounts anything left.
+/// The processes whose root folder is `mnt` or inside it: what's still
+/// running in the new system (a compiler emerge started, gpg's helper from
+/// checking a download). `proc` is `/proc`.
+pub fn running_inside(proc: &Path, mnt: &Path) -> Vec<u32> {
+    // Never the whole computer: every process's root is inside "/".
+    if !mnt.is_absolute() || mnt.parent().is_none() {
+        return Vec::new();
+    }
+    let mut pids: Vec<u32> = std::fs::read_dir(proc)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
+            let root = std::fs::read_link(entry.path().join("root")).ok()?;
+            root.starts_with(mnt).then_some(pid)
+        })
+        .collect();
+    pids.sort_unstable();
+    pids
+}
+
+/// Stops what's still running inside the new system, so it can be unmounted
+/// and the disk locked: asks nicely (TERM), waits up to five seconds, then
+/// stops what's left (KILL). Only programs started inside `/mnt/bunny`,
+/// which only the install uses.
+fn stop_what_runs_inside(choices: &Choices, runner: &mut dyn Runner) {
+    if runner.dry() {
+        return;
+    }
+    let proc = Path::new("/proc");
+    for (signal, tries) in [("-TERM", 25), ("-KILL", 10)] {
+        let pids = running_inside(proc, &choices.mnt);
+        if pids.is_empty() {
+            return;
+        }
+        let mut cmd = s(&["kill", signal]);
+        cmd.extend(pids.iter().map(u32::to_string));
+        let _ = runner.run_quiet(&cmd, &mut |_| {});
+        for _ in 0..tries {
+            if running_inside(proc, &choices.mnt).is_empty() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+}
+
+/// Unmounts everything and locks the disks again, after the install
+/// finished, failed or was stopped with Ctrl+C, so `bunny install` can
+/// simply be run again. Best effort: [`left_behind`] says what couldn't be
+/// undone, and a restart clears that too.
 pub fn finish(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
     let mnt = choices.mnt.to_string_lossy().into_owned();
     if choices.mounted.is_some() {
@@ -745,12 +795,15 @@ pub fn finish(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
             "Unmounts /proc, /sys, /dev and /run from the new system.",
         );
         for dir in ["run", "dev", "sys", "proc"] {
-            let _ = runner.run(&s(&[
-                "umount",
-                "--recursive",
-                "--lazy",
-                &choices.mnt.join(dir).to_string_lossy(),
-            ]));
+            let _ = runner.run_quiet(
+                &s(&[
+                    "umount",
+                    "--recursive",
+                    "--lazy",
+                    &choices.mnt.join(dir).to_string_lossy(),
+                ]),
+                &mut |_| {},
+            );
         }
         return Ok(());
     }
@@ -758,19 +811,76 @@ pub fn finish(choices: &Choices, runner: &mut dyn Runner) -> Result<()> {
         runner,
         "Unmounting",
         if choices.encrypt {
-            "Unmounts the new system and locks the encrypted disk again."
+            "Stops anything still running in the new system, unmounts it and locks the \
+             encrypted disk again."
         } else {
-            "Unmounts the new system."
+            "Stops anything still running in the new system and unmounts it."
         },
     );
-    let _ = runner.run(&s(&["umount", "--recursive", "--lazy", &mnt]));
+    stop_what_runs_inside(choices, runner);
+    // A plain unmount first: it only succeeds once nothing uses the new
+    // system, which is what locking the disk needs. Lazy as the fallback.
+    let unmounted = runner
+        .run_quiet(&s(&["umount", "--recursive", &mnt]), &mut |_| {})
+        .is_ok_and(|(ok, _)| ok);
+    if !unmounted {
+        let _ = runner.run_quiet(&s(&["umount", "--recursive", "--lazy", &mnt]), &mut |_| {});
+    }
     if choices.encrypt {
+        let mut mappers = vec![super::layout::ROOT_MAPPER];
         if choices.home_disk.is_some() {
-            let _ = runner.run(&s(&["cryptsetup", "close", super::layout::HOME_MAPPER]));
+            mappers.insert(0, super::layout::HOME_MAPPER);
         }
-        let _ = runner.run(&s(&["cryptsetup", "close", super::layout::ROOT_MAPPER]));
+        for mapper in mappers {
+            // A disk that was just unmounted can stay busy for a moment.
+            for attempt in 0..5 {
+                let closed = runner
+                    .run_quiet(&s(&["cryptsetup", "close", mapper]), &mut |_| {})
+                    .is_ok_and(|(ok, _)| ok);
+                if closed || runner.dry() || !Path::new("/dev/mapper").join(mapper).exists() {
+                    break;
+                }
+                if attempt < 4 {
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+            }
+        }
     }
     Ok(())
+}
+
+/// What [`finish`] couldn't undo, as the commands that would: `None` when
+/// the new system is unmounted and the disk locked. `mounts` is
+/// `/proc/mounts`, `mapper` is `/dev/mapper`.
+pub fn left_behind(choices: &Choices, mounts: &str, mapper: &Path) -> Option<String> {
+    if choices.mounted.is_some() {
+        return None;
+    }
+    let mnt = choices.mnt.to_string_lossy();
+    let mut commands = Vec::new();
+    let still_mounted = mounts.lines().any(|line| {
+        line.split_whitespace()
+            .nth(1)
+            .is_some_and(|at| Path::new(at).starts_with(&*choices.mnt))
+    });
+    if still_mounted {
+        commands.push(format!("umount --recursive {mnt}"));
+    }
+    if choices.encrypt {
+        for name in [super::layout::HOME_MAPPER, super::layout::ROOT_MAPPER] {
+            if mapper.join(name).exists() {
+                commands.push(format!("cryptsetup close {name}"));
+            }
+        }
+    }
+    if commands.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Something is still using the new system, so bunny couldn't put all of it away. \
+         Restarting the computer clears it. Or, in a minute, run:\n    {}",
+        commands.join("\n    ")
+    ))
 }
 
 /// Where the /home disk's key is made, outside the new system until it's
@@ -782,6 +892,66 @@ pub fn home_key_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stand-in /proc: each process has a `root` link, as the real one.
+    #[test]
+    fn finds_what_still_runs_inside_the_new_system() {
+        let proc = tempfile::tempdir().unwrap();
+        let process = |pid: &str, root: &str| {
+            std::fs::create_dir_all(proc.path().join(pid)).unwrap();
+            std::os::unix::fs::symlink(root, proc.path().join(pid).join("root")).unwrap();
+        };
+        process("1", "/");
+        process("812", "/mnt/bunny");
+        process("77", "/mnt/bunny");
+        process("900", "/mnt/bunny-other"); // a different folder
+        process("901", "/mnt/bunny/var/tmp/portage/x/image"); // a chroot inside it
+        std::fs::create_dir_all(proc.path().join("self")).unwrap();
+        std::fs::create_dir_all(proc.path().join("950")).unwrap(); // gone: no root link
+        assert_eq!(
+            running_inside(proc.path(), Path::new("/mnt/bunny")),
+            [77, 812, 901]
+        );
+        assert!(running_inside(Path::new("/nonexistent"), Path::new("/mnt/bunny")).is_empty());
+        // Never everything on the computer, whatever the folder is set to.
+        assert!(running_inside(proc.path(), Path::new("/")).is_empty());
+        assert!(running_inside(proc.path(), Path::new("")).is_empty());
+        assert!(running_inside(proc.path(), Path::new("mnt/bunny")).is_empty());
+    }
+
+    #[test]
+    fn says_what_couldnt_be_put_away() {
+        let mapper = tempfile::tempdir().unwrap();
+        let choices = Choices {
+            disk: "/dev/vda".into(),
+            encrypt: true,
+            mnt: "/mnt/bunny".into(),
+            ..Default::default()
+        };
+        let clean = "/dev/vda2 / btrfs rw 0 0\n/dev/sdb1 /mnt/bunny-usb vfat rw 0 0\n";
+        assert_eq!(left_behind(&choices, clean, mapper.path()), None);
+        // Still mounted, and the disk still unlocked.
+        let busy = format!("{clean}/dev/mapper/bunny-root /mnt/bunny btrfs rw 0 0\n/dev/vda1 /mnt/bunny/boot vfat rw 0 0\n");
+        std::fs::write(mapper.path().join("bunny-root"), "").unwrap();
+        let left = left_behind(&choices, &busy, mapper.path()).unwrap();
+        assert!(
+            left.contains("Restarting the computer clears it."),
+            "{left}"
+        );
+        assert!(
+            left.ends_with("    umount --recursive /mnt/bunny\n    cryptsetup close bunny-root"),
+            "{left}"
+        );
+        // Unmounted, only the lock is left.
+        let left = left_behind(&choices, clean, mapper.path()).unwrap();
+        assert!(!left.contains("umount"), "{left}");
+        // Your own partitions: bunny leaves them as they were.
+        let own = Choices {
+            mounted: Some(Default::default()),
+            ..choices
+        };
+        assert_eq!(left_behind(&own, &busy, mapper.path()), None);
+    }
 
     #[test]
     fn wifi_networks_go_into_the_new_system_root_only() {

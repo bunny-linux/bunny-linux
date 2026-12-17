@@ -100,6 +100,11 @@ impl QuietRunner {
     /// After a quiet command failed: the end of what it said, in plain
     /// text, and where the rest is.
     fn show_failure(&self, cmd: &[String], text: &str) {
+        // Stopped with Ctrl+C: the tool didn't fail by itself, and the
+        // install says so in its own words.
+        if crate::interrupt::happened() {
+            return;
+        }
         print!("{}", failure_text(cmd, text, self.log.as_deref()));
         let _ = std::io::stdout().flush();
     }

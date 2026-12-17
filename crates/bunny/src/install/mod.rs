@@ -52,6 +52,18 @@ pub fn run(
     runner: &mut dyn Runner,
 ) -> Result<Finished> {
     let home_key = system::home_key_path();
+    // From here the disk is being changed. Ctrl+C no longer stops bunny on
+    // the spot, which left the new system mounted and the disk unlocked (the
+    // G16, December 15: the next `bunny install` said the disk was in use).
+    // The tool that's running gets the Ctrl+C and stops; bunny notices,
+    // stops too, and puts everything away below.
+    let _careful = (!runner.dry()).then(crate::interrupt::Careful::start);
+    let stop_if_asked = || -> Result<()> {
+        if crate::interrupt::happened() {
+            anyhow::bail!("Stopped with Ctrl+C.");
+        }
+        Ok(())
+    };
     let result = (|| -> Result<Finished> {
         let uuids = match &choices.mounted {
             // Your own partitions: nothing to prepare.
@@ -64,11 +76,15 @@ pub fn run(
                 layout::read_uuids(choices, runner)?
             }
         };
+        stop_if_asked()?;
         let offset = system::resume_offset(choices, runner)?;
         let cmdline = choices.cmdline(&uuids, offset.as_deref());
         system::unpack_stage3(choices, runner)?;
+        stop_if_asked()?;
         system::configure(choices, account, &uuids, &cmdline, &home_key, runner)?;
+        stop_if_asked()?;
         system::install_inside(choices, account, password, runner)?;
+        stop_if_asked()?;
         match choices.loader {
             crate::boot::Loader::Grub => system::tidy_boot_menu(choices, runner)?,
             crate::boot::Loader::Limine => {
@@ -76,6 +92,7 @@ pub fn run(
             }
         }
         let config_path = first_config::put_in_place(config, choices, account, &uuids, runner)?;
+        stop_if_asked()?;
         let mut edited_ok = true;
         if edit {
             // Problems left after editing: the starter settings already in
@@ -113,7 +130,55 @@ pub fn run(
     if !runner.dry() {
         let _ = std::fs::remove_file(&home_key);
     }
+    if result.is_ok() {
+        return result;
+    }
+    // It failed or was stopped: say whether everything was put away, so the
+    // next `bunny install` isn't a surprise.
+    let left = if runner.dry() {
+        None
+    } else {
+        system::left_behind(
+            choices,
+            &std::fs::read_to_string("/proc/mounts").unwrap_or_default(),
+            std::path::Path::new("/dev/mapper"),
+        )
+    };
+    if crate::interrupt::happened() {
+        anyhow::bail!("{}", stopped_message(choices, left.as_deref()));
+    }
+    if let Some(left) = left {
+        println!("{}", crate::progress::say(&format!("\n⚠ {left}")));
+    }
     result
+}
+
+/// What's said after Ctrl+C stopped an install: where that leaves the disk,
+/// and what to do next.
+fn stopped_message(choices: &Choices, left: Option<&str>) -> String {
+    let mut out = String::from(
+        "Stopped with Ctrl+C. The install isn't finished, so the new system won't start yet.",
+    );
+    match (left, choices.mounted.is_some()) {
+        (Some(left), _) => {
+            out.push_str("\n  ");
+            out.push_str(left);
+        }
+        (None, true) => out.push_str(
+            "\n  Your partitions are still mounted, as you had them. To carry on, run the \
+             same bunny install command again: it starts from the beginning.",
+        ),
+        (None, false) => out.push_str(&format!(
+            "\n  bunny unmounted it{}, so nothing is left in use. To carry on, run the same \
+             bunny install command again: it starts from the beginning.",
+            if choices.encrypt {
+                " and locked the disk again"
+            } else {
+                ""
+            }
+        )),
+    }
+    out
 }
 
 /// Copies the install's log (what the tools printed) into the new system's
@@ -223,6 +288,7 @@ pub(crate) fn would(runner: &dyn Runner, verb: &str, what: &str) {
 }
 
 /// How the install ended.
+#[derive(Debug)]
 pub struct Finished {
     /// The first `bunny switch` ran and the lock was written.
     pub switched: bool,
@@ -379,5 +445,100 @@ mod tests {
         .unwrap();
         assert!(finished.switched);
         assert!(!std::path::Path::new("/nonexistent/bunny-test").exists());
+    }
+
+    /// A runner that records what it's asked to run and says it's a dry
+    /// run, so nothing on this computer is touched.
+    #[derive(Default)]
+    struct DryRecorded(Vec<String>);
+    impl Runner for DryRecorded {
+        fn run(&mut self, cmd: &[String]) -> Result<bool> {
+            self.0.push(cmd.join(" "));
+            Ok(true)
+        }
+        fn dry(&self) -> bool {
+            true
+        }
+    }
+
+    /// Roadmap queue 18 (the G16, December 15): Ctrl+C stops the install
+    /// at the next step, and the new system is still unmounted and the
+    /// disk locked, in that order, so the same command can be run again.
+    #[test]
+    fn ctrl_c_stops_the_install_and_still_puts_everything_away() {
+        let choices = Choices {
+            disk: "/dev/vda".into(),
+            encrypt: true,
+            mnt: "/nonexistent/bunny-test".into(),
+            ..Default::default()
+        };
+        let account = account();
+        crate::interrupt::press_ctrl_c_in_this_test();
+        let mut runner = DryRecorded::default();
+        let err = run(
+            &choices,
+            &account,
+            "a password",
+            &first_config::Source::Starter,
+            false,
+            &mut runner,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.starts_with("Stopped with Ctrl+C. The install isn't finished"),
+            "{err}"
+        );
+        assert!(
+            err.contains("run the same bunny install command again"),
+            "{err}"
+        );
+        let ran = runner.0;
+        assert!(
+            !ran.iter().any(|c| c.starts_with("chroot ")),
+            "nothing more was started in the new system: {ran:#?}"
+        );
+        let unmount = ran
+            .iter()
+            .position(|c| c == "umount --recursive /nonexistent/bunny-test")
+            .expect("unmounted");
+        let lock = ran
+            .iter()
+            .position(|c| c == "cryptsetup close bunny-root")
+            .expect("locked");
+        assert!(unmount < lock, "{ran:#?}");
+        assert_eq!(
+            lock,
+            ran.len() - 1,
+            "locking the disk is the last thing: {ran:#?}"
+        );
+    }
+
+    #[test]
+    fn the_stop_message_says_where_that_leaves_the_disk() {
+        let mut choices = Choices {
+            disk: "/dev/vda".into(),
+            encrypt: true,
+            ..Default::default()
+        };
+        let said = stopped_message(&choices, None);
+        assert!(
+            said.contains("bunny unmounted it and locked the disk again"),
+            "{said}"
+        );
+        assert!(said.contains("it starts from the beginning"), "{said}");
+        choices.encrypt = false;
+        let said = stopped_message(&choices, None);
+        assert!(
+            said.contains("bunny unmounted it, so nothing is left in use"),
+            "{said}"
+        );
+        // Something couldn't be put away: the commands, not "all is well".
+        let said = stopped_message(
+            &choices,
+            Some("Something is still using it.\n    umount --recursive /mnt/bunny"),
+        );
+        assert!(said.contains("umount --recursive /mnt/bunny"), "{said}");
+        assert!(!said.contains("nothing is left in use"), "{said}");
     }
 }

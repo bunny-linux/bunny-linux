@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Ctrl+C during `bunny install` cleans up after itself: bunny stops what's
+  running in the new system, unmounts it and locks the disk again, so the
+  same command can simply be run again. Before, the disk stayed mounted and
+  unlocked, and the next install said it was in use.
 - A config that isn't valid TOML is explained: under the reader's message,
   bunny says what it means and what to change ("a list isn't closed … the
   mistake is usually at the end of line 3", "the closest one is

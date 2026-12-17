@@ -32,13 +32,22 @@ note on the oldest open PR instead. From December 19, only fixes.
 4. [x] 19a part 2 (a crash in an earlier start, a hardware error, missing
    firmware: #439) and 19b (the check runs after every start and reports:
    #440, which also reports what #439 finds). Merged December 17.
-5. [~] 19d: broken configs whose messages must name the file and line
-   (20 cases in `crates/bunny/tests/fixtures/broken-configs`, a test that
-   reads them all; TOML mistakes in plain words with a Fix; places on the
-   unknown-package and unknown-flag notes). PR `daily/broken-configs`.
+5. [x] 19d: broken configs whose messages must name the file and line
+   (#443, merged December 17: 20 cases, TOML mistakes in plain words).
 6. [x] Flatpak apps installed outside the config show in `bunny status`;
    `bunny add --flatpak` keeps them (#441, merged December 17).
-7. [ ] Queue 18: Ctrl+C during the install cleans up after itself.
+7. [~] Queue 18: Ctrl+C during the install cleans up after itself (PR
+   `daily/install-ctrl-c`).
+
+**First job of the fixes-only week (Saturday December 19):** the runner
+can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
+PR's own test on that PR's branch, so once six PRs are merged in a morning
+(December 17) nothing runs their VM tests on the combined build. Add a way
+to run chosen `tests/vm/*.sh` (or all of them, in lanes) against `main`,
+each in a fresh VM, started by hand and every night of the fixes-only
+week, with the result on an issue. No force-pushed branches or throwaway
+PRs to get the same effect (the maintainer, December 17: "we won't force
+bad methods; that's not part of stability").
 
 The maintainer's part: the G16 fully set up and used every day (Firefox
 and the apps, then Steam in its own switch); its restarts and `bunny
