@@ -38,20 +38,20 @@ section "The kernel takes both fonts"
 # From /: setfont looks in the current folder first, and the test's own
 # ~/bunny program would be taken for a font called "bunny".
 cd / || exit 1
-if doas setfont -C /dev/tty1 bunny-2x 2>err.txt; then
+if doas setfont -C /dev/tty1 bunny-2x 2>"$HOME/err.txt"; then
     pass "setfont bunny-2x on tty1"
 else
-    fail "setfont bunny-2x" "$(cat err.txt)"
+    fail "setfont bunny-2x" "$(cat "$HOME/err.txt")"
 fi
-if doas setfont -C /dev/tty1 bunny 2>err.txt; then
+if doas setfont -C /dev/tty1 bunny 2>"$HOME/err.txt"; then
     pass "setfont bunny on tty1"
 else
-    fail "setfont bunny" "$(cat err.txt)"
+    fail "setfont bunny" "$(cat "$HOME/err.txt")"
 fi
-if doas rc-service consolefont restart >svc.txt 2>&1; then
+if doas rc-service consolefont restart >"$HOME/svc.txt" 2>&1; then
     pass "consolefont restarts with the new setting"
 else
-    fail "consolefont restart" "$(cat svc.txt)"
+    fail "consolefont restart" "$(cat "$HOME/svc.txt")"
 fi
 
 section "Done once"
