@@ -1291,7 +1291,8 @@ mod tests {
         assert!(!had_problem(
             &ok,
             "Console font, so ✓ ✗ ⚠ show on the text console:\n  + make a copy of kbd's \
-             eurlatgr font that also draws ⚠ (/usr/share/consolefonts/bunny.psfu)"
+             eurlatgr font that also draws ⚠, and one at double size for big screens \
+             (/usr/share/consolefonts/bunny.psfu, /usr/share/consolefonts/bunny-2x.psfu)"
         ));
         assert!(had_problem(&failed, "✓ all good"));
     }

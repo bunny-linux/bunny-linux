@@ -180,6 +180,9 @@ done
 sed -i "s|^#\?consolefont=.*|consolefont=\"bunny\"|" /etc/conf.d/consolefont
 grep -q "^consolefont=\"bunny\"" /etc/conf.d/consolefont \
     || { echo "Couldn't set the console font." >&2; exit 1; }
+# Load it once the graphics driver has the screen: before that some laptops
+# refuse any font ("Unable to load such font with such kernel version").
+printf '\n# From bunny: load the font once the graphics driver has the screen.\nrc_need="udev-settle"\n' >>/etc/conf.d/consolefont
 rc-update add consolefont boot
 
 say "The kernel and the live startup image"

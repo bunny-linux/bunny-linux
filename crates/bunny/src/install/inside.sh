@@ -46,7 +46,21 @@ font_src=/usr/share/consolefonts/eurlatgr.psfu.gz
 font=/usr/share/consolefonts/bunny.psfu
 [ -f "$font_src" ] || font_src="${font_src%.gz}"
 if [ -f "$font_src" ] && /usr/local/bin/bunny make-console-font "$font_src" "$font"; then
-    sed -i "s|^#\?consolefont=.*|consolefont=\"bunny\"|" /etc/conf.d/consolefont
+    # A screen 1440 dots tall or more gets the double-size copy (16×32),
+    # as bunny's switch does (console_font.rs).
+    name=bunny
+    for d in /sys/class/drm/*; do
+        [ "$(cat "$d/status" 2>/dev/null)" = connected ] || continue
+        h=$(head -n 1 "$d/modes" 2>/dev/null | cut -dx -f2 | tr -cd 0-9)
+        [ "${h:-0}" -ge 1440 ] && name=bunny-2x
+    done
+    sed -i "s|^#\?consolefont=.*|consolefont=\"$name\"|" /etc/conf.d/consolefont
+    # Load it once the graphics driver has the screen: before that some
+    # laptops refuse any font ("Unable to load such font with such kernel
+    # version").
+    if [ -f /etc/init.d/udev-settle ] && ! grep -q '^rc_need=.*udev-settle' /etc/conf.d/consolefont; then
+        printf '\n# From bunny: load the font once the graphics driver has the screen.\nrc_need="udev-settle"\n' >>/etc/conf.d/consolefont
+    fi
     rc-update add consolefont boot
 else
     # Not worth stopping the install for: the marks show as v and x.

@@ -160,6 +160,67 @@ pub fn with_warning(data: &[u8]) -> Result<Vec<u8>> {
     Ok(font.bytes())
 }
 
+/// PSF2's magic number, little-endian.
+const PSF2_MAGIC: [u8; 4] = [0x72, 0xb5, 0x4a, 0x86];
+/// PSF2's flag for a Unicode table.
+const PSF2_HAS_TABLE: u32 = 0x01;
+
+/// The font at double size, for big screens: every 8×16 glyph becomes 16×32
+/// (each dot drawn as 2×2), with the same Unicode table. PSF1 can only hold
+/// glyphs 8 dots wide, so this is a PSF2 font, which the kernel and kbd's
+/// `setfont` read the same way. A 2560×1600 screen gets 160×50 characters,
+/// the size the kernel picks there by itself.
+pub fn doubled(data: &[u8]) -> Result<Vec<u8>> {
+    let font = Font::parse(data)?;
+    let height = font.height * 2;
+    let charsize = height * 2;
+    let mut out = Vec::new();
+    out.extend_from_slice(&PSF2_MAGIC);
+    for word in [
+        0u32,
+        32,
+        PSF2_HAS_TABLE,
+        font.glyphs.len() as u32,
+        charsize as u32,
+        height as u32,
+        16,
+    ] {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+    for glyph in &font.glyphs {
+        for row in glyph {
+            let wide = widen(*row).to_be_bytes();
+            out.extend_from_slice(&wide);
+            out.extend_from_slice(&wide);
+        }
+    }
+    // PSF2's table: each glyph's characters in UTF-8, a sequence started
+    // by 0xFE, the entry ended by 0xFF.
+    for entry in &font.table {
+        for w in entry {
+            if *w == SEQ_START {
+                out.push(0xFE);
+            } else if let Some(c) = char::from_u32(u32::from(*w)) {
+                let mut buf = [0u8; 4];
+                out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+            }
+        }
+        out.push(0xFF);
+    }
+    Ok(out)
+}
+
+/// One row of 8 dots as 16: each dot twice, left to right.
+fn widen(row: u8) -> u16 {
+    (0..8).fold(0u16, |acc, bit| {
+        if row & (0x80 >> bit) != 0 {
+            acc | (0b11 << (14 - 2 * bit))
+        } else {
+            acc
+        }
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -210,6 +271,48 @@ pub(crate) mod tests {
         assert_eq!(font.table[300], [0x00C5, SEQ_START, 0x0041, 0x030A]);
         // Doing it again changes nothing.
         assert_eq!(with_warning(&new).unwrap(), new);
+    }
+
+    #[test]
+    fn widens_each_dot_to_two() {
+        assert_eq!(widen(0b1000_0000), 0b1100_0000_0000_0000);
+        assert_eq!(widen(0b0000_0001), 0b0000_0000_0000_0011);
+        assert_eq!(widen(0b1010_0101), 0b1100_1100_0011_0011);
+    }
+
+    /// The double-size copy: a PSF2 font of 512 glyphs, 16×32, each row
+    /// widened and drawn twice, ⚠ kept, the table in UTF-8.
+    #[test]
+    fn doubles_the_font_for_big_screens() {
+        let small = with_warning(&sample(false)).unwrap();
+        let big = doubled(&small).unwrap();
+        assert_eq!(big[..4], PSF2_MAGIC);
+        let word = |i: usize| u32::from_le_bytes(big[4 + 4 * i..8 + 4 * i].try_into().unwrap());
+        assert_eq!(
+            (
+                word(0),
+                word(1),
+                word(2),
+                word(3),
+                word(4),
+                word(5),
+                word(6)
+            ),
+            (0, 32, PSF2_HAS_TABLE, 512, 64, 32, 16)
+        );
+        let font = Font::parse(&small).unwrap();
+        let glyph = |i: usize| &big[32 + i * 64..32 + (i + 1) * 64];
+        // ⚠'s glyph (496): row 2 of 16 is rows 4 and 5 of 32.
+        let row = widen(font.glyphs[496][2]).to_be_bytes();
+        assert_eq!(glyph(496)[8..10], row);
+        assert_eq!(glyph(496)[10..12], row);
+        // The table: ⚠ (U+26A0, E2 9A A0) ends an entry; ✓ is there.
+        let table = &big[32 + 512 * 64..];
+        assert!(table.windows(4).any(|w| w == [0xE2, 0x9A, 0xA0, 0xFF]));
+        assert!(table.windows(3).any(|w| w == [0xE2, 0x9C, 0x93]));
+        assert_eq!(table.iter().filter(|b| **b == 0xFF).count(), 512);
+        // The sequence on glyph 300 keeps its 0xFE.
+        assert!(table.windows(4).any(|w| w == [0xC3, 0x85, 0xFE, 0x41]));
     }
 
     #[test]
