@@ -248,8 +248,8 @@ unattended sessions.
        a line added by hand to `/etc/portage/package.use`,
        `package.accept_keywords` or `package.license`: `bunny status`
        shows it and `bunny switch` asks "add this to your config?" (one
-       step, version and slot kept where they can be). Removing is a separate, explicit
-       choice. Today both show as "a change not applied" and the next
+       step, version and slot kept where they can be). Removing is a
+       separate, explicit choice. Today both show as "a change not applied" and the next
        switch puts the system back to the config: the package is offered
        for removal, and a hand-written flag line is replaced by the
        config's (yours goes to the backup folder).
