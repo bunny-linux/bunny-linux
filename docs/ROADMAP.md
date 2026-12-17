@@ -38,7 +38,7 @@ note on the oldest open PR instead. From December 19, only fixes.
    (developer mode). Two PRs. 19a part 2 has its PR (`daily/last-start-crash`);
    19b is still to do.
 5. [ ] 19d: broken configs whose messages must name the file and line.
-6. [ ] Flatpak apps installed outside the config (COSMIC Store, `flatpak
+6. [~] Flatpak apps installed outside the config (COSMIC Store, `flatpak
    install`, a bundle) show in `bunny status`, with "keep it" as one
    command ("Flatpak in `bunny.toml`" below).
 7. [ ] Queue 18: Ctrl+C during the install cleans up after itself.
@@ -947,10 +947,12 @@ everything. Bunny's likely shape, to be designed properly first:
   - [ ] `bunny update` updates them after Portage; `bunny.lock` records
         each app's commit; `bunny status`/`diff` show drift.
   - [ ] `bunny import` writes the system's Flatpak apps into `[flatpak]`;
-        `bunny add --flatpak <id>` (and `remove`).
+        `bunny add --flatpak <id>` (and `remove`). (`add --flatpak` comes
+        with the outside-the-config item below; `import` and `remove`
+        are left.)
   - [ ] The plan warns when no portal backend is installed (file pickers
         and screen sharing need one); Guide page updates (#328's recipe 2).
-  - [ ] **Apps installed outside the config** (December 15; DESIGN.md
+  - [~] **Apps installed outside the config** (December 15; DESIGN.md
         "Flatpak in bunny.toml"): `bunny status` lists them with where they
         came from, offers to adopt a developer's own repository into
         `remotes` and `apps`, and says plainly that an app installed from a
@@ -958,6 +960,12 @@ everything. Bunny's likely shape, to be designed properly first:
         import` puts bundle apps in a comment. Guide: a "Flatpaks from a
         developer's website" section with an "If you see this" box. Tested
         with a local bundle built by `flatpak build-bundle` in the VM.
+        First part (December 17, `daily/flatpak-outside-config`): the
+        `bunny status` line with each app's origin, `bunny add --flatpak`
+        as the one "keep it" command for Flathub apps, the Guide section.
+        Left: adopting a maker's repository (needs a remote per app, and
+        the `.flatpakrepo` address, which Flatpak doesn't keep), and the
+        `bunny import` comment.
 - Fits docs/DESIGN.md's order for apps (Gentoo packages first, Flatpak for
   large GUI apps such as Steam).
 

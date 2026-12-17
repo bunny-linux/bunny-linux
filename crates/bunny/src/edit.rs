@@ -238,6 +238,44 @@ pub fn add_services(text: &str, names: &[String]) -> Result<Edited> {
 fn add_to_list(text: &str, key: &str, example: &str, names: &[String]) -> Result<Edited> {
     let mut doc = parse(text)?;
     let array = list_array(&mut doc, key, example)?;
+    let (changed, unchanged) = insert_sorted(array, names);
+    Ok(Edited {
+        text: doc.to_string(),
+        changed,
+        unchanged,
+    })
+}
+
+/// Adds Flatpak app IDs to `[flatpak] apps` (the section and the list are
+/// made if they aren't there), the same way as [`add_packages`].
+pub fn add_flatpak_apps(text: &str, ids: &[String]) -> Result<Edited> {
+    let mut doc = parse(text)?;
+    if !doc.contains_key("flatpak") {
+        let mut table = toml_edit::Table::new();
+        table.decor_mut().set_prefix("\n");
+        doc.insert("flatpak", Item::Table(table));
+    }
+    let Some(table) = doc["flatpak"].as_table_like_mut() else {
+        bail!("`flatpak` in bunny.toml should be a section: [flatpak] on a line of its own.");
+    };
+    if !table.contains_key("apps") {
+        table.insert("apps", Item::Value(Value::Array(Array::new())));
+    }
+    let Some(array) = table.get_mut("apps").and_then(Item::as_array_mut) else {
+        bail!("`apps` in [flatpak] should be a list, like apps = [\"org.videolan.VLC\"].");
+    };
+    let (changed, unchanged) = insert_sorted(array, ids);
+    Ok(Edited {
+        text: doc.to_string(),
+        changed,
+        unchanged,
+    })
+}
+
+/// Puts each name into the list in sorted order, keeping its layout (one
+/// per line, or all on one). Returns the names added and the ones already
+/// there.
+fn insert_sorted(array: &mut Array, names: &[String]) -> (Vec<String>, Vec<String>) {
     let multiline = is_multiline(array);
     let mut changed = Vec::new();
     let mut unchanged = Vec::new();
@@ -284,11 +322,7 @@ fn add_to_list(text: &str, key: &str, example: &str, names: &[String]) -> Result
     } else {
         array.fmt();
     }
-    Ok(Edited {
-        text: doc.to_string(),
-        changed,
-        unchanged,
-    })
+    (changed, unchanged)
 }
 
 /// Removes packages from `packages`. Each name can be the full name or the
@@ -541,5 +575,54 @@ use = ["pgo"]
             "{}",
             none.text
         );
+    }
+
+    #[test]
+    fn adds_flatpak_apps_making_the_section_if_needed() {
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // No [flatpak] yet: made at the end, after a blank line.
+        let text = "# My computer\npackages = [\"app-misc/tmux\"]\n\n[desktop]\nwayland = true\n";
+        let out = super::add_flatpak_apps(text, &ids(&["org.gnome.Calculator"])).unwrap();
+        assert_eq!(
+            out.text,
+            "# My computer\npackages = [\"app-misc/tmux\"]\n\n[desktop]\nwayland = true\n\n\
+             [flatpak]\napps = [\n    \"org.gnome.Calculator\",\n]\n"
+        );
+        assert_eq!(out.changed, ["org.gnome.Calculator"]);
+        let c = crate::config::Config::parse(&out.text).unwrap();
+        assert_eq!(c.flatpak.apps, ["org.gnome.Calculator"]);
+        assert!(c.desktop.wayland);
+
+        // A section with other settings and a one-line list: kept that way,
+        // sorted in, and an app already there isn't added twice.
+        let text = "[flatpak]\nremotes = { flathub = \"https://dl.flathub.org/repo/flathub.flatpakrepo\" }\napps = [\"org.videolan.VLC\"] # media\n";
+        let out = super::add_flatpak_apps(
+            text,
+            &ids(&["org.videolan.VLC", "com.github.tchx84.Flatseal"]),
+        )
+        .unwrap();
+        assert_eq!(out.changed, ["com.github.tchx84.Flatseal"]);
+        assert_eq!(out.unchanged, ["org.videolan.VLC"]);
+        assert!(
+            out.text.contains(
+                "apps = [\"com.github.tchx84.Flatseal\", \"org.videolan.VLC\"] # media\n"
+            ),
+            "{}",
+            out.text
+        );
+        assert!(out.text.contains("remotes = { flathub"), "{}", out.text);
+
+        // A section without `apps`.
+        let out = super::add_flatpak_apps("[flatpak]\n", &ids(&["org.x.App"])).unwrap();
+        let c = crate::config::Config::parse(&out.text).unwrap();
+        assert_eq!(c.flatpak.apps, ["org.x.App"]);
+
+        // Something that isn't a section is explained, not overwritten.
+        let err = super::add_flatpak_apps("flatpak = 1\n", &ids(&["org.x.App"])).unwrap_err();
+        assert!(format!("{err}").contains("should be a section"), "{err}");
+        let err =
+            super::add_flatpak_apps("[flatpak]\napps = \"org.x.App\"\n", &ids(&["org.y.App"]))
+                .unwrap_err();
+        assert!(format!("{err}").contains("should be a list"), "{err}");
     }
 }

@@ -64,8 +64,8 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 
 use crate::commands::{
-    add_cmd, clean_cmd, diff_cmd, explain_cmd, generations, lock_cmd, remove_cmd, report,
-    report_problems, rollback_cmd, search_cmd, switch, update_cmd,
+    add_cmd, add_flatpak_cmd, clean_cmd, diff_cmd, explain_cmd, generations, lock_cmd, remove_cmd,
+    report, report_problems, rollback_cmd, search_cmd, switch, update_cmd,
 };
 use crate::config::Config;
 
@@ -324,9 +324,14 @@ enum Command {
     },
     /// Add packages to your config and install them (shows the changes and asks first)
     Add {
-        /// Package names, short (firefox) or full (www-client/firefox)
+        /// Package names, short (firefox) or full (www-client/firefox); with
+        /// --flatpak, Flatpak app IDs (org.videolan.VLC)
         #[arg(required = true)]
         names: Vec<String>,
+        /// Add Flatpak apps to [flatpak] apps instead of packages (an app
+        /// you already installed is kept as it is)
+        #[arg(long)]
+        flatpak: bool,
         /// Path to the config
         #[arg(long, default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
@@ -639,12 +644,18 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         },
         Command::Add {
             names,
+            flatpak,
             config,
             yes,
             root,
         } => {
-            words::set_again(format!("bunny add {}", names.join(" ")));
-            add_cmd(&names, &config, yes, &root)
+            if flatpak {
+                words::set_again(format!("bunny add --flatpak {}", names.join(" ")));
+                add_flatpak_cmd(&names, &config, yes, &root)
+            } else {
+                words::set_again(format!("bunny add {}", names.join(" ")));
+                add_cmd(&names, &config, yes, &root)
+            }
         }
         Command::Remove {
             names,

@@ -313,6 +313,118 @@ pub(crate) fn add_cmd(
     edit_then_switch(config, &old, &edited.text, yes, root, false)
 }
 
+/// Why each of these Flatpak app IDs can't go into `[flatpak] apps`, in
+/// plain words (empty when they all can): not an app ID, or installed from
+/// somewhere the config can't install it from.
+pub(crate) fn flatpak_refusals(
+    ids: &[String],
+    flatpak: &crate::flatpak::Flatpak,
+    root: &Path,
+) -> Vec<String> {
+    let outside = crate::flatpak::outside(flatpak, root);
+    let source = flatpak.source();
+    let mut refusals = Vec::new();
+    for id in ids {
+        if !crate::flatpak::is_app_id(id) {
+            refusals.push(format!(
+                "\"{id}\" isn't a Flatpak app ID.\n  Use the app's ID: the last word of the \
+                 install command on its page at https://flathub.org, like \"org.videolan.VLC\". \
+                 For a Gentoo package, leave out --flatpak: bunny add {id}"
+            ));
+        } else if let Some(why) = outside
+            .iter()
+            .find(|o| &o.app == id)
+            .and_then(|o| crate::flatpak::why_not_kept(o, &source))
+        {
+            refusals.push(why);
+        }
+    }
+    refusals
+}
+
+/// `bunny add --flatpak`: apps into `[flatpak] apps`, then a switch. An app
+/// that's already installed (from the COSMIC Store, `flatpak install`…)
+/// isn't downloaded again, and stays yours: bunny never removes an app it
+/// didn't install.
+pub(crate) fn add_flatpak_cmd(
+    ids: &[String],
+    config: &Path,
+    yes: bool,
+    root: &Path,
+) -> anyhow::Result<ExitCode> {
+    // Mistyped IDs first, before asking for a password.
+    let bad: Vec<String> = flatpak_refusals(ids, &Default::default(), Path::new("/nonexistent"));
+    if !bad.is_empty() {
+        for why in &bad {
+            eprintln!("{}", crate::progress::say(&format!("✗ {why}")));
+        }
+        eprintln!("Nothing was changed.");
+        return Ok(super::your_input());
+    }
+    let real_system = root == Path::new("/");
+    if let Some(code) = elevate(real_system)? {
+        return Ok(code);
+    }
+    let old = read_config_text(config)?;
+    let flatpak = crate::config::Config::load(config)
+        .map(|c| c.flatpak)
+        .unwrap_or_default();
+    let refusals = flatpak_refusals(ids, &flatpak, root);
+    if !refusals.is_empty() {
+        for why in &refusals {
+            eprintln!("{}", crate::progress::say(&format!("✗ {why}")));
+        }
+        eprintln!("Nothing was changed.");
+        return Ok(super::your_input());
+    }
+    let edited = edit::add_flatpak_apps(&old, ids)?;
+    for id in &edited.unchanged {
+        println!("{id} is already in [flatpak] apps in {}.", config.display());
+    }
+    if edited.changed.is_empty() {
+        return Ok(ExitCode::SUCCESS);
+    }
+    let installed = crate::flatpak::installed_apps(root);
+    let (already, new): (Vec<&String>, Vec<&String>) = edited
+        .changed
+        .iter()
+        .partition(|id| installed.contains(*id));
+    if !already.is_empty() {
+        let (is, it, comes) = if already.len() == 1 {
+            ("is", "it", "it comes")
+        } else {
+            ("are", "them", "they come")
+        };
+        println!(
+            "{}",
+            crate::progress::say(&format!(
+                "{} {is} already installed, so nothing is downloaded. From now on your config \
+                 keeps {it}, so {comes} back on your next computer. bunny still never \
+                 removes {it}: you installed {it}, not bunny.",
+                join_names(&already),
+            ))
+        );
+    }
+    if !new.is_empty() {
+        println!(
+            "Adding {} to [flatpak] apps in {} (installed from {}).",
+            join_names(&new),
+            config.display(),
+            flatpak.source()
+        );
+    }
+    println!();
+    edit_then_switch(config, &old, &edited.text, yes, root, false)
+}
+
+fn join_names(names: &[&String]) -> String {
+    names
+        .iter()
+        .map(|s| s.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub(crate) fn remove_cmd(
     names: &[String],
     config: &Path,
@@ -468,6 +580,56 @@ mod tests {
         )
         .unwrap()
         .is_none());
+    }
+
+    #[test]
+    fn flatpak_ids_are_checked_before_anything_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let flatpak = root.path().join("var/lib/flatpak");
+        std::fs::create_dir_all(flatpak.join("repo")).unwrap();
+        std::fs::write(
+            flatpak.join("repo/config"),
+            "[remote \"flathub\"]\nurl=https://dl.flathub.org/repo/\n\n\
+             [remote \"tool-origin\"]\nurl=\nxa.noenumerate=true\n",
+        )
+        .unwrap();
+        for (app, remote) in [
+            ("org.gnome.Calculator", "flathub"),
+            ("org.example.Tool", "tool-origin"),
+        ] {
+            let stable = flatpak.join("app").join(app).join("x86_64/stable");
+            std::fs::create_dir_all(stable.join("c0ffee")).unwrap();
+            std::fs::write(stable.join("c0ffee/deploy"), format!("{remote}\0c0ffee\0")).unwrap();
+            std::os::unix::fs::symlink("c0ffee", stable.join("active")).unwrap();
+            std::os::unix::fs::symlink(
+                "x86_64/stable",
+                flatpak.join("app").join(app).join("current"),
+            )
+            .unwrap();
+        }
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let none = crate::flatpak::Flatpak::default();
+        // From Flathub, or not installed yet: fine.
+        assert!(flatpak_refusals(
+            &ids(&["org.gnome.Calculator", "org.videolan.VLC"]),
+            &none,
+            root.path()
+        )
+        .is_empty());
+        // A package name, and an app installed from a file.
+        let refused = flatpak_refusals(&ids(&["firefox", "org.example.Tool"]), &none, root.path());
+        assert_eq!(refused.len(), 2, "{refused:#?}");
+        assert!(
+            refused[0].starts_with("\"firefox\" isn't a Flatpak app ID."),
+            "{}",
+            refused[0]
+        );
+        assert!(refused[0].contains("bunny add firefox"), "{}", refused[0]);
+        assert!(
+            refused[1].starts_with("org.example.Tool was installed from a file."),
+            "{}",
+            refused[1]
+        );
     }
 
     #[test]

@@ -184,17 +184,178 @@ pub fn installed_apps(root: &Path) -> BTreeSet<String> {
 /// The system-wide remotes, from `/var/lib/flatpak/repo/config`
 /// (`[remote "flathub"]` sections).
 pub fn configured_remotes(root: &Path) -> BTreeSet<String> {
+    remote_addresses(root).into_keys().collect()
+}
+
+/// The system-wide remotes and their addresses (`url=` in each `[remote
+/// "…"]` section of `/var/lib/flatpak/repo/config`). A bundle file's remote
+/// has an empty address, or none.
+pub fn remote_addresses(root: &Path) -> BTreeMap<String, String> {
     let Ok(text) = std::fs::read_to_string(root.join(SYSTEM_DIR).join("repo/config")) else {
-        return BTreeSet::new();
+        return BTreeMap::new();
     };
-    text.lines()
-        .filter_map(|line| {
-            line.trim()
-                .strip_prefix("[remote \"")?
-                .strip_suffix("\"]")
-                .map(String::from)
+    let mut remotes = BTreeMap::new();
+    let mut current: Option<String> = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            current = line
+                .strip_prefix("[remote \"")
+                .and_then(|l| l.strip_suffix("\"]"))
+                .map(String::from);
+            if let Some(name) = &current {
+                remotes.insert(name.clone(), String::new());
+            }
+        } else if let (Some(name), Some(url)) = (&current, line.strip_prefix("url=")) {
+            remotes.insert(name.clone(), url.trim().to_string());
+        }
+    }
+    remotes
+}
+
+/// The remote a system-wide app was installed from. Flatpak writes it first
+/// in the deployment's `deploy` file (a GVariant whose first field is the
+/// origin, ending in a zero byte); when that can't be read, the remote whose
+/// downloaded refs (`repo/refs/remotes/<remote>/app/<ID>`) have the app.
+pub fn origin_of(root: &Path, app: &str) -> Option<String> {
+    let dir = root.join(SYSTEM_DIR);
+    if let Ok(bytes) = std::fs::read(dir.join("app").join(app).join("current/active/deploy")) {
+        let end = bytes.iter().position(|b| *b == 0).unwrap_or(0);
+        if let Ok(name) = std::str::from_utf8(&bytes[..end]) {
+            if !name.is_empty() && is_remote_name(name) {
+                return Some(name.to_string());
+            }
+        }
+    }
+    let mut found: Vec<String> = std::fs::read_dir(dir.join("repo/refs/remotes"))
+        .ok()?
+        .flatten()
+        .filter(|e| e.path().join("app").join(app).is_dir())
+        .filter_map(|e| e.file_name().to_str().map(String::from))
+        .collect();
+    found.sort();
+    // Two remotes with the same app: can't tell which one it came from.
+    (found.len() == 1).then(|| found.remove(0))
+}
+
+/// Where a system-wide app that isn't in the config came from, which
+/// decides whether the config can keep it (DESIGN.md, "Apps installed
+/// outside the config").
+#[derive(Debug, Clone, PartialEq)]
+pub enum Origin {
+    /// The remote bunny installs the config's apps from (Flathub unless
+    /// `remotes` says otherwise): one line in `apps` keeps it.
+    Source,
+    /// Another remote with a web address: a developer's own repository, or
+    /// a `.flatpakref` file that added one. `listed`: the config's
+    /// `remotes` already name it.
+    Repository {
+        remote: String,
+        url: String,
+        listed: bool,
+    },
+    /// A bundle file (`flatpak install something.flatpak`) with no
+    /// repository to update from.
+    Bundle { remote: String },
+    /// A repository in a folder on this computer (`file://`).
+    Local { remote: String, url: String },
+    /// bunny couldn't tell.
+    Unknown,
+}
+
+/// A system-wide app that isn't in `[flatpak] apps` and that bunny didn't
+/// install.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outside {
+    pub app: String,
+    pub origin: Origin,
+}
+
+/// Where `app`, installed system-wide, came from, as seen from `flatpak`'s
+/// config.
+fn classify(
+    flatpak: &Flatpak,
+    app: &str,
+    root: &Path,
+    addresses: &BTreeMap<String, String>,
+) -> Origin {
+    let Some(remote) = origin_of(root, app) else {
+        return Origin::Unknown;
+    };
+    if remote == flatpak.source() {
+        return Origin::Source;
+    }
+    let url = addresses.get(&remote).cloned().unwrap_or_default();
+    if is_address(&url) {
+        Origin::Repository {
+            listed: flatpak.remotes().contains_key(&remote),
+            remote,
+            url,
+        }
+    } else if url.starts_with("file://") {
+        Origin::Local { remote, url }
+    } else if addresses.contains_key(&remote) {
+        Origin::Bundle { remote }
+    } else {
+        Origin::Unknown
+    }
+}
+
+/// System-wide apps installed outside the config: not in `apps`, and not
+/// installed by bunny (those are the plan's to remove). Never changes
+/// anything.
+pub fn outside(flatpak: &Flatpak, root: &Path) -> Vec<Outside> {
+    let ours = recorded(root);
+    let addresses = remote_addresses(root);
+    installed_apps(root)
+        .into_iter()
+        .filter(|a| !ours.contains(a) && !flatpak.apps.contains(a))
+        .map(|app| Outside {
+            origin: classify(flatpak, &app, root, &addresses),
+            app,
         })
         .collect()
+}
+
+/// Why this app can't simply be added to `apps`, in plain words; `None`
+/// when it can (it comes from the config's own remote).
+pub fn why_not_kept(outside: &Outside, source: &str) -> Option<String> {
+    let app = &outside.app;
+    match &outside.origin {
+        Origin::Source => None,
+        Origin::Repository {
+            remote,
+            url,
+            listed: true,
+        } => Some(format!(
+            "{app} comes from {remote} ({url}). Your config lists that remote, but bunny \
+             installs every app from {source} for now, so it can't keep this one in [flatpak] \
+             apps yet (a remote per app is planned). It keeps working, and it isn't removed."
+        )),
+        Origin::Repository {
+            remote,
+            url,
+            listed: false,
+        } => Some(format!(
+            "{app} comes from {remote} ({url}), its maker's own repository, which your config \
+             doesn't list. bunny installs every app from {source} for now, so it can't keep \
+             this one in [flatpak] apps yet (planned), and it won't come to your next computer. \
+             It keeps working, and it isn't removed."
+        )),
+        Origin::Bundle { .. } => Some(format!(
+            "{app} was installed from a file. It won't update unless its maker set up a \
+             repository, and installing from your config won't bring it back. Keep the file, \
+             or ask the maker whether they have a repository."
+        )),
+        Origin::Local { url, .. } => Some(format!(
+            "{app} comes from a folder on this computer ({url}), so it won't come to your next \
+             computer, and it only updates when that folder does. It keeps working, and it \
+             isn't removed."
+        )),
+        Origin::Unknown => Some(format!(
+            "bunny couldn't tell where {app} came from. `flatpak info --system {app}` shows it \
+             (the \"Origin\" line). It keeps working, and it isn't removed."
+        )),
+    }
 }
 
 /// The apps bunny installed (its record), whether or not they're still there.
@@ -508,7 +669,10 @@ pub fn render(changes: &Changes) -> String {
         for app in &changes.left_alone {
             let _ = writeln!(out, "  · {app}");
         }
-        out.push_str("  Add them to [flatpak] apps to keep track of them in your config.\n\n");
+        out.push_str(
+            "  `bunny status` says where each came from, and how to keep it in your\n  \
+             config.\n\n",
+        );
     }
     out
 }
@@ -813,6 +977,191 @@ mod tests {
             notes[0]
         );
         assert!(recorded(root).is_empty());
+    }
+
+    /// An app as `flatpak install` leaves it: the `current` link, the
+    /// deployment's `active` link, and its `deploy` file starting with the
+    /// origin (the bytes Flatpak 1.14 wrote in a real install, cut short).
+    fn install_from(root: &Path, app: &str, remote: &str) {
+        let dir = root.join(SYSTEM_DIR).join("app").join(app);
+        let deployment = dir.join("x86_64/stable/5470598aed9a");
+        std::fs::create_dir_all(&deployment).unwrap();
+        std::os::unix::fs::symlink("5470598aed9a", dir.join("x86_64/stable/active")).unwrap();
+        std::os::unix::fs::symlink("x86_64/stable", dir.join("current")).unwrap();
+        let mut deploy = remote.as_bytes().to_vec();
+        deploy.extend(b"\x005470598aed9a4c30c6ada38322f1ed\x00\x00\x00");
+        std::fs::write(deployment.join("deploy"), deploy).unwrap();
+    }
+
+    /// `repo/config` as Flatpak 1.14 wrote it after `remote-add`, a
+    /// `.flatpakref` from a developer, a local folder and a bundle file.
+    const REPO_CONFIG: &str = "[core]\nrepo_version=1\nmode=bare-user-only\n\n\
+        [remote \"flathub\"]\nurl=https://dl.flathub.org/repo/\nxa.title=Flathub\n\n\
+        [remote \"example-origin\"]\nurl=https://flatpak.example.org/repo/\n\n\
+        [remote \"devrepo\"]\ngpg-verify=false\nurl=file:///home/you/repo\n\n\
+        [remote \"bundled-origin\"]\nurl=\nxa.title=bundled.flatpak\nxa.noenumerate=true\n\
+        xa.prio=0\nxa.main-ref=app/org.test.Bundled/x86_64/stable\n";
+
+    #[test]
+    fn reads_remote_addresses_and_origins() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert!(remote_addresses(root).is_empty());
+        write(root, "var/lib/flatpak/repo/config", REPO_CONFIG);
+        let addresses = remote_addresses(root);
+        assert_eq!(addresses["flathub"], "https://dl.flathub.org/repo/");
+        assert_eq!(addresses["bundled-origin"], "");
+        assert_eq!(addresses.len(), 4, "{addresses:#?}");
+        assert_eq!(configured_remotes(root).len(), 4);
+
+        install_from(root, "org.videolan.VLC", "flathub");
+        assert_eq!(
+            origin_of(root, "org.videolan.VLC").as_deref(),
+            Some("flathub")
+        );
+
+        // No deploy file: the downloaded refs say it.
+        install(root, "org.example.Tool");
+        assert_eq!(origin_of(root, "org.example.Tool"), None);
+        std::fs::create_dir_all(
+            root.join(SYSTEM_DIR)
+                .join("repo/refs/remotes/example-origin/app/org.example.Tool/x86_64"),
+        )
+        .unwrap();
+        assert_eq!(
+            origin_of(root, "org.example.Tool").as_deref(),
+            Some("example-origin")
+        );
+        // In two remotes' refs: no guess.
+        std::fs::create_dir_all(
+            root.join(SYSTEM_DIR)
+                .join("repo/refs/remotes/flathub/app/org.example.Tool/x86_64"),
+        )
+        .unwrap();
+        assert_eq!(origin_of(root, "org.example.Tool"), None);
+    }
+
+    #[test]
+    fn tells_apart_where_outside_apps_came_from() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write(root, "var/lib/flatpak/repo/config", REPO_CONFIG);
+        install_from(root, "org.gnome.Calculator", "flathub");
+        install_from(root, "org.example.Tool", "example-origin");
+        install_from(root, "org.test.Bundled", "bundled-origin");
+        install_from(root, "org.test.Hello", "devrepo");
+        install_from(root, "org.gone.Remote", "deleted-remote");
+        install(root, "org.no.Deploy");
+        // Listed in the config, or installed by bunny: not "outside".
+        install_from(root, "org.videolan.VLC", "flathub");
+        install_from(root, "org.old.App", "flathub");
+        write(root, RECORD, "org.old.App\n");
+
+        let f = parse(r#"apps = ["org.videolan.VLC"]"#);
+        let found = outside(&f, root);
+        let by_app: BTreeMap<&str, &Origin> =
+            found.iter().map(|o| (o.app.as_str(), &o.origin)).collect();
+        assert_eq!(by_app.len(), 6, "{found:#?}");
+        assert_eq!(by_app["org.gnome.Calculator"], &Origin::Source);
+        assert_eq!(
+            by_app["org.example.Tool"],
+            &Origin::Repository {
+                remote: "example-origin".into(),
+                url: "https://flatpak.example.org/repo/".into(),
+                listed: false
+            }
+        );
+        assert_eq!(
+            by_app["org.test.Bundled"],
+            &Origin::Bundle {
+                remote: "bundled-origin".into()
+            }
+        );
+        assert!(matches!(by_app["org.test.Hello"], Origin::Local { .. }));
+        assert_eq!(by_app["org.gone.Remote"], &Origin::Unknown);
+        assert_eq!(by_app["org.no.Deploy"], &Origin::Unknown);
+
+        // The config names the developer's remote too: it's listed, but
+        // apps still come from Flathub.
+        let both = parse(
+            r#"apps = ["org.videolan.VLC"]
+               remotes = { flathub = "https://dl.flathub.org/repo/flathub.flatpakrepo", example-origin = "https://flatpak.example.org/example.flatpakrepo" }"#,
+        );
+        let found = outside(&both, root);
+        let tool = found.iter().find(|o| o.app == "org.example.Tool").unwrap();
+        assert!(
+            matches!(&tool.origin, Origin::Repository { listed: true, .. }),
+            "{tool:#?}"
+        );
+        // Only the developer's remote: then it's where apps come from.
+        let theirs = parse(
+            r#"remotes = { example-origin = "https://flatpak.example.org/example.flatpakrepo" }"#,
+        );
+        let found = outside(&theirs, root);
+        let tool = found.iter().find(|o| o.app == "org.example.Tool").unwrap();
+        assert_eq!(tool.origin, Origin::Source);
+        let calc = found
+            .iter()
+            .find(|o| o.app == "org.gnome.Calculator")
+            .unwrap();
+        assert!(
+            matches!(&calc.origin, Origin::Repository { .. }),
+            "{calc:#?}"
+        );
+    }
+
+    #[test]
+    fn says_why_an_app_cant_be_kept() {
+        let says = |origin: Origin| {
+            why_not_kept(
+                &Outside {
+                    app: "org.x.App".into(),
+                    origin,
+                },
+                "flathub",
+            )
+        };
+        assert_eq!(says(Origin::Source), None);
+        let bundle = says(Origin::Bundle {
+            remote: "x-origin".into(),
+        })
+        .unwrap();
+        assert!(
+            bundle.starts_with("org.x.App was installed from a file. It won't update unless"),
+            "{bundle}"
+        );
+        assert!(bundle.contains("installing from your config won't bring it back"));
+        let theirs = says(Origin::Repository {
+            remote: "x-origin".into(),
+            url: "https://x.org/repo/".into(),
+            listed: false,
+        })
+        .unwrap();
+        assert!(
+            theirs.contains("x-origin (https://x.org/repo/)"),
+            "{theirs}"
+        );
+        assert!(
+            theirs.contains("won't come to your next computer"),
+            "{theirs}"
+        );
+        assert!(theirs.contains("isn't removed"), "{theirs}");
+        let listed = says(Origin::Repository {
+            remote: "x-origin".into(),
+            url: "https://x.org/repo/".into(),
+            listed: true,
+        })
+        .unwrap();
+        assert!(listed.contains("Your config lists that remote"), "{listed}");
+        assert!(says(Origin::Unknown)
+            .unwrap()
+            .contains("flatpak info --system org.x.App"));
+        assert!(says(Origin::Local {
+            remote: "d".into(),
+            url: "file:///srv/repo".into()
+        })
+        .unwrap()
+        .contains("a folder on this computer (file:///srv/repo)"));
     }
 
     #[test]
