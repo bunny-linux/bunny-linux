@@ -1589,8 +1589,18 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       copied. Each one becomes a sentence that wraps and, where there is
       one, the command on a line of its own (as "Last start" and
       "Repositories" do). Then a test that every status line fits.
-- [ ] **Choosing download servers (mirrors)** (the maintainer asked,
-      December 17; after the release): bunny picks none today. Gentoo's
+- [~] **Choosing download servers (mirrors)** (the maintainer asked,
+      December 17). **The Guide page is done** (`daily/guide-mirrors`,
+      December 17: "Pick faster download servers (mirrors)", by hand, all
+      three kinds, with checks and the way back; the maintainer asked for
+      it before the release because Gentoo's Handbook has the step).
+      **Still to do, after the release: the `mirrors` setting.** **When
+      work on the setting starts, tell the maintainer first** (asked
+      December 17: "remind me when we actually start tackling this and
+      having it in the .toml"): say so in the session, and put it in the
+      first line of the PR's description. When it's built, the Guide page
+      becomes "one line in your config" and its by-hand steps move under
+      "Going further". As asked on December 17: bunny picks none today. Gentoo's
       defaults are used for all three kinds: the package list (the sync),
       source downloads (`GENTOO_MIRRORS`, unset, so Gentoo's own address
       hands out a nearby mirror) and ready-made packages (the binhost in

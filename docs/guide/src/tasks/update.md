@@ -86,6 +86,9 @@ When the sync was on another day, it names the day: "synced on Dec 12,
 2:52 PM". Times are in your computer's time zone. The rest of the update
 goes on as usual.
 
+Downloads slow, or the sync keeps timing out? You can choose servers
+nearer to you: [Pick faster download servers](mirrors.md).
+
 To sync anyway (say Gentoo just announced a security fix), add `--sync`:
 
 ```sh
