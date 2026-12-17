@@ -72,6 +72,10 @@ pub struct Status {
     pub boot_undo_waiting: Option<String>,
     /// Repositories Portage has that the config doesn't list.
     pub outside_repositories: Vec<String>,
+    /// System-wide Flatpak apps installed outside the config, with where
+    /// each came from; and the remote the config installs apps from.
+    pub outside_flatpaks: Vec<crate::flatpak::Outside>,
+    pub flatpak_source: String,
     /// bunny is only the installer's copy, not a package, so updates never
     /// reach it ([`crate::bunny_copy`]).
     pub bunny_unpackaged: Option<String>,
@@ -129,6 +133,8 @@ pub fn repositories_outside(root: &Path, listed: &[String]) -> Vec<String> {
 pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let mut extra_services = Vec::new();
     let mut outside_repositories = Vec::new();
+    let mut outside_flatpaks = Vec::new();
+    let mut flatpak_source = crate::flatpak::FLATHUB.to_string();
     let config_state = if !config.exists() {
         ConfigState::Missing
     } else {
@@ -136,6 +142,8 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
             Err(_) => ConfigState::Unreadable,
             Ok(cfg) => {
                 outside_repositories = repositories_outside(root, &cfg.repositories);
+                outside_flatpaks = crate::flatpak::outside(&cfg.flatpak, root);
+                flatpak_source = cfg.flatpak.source();
                 let problems = cfg.problems().len();
                 if problems > 0 {
                     ConfigState::Problems(problems)
@@ -239,6 +247,8 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo_waiting,
         secure_boot: Some(crate::secureboot::read(root)),
         outside_repositories,
+        outside_flatpaks,
+        flatpak_source,
         bunny_unpackaged: crate::bunny_copy::status_note(root),
         restart: if root == Path::new("/") {
             crate::restart::on_this_computer()
@@ -809,6 +819,46 @@ impl Status {
             );
         }
 
+        // Flatpak apps installed outside the config (information: they
+        // work and are never removed, but some can't come along)
+        if !self.outside_flatpaks.is_empty() {
+            let n = self.outside_flatpaks.len();
+            line(
+                &mut out,
+                "·",
+                "Flatpak",
+                &format!(
+                    "{n} app{} not in your config (installed outside bunny)",
+                    plural(n)
+                ),
+            );
+            let keepable: Vec<&str> = self
+                .outside_flatpaks
+                .iter()
+                .filter(|o| o.origin == crate::flatpak::Origin::Source)
+                .map(|o| o.app.as_str())
+                .collect();
+            if !keepable.is_empty() {
+                more_wrapped(
+                    &mut out,
+                    &format!("From {}: {}", self.flatpak_source, keepable.join(", ")),
+                );
+                more(
+                    &mut out,
+                    &format!(
+                        "To keep {} in your config: bunny add --flatpak {}",
+                        if keepable.len() == 1 { "it" } else { "them" },
+                        keepable.join(" ")
+                    ),
+                );
+            }
+            for outside in &self.outside_flatpaks {
+                if let Some(why) = crate::flatpak::why_not_kept(outside, &self.flatpak_source) {
+                    more_wrapped(&mut out, &why);
+                }
+            }
+        }
+
         // Secure Boot (information only: off isn't a problem)
         if let Some(sb) = &self.secure_boot {
             let (mark, text, note) = sb.status_line();
@@ -923,6 +973,8 @@ mod tests {
             boot_undo_waiting: None,
             secure_boot: None,
             outside_repositories: vec![],
+            outside_flatpaks: vec![],
+            flatpak_source: "flathub".into(),
             bunny_unpackaged: None,
             restart: vec![],
             last_start: None,
@@ -1043,6 +1095,103 @@ mod tests {
             "{text}"
         );
         assert!(s.all_good());
+    }
+
+    #[test]
+    fn lists_flatpak_apps_installed_outside_the_config() {
+        use crate::flatpak::{Origin, Outside};
+        let mut s = good();
+        s.outside_flatpaks = vec![
+            Outside {
+                app: "org.gnome.Calculator".into(),
+                origin: Origin::Source,
+            },
+            Outside {
+                app: "org.test.Bundled".into(),
+                origin: Origin::Bundle {
+                    remote: "bundled-origin".into(),
+                },
+            },
+            Outside {
+                app: "com.github.tchx84.Flatseal".into(),
+                origin: Origin::Source,
+            },
+        ];
+        let text = s.render();
+        assert!(
+            text.contains("· Flatpak       3 apps not in your config (installed outside bunny)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("From flathub: org.gnome.Calculator, com.github.tchx84.Flatseal"),
+            "{text}"
+        );
+        // One command keeps them all.
+        assert!(
+            text.contains(
+                "To keep them in your config: bunny add --flatpak org.gnome.Calculator \
+                 com.github.tchx84.Flatseal\n"
+            ),
+            "{text}"
+        );
+        let flat = flat(&text);
+        assert!(
+            flat.contains("org.test.Bundled was installed from a file. It won't update unless"),
+            "{text}"
+        );
+        // Wrapped to the console, except the command (to copy it whole).
+        assert!(
+            text.lines()
+                .filter(|l| !l.contains("bunny add --flatpak"))
+                .all(|l| l.chars().count() <= 80),
+            "{text}"
+        );
+        // Information, not a problem.
+        assert!(s.all_good());
+        assert!(text.contains("Everything is in order."));
+
+        // Only a bundle: no command to keep it.
+        s.outside_flatpaks.retain(|o| o.app == "org.test.Bundled");
+        let text = s.render();
+        assert!(text.contains("1 app not in your config"), "{text}");
+        assert!(!text.contains("bunny add --flatpak"), "{text}");
+    }
+
+    #[test]
+    fn gather_finds_flatpak_apps_outside_the_config() {
+        let root = tempfile::tempdir().unwrap();
+        let flatpak = root.path().join("var/lib/flatpak");
+        let deployment = flatpak.join("app/org.gnome.Calculator/x86_64/stable/abc");
+        std::fs::create_dir_all(&deployment).unwrap();
+        std::fs::write(deployment.join("deploy"), b"flathub\0abc\0").unwrap();
+        std::os::unix::fs::symlink("abc", deployment.parent().unwrap().join("active")).unwrap();
+        std::os::unix::fs::symlink(
+            "x86_64/stable",
+            flatpak.join("app/org.gnome.Calculator/current"),
+        )
+        .unwrap();
+        std::fs::create_dir_all(flatpak.join("repo")).unwrap();
+        std::fs::write(
+            flatpak.join("repo/config"),
+            "[remote \"flathub\"]\nurl=https://dl.flathub.org/repo/\n",
+        )
+        .unwrap();
+        let config = root.path().join("bunny.toml");
+        std::fs::write(&config, "packages = []\n").unwrap();
+        let s = gather(&config, root.path(), NOW);
+        assert_eq!(s.outside_flatpaks.len(), 1, "{:#?}", s.outside_flatpaks);
+        assert_eq!(s.outside_flatpaks[0].app, "org.gnome.Calculator");
+        assert_eq!(s.outside_flatpaks[0].origin, crate::flatpak::Origin::Source);
+
+        // Listed: not outside any more.
+        std::fs::write(
+            &config,
+            "packages = []\n\n[flatpak]\napps = [\"org.gnome.Calculator\"]\n",
+        )
+        .unwrap();
+        assert!(gather(&config, root.path(), NOW)
+            .outside_flatpaks
+            .is_empty());
     }
 
     #[test]

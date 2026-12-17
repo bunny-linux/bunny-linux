@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status` lists system-wide Flatpak apps that aren't in your config
+  (installed from the COSMIC Store, with `flatpak install`, or from a file),
+  and says where each came from. Apps from Flathub get one command that keeps
+  them all: `bunny add --flatpak <IDs>`, which is new and adds Flatpak apps to
+  `[flatpak] apps` (an app that's already installed isn't downloaded again,
+  and bunny still never removes it). An app installed from a file is
+  explained plainly: it won't update and can't come back from the config.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.

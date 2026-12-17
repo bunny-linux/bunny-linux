@@ -181,22 +181,142 @@ plan warns first:
 
 ## Apps you installed yourself
 
-bunny never removes a Flatpak app it didn't install. System-wide apps that
-aren't in your list are shown at the end of the plan:
+An app you installed outside bunny (from the COSMIC Store or another app
+store, with `flatpak install`, or from a file) works as usual, and bunny
+never removes it. To have it in your config too, so it comes back on
+another computer, ask bunny where it came from.
+
+On your new system, as your user:
+
+```sh
+bunny status
+```
+
+If any system-wide app isn't in your `[flatpak] apps`, you'll see a
+**Flatpak** line like this:
+
+```text
+· Flatpak       2 apps not in your config (installed outside bunny)
+                From flathub: org.gnome.Calculator
+                To keep it in your config: bunny add --flatpak org.gnome.Calculator
+                org.example.Tool was installed from a file. It won't update
+                unless its maker set up a repository, and installing from your
+                config won't bring it back. Keep the file, or ask the maker
+                whether they have a repository.
+```
+
+The `·` means it's information, not a problem. bunny looks at where each
+app came from (the *remote* Flatpak installed it from) and tells three kinds
+apart:
+
+- **From Flathub** (or whichever remote your config installs apps from):
+  the line under it is one command that keeps them all. Copy it whole:
+
+  ```sh
+  bunny add --flatpak org.gnome.Calculator
+  ```
+
+  bunny asks for your password, adds the ID to `[flatpak] apps` in your
+  config (making the section if it isn't there), and runs a switch. You
+  should see first:
+
+  ```text
+  org.gnome.Calculator is already installed, so nothing is downloaded. From now on
+  your config keeps it, so it comes back on your next computer. bunny still never
+  removes it: you installed it, not bunny.
+  ```
+
+  The plan that follows has nothing to download for it. Press **Enter** at
+  "Apply these changes? [Y/n]". Afterwards, `bunny status` no longer lists
+  it. bunny still treats the app as yours: if you take it out of the list
+  later, it stays installed (`sudo flatpak uninstall --system <ID>` removes
+  it).
+- **From a file** (a *bundle*, `something.flatpak`): see the next section.
+- **From the developer's own repository**: see the next section too.
+
+The plan shows the same apps at its end, without the explanations:
 
 ```text
 Also installed, but not in your config's [flatpak] apps (left alone):
-  · com.example.App
-  Add them to [flatpak] apps to keep track of them in your config.
+  · org.gnome.Calculator
+  `bunny status` says where each came from, and how to keep it in your
+  config.
 ```
 
-Adding one to `apps` is enough: it's already installed, so nothing is
-downloaded. (bunny still treats it as yours: if you take it out of the list
-later, it stays installed.)
+`bunny add --flatpak` also works for an app that isn't installed yet: it
+adds the ID and the switch installs it from Flathub, like editing the file
+by hand in step 2.
 
 Apps installed with `--user` (in your home folder, see
 [Install a program](install.md#big-programs-with-flatpak)) are outside
-bunny entirely: not in the plan, not in a generation, never touched.
+bunny entirely: not in the plan, not in `bunny status`, not in a
+generation, never touched.
+
+## Flatpaks from a developer's website
+
+Some apps aren't on Flathub: their maker offers a Flatpak on their own
+website instead. It comes in one of two shapes, and they behave very
+differently:
+
+- **A `.flatpakref` or `.flatpakrepo` file.** Opening it (or `flatpak
+  install https://…/app.flatpakref`) adds the maker's *repository* as a
+  remote, then installs the app from it. The app updates from there like
+  one from Flathub.
+- **A `.flatpak` file** (a *bundle*). Installing it (`flatpak install
+  something.flatpak`) copies the app out of the file. Usually there's no
+  repository behind it, so nothing updates it, and the file sitting in your
+  Downloads is the only copy.
+
+What bunny can do with each today:
+
+- **A bundle can't be kept in the config**, and that isn't something bunny
+  can fix: there's nothing to download it from on another computer. Keep
+  the file somewhere you back up, and ask the maker whether they have a
+  repository (or a Flathub listing).
+- **An app from a maker's repository can't be kept in the config yet**
+  (planned): bunny installs every app from one remote for now (Flathub,
+  unless `remotes` says otherwise), so it can't yet say "this app comes
+  from that remote". The app keeps working and is never removed; it just
+  won't come along to your next computer on its own.
+
+To see the remote each system-wide app came from, and every remote's
+address:
+
+```sh
+flatpak list --system --app --columns=application,origin
+flatpak remotes --system --columns=name,url
+```
+
+A remote whose address is empty, often named after the file with
+`-origin` at the end, is a bundle's.
+
+> **If you see this** (after `bunny add --flatpak`):
+>
+> ```text
+> ✗ org.example.Tool was installed from a file. It won't update unless its maker
+>   set up a repository, and installing from your config won't bring it back. Keep
+>   the file, or ask the maker whether they have a repository.
+> Nothing was changed.
+> ```
+>
+> The app came from a bundle file, so it can't go into `[flatpak] apps`:
+> another computer would have nowhere to get it from. Nothing was changed;
+> the app is still installed. If the maker has it on Flathub, uninstall the
+> file's copy (`sudo flatpak uninstall --system org.example.Tool`) and run
+> `bunny add --flatpak org.example.Tool` to get Flathub's.
+
+> **If you see this** (after `bunny add --flatpak`):
+>
+> ```text
+> ✗ org.example.Tool comes from example-origin
+>   (https://flatpak.example.org/repo/), its maker's own repository, which your
+>   config doesn't list. bunny installs every app from flathub for now, so it
+>   can't keep this one in [flatpak] apps yet (planned), and it won't come to your
+>   next computer. It keeps working, and it isn't removed.
+> Nothing was changed.
+> ```
+>
+> Not possible yet, as the message says. Nothing was changed.
 
 ## Apps from somewhere other than Flathub
 
@@ -231,8 +351,12 @@ runtimes it had until it's cleaned. [`[generations] keep`](../reference/config.m
 
   The app's version isn't recorded in `bunny.lock` yet either, so another
   computer gets the newest version from Flathub, not the same one.
-- **`bunny import` and `bunny add`** don't know about Flatpaks yet
-  (planned): you edit `[flatpak]` by hand.
+- **`bunny import`** doesn't write your Flatpak apps into `[flatpak]` yet,
+  and `bunny remove` doesn't take them out (both planned): take an ID out
+  of `apps` by hand. `bunny add --flatpak` works (above).
+- **Apps from a developer's own repository** can't be kept in the config
+  yet, and apps from a file never can (see
+  [Flatpaks from a developer's website](#flatpaks-from-a-developers-website)).
 - **File pickers and screen sharing** inside Flatpak apps need a *portal*
   for your desktop. bunny doesn't check for one yet (planned); see
   [Make apps look right on a Wayland desktop](gtk-apps.md).

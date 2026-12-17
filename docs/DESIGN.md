@@ -1006,6 +1006,27 @@ apps = ["org.videolan.VLC", "com.valvesoftware.Steam"]
     import` lists these in a comment instead of `apps` (they'd fail to
     install anywhere else). If the bundle's remote does have an address,
     it's treated like the developer's-own-repository case.
+  - **As built (December 17, first part):** `bunny status` shows a `·
+    Flatpak` line (information, never a problem) listing the system-wide
+    apps that aren't in `apps` and that bunny didn't install. The origin
+    is read from files, so it works on a fake root and without root: the
+    first field of the deployment's `deploy` file (`app/<ID>/current/
+    active/deploy`, a GVariant whose first string is the remote's name),
+    or else the one remote whose `repo/refs/remotes/<remote>/app/<ID>`
+    exists; the address is `url=` in that remote's `repo/config` section.
+    A bundle's remote (Flatpak names it `<file>-origin`) has an empty
+    `url=`. Apps from the config's source remote get one command, `bunny
+    add --flatpak <IDs>` (new: adds IDs to `[flatpak] apps`, making the
+    section, then switches; an installed app isn't downloaded and stays
+    the user's, so it's never removed). The others get a plain sentence:
+    a bundle (can't be kept, as above), a `file://` folder, a maker's
+    repository (can't be kept *yet*: one remote per config for now, so
+    adopting needs a remote per app, still to do; also, a remote's
+    `repo/config` keeps the repository's address but not the
+    `.flatpakrepo` file that carries its signing key (checked with Flatpak
+    1.14), so adopting must ask
+    for that file's address), or unknown. `bunny add --flatpak` refuses
+    those with the same sentence. Still to do: the `import` comment.
   - Undo still covers all of them, since system-wide Flatpaks live in `@`.
     `--user` installs in your home folder are outside bunny entirely, and
     the Guide says so.
