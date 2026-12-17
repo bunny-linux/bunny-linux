@@ -2597,6 +2597,190 @@ fn networkmanager_taking_over_waits_for_a_restart() {
     // The command stays on one line, so it can be copied.
     let shown = crate::progress::note(note);
     assert!(shown.contains("\n        bunny wifi"), "{shown}");
+    // The old ones stop starting at boot, but aren't stopped now.
+    for service in ["dhcpcd", "iwd"] {
+        assert!(
+            runner
+                .commands
+                .iter()
+                .any(|c| c == &format!("rc-update del {service} default")),
+            "{:#?}",
+            runner.commands
+        );
+        assert!(!runner
+            .commands
+            .iter()
+            .any(|c| c == &format!("rc-service {service} stop")));
+    }
+    let added = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-update add NetworkManager default")
+        .unwrap();
+    let taken_out = runner
+        .commands
+        .iter()
+        .position(|c| c == "rc-update del dhcpcd default")
+        .unwrap();
+    assert!(
+        added < taken_out,
+        "NetworkManager first: {:#?}",
+        runner.commands
+    );
+}
+
+/// The G16 (December 16): NetworkManager already starts at boot, dhcpcd
+/// was taken out of `packages` and `services`, but its package stayed
+/// (something else still needs it, or the cleanup was declined), so
+/// dhcpcd kept starting at boot beside NetworkManager, "left alone".
+fn networkmanager_with_dhcpcd_left_over(services: &str) -> (tempfile::TempDir, Config) {
+    let root = fake_system();
+    let r = root.path();
+    write(
+        r,
+        "var/db/pkg/net-misc/dhcpcd-10.2.4/CONTENTS",
+        "dir /etc/init.d\nobj /etc/init.d/dhcpcd 0123abcd 1700000000\n",
+    );
+    std::fs::create_dir_all(r.join("etc/runlevels/default")).unwrap();
+    for service in ["dhcpcd", "iwd", "NetworkManager", "greetd"] {
+        write(r, &format!("etc/init.d/{service}"), "");
+        std::os::unix::fs::symlink(
+            format!("/etc/init.d/{service}"),
+            r.join("etc/runlevels/default").join(service),
+        )
+        .unwrap();
+    }
+    let config = Config::parse(&format!(
+        r#"packages = ["app-editors/neovim", "app-misc/old"]
+        services = [{services}]"#
+    ))
+    .unwrap();
+    (root, config)
+}
+
+#[test]
+fn a_network_service_left_beside_networkmanager_stops_at_boot() {
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""NetworkManager""#);
+    let r = root.path();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_stops, ["dhcpcd", "iwd"]);
+    // Not "left alone" any more; greetd, which isn't a network service, is.
+    assert_eq!(plan.extra_services, ["greetd"]);
+    assert!(plan.network_takes_over_from.is_empty());
+    assert!(!plan.is_empty());
+    assert!(
+        plan.summary_parts().ends_with(&[
+            "dhcpcd off at boot".to_string(),
+            "iwd off at boot".to_string()
+        ]),
+        "{:?}",
+        plan.summary_parts()
+    );
+    let shown = plan.render();
+    assert!(
+        shown.contains(
+            "Stops starting at boot (NetworkManager handles the network):\n  - dhcpcd\n  - iwd\n"
+        ),
+        "{shown}"
+    );
+    assert!(shown.contains("this connection isn't cut"), "{shown}");
+    assert!(!shown.contains("(left alone):\n  · dhcpcd"), "{shown}");
+    assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+
+    let mut runner = Recorder::default();
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    for service in ["dhcpcd", "iwd"] {
+        assert!(runner
+            .commands
+            .iter()
+            .any(|c| c == &format!("rc-update del {service} default")));
+    }
+    assert!(!runner.commands.iter().any(|c| c.contains("del greetd")));
+    assert!(!runner.commands.iter().any(|c| c.starts_with("rc-service")));
+    assert!(
+        !outcome.notes.iter().any(|n| n.contains("dhcpcd")),
+        "{:#?}",
+        outcome.notes
+    );
+}
+
+#[test]
+fn a_network_service_you_list_is_kept_beside_networkmanager() {
+    // iwd as NetworkManager's Wi-Fi backend: in `services`, so it stays.
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""NetworkManager", "iwd""#);
+    let plan = plan::make(&config, root.path()).unwrap();
+    assert_eq!(plan.network_stops, ["dhcpcd"]);
+}
+
+#[test]
+fn without_networkmanager_network_services_are_left_alone() {
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""greetd""#);
+    let plan = plan::make(&config, root.path()).unwrap();
+    assert!(plan.network_stops.is_empty());
+    assert_eq!(plan.extra_services, ["NetworkManager", "dhcpcd", "iwd"]);
+}
+
+#[test]
+fn networkmanager_not_installed_keeps_the_old_network_at_boot() {
+    // In `services`, but nothing installs it: taking dhcpcd away would
+    // leave no network after a restart.
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""NetworkManager""#);
+    let r = root.path();
+    std::fs::remove_file(r.join("etc/runlevels/default/NetworkManager")).unwrap();
+    std::fs::remove_file(r.join("etc/init.d/NetworkManager")).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.network_stops.is_empty());
+    assert_eq!(plan.extra_services, ["dhcpcd", "greetd", "iwd"]);
+}
+
+#[test]
+fn networkmanager_that_cant_start_at_boot_keeps_the_old_network() {
+    // The failure case: NetworkManager is installed but `rc-update add`
+    // fails. dhcpcd and iwd stay at boot, and a note says why.
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""NetworkManager""#);
+    let r = root.path();
+    std::fs::remove_file(r.join("etc/runlevels/default/NetworkManager")).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_stops, ["dhcpcd", "iwd"]);
+    assert_eq!(plan.enable_services, ["NetworkManager"]);
+    let mut runner = Recorder {
+        fail: Some("rc-update add NetworkManager"),
+        ..Recorder::default()
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts()).unwrap();
+    assert!(
+        !runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("rc-update del")),
+        "{:#?}",
+        runner.commands
+    );
+    assert!(
+        outcome.notes.iter().any(|n| n.starts_with(
+            "dhcpcd, iwd still start at boot: NetworkManager isn't set to start at boot"
+        )),
+        "{:#?}",
+        outcome.notes
+    );
+}
+
+#[test]
+fn a_network_service_whose_package_goes_is_shown_once() {
+    // dhcpcd out of `packages` too: the NetworkManager reason is the one
+    // shown, and the removal still takes it out.
+    let (root, config) = networkmanager_with_dhcpcd_left_over(r#""NetworkManager""#);
+    let r = root.path();
+    write(
+        r,
+        portage::WORLD_FILE,
+        "app-editors/neovim\napp-misc/old\nnet-misc/dhcpcd\n",
+    );
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.network_stops, ["dhcpcd", "iwd"]);
+    let shown = plan.render();
+    assert!(!shown.contains("its package is removed"), "{shown}");
+    assert!(shown.contains("- net-misc/dhcpcd"), "{shown}");
 }
 
 #[test]

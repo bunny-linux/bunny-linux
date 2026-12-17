@@ -78,8 +78,17 @@ When `NetworkManager` is added while another network service starts at
 boot (`iwd`, `wpa_supplicant`, `dhcpcd`, `connman`, or a netifrc `net.*`
 one), it's only enabled at boot, not started during the switch: starting it
 would take the network over at once and cut the connection in use. The plan
-says "Network: NetworkManager takes over from …"; restart afterwards. See
-[Move the network to NetworkManager](../tasks/networkmanager.md).
+says "Network: NetworkManager takes over from …"; restart afterwards.
+
+While `NetworkManager` is in `services`, the other network services that
+start at boot but aren't in `services` stop starting at boot: two programs
+managing the network fight over it. The plan lists them under "Stops
+starting at boot (NetworkManager handles the network)". They aren't stopped
+during the switch (the connection you're using keeps working until the next
+restart), and only once NetworkManager itself starts at boot: if it isn't
+installed, or can't be set to start, they stay, with a note saying why. To
+keep one beside it (iwd as NetworkManager's Wi-Fi backend, say), list it in
+`services`. See [Move the network to NetworkManager](../tasks/networkmanager.md).
 
 When `ufw` (the firewall) is added to `services`, bunny first adds the rules
 something else in your config needs, so that once the firewall is on (when

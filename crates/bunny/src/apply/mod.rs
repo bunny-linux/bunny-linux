@@ -322,6 +322,7 @@ pub fn switch(
     // 7. Services. OpenRC's own lines go to the services log; bunny says
     //    what happened.
     enable_services(config, root, plan, runner, &mut services, &mut outcome)?;
+    stop_network_services(config, root, plan, runner, &mut services, &mut outcome)?;
     if plan.enable_services.iter().any(|s| s == "elogind") {
         // Seats (the screen and keyboard a desktop takes over) are set up
         // when the computer starts: a desktop started before that says
@@ -841,6 +842,69 @@ fn enable_services(
             ));
         } else if !services.verbose && !runner.dry() {
             println!("  ✓ Started {service}; it starts at every boot too.");
+        }
+    }
+    Ok(())
+}
+
+/// Step 7b: with NetworkManager in the config, the other network services
+/// that aren't (dhcpcd, iwd, …: [`Plan::network_stops`]) stop starting at
+/// boot, or both would manage the network after the next restart. Only
+/// once NetworkManager itself starts at boot: without either, the computer
+/// would come back with no network. Nothing is stopped now, so the
+/// connection running this switch (SSH, Wi-Fi) keeps working.
+fn stop_network_services(
+    config: &Config,
+    root: &Path,
+    plan: &Plan,
+    runner: &mut dyn Runner,
+    services: &mut services::ServiceCommands,
+    outcome: &mut Outcome,
+) -> Result<()> {
+    if plan.network_stops.is_empty() {
+        return Ok(());
+    }
+    let init = init::for_config(config.system.init, root);
+    let manager = crate::plan::NETWORK_MANAGER;
+    let manager_at_boot = services.enabled().iter().any(|s| s == manager)
+        || init
+            .enabled_services()
+            .is_ok_and(|enabled| enabled.contains(manager));
+    if !manager_at_boot {
+        outcome.notes.push(format!(
+            "{} still {} at boot: NetworkManager isn't set to start at boot, and \
+             without either this computer would have no network after a restart. \
+             Once NetworkManager is installed, run the switch again.",
+            plan.network_stops.join(", "),
+            if plan.network_stops.len() == 1 {
+                "starts"
+            } else {
+                "start"
+            }
+        ));
+        return Ok(());
+    }
+    for service in &plan.network_stops {
+        // Already out of every runlevel (its package was removed above).
+        let commands = init.stop_at_boot(service);
+        if commands.is_empty() {
+            continue;
+        }
+        let mut ok = true;
+        for command in commands {
+            ok &= services.run(runner, &command)?;
+        }
+        if !ok {
+            outcome.notes.push(format!(
+                "Couldn't stop \"{service}\" starting at boot, so it and NetworkManager \
+                 will both manage the network after a restart. Take it out with: {} \
+                 rc-update del {service}",
+                crate::security::admin()
+            ));
+        } else if !services.verbose && !runner.dry() {
+            println!(
+                "  ✓ {service} no longer starts at boot (NetworkManager takes over at the next restart)."
+            );
         }
     }
     Ok(())

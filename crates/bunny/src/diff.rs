@@ -232,7 +232,8 @@ impl Diff<'_> {
         // Services
         let has_services = !p.enable_services.is_empty()
             || !p.missing_services.is_empty()
-            || !p.extra_services.is_empty();
+            || !p.extra_services.is_empty()
+            || !p.network_stops.is_empty();
         if has_services {
             let _ = writeln!(out, "Services at boot ({})", p.init_name);
             for s in &p.enable_services {
@@ -253,6 +254,12 @@ impl Diff<'_> {
                 let _ = writeln!(
                     out,
                     "  system only   {s}   (turned on outside bunny; a switch leaves it alone)"
+                );
+            }
+            for s in &p.network_stops {
+                let _ = writeln!(
+                    out,
+                    "  system only   {s}   (a switch stops it starting at boot: NetworkManager handles the network)"
                 );
             }
             out.push('\n');
@@ -787,6 +794,27 @@ mod tests {
             drift: None,
         };
         assert!(!d.is_empty());
+    }
+
+    #[test]
+    fn a_network_service_beside_networkmanager_says_a_switch_stops_it() {
+        let mut p = plan();
+        p.network_stops = vec!["dhcpcd".into()];
+        let d = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        };
+        assert!(!d.is_empty());
+        let text = d.render();
+        assert!(
+            text.contains(
+                "  system only   dhcpcd   (a switch stops it starting at boot: \
+                 NetworkManager handles the network)\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("leaves it alone"), "{text}");
     }
 
     #[test]
