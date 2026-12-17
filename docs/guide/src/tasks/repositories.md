@@ -62,7 +62,8 @@ points it out:
 
 ```
 · Repositories  not in your config: hyproverlay (added outside bunny)
-                They work, but won't come to your next computer. To keep it: bunny repo add hyproverlay
+                They work, but won't come to your next computer. To keep it:
+                  bunny repo add hyproverlay
 ```
 
 ## Add GURU by hand

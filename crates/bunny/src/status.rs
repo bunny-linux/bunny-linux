@@ -533,7 +533,7 @@ impl Status {
                         plural(*count)
                     ),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny diff` shows them side by side, and how to keep or undo each.",
                 );
@@ -548,7 +548,7 @@ impl Status {
                     self.extra_services.join(", ")
                 ),
             );
-            more(
+            more_wrapped(
                 &mut out,
                 "Add them to `services` to keep them, or turn them off with rc-update.",
             );
@@ -585,7 +585,7 @@ impl Status {
                     "Versions",
                     &format!("{n} installed package{} not in bunny.lock yet", plural(*n)),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny plan` lists them. `bunny switch` records them in the lock.",
                 );
@@ -597,7 +597,7 @@ impl Status {
                     "Versions",
                     &format!("{n} difference{} from bunny.lock", plural(*n)),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny plan` lists them. `bunny switch` puts them back; `bunny lock` accepts them.",
                 );
@@ -769,7 +769,7 @@ impl Status {
                     self.kernels_without_drivers.join(", ")
                 ),
             );
-            more(
+            more_wrapped(
                 &mut out,
                 "If the computer starts without network or graphics, hold Esc while starting",
             );
@@ -843,7 +843,7 @@ impl Status {
                 if found.len() > SHOWN {
                     more(&mut out, &format!("  … and {} more", found.len() - SHOWN));
                 }
-                more(
+                more_wrapped(
                     &mut out,
                     "Run `bunny update` to get the fixes. Details: glsa-check --dump <number>",
                 );
@@ -957,14 +957,27 @@ impl Status {
                     self.outside_repositories.join(", ")
                 ),
             );
-            more(
+            // The sentence wraps; the command keeps a line of its own, to
+            // copy.
+            more_wrapped(
                 &mut out,
                 &format!(
-                    "They work, but won't come to your next computer. To keep {}: bunny repo add {}{}",
-                    if self.outside_repositories.len() == 1 { "it" } else { "them" },
-                    self.outside_repositories[0],
-                    if self.outside_repositories.len() > 1 { " (then the others, one at a time)" } else { "" }
+                    "They work, but won't come to your next computer. To keep {}{}:",
+                    if self.outside_repositories.len() == 1 {
+                        "it"
+                    } else {
+                        "them"
+                    },
+                    if self.outside_repositories.len() > 1 {
+                        " (one at a time)"
+                    } else {
+                        ""
+                    }
                 ),
+            );
+            more(
+                &mut out,
+                &format!("  bunny repo add {}", self.outside_repositories[0]),
             );
         }
 
@@ -1405,7 +1418,7 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("To keep it: bunny repo add hyproverlay"),
+            text.contains("To keep it:\n                  bunny repo add hyproverlay\n"),
             "{text}"
         );
         assert!(s.all_good());
