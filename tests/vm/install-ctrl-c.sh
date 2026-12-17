@@ -34,7 +34,22 @@ if [ ! -b /dev/vdb ]; then
     finish
 fi
 
-install_args="install --disk /dev/vdb --yes --user tester --hostname stopped --timezone UTC --keymap us --licenses free --ssh --password-stdin"
+# The G16's case was an encrypted disk, so the test wants cryptsetup, which
+# the test VM (an installed system, not the live USB) doesn't have. It's a
+# small ready-made package; without it the test still runs, unencrypted.
+if ! doas sh -c 'command -v cryptsetup' >/dev/null 2>&1; then
+    doas emerge --quiet --oneshot --getbinpkg sys-fs/cryptsetup >"$HOME/cryptsetup.out" 2>&1
+fi
+if doas sh -c 'command -v cryptsetup' >/dev/null 2>&1; then
+    encrypted=1
+    how=""
+else
+    encrypted=""
+    how="--no-encrypt"
+    look "cryptsetup couldn't be installed in the test VM ($(tail -n 2 "$HOME/cryptsetup.out" | tr '\n' ' ')), so this ran without encryption: locking the disk again wasn't tested"
+fi
+
+install_args="install --disk /dev/vdb --yes $how --user tester --hostname stopped --timezone UTC --keymap us --licenses free --ssh --password-stdin"
 
 section "An install, stopped with Ctrl+C while it works inside the new system"
 # As in a terminal, Ctrl+C goes to bunny's whole group (bunny, chroot,
@@ -65,10 +80,12 @@ if [ "$(mounted)" -gt 0 ]; then
 else
     fail "the new system is mounted while it works" "nothing under /mnt/bunny"
 fi
-if doas test -e /dev/mapper/bunny-root; then
-    pass "the disk is unlocked while it works"
-else
-    fail "the disk is unlocked while it works" "no /dev/mapper/bunny-root"
+if [ -n "$encrypted" ]; then
+    if doas test -e /dev/mapper/bunny-root; then
+        pass "the disk is unlocked while it works"
+    else
+        fail "the disk is unlocked while it works" "no /dev/mapper/bunny-root"
+    fi
 fi
 pid=$(pgrep -o -f "install --disk /dev/vdb")
 pgid=$(ps -o pgid= -p "$pid" | tr -d ' ')
@@ -88,7 +105,11 @@ out=$(cat "$HOME/ctrlc.out")
 
 section "What bunny said"
 expect "it says it was stopped, and that the system isn't finished" "Stopped with Ctrl+C. The install isn't finished"
-expect "it says the disk is put away" "locked the disk again"
+if [ -n "$encrypted" ]; then
+    expect "it says the disk is put away" "locked the disk again"
+else
+    expect "it says the new system is put away" "bunny unmounted it, so nothing is left in use"
+fi
 expect "it says what to do next" "bunny install command again"
 refuse "it doesn't claim it installed" "✓ Bunny Linux is installed"
 refuse "it doesn't blame a tool for failing" "failed. What it said:"
