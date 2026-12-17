@@ -38,6 +38,7 @@ mod microcode;
 mod network;
 mod notes;
 mod overlays;
+mod place;
 mod plan;
 mod portage;
 mod profile;

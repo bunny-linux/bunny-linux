@@ -23,6 +23,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::config::Problem;
+use crate::place::Key;
 
 pub const MAKE_CONF: &str = "etc/portage/make.conf";
 /// bunny's file when make.conf is a folder (read last, so it wins).
@@ -286,11 +287,13 @@ impl Build {
                     fix: format!(
                         "Remove the line to leave it to make.conf, or write it like {example}."
                     ),
+                    at: Key::entry(&["build", key]),
                 });
             } else if !value.trim_start().starts_with('-') {
                 problems.push(Problem {
                     what: format!("`{key}` in [build] is \"{value}\", which isn't an option."),
                     fix: format!("Options start with a dash, like {example}."),
+                    at: Key::entry(&["build", key]),
                 });
             } else if value
                 .chars()
@@ -302,6 +305,7 @@ impl Build {
                     fix: format!(
                         "Write it on one line, without quotes, $, ` or \\ inside, like {example}."
                     ),
+                    at: Key::entry(&["build", key]),
                 });
             }
         }
@@ -322,6 +326,7 @@ impl Build {
                 fix: format!(
                     "Remove the line to leave it to make.conf, or list them like {example}."
                 ),
+                at: Key::entry(&["build", "languages"]),
             });
         }
         for language in languages {
@@ -333,6 +338,7 @@ impl Build {
                     fix: format!(
                         "Use codes like \"en\", \"en-CA\" or \"pt-BR\", one per item: {example}."
                     ),
+                    at: Key::item(&["build", "languages"], language),
                 });
             }
         }
@@ -361,6 +367,7 @@ impl Build {
                     fix: "bunny doesn't write that. Turn off the features you don't want one by \
                           one, like \"-news\"."
                         .into(),
+                    at: Key::item(&["build", "features"], "-*"),
                 });
             } else if !is_feature_name(name) {
                 problems.push(Problem {
@@ -371,11 +378,13 @@ impl Build {
                         "Write one feature per item in lower case, a dash in front to turn it \
                          off, like {example}."
                     ),
+                    at: Key::item(&["build", "features"], feature),
                 });
             } else if seen.insert(name, on) == Some(!on) {
                 problems.push(Problem {
                     what: format!("`features` in [build] turns \"{name}\" both on and off."),
                     fix: format!("Keep only \"{name}\" or \"-{name}\"."),
+                    at: Key::item(&["build", "features"], feature),
                 });
             }
         }
@@ -400,6 +409,7 @@ impl Build {
                     fix: "bunny doesn't write that. Turn off the flags you don't want one by one, \
                           like \"-X\"."
                         .into(),
+                    at: Key::item(&["build", "use"], "-*"),
                 });
             } else if !is_flag_name(name) {
                 problems.push(Problem {
@@ -407,6 +417,7 @@ impl Build {
                     fix: format!(
                         "Write one flag per item, a dash in front to turn it off, like {example}."
                     ),
+                    at: Key::item(&["build", "use"], flag),
                 });
             } else if let Some(key) = hardware_key(name) {
                 problems.push(Problem {
@@ -419,6 +430,7 @@ impl Build {
                         }
                     ),
                     fix: format!("Set it with `{key}` under [hardware] instead."),
+                    at: Key::item(&["build", "use"], flag),
                 });
             }
         }
@@ -432,6 +444,7 @@ impl Build {
                 problems.push(Problem {
                     what: format!("`use` in [build] turns \"{name}\" both on and off."),
                     fix: format!("Keep only \"{name}\" or \"-{name}\"."),
+                    at: Key::item(&["build", "use"], flag),
                 });
             }
         }

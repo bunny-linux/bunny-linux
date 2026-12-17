@@ -15,6 +15,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::config::Problem;
+use crate::place::Key;
 
 #[derive(Debug, Default, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
@@ -52,6 +53,7 @@ impl Network {
                       network to NetworkManager\"), or take `dns_cache` out. The minimal \
                       install's dhcpcd and iwd aren't covered yet."
                     .into(),
+                at: Key::entry(&["network", "dns_cache"]),
             }];
         }
         Vec::new()

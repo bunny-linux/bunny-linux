@@ -16,6 +16,10 @@ a minor version can change how things work).
   block. It says what's held back and asks: keep the version you have (it
   adds the USE flag that picks it, like `llvm_slot_22`, to the program's
   `[pkg]` section), let the newer one in for this switch only, or stop.
+- A mistake in the config says which file and line it's on (`Where:
+  hosts/laptop.toml, line 20`), so with a host file you no longer have to
+  guess which of the two files to open. `bunny check`, `bunny plan`,
+  `bunny switch` and the installer all show it.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.

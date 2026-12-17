@@ -730,6 +730,24 @@ file isn't included, and what that means:
   ⚠ This computer's host file (/etc/bunny/hosts/laptop.toml) isn't included: /home/you/test/hosts has no laptop.toml.
 ```
 
+**A mistake says which file and line it's on.** bunny checks the two files
+together, so each problem has a `Where:` line pointing at the file to open:
+
+```
+✗ Found 1 problem in /etc/bunny/bunny.toml (with /etc/bunny/hosts/laptop.toml, for this computer):
+
+  • "" in `services` isn't a valid service name.
+    Where: /etc/bunny/hosts/laptop.toml, line 20
+    Fix: Use the plain service name, for example "sshd".
+```
+
+There's no `Where:` line when the problem isn't about one line you wrote:
+a setting bunny adds by itself (a desktop's services, say). The same item
+listed twice in one file shows both lines (`lines 4 and 9`). A file that
+isn't valid TOML at all (a missing `]`, a stray quote) stops before these
+checks; that message names the file too, then TOML's own `line 1, column 14`
+and a pointer under the spot.
+
 A host file can have:
 
 | Setting | What it does |

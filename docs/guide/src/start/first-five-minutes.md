@@ -41,6 +41,16 @@ including package names that don't exist (with close names to pick from):
   Fix the names in your config, or find them with: bunny search <name>
 ```
 
+Other mistakes say which file and line to open (`Where:`), since a config
+can be two files (this one and your computer's host file, explained in
+[bunny.toml, every setting](../reference/config.md)):
+
+```
+  • "" in `services` isn't a valid service name.
+    Where: /etc/bunny/hosts/laptop.toml, line 20
+    Fix: Use the plain service name, for example "sshd".
+```
+
 ## 4. See what bunny would do
 
 ```sh
