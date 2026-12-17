@@ -754,9 +754,49 @@ together, so each problem has a `Where:` line pointing at the file to open:
 There's no `Where:` line when the problem isn't about one line you wrote:
 a setting bunny adds by itself (a desktop's services, say). The same item
 listed twice in one file shows both lines (`lines 4 and 9`). A file that
-isn't valid TOML at all (a missing `]`, a stray quote) stops before these
-checks; that message names the file too, then TOML's own `line 1, column 14`
-and a pointer under the spot.
+isn't valid TOML at all (a missing `]`, a stray quote, a misspelled
+setting) stops before these checks. That message names the file, shows the
+line with a pointer under the spot, and then says what it means and what
+to change:
+
+```
+✗ /etc/bunny/bunny.toml has a mistake in it
+  TOML parse error at line 5, column 1
+  |
+5 | services = ["sysklogd"]
+  | ^
+invalid array
+expected `]`
+In plain words: a list that opens with [ isn't closed, or two items have no
+comma between them. The line shown is where the reader gave up; the mistake is
+usually at the end of line 3.
+Fix: add the missing ] at the end of the list, or the missing comma between two
+     items.
+```
+
+The first lines are the TOML reader's own words; "In plain words" and "Fix"
+are bunny's. For an unclosed list the reader points at the line *after* the
+mistake, so bunny says which line to look at instead. A misspelled setting
+or choice gets the closest real name ("The closest one is `undo_entry`").
+
+**What isn't covered yet:** bunny explains the slips it knows (an unclosed
+list or quote, a missing comma or `=`, a value of the wrong kind, a setting
+or section it doesn't know, the same section twice). For a rarer one you
+get the reader's message and the line only. Check any file yourself, without
+changing anything:
+
+```sh
+bunny check
+```
+
+A package name no repository has, and a USE flag its package doesn't have,
+say where they are in the same way:
+
+```
+✗ 1 package in the config doesn't exist in your package repositories:
+  • www-client/firefx: did you mean www-client/firefox, www-client/firefox-bin?
+    Where: /etc/bunny/bunny.toml, line 12
+```
 
 A host file can have:
 

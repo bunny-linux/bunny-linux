@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "hosts/laptop.toml"
+line = 5
+says = [
+    "\"\" in `services` isn't a valid service name",
+    "Fix: Use the plain service name",
+]

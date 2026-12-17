@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "hosts/laptop.toml"
+line = 1
+says = [
+    "The closest one is `hardware`",
+    "Fix: change `hardwear` to `hardware`",
+]

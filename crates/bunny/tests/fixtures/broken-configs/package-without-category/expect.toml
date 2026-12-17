@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 3
+says = [
+    "\"firefox\" in `packages` isn't a full package name",
+    "Fix: Use category/name",
+]

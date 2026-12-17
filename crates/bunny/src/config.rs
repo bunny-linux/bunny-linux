@@ -562,7 +562,7 @@ impl Config {
                 Ok(Some((host_file, borrowed))) => {
                     let text = std::fs::read_to_string(&host_file)
                         .with_context(|| format!("Couldn't read {}", host_file.display()))?;
-                    let layer: Host = toml::from_str(&text).with_context(|| {
+                    let layer: Host = crate::toml_help::parse(&text).with_context(|| {
                         format!(
                             "{} (the settings for this computer) has a mistake in it",
                             host_file.display()
@@ -655,7 +655,12 @@ impl Config {
                      In TOML, everything below a [section] header belongs to that section.\n\
                      Fix: move `{key}` above the first [section] in the file."
                 ),
-                None => anyhow::Error::new(err),
+                // Everything else: the reader's message, then what it
+                // means and the fix (`toml_help.rs`).
+                None => match crate::toml_help::parse::<Self>(text) {
+                    Err(explained) => explained,
+                    Ok(_) => anyhow::Error::new(err),
+                },
             }
         })
     }
@@ -1494,5 +1499,138 @@ mod tests {
             .added_use
             .iter()
             .any(|f| f == "secureboot"));
+    }
+
+    /// What `bunny check` says about a config that can't be used: the
+    /// error with its causes, or every problem as it's shown.
+    fn said_about(config: &Path) -> String {
+        match Config::load_for_host(config, Some("laptop")) {
+            Err(err) => err
+                .chain()
+                .map(|cause| cause.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Ok(cfg) => cfg
+                .problems()
+                .iter()
+                .map(|problem| cfg.show(problem))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        }
+    }
+
+    /// Whether `text` names line `n`: "line 5", "lines 2 and 4", "lines 2,
+    /// 4 and 7". Only the numbers right after the word count ("line 10,
+    /// column 5" names line 10, not 5).
+    fn names_line(text: &str, n: usize) -> bool {
+        text.match_indices("line").any(|(start, _)| {
+            let rest = &text[start + "line".len()..];
+            let rest = rest.strip_prefix('s').unwrap_or(rest);
+            let Some(mut rest) = rest.strip_prefix(' ') else {
+                return false;
+            };
+            loop {
+                let digits = rest.chars().take_while(char::is_ascii_digit).count();
+                if digits == 0 {
+                    return false;
+                }
+                if rest[..digits].parse() == Ok(n) {
+                    return true;
+                }
+                rest = &rest[digits..];
+                rest = match rest
+                    .strip_prefix(", ")
+                    .or_else(|| rest.strip_prefix(" and "))
+                {
+                    Some(more) => more,
+                    None => return false,
+                };
+            }
+        })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Expect {
+        file: String,
+        line: usize,
+        says: Vec<String>,
+    }
+
+    /// Roadmap 19d. Every broken config in `tests/fixtures/broken-configs`
+    /// gets a message that names the file and the line, says what to change
+    /// (`Fix:`), and contains the case's own phrases. See that folder's
+    /// README.md.
+    #[test]
+    fn every_broken_config_says_where_and_what_to_do() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/broken-configs");
+        let mut cases: Vec<_> = std::fs::read_dir(&folder)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        cases.sort();
+        assert!(
+            cases.len() >= 20,
+            "only {} cases in {}",
+            cases.len(),
+            folder.display()
+        );
+        let mut wrong = Vec::new();
+        for case in &cases {
+            let name = case.file_name().unwrap().to_string_lossy().into_owned();
+            let expect: Expect = toml::from_str(
+                &std::fs::read_to_string(case.join("expect.toml"))
+                    .unwrap_or_else(|_| panic!("{name} has no expect.toml")),
+            )
+            .unwrap_or_else(|err| panic!("{name}/expect.toml: {err}"));
+            assert!(
+                case.join(&expect.file).is_file(),
+                "{name}/expect.toml names {}, which isn't in the case",
+                expect.file
+            );
+            let said = said_about(&case.join("bunny.toml"));
+            let mut missing = Vec::new();
+            if said.is_empty() {
+                missing.push("anything at all (bunny thinks this config is fine)".to_string());
+            }
+            if !said.contains(&expect.file) {
+                missing.push(format!("the file ({})", expect.file));
+            }
+            if !names_line(&said, expect.line) {
+                missing.push(format!("the line ({})", expect.line));
+            }
+            if !said.contains("Fix: ") {
+                missing.push("a Fix: line".to_string());
+            }
+            for phrase in &expect.says {
+                if !said.contains(phrase.as_str()) {
+                    missing.push(format!("\"{phrase}\""));
+                }
+            }
+            if !missing.is_empty() {
+                wrong.push(format!(
+                    "{name}: the message doesn't have {}\n--- bunny said ---\n{said}\n",
+                    missing.join(", ")
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn names_line_wants_the_whole_number() {
+        assert!(names_line("Where: bunny.toml, line 5", 5));
+        assert!(names_line("Where: bunny.toml, lines 2 and 4", 4));
+        assert!(names_line("Where: bunny.toml, lines 2, 4 and 7", 7));
+        assert!(names_line("usually at the end of line 3.", 3));
+        assert!(names_line("TOML parse error at line 10, column 5", 10));
+        assert!(
+            !names_line("TOML parse error at line 10, column 5", 5),
+            "a column isn't a line"
+        );
+        assert!(!names_line("Where: bunny.toml, line 50", 5));
+        assert!(!names_line("5 packages", 5));
     }
 }

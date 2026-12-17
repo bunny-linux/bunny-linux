@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 10
+says = [
+    "turns off every feature",
+    "Fix: bunny doesn't write that",
+]

@@ -1,0 +1,10 @@
+# A small, valid config, except for the one mistake this case is about.
+packages = [
+    "app-editors/nano",
+    "app-admin/sysklogd",
+]
+
+services = ["sysklogd"]
+
+[desktop]
+wayland = "yes"

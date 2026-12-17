@@ -125,6 +125,52 @@ changing anything:
   ? app-misc/tmuxx
 ```
 
+`bunny check` says the same with the closest real names, and which file and
+line the name is on:
+
+```
+✗ 1 package in the config doesn't exist in your package repositories:
+  • app-misc/tmuxx: did you mean app-misc/tmux?
+    Where: /etc/bunny/bunny.toml, line 4
+```
+
+## "bunny.toml has a mistake in it"
+
+> **If you see this:** `✗ /etc/bunny/bunny.toml has a mistake in it` (or
+> your host file, `hosts/<name>.toml`), then `TOML parse error at line …`.
+
+Nothing was changed: bunny stops before doing anything when it can't read
+the config. The message names the file, shows the line, and ends with two
+lines from bunny: **In plain words** (what the reader's message means) and
+**Fix** (what to change). **On your system**, open the file it names at
+the line it says:
+
+```
+doas nano +5 /etc/bunny/bunny.toml
+```
+
+(`+5` opens nano on line 5.) Then check it, which changes nothing:
+
+```
+bunny check
+```
+
+You should see `✓ … looks good.` The most common slips:
+
+| The reader says | What it is | The fix |
+|---|---|---|
+| `invalid array`, `expected ]` | A list isn't closed, or two items have no comma between them. The reader points at the line *after*; bunny says which line to look at. | Add the `]` or the comma. |
+| `invalid basic string` | A `"` without its partner. | Add the closing `"`. |
+| `unknown field` | A setting or `[section]` name bunny doesn't know, usually a typo. | Use the name bunny suggests ("The closest one is …"). |
+| `unknown field` for `packages` or `services` | It's below a `[section]` header, so TOML reads it as part of that section. | Move it above the first `[section]`. |
+| `invalid type … expected a sequence` | A list written as one value. | Put it in square brackets: `packages = ["…"]`. |
+| `invalid type … expected a boolean` | `"yes"` or `"true"` in quotes. | Write `true` or `false`, without quotes. |
+| `duplicate key` | The same setting or `[section]` twice in one file. | Keep one. |
+
+**What it can't do yet:** a rarer slip gets the reader's message and the
+line, without "In plain words". If a message leaves you guessing, that's a
+bug in bunny: [tell us](../start/helping-test.md), with the message.
+
 ## "The download didn't match Gentoo's signed list of files"
 
 `bunny update` downloads the package tree from one of Gentoo's mirrors and

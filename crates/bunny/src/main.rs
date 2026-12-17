@@ -54,6 +54,7 @@ mod security;
 mod space;
 mod status;
 mod sync;
+mod toml_help;
 mod use_check;
 mod wifi;
 mod words;

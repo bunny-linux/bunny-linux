@@ -21,6 +21,9 @@ pub struct UnknownFlag {
     pub flag: String,
     /// The package's closest flag, if one is close.
     pub nearest: Option<String>,
+    /// The file and line it's on ("hosts/laptop.toml, line 12"), when
+    /// the config was read from files.
+    pub place: Option<String>,
 }
 
 /// Flags every package accepts without listing them (Portage's implicit
@@ -104,6 +107,8 @@ pub fn unknown_flags(config: &Config, root: &Path) -> Vec<UnknownFlag> {
                 atom: atom.clone(),
                 flag: flag.to_string(),
                 nearest: nearest(flag, &flags),
+                place: crate::place::Key::item(&["pkg", atom, "use"], written)
+                    .and_then(|key| crate::place::describe(&config.sources, &key)),
             });
         }
     }
@@ -162,6 +167,9 @@ pub fn note(unknown: &[UnknownFlag]) -> Option<String> {
             None => String::new(),
         };
         out.push_str(&format!("  ⚠ {}: {}{hint}\n", u.atom, u.flag));
+        if let Some(place) = &u.place {
+            out.push_str(&format!("    Where: {place}\n"));
+        }
     }
     out.push_str(
         "  emerge ignores them. Fix or remove them in your config. To see a\n  \
@@ -207,6 +215,31 @@ mod tests {
         let shown = note(&found).unwrap();
         assert!(shown.contains("⚠ www-client/firefox: lto\n"), "{shown}");
         assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    /// Read from files, the note says which file and line each flag is on
+    /// (roadmap 19d): here the host file, with the flag written as "-lto".
+    #[test]
+    fn a_flag_that_does_nothing_says_where_it_is() {
+        let dir = repos(&[("www-client/firefox-140.0", "+clang debug pgo")]);
+        let etc = tempfile::tempdir().unwrap();
+        let path = etc.path().join("bunny.toml");
+        std::fs::write(&path, "packages = [\"www-client/firefox\"]\n").unwrap();
+        std::fs::create_dir_all(etc.path().join("hosts")).unwrap();
+        std::fs::write(
+            etc.path().join("hosts/laptop.toml"),
+            "[pkg.\"www-client/firefox\"]\nuse = [\n    \"pgo\",\n    \"-lto\",\n]\n",
+        )
+        .unwrap();
+        let cfg = Config::load_for_host(&path, Some("laptop")).unwrap();
+        let found = unknown_flags(&cfg, dir.path());
+        let shown = note(&found)
+            .unwrap()
+            .replace(&format!("{}/", etc.path().display()), "");
+        assert!(
+            shown.contains("⚠ www-client/firefox: lto\n    Where: hosts/laptop.toml, line 4\n"),
+            "{shown}"
+        );
     }
 
     #[test]

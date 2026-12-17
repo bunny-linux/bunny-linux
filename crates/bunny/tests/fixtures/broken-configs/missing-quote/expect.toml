@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 2
+says = [
+    "opens with a quote and never closes",
+    "Fix: add the closing \"",
+]
