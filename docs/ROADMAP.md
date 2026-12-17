@@ -2157,6 +2157,30 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
+- [ ] **A config problem doesn't say which file or line** (December 16,
+  the G16): taking `iwd` out of the host file left `services = [""]`, and
+  `bunny switch` said `"" in services isn't a valid service name` for
+  "bunny.toml (with hosts/Bunny-Laptop.toml)", without saying which of the
+  two. Name the file and line (toml gives spans), e.g.
+  `hosts/Bunny-Laptop.toml, line 20`.
+- [ ] **The lock blocks a newer LLVM a package picks by itself** (December
+  16, the G16): Firefox chose `llvm_slot_23`; clang 23 was installed but
+  lld 23 wasn't, and `bunny.lock` masked it, so the resolver gave up with
+  emerge's raw mask message. Fixed by hand with `use = ["pgo",
+  "llvm_slot_22", "-llvm_slot_23"]` (22 had clang and lld). bunny should
+  see "masked by bunny's lock" and offer the choice: use the slot that's
+  installed (and say which), or let the newer one through for this switch.
+  Same for any `*_slot_*` / `*_single_target_*` choice.
+- [ ] **dhcpcd still starts at boot after moving to NetworkManager**
+  (December 16, the G16): the plan said "Also starting at boot, but not in
+  your config (left alone): dhcpcd". Find out why it wasn't taken out (the
+  package still installed? the move done in two steps?), and make the
+  NetworkManager page and the plan say what to do. That page also still
+  says `sudo`; Bunny's default is doas.
+- [ ] **Firefox with `pgo`: a box in the Guide** (USE flags page): about
+  double the compile time, a hidden screen for the training run (Xvfb with
+  `X`, tinywl without), and add it in the same switch as Firefox so it
+  builds once. The LLVM slot note above goes with it.
 - **The "compile" column drifts on wide screens** (the G16's fresh install,
   December 16): in the install list, long names and versions push the
   `compile` labels out of line, so they wander down the right edge. Line
