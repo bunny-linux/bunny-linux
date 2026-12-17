@@ -1388,6 +1388,13 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       host file); a config of your own with `app-admin/bunny-bin` stops
       before the first switch and says what to change. Later: preview
       builds say "0.2.0+preview" in `bunny --version`, so the gap shows.
+- [~] **Processor microcode on Intel computers** (December 16: the G16
+      crashed with a machine check, "Not all CPUs entered broadcast
+      exception handler", when the charger was pulled; it ran its firmware's
+      microcode 0x11b because intel-microcode wasn't installed, and then
+      wasn't in the startup image). bunny installs it on Intel computers
+      (`[hardware] microcode`) and rebuilds startup images older than it.
+      Confirm on the G16 that unplugging no longer crashes it.
 - [~] **The console font doesn't load on the G16** (December 13): the live
       USB shows "setfont: ERROR … Unable to load such font with such kernel
       version" and "consolefont failed to start" at boot, and the installed

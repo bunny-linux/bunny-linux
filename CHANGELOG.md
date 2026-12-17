@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- On an Intel computer, bunny installs the processor's newest microcode
+  (Intel's own fixes for the processor) and rebuilds the startup image so
+  it loads at start. Without it, the processor runs the older microcode from
+  the computer's firmware; a laptop with a new Intel processor crashed
+  ("Not all CPUs entered broadcast exception handler") when its charger was
+  pulled. `[hardware] microcode = false` turns it off. Run
+  `doas bunny switch` once to get it.
 - The console font loads at boot on laptops where it failed with "Unable to
   load such font with such kernel version" and "consolefont failed to start"
   (seen on an Intel laptop): it now waits until the graphics driver has the

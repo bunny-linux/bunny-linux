@@ -182,6 +182,76 @@ and set `LIBVA_DRIVER_NAME=nvidia` in your environment.
 
 **Don't want it:** `video_decoding = false` under `[hardware]`.
 
+## Your processor's updates (microcode)
+
+On an Intel computer, bunny keeps the processor's own updates (microcode)
+current. Nothing to set up: check it's working, as your user:
+
+```sh
+doas dmesg | grep microcode
+```
+
+You should see two lines:
+
+```
+microcode: Current revision: 0x00000122
+microcode: Updated early from: 0x0000011b
+```
+
+"Updated early from" means Linux loaded a newer microcode than the one the
+computer started with. Only "Current revision"? Run `doas bunny switch`
+and restart.
+
+**What microcode is.** A processor runs small programs of its own, from
+Intel, that fix its mistakes: crashes, wrong results, security holes. The
+computer's firmware (BIOS) loads the version it shipped with, often months
+old. Linux can load a newer one at the very start, but only from the
+**startup image** (the small file the kernel starts from, before your disk
+is even unlocked), and only if the image was built after the microcode was
+installed.
+
+**What bunny does.** On an Intel computer (not a virtual machine, where the
+host does this), bunny installs Intel's package,
+`sys-firmware/intel-microcode`. The plan marks it "(from [hardware]: the
+processor's own updates)". `bunny install` puts it in before the kernel, so
+the first startup image has it. Whenever the package is newer than a
+kernel's startup image (it was installed or updated after the image was
+built), the switch rebuilds the image, and the plan lists it:
+
+```
+Startup image, rebuilt so the processor's newest microcode loads at start:
+  ~ kernel 6.18.9-gentoo-dist
+```
+
+The old image goes to the backup folder first. The new microcode loads from
+the next start.
+
+**Why it matters.** Without it, a laptop with a new Intel processor (Core
+Ultra 200, "Arrow Lake") crashed with "KERNEL PANIC! … Timeout: Not all
+CPUs entered broadcast exception handler" when the charger was pulled; with
+Intel's newest microcode loaded, it didn't. See
+[When something goes wrong](when-things-go-wrong.md#kernel-panic--not-all-cpus-entered-broadcast-exception-handler).
+
+**AMD.** AMD's microcode is in `sys-kernel/linux-firmware`, which bunny
+installs unless you chose free software only. Check it the same way
+(`doas dmesg | grep microcode`).
+
+**What it can't do.**
+
+- **Free software only** (`licenses = ["@FREE"]`): Intel's licence lets
+  anyone share the microcode but not see its source, so it isn't installed.
+  Allow it for this one package with `"intel-ucode"` in `licenses`, and add
+  `"sys-firmware/intel-microcode"` to `packages`.
+- **Startup images bunny doesn't build.** bunny rebuilds images with dracut,
+  Bunny Linux's own. With another tool (ugrd, a kernel you build yourself),
+  rebuild yours after the microcode updates, or the processor keeps the old
+  one.
+- **The firmware's own updates.** Some fixes only come in a BIOS update from
+  the laptop's maker; bunny doesn't update the BIOS. `doas dmesg | grep
+  microcode` only shows what Linux loaded.
+
+**Don't want it:** `microcode = false` under `[hardware]`.
+
 ## Already set up the Gentoo way?
 
 If you followed Gentoo's guides, you may have lines like these in

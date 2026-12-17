@@ -19,6 +19,9 @@ pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
     // Firmware isn't free software, so "free software only" leaves it out.
     if applied.firmware {
         out.push("sys-kernel/linux-firmware");
+        if choices.intel_cpu {
+            out.push(crate::microcode::INTEL);
+        }
     }
     out.extend([
         match choices.loader {
@@ -36,12 +39,17 @@ pub fn boot_packages(choices: &Choices) -> Vec<&'static str> {
 }
 
 /// What dracut needs when the kernel builds its startup image: the btrfs
-/// tools, and cryptsetup for an encrypted disk. The install script emerges
-/// them before everything else (they're in [`boot_packages`] too).
+/// tools, cryptsetup for an encrypted disk, and Intel's microcode on an
+/// Intel computer (dracut only puts it in an image built after it's
+/// installed). The install script emerges them before everything else
+/// (they're in [`boot_packages`] too).
 pub fn boot_tools(choices: &Choices) -> Vec<&'static str> {
     let mut out = vec!["sys-fs/btrfs-progs"];
     if choices.encrypt {
         out.push("sys-fs/cryptsetup");
+    }
+    if choices.intel_cpu && choices.applied().firmware {
+        out.push(crate::microcode::INTEL);
     }
     out
 }
@@ -389,6 +397,26 @@ fn boot_settings(loader: crate::boot::Loader) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// On an Intel computer, Intel's microcode is installed before the
+    /// kernel, so the kernel's startup image has it (the G16 started with
+    /// its firmware's older microcode, and crashed). Not with free software
+    /// only, and not on other computers.
+    #[test]
+    fn intel_microcode_comes_before_the_kernel_on_intel() {
+        let mut choices = Choices {
+            intel_cpu: true,
+            ..Choices::default()
+        };
+        assert!(boot_tools(&choices).contains(&crate::microcode::INTEL));
+        assert!(boot_packages(&choices).contains(&crate::microcode::INTEL));
+        choices.software.licences = crate::install::software::Licences::Free;
+        assert!(!boot_tools(&choices).contains(&crate::microcode::INTEL));
+        assert!(!boot_packages(&choices).contains(&crate::microcode::INTEL));
+        let other = Choices::default();
+        assert!(!boot_tools(&other).contains(&crate::microcode::INTEL));
+        assert!(!boot_packages(&other).contains(&crate::microcode::INTEL));
+    }
+
     use super::*;
     use crate::config::{Config, Host};
 

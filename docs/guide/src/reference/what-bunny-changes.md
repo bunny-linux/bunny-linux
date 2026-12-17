@@ -31,6 +31,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/var/lib/bunny/news-seen` | How many unread Gentoo news items bunny last told you about, so the tip only comes back when there's something new. |
 | `/var/lib/bunny/applied/` | A copy of the config and lock from the last successful switch, so undoing a later change can put them back. Part of the system, so each generation carries its own. |
 | `/var/log/bunny/<time>-emerge.log` | emerge's full output from each switch or update. |
+| `/boot/initramfs-<version>.img` (the processor's microcode) | When Intel's microcode (`sys-firmware/intel-microcode`, which bunny installs on an Intel computer) is newer than a kernel's startup image, a switch rebuilds the image with dracut so the microcode is in it (shown in the plan as "Startup image, rebuilt so the processor's newest microcode loads at start"). The old image goes to the backup folder; if dracut fails, it stays as it was. See [Your processor's updates](../tasks/hardware.md#your-processors-updates-microcode). |
 | `/var/log/bunny/<time>-services.log` | What OpenRC printed (`rc-update`, `rc-service`) when a switch enabled and started services or set up the console font. |
 | `/var/log/bunny/<time>-download-<name>.log` | `emaint sync`'s full output when a new repository is downloaded. |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |

@@ -32,6 +32,7 @@ mod keep_going;
 mod kernels;
 mod lock;
 mod make_conf;
+mod microcode;
 mod network;
 mod notes;
 mod overlays;

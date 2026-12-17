@@ -39,6 +39,10 @@ pub struct Hardware {
     /// `video_cards`. On unless set to false.
     #[serde(default)]
     pub video_decoding: Option<bool>,
+    /// The processor's newest microcode (Intel's, on an Intel computer).
+    /// On unless set to false; see `microcode.rs`.
+    #[serde(default)]
+    pub microcode: Option<bool>,
 }
 
 /// The VA-API driver each card needs as a package (Mesa's cards have theirs
@@ -166,6 +170,9 @@ impl Hardware {
     pub fn add_host(&mut self, host: Hardware) {
         if host.video_decoding.is_some() {
             self.video_decoding = host.video_decoding;
+        }
+        if host.microcode.is_some() {
+            self.microcode = host.microcode;
         }
         for group in Group::ALL {
             if let Some(values) = host.get(group) {
@@ -727,6 +734,7 @@ mod tests {
         let hw = |cards: &[&str], on: Option<bool>| Hardware {
             video_cards: Some(s(cards)),
             video_decoding: on,
+            microcode: None,
             ..Hardware::default()
         };
         let intel = hw(&["intel", "nvidia"], None);
@@ -787,6 +795,7 @@ mod tests {
             video_cards: Some(s(&["intel", "nvidia"])),
             cpu_flags: Some(s(&["aes", "sse4_2"])),
             video_decoding: None,
+            microcode: None,
         };
         assert_eq!(
             hw.render(),
@@ -798,6 +807,7 @@ mod tests {
             video_cards: Some(vec![]),
             cpu_flags: Some(vec![]),
             video_decoding: None,
+            microcode: None,
         };
         assert_eq!(none.render(), "*/* VIDEO_CARDS: -*\n");
         assert_eq!(Hardware::default().render(), "");
@@ -806,6 +816,7 @@ mod tests {
             video_cards: Some(s(&["NVIDIA", "nvidia", "nvidia"])),
             cpu_flags: Some(s(&["-*"])),
             video_decoding: None,
+            microcode: None,
         };
         let text: Vec<String> = bad.problems().into_iter().map(|p| p.what).collect();
         assert_eq!(text.len(), 3, "{text:?}");
@@ -819,11 +830,13 @@ mod tests {
             video_cards: Some(s(&["amdgpu"])),
             cpu_flags: Some(s(&["aes"])),
             video_decoding: None,
+            microcode: None,
         };
         hw.add_host(Hardware {
             video_cards: Some(s(&["intel", "nvidia"])),
             cpu_flags: None,
             video_decoding: None,
+            microcode: None,
         });
         assert_eq!(hw.video_cards, Some(s(&["intel", "nvidia"])));
         assert_eq!(hw.cpu_flags, Some(s(&["aes"])));
@@ -868,6 +881,7 @@ mod tests {
             video_cards: Some(s(&["nvidia"])),
             cpu_flags: Some(s(&["sse4_2", "aes"])),
             video_decoding: None,
+            microcode: None,
         };
         let c = changes(&wanted, &lines, &[]);
         assert_eq!(c.len(), 1, "{c:?}");

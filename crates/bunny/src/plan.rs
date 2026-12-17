@@ -114,6 +114,12 @@ pub struct Plan {
     pub profile: crate::profile::Wanted,
     /// ufw rules to add before turning ufw on (SSH, KDE Connect).
     pub firewall_rules: Vec<crate::firewall::Rule>,
+    /// The processor's microcode package, when bunny adds it (an Intel
+    /// computer) rather than the config.
+    pub from_microcode: Option<&'static str>,
+    /// Kernels whose startup image is rebuilt so the newest microcode is in
+    /// it (older than the microcode, or the microcode is being installed).
+    pub microcode_images: Vec<String>,
 }
 
 /// The note shown after something `[desktop]` adds.
@@ -121,6 +127,7 @@ pub const FROM_DESKTOP: &str = "(from [desktop])";
 pub const FROM_HARDWARE: &str = "(from [hardware]: video decoding)";
 pub const FROM_NETWORK: &str = "(from [network]: DNS cache)";
 pub const FROM_FLATPAK: &str = "(from [flatpak]: installs the apps)";
+pub const FROM_MICROCODE: &str = "(from [hardware]: the processor's own updates)";
 
 #[derive(Debug, PartialEq)]
 pub struct UseChange {
@@ -175,6 +182,8 @@ impl Plan {
             format!("{name}   {FROM_NETWORK}")
         } else if self.from_flatpak.contains(name) {
             format!("{name}   {FROM_FLATPAK}")
+        } else if self.from_microcode == Some(name) {
+            format!("{name}   {FROM_MICROCODE}")
         } else {
             name.to_string()
         }
@@ -201,6 +210,7 @@ impl Plan {
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
+            && self.microcode_images.is_empty()
             && self.files.is_empty()
             && self.dark.is_empty()
             && self.dns_cache.is_none()
@@ -294,6 +304,9 @@ impl Plan {
         }
         if !self.console_font.is_empty() {
             parts.push("console font".into());
+        }
+        if !self.microcode_images.is_empty() {
+            parts.push("microcode in the startup image".into());
         }
         if !self.files.is_empty() {
             parts.push(crate::words::count(self.files.len(), "file", "files"));
@@ -821,6 +834,18 @@ impl Plan {
                 "    The files are backed up first, and undoing this change puts them back.\n\n",
             );
         }
+        if !self.microcode_images.is_empty() {
+            out.push_str(
+                "Startup image, rebuilt so the processor's newest microcode loads at start:\n",
+            );
+            for version in &self.microcode_images {
+                let _ = writeln!(out, "  ~ kernel {version}");
+            }
+            out.push_str(
+                "    The old image is backed up first. Without this, the processor runs the \
+                 older\n    microcode from the computer's firmware.\n\n",
+            );
+        }
         if !self.console_font.is_empty() {
             out.push_str("Console font, so ✓ ✗ ⚠ show on the text console:\n");
             for step in &self.console_font {
@@ -1318,6 +1343,16 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         secure_boot_keys: config.boot.secure_boot && !crate::secureboot::has_keys(root),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
+        from_microcode: crate::microcode::wanted(config, root)
+            .filter(|m| !config.packages.iter().any(|p| p == m)),
+        microcode_images: if to_add.iter().any(|p| p == crate::microcode::INTEL)
+            && crate::microcode::can_rebuild(root)
+        {
+            // Installed in this switch: every image is older than it.
+            crate::boot::kernels(root)
+        } else {
+            crate::microcode::stale_images(root)
+        },
         files: crate::files::changes(&config.files, &config.files_dir(), root),
         files_unreadable: crate::files::unreadable(&config.files, root),
         dns_cache_bypassed: crate::network::bypassed_by(&config.network, root),
@@ -1535,6 +1570,47 @@ mod tests {
             plan.summary(),
             "+ firefox, - old-thing, USE flags for firefox, start bluetooth, start sshd"
         );
+    }
+
+    /// On an Intel computer bunny adds Intel's microcode, marked as its
+    /// own, and rebuilds the startup image once it's in.
+    #[test]
+    fn an_intel_computer_gets_its_microcode() {
+        let root = fake_root();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        std::fs::write(
+            r.join("proc/cpuinfo"),
+            "vendor_id\t: GenuineIntel\nflags\t\t: fpu sse2\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(r.join("usr/bin")).unwrap();
+        std::fs::write(r.join("usr/bin/dracut"), "").unwrap();
+        std::fs::create_dir_all(r.join("lib/modules/6.18.9")).unwrap();
+        std::fs::create_dir_all(r.join("boot")).unwrap();
+        std::fs::write(r.join("boot/initramfs-6.18.9.img"), "").unwrap();
+        let config = Config::parse("packages = [\"app-editors/neovim\"]").unwrap();
+        let plan = make(&config, r).unwrap();
+        assert_eq!(plan.add_packages, [crate::microcode::INTEL]);
+        assert_eq!(plan.microcode_images, ["6.18.9"]);
+        let text = plan.render();
+        assert!(
+            text.contains("intel-microcode   (from [hardware]: the processor's own updates)"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "rebuilt so the processor's newest microcode loads at start:\n  ~ kernel 6.18.9\n"
+            ),
+            "{text}"
+        );
+        // Turned off: nothing.
+        let config =
+            Config::parse("packages = [\"app-editors/neovim\"]\n[hardware]\nmicrocode = false")
+                .unwrap();
+        let plan = make(&config, r).unwrap();
+        assert!(plan.add_packages.is_empty());
+        assert!(plan.microcode_images.is_empty());
     }
 
     #[test]

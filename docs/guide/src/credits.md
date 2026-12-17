@@ -51,6 +51,9 @@ the Nix store ([what that means](start/the-big-idea.md)).
   encryption.
 - [sbctl](https://github.com/Foxboron/sbctl), for your own Secure Boot keys
   (being worked on).
+- Intel's [processor microcode](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files),
+  which bunny installs on Intel computers (Gentoo's
+  `sys-firmware/intel-microcode`).
 - The console font: bunny's `bunny.psfu` is a copy of `eurlatgr` from
   [kbd](https://github.com/legionus/kbd) with a ⚠ drawn in, and
   `bunny-2x.psfu` is the same at double size for big screens.
