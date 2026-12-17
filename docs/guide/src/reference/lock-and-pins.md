@@ -41,11 +41,45 @@ anything *newer* than the locked version. They live in one file:
 So emerge can't move past the lock, and if a package somehow became newer, the
 next switch puts it back.
 
+A pin covers every slot of a package that has only one slot installed: with
+lld 22 installed, `>llvm-core/lld-22.1.3` also holds back lld 23. That's on
+purpose (a newer slot is still something newer than what you have), but a
+program you add can pick a newer slot by itself, like Firefox picking LLVM
+23 with its `llvm_slot_23` flag.
+
+### When a switch needs something the lock holds back
+
+emerge then says every version it could use is masked, and names the pin
+file (`/etc/portage/package.mask/zz-bunny-lock:`). bunny recognises that
+(it never calls it "Gentoo blocked it on purpose") and asks:
+
+1. **Keep what you have.** Offered when the program that wants the newer
+   slot has a `*_slot_*` or `*_single_target_*` flag for the one you have:
+   bunny writes `use = ["llvm_slot_22", "-llvm_slot_23"]` into its `[pkg]`
+   section. The flags come from the repository's metadata cache
+   (`metadata/md5-cache`); a repository without one gets only options 2
+   and 3.
+2. **Let it in for this switch.** The pins are written again with that one
+   package pinned in the slot you have only (`>llvm-core/lld-22.1.3:22`),
+   so the new slot installs beside it. If the newer version is in the same
+   slot, or the package has several slots installed, its pin is left out
+   for this switch. After the switch the lock is written from what's
+   installed and every package is pinned again as usual.
+3. **Stop.** Nothing changes.
+
+Enter picks 1 when it's offered, otherwise 3: nothing new comes in unless
+you say so. With `--yes`, bunny doesn't ask: it stops, changes nothing, and
+prints the `[pkg]` lines for option 1. If the package was already let in
+and emerge still can't use it, bunny stops instead of asking again.
+
+`bunny explain` on such a message says the same in a few lines, without
+the question.
+
 ## When the lock changes
 
 | Command | Effect on the lock |
 |---|---|
-| `bunny switch` / `add` / `remove` | Locked packages stay put. New packages are added to the lock, removed ones taken out. A switch with nothing else to do still records packages installed outside bunny (like bunny itself from the overlay), as long as nothing locked has moved. Afterwards it says how many went in and out (`Updated /etc/bunny/bunny.lock: + 140 packages, - 2`); add `--verbose` to list each one (`bunny update` always lists them). |
+| `bunny switch` / `add` / `remove` | Locked packages stay put (unless you let one in, see above). New packages are added to the lock, removed ones taken out. A switch with nothing else to do still records packages installed outside bunny (like bunny itself from the overlay), as long as nothing locked has moved. Afterwards it says how many went in and out (`Updated /etc/bunny/bunny.lock: + 140 packages, - 2`); add `--verbose` to list each one (`bunny update` always lists them). |
 | `bunny update` | Removes the pins, updates everything, then writes the new versions and pins. If the update fails, the old pins are put back. |
 | `bunny lock` | Accepts the system as it is right now. |
 | `bunny plan` | Doesn't change it; shows differences. |

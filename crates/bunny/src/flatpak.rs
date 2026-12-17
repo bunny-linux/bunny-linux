@@ -20,6 +20,7 @@ use serde::Deserialize;
 
 use crate::apply::Runner;
 use crate::config::Problem;
+use crate::place::Key;
 
 /// The package a non-empty `apps` adds.
 pub const PACKAGE: &str = "sys-apps/flatpak";
@@ -84,6 +85,7 @@ impl Flatpak {
                           page at https://flathub.org, like \"org.videolan.VLC\" (three or more \
                           parts separated by dots, no spaces)."
                         .into(),
+                    at: Key::item(&["flatpak", "apps"], app),
                 });
             }
         }
@@ -93,6 +95,7 @@ impl Flatpak {
                 problems.push(Problem {
                     what: format!("\"{app}\" is listed twice in [flatpak] apps."),
                     fix: "Remove one of them.".into(),
+                    at: Key::item(&["flatpak", "apps"], app),
                 });
             }
         }
@@ -105,6 +108,7 @@ impl Flatpak {
                         "Remove the line to use Flathub, or name one: \
                          remotes = {{ flathub = \"{FLATHUB_URL}\" }}"
                     ),
+                    at: Key::entry(&["flatpak", "remotes"]),
                 });
             }
             for (name, address) in remotes {
@@ -112,6 +116,7 @@ impl Flatpak {
                     problems.push(Problem {
                         what: format!("\"{name}\" in [flatpak] remotes isn't a remote name."),
                         fix: "Use letters, digits, '-', '_' and '.', like \"flathub\".".into(),
+                        at: Key::entry(&["flatpak", "remotes", name]),
                     });
                 }
                 if !is_address(address) {
@@ -124,6 +129,7 @@ impl Flatpak {
                             "Use the address the app's maker gives, starting with https://, \
                              like \"{FLATHUB_URL}\"."
                         ),
+                        at: Key::entry(&["flatpak", "remotes", name]),
                     });
                 }
             }

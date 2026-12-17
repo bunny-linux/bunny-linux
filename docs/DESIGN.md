@@ -166,6 +166,18 @@ system (creating it if there was none) and shows what changed.
 pins, takes a snapshot, runs the full world update, then writes the new lock
 and pins. If the update fails, the old pins are put back.
 
+**When the lock holds back what a switch needs** (December 17, 2026, after
+the G16's Firefox picked LLVM 23 while the lock held lld at 22): emerge's
+"all ebuilds … have been masked" with bunny's pin file named is recognised
+(`lock_hold`), before the resolver runs, and the switch asks: keep the slot
+you have (the needing package's `*_slot_*` / `*_single_target_*` flag for
+it, written to its `[pkg]` like the resolver's settings), let the package
+in for this switch only (pinned to the installed slot only, or not pinned
+when the newer version is in the same slot), or stop. Pins stay "nothing
+newer" across every slot otherwise: pinning per slot would let `--deep`
+pull new slots (Rust, LLVM) into an ordinary switch. With `--yes` it stops
+and prints the `[pkg]` lines.
+
 **`bunny update` keeps going** (decided December 13, 2026; NixOS users'
 top complaint is one broken package stopping an update). Only `bunny
 update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`
@@ -538,7 +550,7 @@ makes either one work.
 | Command | Does |
 |---|---|
 | `bunny import` | Write a `bunny.toml` from the current system (world set, services, package.use) |
-| `bunny check` | Validate `bunny.toml` and explain any problems |
+| `bunny check` | Validate `bunny.toml` and explain any problems, each with the file and line it's on (the main config or the host file; found again in each file's own text with TOML's spans, since the two are merged before checking) |
 | `bunny plan` | Show what would change, how long it takes, what loses prebuilt binaries |
 | `bunny lock` | Record exactly what's installed in `bunny.lock` |
 | `bunny update` | Sync the tree and refresh `bunny.lock` |
@@ -605,6 +617,16 @@ when nothing is set and both are installed).
    Exception: NetworkManager taking over from another network service
    (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
    at the next restart, so the connection running the switch isn't cut.
+   While `NetworkManager` is in `services`, the other network services
+   at boot that aren't (`plan::Plan::network_stops`) are taken out of
+   every runlevel after it's enabled (`apply::stop_network_services`), not
+   stopped: two network managers fight over the card, and stopping one now
+   would cut the connection. Only when NetworkManager is installed (or
+   comes in this switch) and is at boot after step 8; otherwise they stay,
+   with a note, so a restart never leaves the computer with no network.
+   This is the one case where a service the config doesn't list isn't left
+   alone: it isn't about the package (that can stay installed as a
+   dependency, or the move can be done in two switches).
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
    (`apply::services`); bunny prints `✓ Started <name>; it starts at every

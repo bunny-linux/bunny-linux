@@ -23,6 +23,7 @@ use serde::Deserialize;
 
 use crate::apply::Runner;
 use crate::config::Problem;
+use crate::place::Key;
 
 /// The `[hardware]` section. A setting that's left out isn't managed:
 /// bunny writes no line for it.
@@ -222,6 +223,7 @@ impl Hardware {
                                                 them)."
                                 .into(),
                         },
+                        at: Key::item(&["hardware", group.key()], value),
                     });
                 } else if !seen.insert(value) {
                     problems.push(Problem {
@@ -230,6 +232,7 @@ impl Hardware {
                             group.key()
                         ),
                         fix: "Remove one of them.".into(),
+                        at: Key::item(&["hardware", group.key()], value),
                     });
                 }
             }

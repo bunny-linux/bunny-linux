@@ -15,6 +15,10 @@ Real emerge output used to test `bunny explain`.
   from a real laptop (`bunny switch` with media-sound/spotify, Saturday
   evening test); the second licence (needed by another package, to test the
   `# required by` chain) and the lines around them are approximated.
+- `masked-by-lock-llvm.txt`: shaped like the G16's Firefox switch
+  (December 16: Firefox picked LLVM 23, bunny.lock held lld at 22); the
+  original wasn't kept, so the lines follow Portage's
+  `show_masked_packages` format. Replace it with the next real one.
 - The others are written from emerge's documented message formats and should
   be replaced with real captures when they show up.
 
