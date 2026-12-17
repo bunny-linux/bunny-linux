@@ -840,6 +840,49 @@ animations).
     Windows 11, KDE, GNOME and COSMIC, same screens side by side.
   - Mockup: the "Evening palettes" and "Fonts" pages of "Bunny Linux:
     an evening, made for you".
+  - **Settled later that night (still ideas until the cycle after 0.2):**
+    - **Retro in the feeling, modern in the form.** Keep the warm lamp,
+      the dark room and the serif greeting; make everything you look at
+      crisp: no film grain, no glow on letters, frosted glass cards with
+      a hairline edge, lots of empty space, the big greeting set to the
+      left, gold shrunk to a dot. The maintainer picked this over the
+      1960s-lounge version.
+    - **The day's lights, renamed:** Sun-kissed (morning), **Siesta**
+      (afternoon; "Golden hour" is dropped), Afterglow (dusk), then
+      Lamplight or Moonlight.
+    - **Sun-kissed is a muted warm sand, never white.** No flashbang:
+      the morning light rises over the first minute after login, and
+      before sunrise where you live it stays night.
+    - **Afterglow is the bridge,** a dusky rose mid-tone (about
+      `#7A4A56`) between the light afternoon and the dark night: pink and
+      coral glow from the bottom, dusk-blue from the top.
+    - **Words switch quickly; the light drifts slowly.** Fading text
+      colour slowly makes it unreadable halfway (seen in the dusk GIF).
+      The background drifts over an hour or two, but words and cards
+      switch together in a couple of seconds, at the one moment when dark
+      and light text both read well on that sky.
+    - **Dawn is the dusk in reverse.** From Moonlight: the stars fade,
+      the blue pales, warm light comes in from the side and settles into
+      Sun-kissed, with the same quick text switch. From Lamplight: the
+      lamp dims as daylight takes over.
+    - **Start-up is always night.** Plymouth and the disk-password screen
+      run before the system is up and can't follow the clock (as far as
+      we know; to check), and boot code is the riskiest place for
+      cleverness. So the start is always the dark room, and the light of
+      the hour comes up after the password, at the login (greetd and the
+      Quickshell greeter can follow the day fully).
+    - **The sun times come from the time zone picked in the installer;**
+      no location tracking. The graphical installer (0.3) keeps a time
+      zone picker; look at it again when the installer is refined.
+    - **Settings › Appearance** holds "The light follows the day" (on by
+      default, off keeps one light) and a choice of Lamplight or
+      Moonlight for the night.
+    - **The name:** "Bunny Linux" whenever it explains what it is (titles,
+      the first mention on a page, the Guide's introductions, anything
+      official or searchable); "Bunny" in the friendly, everyday places
+      after that.
+    - Mockup pages: "Through the day" and "Real screens, all day";
+      the GIF "Bunny dusk transition".
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
