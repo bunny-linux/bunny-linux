@@ -16,6 +16,13 @@ a minor version can change how things work).
   marking what's new since the start before. In developer mode, anything
   new is kept for `bunny report` (and sent by itself with `report =
   "auto"`). A switch adds it; `check = false` under `[boot]` turns it off.
+- `bunny status` lists system-wide Flatpak apps that aren't in your config
+  (installed from the COSMIC Store, with `flatpak install`, or from a file),
+  and says where each came from. Apps from Flathub get one command that keeps
+  them all: `bunny add --flatpak <IDs>`, which is new and adds Flatpak apps to
+  `[flatpak] apps` (an app that's already installed isn't downloaded again,
+  and bunny still never removes it). An app installed from a file is
+  explained plainly: it won't update and can't come back from the config.
 - `doas bunny status` also says when Linux crashed in an earlier start (the
   kernel's own words, kept by the firmware, and how to save and clear
   them), when the processor reported a hardware error, and when a driver
