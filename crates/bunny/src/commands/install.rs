@@ -345,6 +345,7 @@ fn mounted_flow(
         encrypt: !found.luks.is_empty(),
         mnt: folder.to_path_buf(),
         mounted: Some(found),
+        intel_cpu: crate::microcode::intel_cpu(std::path::Path::new("/")),
         ..Default::default()
     };
     println!("\nWhat you'll get:");
@@ -411,6 +412,7 @@ fn erase_disk_flow(
         zram: !args.no_zram,
         home_disk: home_disk.as_ref().map(|d| d.path.clone()),
         loader: args.loader.unwrap_or_default(),
+        intel_cpu: crate::microcode::intel_cpu(std::path::Path::new("/")),
         ..Default::default()
     };
     let ram = ram_mib();

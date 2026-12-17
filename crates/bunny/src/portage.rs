@@ -106,6 +106,9 @@ pub fn wanted_world(config: &Config, root: &Path) -> BTreeSet<String> {
     if config.boot.secure_boot {
         world.insert(crate::secureboot::SBCTL.to_string());
     }
+    if let Some(microcode) = crate::microcode::wanted(config, root) {
+        world.insert(microcode.to_string());
+    }
     if let Some(own) = bunny_itself(root) {
         world.insert(own.to_string());
     }

@@ -231,6 +231,40 @@ doas showconsolefont -i
 It prints the font's width and height: 16 and 32 with `bunny-2x`, 8 and 16
 with `bunny`.
 
+## "KERNEL PANIC! … Not all CPUs entered broadcast exception handler"
+
+> **If you see this:** the screen goes dark with "KERNEL PANIC! Please
+> reboot your computer. Timeout: Not all CPUs entered broadcast exception
+> handler", often when the charger is pulled or plugged in, or under load.
+
+The processor itself reported an error (a "machine check"), and Linux
+stopped to keep your files safe. It's not something a program did. Hold
+the power button to turn the computer off, and start it again.
+
+**Then, on your system, as your user**, check that the processor's newest
+microcode loads:
+
+```
+doas dmesg | grep microcode
+```
+
+Only one line ("Current revision")? The processor is running the old
+microcode from the computer's firmware. Switch and restart:
+
+```
+doas bunny switch
+doas reboot
+```
+
+The plan installs Intel's microcode and rebuilds the startup image with it
+(see [Your processor's updates](hardware.md#your-processors-updates-microcode)).
+After the restart, `doas dmesg | grep microcode` should also say "Updated
+early from".
+
+**If it still happens** with the newest microcode loaded: look for a BIOS
+update from the laptop's maker, and [send a report](../start/helping-test.md) with
+what you were doing when it happened.
+
 ## If emerge suggests something risky
 
 emerge sometimes offers to "fix" a problem by writing changes to

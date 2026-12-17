@@ -60,6 +60,9 @@ pub struct Choices {
     /// What your own config says about the same (`--config`), which then
     /// wins over the answers.
     pub own: Option<super::software::Applied>,
+    /// An Intel processor (not a virtual machine): Intel's microcode goes
+    /// in, before the kernel, so its startup image has it.
+    pub intel_cpu: bool,
 }
 
 impl Choices {
@@ -85,6 +88,7 @@ impl Default for Choices {
             software: Default::default(),
             loader: Default::default(),
             own: None,
+            intel_cpu: false,
         }
     }
 }

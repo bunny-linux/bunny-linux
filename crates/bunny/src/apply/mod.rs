@@ -371,6 +371,30 @@ pub fn switch(
             }
         }
     }
+    // 7b'. The processor's microcode: a startup image built before the
+    //      microcode was installed (or updated) doesn't have it, and the
+    //      processor keeps the firmware's older one. Checked again now that
+    //      the packages are in (Gentoo may have rebuilt the image itself).
+    let stale = if runner.dry() {
+        plan.microcode_images.clone()
+    } else {
+        crate::microcode::stale_images(root)
+    };
+    if !stale.is_empty() {
+        println!("\nRebuilding the startup image with the processor's newest microcode…");
+        if let Err(why) = boot_menu::rebuild_images(root, &stale, runner, &outcome.backup_dir)? {
+            outcome.notes.push(format!(
+                "{why}\nThe old startup image is still there and starts the computer as \
+                 before, with the older microcode from the computer's firmware."
+            ));
+        } else if !runner.dry() {
+            outcome.notes.push(
+                "The processor's newest microcode loads from the next start. To check after \
+                 restarting: `doas dmesg | grep microcode` says \"Updated early from\"."
+                    .into(),
+            );
+        }
+    }
     // Packages' messages that say to enable a service this switch just
     // enabled ("elogind is currently not started from any runlevel") are
     // left out; emerge's log still has them.
