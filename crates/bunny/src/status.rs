@@ -735,10 +735,9 @@ impl Status {
                     ),
                 );
                 for service in start.failed.iter().take(3) {
-                    more_wrapped(
-                        &mut out,
-                        &format!("{service}: {}", crate::last_start::advice(service)),
-                    );
+                    let (why, command) = crate::last_start::advice(service);
+                    more_wrapped(&mut out, &format!("{service}: {why}"));
+                    more(&mut out, &format!("  {command}"));
                 }
                 if start.failed.len() > 3 {
                     more(&mut out, "rc-status --all lists them all.");
@@ -754,10 +753,9 @@ impl Status {
                         start.user_services.join(", ")
                     ),
                 );
-                more_wrapped(
-                    &mut out,
-                    &crate::last_start::advice(&start.user_services[0]),
-                );
+                let (why, command) = crate::last_start::advice(&start.user_services[0]);
+                more_wrapped(&mut out, &why);
+                more(&mut out, &format!("  {command}"));
             }
             if let Some(m) = &start.microcode {
                 line_wrapped(
@@ -961,7 +959,10 @@ mod tests {
             text.contains("consolefont: The console font loads before"),
             "{text}"
         );
-        assert!(text.contains("doas bunny switch"), "{text}");
+        assert!(
+            text.contains("\n                  doas bunny switch\n"),
+            "{text}"
+        );
         assert!(
             text.contains(
                 "⚠ Microcode     the processor runs 0x11b; 0x122 is installed but didn't load"

@@ -131,20 +131,25 @@ fn newest_revision(data: &[u8]) -> Option<u32> {
     newest
 }
 
-/// What to do about a service that failed, in plain words.
-pub fn advice(service: &str) -> String {
+/// What to do about a service that failed: a sentence, and the command to
+/// run (shown on a line of its own, so it can be copied whole).
+pub fn advice(service: &str) -> (String, String) {
     match service {
-        "consolefont" => "The console font loads before the graphics driver is ready on some \
-                          laptops: `doas bunny switch` fixes it (it waits for the driver). \
-                          Then `doas rc-service consolefont start`."
-            .into(),
-        user if user.starts_with("user.") => "OpenRC starts your per-user services at login, \
-                and they need elogind. Nothing is broken; to turn them off, set \
-                `rc_autostart_user=\"NO\"` in /etc/rc.conf."
-            .into(),
-        _ => format!(
-            "To see why: `doas rc-service {service} start`. Its log may say more \
-             (/var/log/messages, or the program's own log in /var/log)."
+        "consolefont" => (
+            "The console font loads before the graphics driver is ready on some laptops. \
+             This makes it wait for the driver (then restart):"
+                .into(),
+            "doas bunny switch".into(),
+        ),
+        user if user.starts_with("user.") => (
+            "OpenRC starts your per-user services at login, and they need elogind. Nothing \
+             is broken; to turn them off, put this in /etc/rc.conf:"
+                .into(),
+            "rc_autostart_user=\"NO\"".into(),
+        ),
+        _ => (
+            "To see why (its own log in /var/log may say more):".into(),
+            format!("doas rc-service {service} start"),
         ),
     }
 }
@@ -237,9 +242,9 @@ mod tests {
         let found = check(r).unwrap();
         assert_eq!(found.failed, ["consolefont"]);
         assert_eq!(found.user_services, ["user.you"]);
-        assert!(advice("consolefont").contains("doas bunny switch"));
-        assert!(advice("tailscale").contains("doas rc-service tailscale start"));
-        assert!(advice("user.you").contains("rc_autostart_user"));
+        assert_eq!(advice("consolefont").1, "doas bunny switch");
+        assert_eq!(advice("tailscale").1, "doas rc-service tailscale start");
+        assert!(advice("user.you").1.contains("rc_autostart_user"));
         // Not a running OpenRC system: nothing to say.
         std::fs::remove_dir_all(r.join("run")).unwrap();
         assert_eq!(check(r), None);
