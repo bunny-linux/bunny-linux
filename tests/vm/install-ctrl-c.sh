@@ -87,9 +87,15 @@ if [ -n "$encrypted" ]; then
         fail "the disk is unlocked while it works" "no /dev/mapper/bunny-root"
     fi
 fi
-pid=$(pgrep -o -f "install --disk /dev/vdb")
-pgid=$(ps -o pgid= -p "$pid" | tr -d ' ')
-doas kill -INT -- "-$pgid"
+# bunny itself, not the doas in front of it: the one that leads its own
+# group (setsid), which is where a terminal would send Ctrl+C.
+pgid=$(ps -eo pid=,pgid=,args= | awk '$1 == $2 && /install --disk \/dev\/vdb/ { print $1; exit }')
+if [ -n "$pgid" ]; then
+    doas kill -INT -- "-$pgid"
+    pass "Ctrl+C was sent to the install's own group"
+else
+    fail "Ctrl+C was sent to the install's own group" "no group led by bunny install: $(ps -eo pid=,pgid=,args= | grep 'install --disk' | grep -v grep | tr '\n' ';')"
+fi
 i=0
 while pgrep -f "install --disk /dev/vdb" >/dev/null 2>&1 && [ $i -lt 180 ]; do
     sleep 1
