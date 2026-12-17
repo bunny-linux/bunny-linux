@@ -5,9 +5,12 @@
 //! noticed, and its processor ran the firmware's old microcode until it
 //! crashed. bunny now reads both, without root:
 //!
-//! - **Services that failed to start.** OpenRC marks a service that failed
-//!   in `/run/openrc/failed/`; the mark goes when it's started again. So
-//!   this is "failed, and still not running".
+//! - **Services that failed to start.** OpenRC marks a service that fails
+//!   while the computer starts (a runlevel change, not `rc-service` by hand)
+//!   in `/run/openrc/failed/`. One that has started since (it's in
+//!   `/run/openrc/started/`) isn't counted, so this is "failed at the last
+//!   start, and still not running". Your per-user services (`user.<name>`)
+//!   failing without elogind are harmless, so they're kept apart.
 //! - **Microcode that didn't load.** On an Intel computer, the revision the
 //!   processor runs (`/proc/cpuinfo`) is compared with the newest one in
 //!   `/lib/firmware/intel-ucode/` for this processor. Older means the
@@ -22,8 +25,11 @@ const INTEL_UCODE: &str = "lib/firmware/intel-ucode";
 
 #[derive(Debug, Default, PartialEq)]
 pub struct LastStart {
-    /// Services OpenRC couldn't start, sorted.
+    /// Services OpenRC couldn't start, still not running, sorted.
     pub failed: Vec<String>,
+    /// Per-user services (`user.<name>`) that failed: harmless, shown as
+    /// information only.
+    pub user_services: Vec<String>,
     /// The processor runs older microcode than the one installed.
     pub microcode: Option<Microcode>,
 }
@@ -35,6 +41,7 @@ pub struct Microcode {
 }
 
 impl LastStart {
+    /// Nothing that needs a look (per-user services don't count).
     pub fn is_empty(&self) -> bool {
         self.failed.is_empty() && self.microcode.is_none()
     }
@@ -46,15 +53,19 @@ pub fn check(root: &Path) -> Option<LastStart> {
     if !root.join("run/openrc").is_dir() {
         return None;
     }
-    let mut failed: Vec<String> = std::fs::read_dir(root.join(FAILED))
+    let started = root.join("run/openrc/started");
+    let mut names: Vec<String> = std::fs::read_dir(root.join(FAILED))
         .into_iter()
         .flatten()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| std::fs::symlink_metadata(started.join(name)).is_err())
         .collect();
-    failed.sort();
+    names.sort();
+    let (user_services, failed) = names.into_iter().partition(|n| n.starts_with("user."));
     Some(LastStart {
         failed,
+        user_services,
         microcode: microcode(root),
     })
 }
@@ -213,6 +224,19 @@ mod tests {
             std::os::unix::fs::symlink(format!("/etc/init.d/{s}"), r.join(FAILED).join(s)).unwrap();
         }
         assert_eq!(check(r).unwrap().failed, ["consolefont", "udev-settle"]);
+        // Started since: not counted.
+        std::fs::create_dir_all(r.join("run/openrc/started")).unwrap();
+        std::os::unix::fs::symlink(
+            "/etc/init.d/udev-settle",
+            r.join("run/openrc/started/udev-settle"),
+        )
+        .unwrap();
+        assert_eq!(check(r).unwrap().failed, ["consolefont"]);
+        // Per-user services: apart, and not a problem.
+        std::os::unix::fs::symlink("/etc/init.d/user", r.join(FAILED).join("user.you")).unwrap();
+        let found = check(r).unwrap();
+        assert_eq!(found.failed, ["consolefont"]);
+        assert_eq!(found.user_services, ["user.you"]);
         assert!(advice("consolefont").contains("doas bunny switch"));
         assert!(advice("tailscale").contains("doas rc-service tailscale start"));
         assert!(advice("user.you").contains("rc_autostart_user"));

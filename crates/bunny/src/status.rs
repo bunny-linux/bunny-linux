@@ -722,7 +722,7 @@ impl Status {
         // failed and are still not running, microcode that didn't load.
         if let Some(start) = &self.last_start {
             if start.failed.is_empty() {
-                line(&mut out, "✓", "Last start", "every service started");
+                line(&mut out, "✓", "Last start", "every system service started");
             } else {
                 let names = start.failed.join(", ");
                 line_wrapped(
@@ -743,6 +743,21 @@ impl Status {
                 if start.failed.len() > 3 {
                     more(&mut out, "rc-status --all lists them all.");
                 }
+            }
+            if !start.user_services.is_empty() {
+                line_wrapped(
+                    &mut out,
+                    "·",
+                    "Your services",
+                    &format!(
+                        "{} didn't start (harmless without elogind)",
+                        start.user_services.join(", ")
+                    ),
+                );
+                more_wrapped(
+                    &mut out,
+                    &crate::last_start::advice(&start.user_services[0]),
+                );
             }
             if let Some(m) = &start.microcode {
                 line_wrapped(
@@ -927,9 +942,10 @@ mod tests {
         assert!(s.all_good());
         assert!(s
             .render()
-            .contains("✓ Last start    every service started\n"));
+            .contains("✓ Last start    every system service started\n"));
         s.last_start = Some(crate::last_start::LastStart {
             failed: vec!["consolefont".into()],
+            user_services: vec![],
             microcode: Some(crate::last_start::Microcode {
                 running: 0x11b,
                 installed: 0x122,
@@ -953,6 +969,21 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("Things marked ⚠ or ✗ need a look"));
+        // Per-user services alone: information, still in order.
+        s.last_start = Some(crate::last_start::LastStart {
+            user_services: vec!["user.you".into()],
+            ..Default::default()
+        });
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("✓ Last start    every system service started\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("· Your services user.you didn't start (harmless"),
+            "{text}"
+        );
     }
 
     #[test]
