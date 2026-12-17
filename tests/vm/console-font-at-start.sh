@@ -61,10 +61,15 @@ refuse "nothing left for the console font" "Console font, so"
 
 section "Boot order"
 # OpenRC starts what consolefont needs first: udev-settle must be in it.
-if doas /lib/rc/bin/rc-depend consolefont 2>/dev/null | grep -q udev-settle; then
+# rc-depend is OpenRC's own helper; where it lives depends on the version.
+depend=rc-depend
+for d in /usr/libexec/rc/bin /lib/rc/bin /usr/lib/rc/bin /lib64/rc/bin; do
+    [ -x "$d/rc-depend" ] && depend="$d/rc-depend" && break
+done
+if doas "$depend" consolefont 2>/dev/null | grep -q udev-settle; then
     pass "OpenRC starts udev-settle before consolefont"
 else
-    fail "boot order" "rc-depend consolefont: $(doas /lib/rc/bin/rc-depend consolefont 2>&1)"
+    fail "boot order" "rc-depend consolefont: $(doas "$depend" consolefont 2>&1)"
 fi
 look "On the G16: doas bunny switch, restart, and 'consolefont failed to start' should be gone, with the bigger font."
 finish
