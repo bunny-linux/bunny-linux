@@ -826,9 +826,10 @@ animations).
   Undo button** (decided December 17: going back is too big for one
   stray click; it happens in History, where you see what's undone).
 - **Power menu and shutting down:** opens from the pill or Super + Esc;
-  the pill grows into four choices (lock, sleep, restart, shut down);
-  restart says when an update is waiting for it ("to finish the
-  update"). Shutting down is a quiet fade to black, **no countdown**
+  the pill grows into four choices (lock, sleep, restart, shut down).
+  Any message ("An update is waiting. Restart to finish it.") is one
+  centred line under all four, never under one button, so the row stays
+  even (the maintainer, December 17). Shutting down is a quiet fade to black, **no countdown**
   (decided December 17). It only stops to ask when something would be
   lost ("Kitty is still running something. Close it anyway?").
 - **Mockup:** "Bunny Linux: the first ten minutes" (eight screens, the
