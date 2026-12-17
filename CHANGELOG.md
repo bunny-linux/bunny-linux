@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- New Guide page: "Pick faster download servers (mirrors)". How to find a
+  server near you on Gentoo's list and use it for source code, ready-made
+  packages and the package list, how to check each one, and how to go
+  back. bunny itself is unchanged: it leaves these settings alone, and a
+  `mirrors` setting in the config is planned.
 - On a preview install, `bunny update` updates bunny itself: it checks
   whether bunny's code has moved on since yours was built, says so before
   asking, and rebuilds it after everything else. Before, a preview bunny

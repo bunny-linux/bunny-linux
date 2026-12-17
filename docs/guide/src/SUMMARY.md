@@ -43,6 +43,7 @@
 - [Reading Gentoo's docs the Bunny way](tasks/reading-gentoo-docs.md)
 - [Move the network to NetworkManager](tasks/networkmanager.md)
 - [Update your system](tasks/update.md)
+- [Pick faster download servers (mirrors)](tasks/mirrors.md)
 - [Undo a change](tasks/undo.md)
 - [When something goes wrong](tasks/when-things-go-wrong.md)
 - [Set up the same system on another computer](tasks/another-computer.md)

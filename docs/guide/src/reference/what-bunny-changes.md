@@ -120,5 +120,7 @@ dependencies that nothing needs anymore.
 ## What bunny leaves alone
 
 The rest of `/etc/portage/make.conf`, other files in `package.accept_keywords`,
-`package.license` and `repos.conf`, the kernel config, and everything in `/etc` outside the files
+`package.license` and `repos.conf`, everything in `binrepos.conf` (where
+ready-made packages come from; see
+[Pick faster download servers](../tasks/mirrors.md)), the kernel config, and everything in `/etc` outside the files
 above.
