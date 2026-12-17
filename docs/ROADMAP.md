@@ -24,7 +24,7 @@ test, and mark it `[~]`. **When all seven are taken, stop: don't start
 anything else from the queue or the 0.3 bulk this week;** leave a short
 note on the oldest open PR instead. From December 19, only fixes.
 
-1. [ ] Config problems name the file and line (Known issues: "A config
+1. [~] Config problems name the file and line (Known issues: "A config
    problem doesn't say which file or line").
 2. [ ] The lock and a slot a package picks by itself (Known issues: "The
    lock blocks a newer LLVM").
@@ -2251,7 +2251,7 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
-- [ ] **A config problem doesn't say which file or line** (December 16,
+- [~] **A config problem doesn't say which file or line** (December 16,
   the G16): taking `iwd` out of the host file left `services = [""]`, and
   `bunny switch` said `"" in services isn't a valid service name` for
   "bunny.toml (with hosts/Bunny-Laptop.toml)", without saying which of the
