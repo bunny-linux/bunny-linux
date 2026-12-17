@@ -54,8 +54,12 @@ add_package() { sed -i "/^packages = \[/a\\  \"$1\"," bunny.toml; }
 
 section "slotty 1 is installed and locked (like lld 22)"
 add_package "bunny-test/slotty:1"
-ANSWERS='y' b switch bunny.toml
+# "Apply these changes?", then "Install these?" (the VM's config from
+# `bunny import` also rebuilds a few packages, so the list is longer than
+# the plan): yes to both.
+ANSWERS=$(printf 'y\ny') b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
 grep -q '"bunny-test/slotty" = "1"' bunny.lock && pass "the lock has slotty 1" \
     || fail "the lock has slotty 1" "$(grep slotty bunny.lock)"
 doas grep -qx '>bunny-test/slotty-1' /etc/portage/package.mask/zz-bunny-lock \
@@ -86,8 +90,10 @@ expect "it prints the lines to add" 'use = ["slotty_slot_1", "-slotty_slot_2"]'
 cmp -s before.toml bunny.toml && pass "bunny.toml is as it was" || fail "bunny.toml is as it was"
 
 section "Keep what you have (1)"
-ANSWERS=$(printf 'y\n1\ny') b switch bunny.toml
+# Apply, keep (1), then the switch runs again: apply, install.
+ANSWERS=$(printf 'y\n1\ny\ny') b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
 expect "it added the flags" "Added it to"
 grep -q '"slotty_slot_1", "-slotty_slot_2"' bunny.toml && pass "bunny.toml has the flags" \
     || fail "bunny.toml has the flags" "$(grep -A2 needs-slotty bunny.toml)"
@@ -98,8 +104,10 @@ grep -q '"slotty_slot_1", "-slotty_slot_2"' bunny.toml && pass "bunny.toml has t
 
 section "Let it in for this switch (2)"
 add_package "bunny-test/needs-slotty-too"
-ANSWERS=$(printf 'y\n2\ny') b switch bunny.toml
+# Apply, let it in (2), then the switch runs again: apply, install.
+ANSWERS=$(printf 'y\n2\ny\ny') b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
 expect "it asked" "bunny.lock is holding back slotty 2, which needs-slotty-too needs."
 [ -d /usr/share/bunny-test/slotty-2 ] && pass "slotty 2 came in" || fail "slotty 2 came in"
 [ -d /usr/share/bunny-test/slotty-1 ] && pass "slotty 1 is still there" || fail "slotty 1 is still there"
