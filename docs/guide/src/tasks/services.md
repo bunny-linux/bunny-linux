@@ -81,7 +81,8 @@ That's OpenRC's own command, and bunny is fine with it.
 - **NetworkManager.** If another network service is already running (iwd,
   dhcpcd), starting NetworkManager straight away would cut your connection,
   maybe the very SSH session you're typing in. So bunny only turns it on for
-  the next boot and asks you to restart. See
+  the next boot and asks you to restart. The old network services you took
+  out of `services` stop starting at boot at the same time. See
   [Move the network to NetworkManager](networkmanager.md).
 - **ufw (the firewall).** Before turning it on, bunny opens the doors the
   rest of your config needs (SSH, KDE Connect), so you don't lock yourself

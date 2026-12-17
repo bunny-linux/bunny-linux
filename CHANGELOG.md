@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After moving to NetworkManager, dhcpcd (and iwd, wpa_supplicant, connman
+  or a netifrc `net.*` service) no longer keeps starting at boot beside it
+  when its package stays installed or you took it out in two steps. While
+  `NetworkManager` is in `services`, the plan lists them under "Stops
+  starting at boot (NetworkManager handles the network)" and the switch
+  takes them out of the boot list, without cutting the connection in use.
+  A network service you list in `services` stays. The "Move the network to
+  NetworkManager" Guide page uses `doas` and says how to check it worked.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.

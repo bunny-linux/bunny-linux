@@ -605,6 +605,16 @@ when nothing is set and both are installed).
    Exception: NetworkManager taking over from another network service
    (iwd, dhcpcd, …; `plan::is_network_service`) is only enabled, and starts
    at the next restart, so the connection running the switch isn't cut.
+   While `NetworkManager` is in `services`, the other network services
+   at boot that aren't (`plan::Plan::network_stops`) are taken out of
+   every runlevel after it's enabled (`apply::stop_network_services`), not
+   stopped: two network managers fight over the card, and stopping one now
+   would cut the connection. Only when NetworkManager is installed (or
+   comes in this switch) and is at boot after step 8; otherwise they stay,
+   with a note, so a restart never leaves the computer with no network.
+   This is the one case where a service the config doesn't list isn't left
+   alone: it isn't about the package (that can stay installed as a
+   dependency, or the move can be done in two switches).
    OpenRC's own output (`rc-update`, `rc-service`, also for the console
    font) goes to `/var/log/bunny/<time>-services.log` instead of the screen
    (`apply::services`); bunny prints `✓ Started <name>; it starts at every

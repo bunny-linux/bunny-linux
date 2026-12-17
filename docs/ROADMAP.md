@@ -28,7 +28,7 @@ note on the oldest open PR instead. From December 19, only fixes.
    problem doesn't say which file or line").
 2. [ ] The lock and a slot a package picks by itself (Known issues: "The
    lock blocks a newer LLVM").
-3. [ ] dhcpcd left starting after the NetworkManager move; that page's
+3. [~] dhcpcd left starting after the NetworkManager move; that page's
    `sudo` (Known issues).
 4. [ ] 19a part 2 and 19b: a crash in the previous start and firmware that
    didn't load; then the check runs after every start and reports
@@ -2265,12 +2265,17 @@ switch); Wi-Fi checked on its own now and then.
   see "masked by bunny's lock" and offer the choice: use the slot that's
   installed (and say which), or let the newer one through for this switch.
   Same for any `*_slot_*` / `*_single_target_*` choice.
-- [ ] **dhcpcd still starts at boot after moving to NetworkManager**
+- [~] **dhcpcd still starts at boot after moving to NetworkManager**
   (December 16, the G16): the plan said "Also starting at boot, but not in
   your config (left alone): dhcpcd". Find out why it wasn't taken out (the
   package still installed? the move done in two steps?), and make the
   NetworkManager page and the plan say what to do. That page also still
   says `sudo`; Bunny's default is doas.
+  Found (`daily/network-leftovers`): bunny only took a service out of the
+  boot list when its package was removed, so dhcpcd stayed whenever its
+  package did (needed by another package, a declined cleanup, or the move
+  done in two switches). Now, while NetworkManager is in `services`, other
+  network services not in `services` stop starting at boot.
 - [ ] **Firefox with `pgo`: a box in the Guide** (USE flags page): about
   double the compile time, a hidden screen for the training run (Xvfb with
   `X`, tinywl without), and add it in the same switch as Firefox so it
