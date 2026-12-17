@@ -231,6 +231,50 @@ unattended sessions.
     by 7 AM Toronto time so the computer is free in the morning. If the
     desktop freezes or crashes during a night (it has with a high
     MAKEOPTS), the VMs drop to 4 threads each before anything else is added.
+4k. **A guest, not the landlord** (a debate, December 17: is Bunny narrower
+    than Gentoo? GPT-6 Luna and Gemma 4 31B on Duck.ai, the second playing
+    a ten-year Gentoo user; the filesystem left out). **After the 0.2
+    release, not before.** Both agreed on the ground: underneath, nothing
+    is lost (it is Portage, the Gentoo tree and ordinary files). What is
+    narrower is the way of working: the lock stops a plain `emerge -u`,
+    a package installed with plain `emerge` is offered for removal at the
+    next switch, bunny's block in `make.conf` wins, and the way out
+    (`bunny leave`) isn't built. So "Gentoo stays Gentoo" is true of the
+    system and still a promise about the tool. In this order:
+    1. **`bunny leave` first** (item 4g.1). Both reviewers, separately:
+       until it is built and tested, the principle is a promise.
+    2. **Changes made outside bunny are adopted, never offered for
+       removal by default.** A package installed with plain `emerge`, or
+       a line added by hand to `/etc/portage/package.use`,
+       `package.accept_keywords` or `package.license`: `bunny status`
+       shows it and `bunny switch` asks "add this to your config?" (one
+       step, version and slot kept where they can be). Removing is a separate, explicit
+       choice. Today both show as "a change not applied" and the next
+       switch puts the system back to the config: the package is offered
+       for removal, and a hand-written flag line is replaced by the
+       config's (yours goes to the backup folder).
+    3. **When plain `emerge` meets bunny's lock, say so in plain words.**
+       A comment on bunny's lines in `package.mask/zz-bunny` (Portage
+       prints the comment above a mask as the reason): this version is
+       held by Bunny's lock, and the command that moves it
+       (`bunny update`, or `bunny update <package>`).
+    4. **The lock stays on by default, with an honest way out.** The
+       advisory-lock idea was withdrawn in the debate (it gives up
+       "the same system on another computer"). Instead: a per-package
+       "let this one through" that is written into the config so it can
+       be read back later, and a `[lock] enforce = false` that only
+       reports the difference. Design it in DESIGN.md before building.
+    5. **A Guide page: "What Bunny decides for you, and how to change
+       it"**: each narrower thing above, what it buys, how to turn it
+       off, and plainly which choices keep the system reproducible and
+       which leave that behind (reported, not hidden).
+    Not taken: "a config file fights a rolling, source-based system" (the
+    file is written by `bunny add` and `bunny remove` as you go; it is the
+    world file plus the flags and services that went with each choice).
+    Left open, and fair: a newcomer who never read the Handbook has less
+    to fall back on when bunny hits a case it doesn't know. The answer is
+    the Guide's "why" under every block and item 4h (watching newcomers),
+    not less bunny.
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
