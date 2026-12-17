@@ -775,6 +775,16 @@ release. Mockups come at the end of the discussion, starting from the
 earlier boot, login and desktop mockups (the maintainer liked their
 animations).
 
+- **Binky's own identity (the maintainer, December 17):** take ideas from
+  macOS and Windows, never copy them; Claude says so when a proposal
+  drifts that way. Test for every screen: could someone mistake it for
+  macOS, Windows or GNOME? What's Bunny's so far: the snowy night sky,
+  cream with one soft lavender, an italic serif for the big moments
+  (Cormorant Garamond in the mockup, the maintainer's pick) with a mono
+  for anything that is "the system", water for motion (the ripple, the
+  pill that squishes), the bunny as a character, and undo you can see.
+  The pill is the piece closest to Apple's, so it earns its place by
+  behaving like water, not like Apple's island.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
