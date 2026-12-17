@@ -324,7 +324,7 @@ pub(crate) fn report_problems(cfg: &Config, path: &std::path::Path) -> ExitCode 
         if count == 1 { "" } else { "s" },
     );
     for problem in problems {
-        eprintln!("  • {problem}\n");
+        eprintln!("  • {}\n", cfg.show(&problem));
     }
     ExitCode::FAILURE
 }

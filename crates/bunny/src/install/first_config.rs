@@ -105,7 +105,7 @@ pub fn prepare(given: Option<&str>, runner: &mut dyn Runner) -> Result<Source> {
     if !problems.is_empty() {
         let mut text = format!("{} has problems, so nothing was erased:\n", file.display());
         for p in problems {
-            text.push_str(&format!("\n  • {p}\n"));
+            text.push_str(&format!("\n  • {}\n", cfg.show(&p)));
         }
         text.push_str("\nFix them, then run bunny install again.");
         bail!(text);
@@ -307,7 +307,7 @@ pub fn edit_with(
             }
             Ok(cfg) => {
                 for p in cfg.problems() {
-                    println!("  • {p}\n");
+                    println!("  • {}\n", cfg.show(&p));
                 }
             }
             Err(err) => println!("{}", crate::progress::say(&format!("  • {err:#}\n"))),

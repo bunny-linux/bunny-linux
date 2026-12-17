@@ -175,9 +175,26 @@ fn from_problems(problems: &[crate::helper::Problem]) -> Vec<(Kind, Explanation)
             }
             Problem::Masked {
                 name,
+                file: Some(file),
+                atom,
+                required_by,
+                ..
+            } if file.ends_with(&format!("/{}", crate::lock_hold::PIN_FILE_NAME)) => (
+                Kind::Masked,
+                held_by_lock(
+                    name,
+                    atom.as_deref()
+                        .and_then(crate::lock_hold::slot_of)
+                        .as_deref(),
+                    required_by.first().map(String::as_str),
+                ),
+            ),
+            Problem::Masked {
+                name,
                 reasons,
                 comment,
                 required_by,
+                ..
             } => {
                 let keyword = reasons
                     .iter()
@@ -810,6 +827,30 @@ fn not_for_this_computer(package: &str) -> Explanation {
     )
 }
 
+/// Masked by bunny's own pins: bunny.lock keeps every package at the version
+/// installed, and this needs a newer one (or a newer slot).
+fn held_by_lock(package: &str, slot: Option<&str>, needed_by: Option<&str>) -> Explanation {
+    let wanted = match slot {
+        Some(slot) => format!("{} {slot}", short(package)),
+        None => format!("a newer {}", short(package)),
+    };
+    let title = match needed_by {
+        Some(needer) => format!(
+            "bunny.lock is holding back {wanted}, which {} needs.",
+            short(needer)
+        ),
+        None => format!("bunny.lock is holding back {wanted}."),
+    };
+    Explanation::new(Severity::Problem, title)
+        .detail("bunny.lock keeps every package at the version you have. Anything newer counts as")
+        .detail("an update, and updates wait for `bunny update`. This isn't Gentoo blocking it.")
+        .fix(
+            "run the same bunny command without --yes: it offers to keep the version you have\n\
+             (a USE flag that picks it, written to bunny.toml) or to let the newer one in for\n\
+             that switch only. Or update everything on purpose: `bunny update`.",
+        )
+}
+
 /// In Gentoo's package.mask, with its comment when there is one.
 fn masked_on_purpose(package: &str, comment: Option<&str>) -> Explanation {
     let mut e = Explanation::new(
@@ -834,8 +875,27 @@ fn masked(lines: &[&str]) -> Vec<Explanation> {
         let Some(rest) = line.strip_prefix("!!! All ebuilds that could satisfy \"") else {
             continue;
         };
-        let package = base_name(rest.split('"').next().unwrap_or(rest));
+        let atom = rest.split('"').next().unwrap_or(rest);
+        let package = base_name(atom);
         let following = &lines[i + 1..];
+        // bunny's own pins, not Gentoo's mask: a newer version than
+        // bunny.lock allows. The switch asks what to do about it.
+        let block = following.iter().take_while(|l| {
+            !l.starts_with("For more information") && !l.starts_with("!!! All ebuilds")
+        });
+        if block.clone().any(|l| crate::lock_hold::is_pin_file_line(l)) {
+            let needed_by = block.clone().find_map(|l| {
+                let quoted = l.trim().strip_prefix("(dependency required by \"")?;
+                let atom = quoted.split('"').next()?;
+                (!atom.starts_with('@')).then(|| base_name(atom))
+            });
+            found.push(held_by_lock(
+                &package,
+                crate::lock_hold::slot_of(atom).as_deref(),
+                needed_by.as_deref(),
+            ));
+            continue;
+        }
         // One line per version, and they can differ: a live `-9999` version
         // usually has no keyword at all, the releases may be testing
         // versions, blocked on purpose, or need a licence. Explain the
@@ -2422,12 +2482,59 @@ For more information, see the MASKED PACKAGES section in the emerge
         }
     }
 
+    /// emerge's message when bunny.lock's pins hold back a newer slot (the
+    /// G16, December 16: Firefox picked LLVM 23, lld 22 was installed).
+    const HELD_BY_LOCK: &str = "\
+!!! All ebuilds that could satisfy \"llvm-core/lld:23\" have been masked.
+!!! One of the following masked packages is required to complete your request:
+- llvm-core/lld-23.1.2::gentoo (masked by: package.mask)
+/etc/portage/package.mask/zz-bunny-lock:
+# Managed by bunny: keeps packages at the versions in bunny.lock.
+# Run `bunny update` to move to newer versions on purpose.
+
+(dependency required by \"www-client/firefox-146.0.1::gentoo\" [ebuild])
+(dependency required by \"@selected\" [set])
+(dependency required by \"@world\" [argument])
+
+For more information, see the MASKED PACKAGES section in the emerge manpage
+";
+
+    #[test]
+    fn bunnys_own_pins_arent_called_gentoos_mask() {
+        let found = explain(HELD_BY_LOCK);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        let text = found[0].render();
+        assert!(
+            text.starts_with("✗ bunny.lock is holding back lld 23, which firefox needs.\n"),
+            "{text}"
+        );
+        assert!(!text.contains("Gentoo has blocked"), "{text}");
+        assert!(text.contains("without --yes"), "{text}");
+        assert!(text.contains("`bunny update`"), "{text}");
+
+        // From the helper's data: the same words.
+        let data = explain_with_problems(
+            "",
+            &[Problem::Masked {
+                name: "llvm-core/lld".into(),
+                reasons: vec!["package.mask".into()],
+                comment: Some("Run `bunny update` to move to newer versions on purpose.".into()),
+                file: Some("/etc/portage/package.mask/zz-bunny-lock".into()),
+                atom: Some("llvm-core/lld:23".into()),
+                required_by: vec!["www-client/firefox".into()],
+            }],
+        );
+        assert_eq!(data, found);
+    }
+
     #[test]
     fn data_masked_package() {
         let masked = |reasons: &[&str], comment: Option<&str>| Problem::Masked {
             name: "www-client/oldbrowser".into(),
             reasons: reasons.iter().map(|s| s.to_string()).collect(),
             comment: comment.map(String::from),
+            file: None,
+            atom: None,
             required_by: vec![],
         };
         // On purpose, with Gentoo's reason: the same as from the text.

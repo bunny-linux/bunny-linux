@@ -313,6 +313,148 @@ impl Status {
             .is_some_and(|t| self.now - t > STALE_DAYS * 86_400)
     }
 
+    /// What the kernel said about the last start (roadmap 19a, part 2): a
+    /// crash it kept, a machine check, firmware that didn't load. Lined up
+    /// like the rest of `render`; commands on a line of their own.
+    fn render_boot_log(&self, log: &crate::boot_log::BootLog, out: &mut String) {
+        fn say(out: &mut String, mark: &str, label: &str, text: &str) {
+            let first = format!("{mark} {label:<14}");
+            let under = " ".repeat(16);
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(text, &first, &under, crate::progress::MESSAGE_WIDTH)
+            );
+        }
+        fn command(out: &mut String, command: &str) {
+            let _ = writeln!(out, "{:<16}  {command}", "");
+        }
+        if let Some(newest) = log.crashes.first() {
+            let what = match newest.kind {
+                "oops" => "Linux hit an error it couldn't recover from (an oops)",
+                _ => "Linux stopped (a kernel panic)",
+            };
+            let when = newest
+                .when
+                .map(|t| format!(" {}", ago(self.now - t)))
+                .unwrap_or_default();
+            let others = match log.crashes.len() {
+                1 => String::new(),
+                n => format!(" ({} more kept from before)", n - 1),
+            };
+            say(out, "⚠", "Crash", &format!("{what}{when}{others}"));
+            if let Some(reason) = &newest.reason {
+                say(out, " ", "", &format!("It said: \"{reason}\""));
+            }
+            say(out, " ", "", crate::boot_log::crash_advice(newest));
+            say(
+                out,
+                " ",
+                "",
+                "The firmware keeps these messages until they're removed. To keep a copy in \
+                 /var/log/pstore and free the firmware's space (this line goes):",
+            );
+            for line in crate::boot_log::KEEP_AND_CLEAR {
+                command(out, line);
+            }
+        }
+        if log.machine_check {
+            say(
+                out,
+                "⚠",
+                "Hardware",
+                "the processor reported an error (a machine check) at this start, often left \
+                 from a crash just before it",
+            );
+            say(
+                out,
+                " ",
+                "",
+                "The newest microcode and a firmware (BIOS) update fix many. To read it:",
+            );
+            command(out, "doas dmesg | grep -i 'hardware error'");
+        }
+        let missing: Vec<_> = log.firmware.iter().filter(|f| !f.installed).collect();
+        if !missing.is_empty() {
+            let files: Vec<String> = missing
+                .iter()
+                .map(|f| format!("{} (for {})", f.file, f.driver))
+                .collect();
+            say(
+                out,
+                "⚠",
+                "Firmware",
+                &format!(
+                    "{} didn't load, and {} not installed: {}",
+                    if missing.len() == 1 {
+                        "a file"
+                    } else {
+                        "files"
+                    },
+                    if missing.len() == 1 {
+                        "it's"
+                    } else {
+                        "they're"
+                    },
+                    files.join(", ")
+                ),
+            );
+            say(
+                out,
+                " ",
+                "",
+                "The device it's for may not work, or work with fewer features.",
+            );
+            let mut packages: Vec<_> = missing
+                .iter()
+                .map(|f| (f.package, f.have_package))
+                .collect();
+            packages.sort();
+            packages.dedup();
+            for (package, have) in packages {
+                if have {
+                    say(
+                        out,
+                        " ",
+                        "",
+                        &format!(
+                            "{package} is installed but doesn't have it. Update it, then \
+                             restart; if the line stays, this computer needs firmware Gentoo \
+                             doesn't have yet (`bunny report` tells us):"
+                        ),
+                    );
+                    command(out, "doas bunny update");
+                } else {
+                    say(out, " ", "", &format!("It comes with {package}:"));
+                    command(out, &format!("doas bunny add {package}"));
+                }
+            }
+        }
+        let early: Vec<&str> = log
+            .firmware
+            .iter()
+            .filter(|f| f.installed)
+            .map(|f| f.file.as_str())
+            .collect();
+        if !early.is_empty() {
+            say(
+                out,
+                "·",
+                "Firmware",
+                &format!(
+                    "{} asked for before the disk was ready, from the startup image (it's \
+                     installed; usually harmless): {}",
+                    if early.len() == 1 {
+                        "a file was"
+                    } else {
+                        "files were"
+                    },
+                    early.join(", ")
+                ),
+            );
+        }
+    }
+
     pub fn render(&self) -> String {
         let mut out = String::new();
         let line = |out: &mut String, mark: &str, label: &str, text: &str| {
@@ -753,6 +895,12 @@ impl Status {
                     more(&mut out, "rc-status --all lists them all.");
                 }
             }
+            if start.boot_log.needs_root {
+                more_wrapped(
+                    &mut out,
+                    "`doas bunny status` also checks for crashes and firmware.",
+                );
+            }
             if !start.user_services.is_empty() {
                 line_wrapped(
                     &mut out,
@@ -783,6 +931,7 @@ impl Status {
                      then restart.",
                 );
             }
+            self.render_boot_log(&start.boot_log, &mut out);
         }
 
         // bunny itself isn't a package: `bunny update` never updates it.
@@ -1000,6 +1149,7 @@ mod tests {
                 running: 0x11b,
                 installed: 0x122,
             }),
+            boot_log: Default::default(),
         });
         assert!(!s.all_good());
         let text = s.render();
@@ -1035,6 +1185,145 @@ mod tests {
         );
         assert!(
             text.contains("· Your services user.you didn't start (harmless"),
+            "{text}"
+        );
+    }
+
+    /// Part 2: the G16's crash on December 16, kept by the firmware, a
+    /// machine check at the next start, and Bluetooth firmware that isn't
+    /// installed. Each says what to do, with the command on its own line.
+    #[test]
+    fn says_what_the_kernel_said_at_the_last_start() {
+        use crate::boot_log::{BootLog, Crash, Firmware};
+        let mut s = good();
+        s.last_start = Some(crate::last_start::LastStart {
+            boot_log: BootLog {
+                crashes: vec![
+                    Crash {
+                        kind: "panic",
+                        when: Some(NOW - 2 * 3_600),
+                        reason: Some(
+                            "Kernel panic - not syncing: Timeout: Not all CPUs entered \
+                             broadcast exception handler"
+                                .into(),
+                        ),
+                    },
+                    Crash {
+                        kind: "oops",
+                        when: Some(NOW - 9 * 86_400),
+                        reason: None,
+                    },
+                ],
+                machine_check: true,
+                firmware: vec![
+                    Firmware {
+                        driver: "bluetooth".into(),
+                        file: "intel/ibt-0040-0041.sfi".into(),
+                        installed: false,
+                        package: "sys-kernel/linux-firmware",
+                        have_package: true,
+                    },
+                    Firmware {
+                        driver: "i915".into(),
+                        file: "i915/adlp_dmc.bin".into(),
+                        installed: true,
+                        package: "sys-kernel/linux-firmware",
+                        have_package: true,
+                    },
+                ],
+                needs_root: false,
+            },
+            ..Default::default()
+        });
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains(
+                "⚠ Crash         Linux stopped (a kernel panic) 2 hours ago (1 more kept from\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("It said: \"Kernel panic - not syncing"),
+            "{text}"
+        );
+        assert!(text.contains("(a machine check)"), "{text}");
+        assert!(
+            text.contains(
+                "\n                  doas mkdir -p /var/log/pstore\n                  doas sh -c \
+                 'mv /sys/fs/pstore/dmesg-* /var/log/pstore/'\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("⚠ Hardware      the processor reported an error"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\n                  doas dmesg | grep -i 'hardware error'\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("⚠ Firmware      a file didn't load, and it's not installed:"),
+            "{text}"
+        );
+        assert!(
+            text.contains("intel/ibt-0040-0041.sfi (for bluetooth)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\n                  doas bunny update\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("· Firmware      a file was asked for before"),
+            "{text}"
+        );
+        for line in text.lines() {
+            assert!(line.chars().count() <= 90, "too wide: {line}");
+        }
+        // Only the early firmware: information, still in order.
+        s.last_start = Some(crate::last_start::LastStart {
+            boot_log: BootLog {
+                firmware: vec![Firmware {
+                    driver: "i915".into(),
+                    file: "i915/adlp_dmc.bin".into(),
+                    installed: true,
+                    package: "sys-kernel/linux-firmware",
+                    have_package: true,
+                }],
+                needs_root: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("`doas bunny status` also checks for crashes and firmware.\n"),
+            "{text}"
+        );
+        // A missing package says how to add it.
+        s.last_start = Some(crate::last_start::LastStart {
+            boot_log: BootLog {
+                firmware: vec![Firmware {
+                    driver: "snd_sof".into(),
+                    file: "intel/sof-ipc4/mtl/sof-mtl.ri".into(),
+                    installed: false,
+                    package: "sys-firmware/sof-firmware",
+                    have_package: false,
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let text = s.render();
+        assert!(
+            text.contains("It comes with sys-firmware/sof-firmware:"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\n                  doas bunny add sys-firmware/sof-firmware\n"),
             "{text}"
         );
     }
