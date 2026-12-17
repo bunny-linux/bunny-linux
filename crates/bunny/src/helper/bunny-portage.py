@@ -30,7 +30,9 @@ exit status 0 when Portage answered, even with "no plan"):
             {"kind": "masked", "name", "atom", "reasons", "comment",
              "required_by"}: every version that could do is masked;
              `reasons` like "package.mask", "~amd64 keyword", "missing
-             keyword"; `comment` is Gentoo's package.mask comment, if any.
+             keyword"; `comment` is Gentoo's package.mask comment, if any;
+             `file` the package.mask file it's in (bunny's own pins are
+             `.../package.mask/zz-bunny-lock`), when Portage says.
             {"kind": "use", "name", "version", "changes", "required_by"}:
              it must be built with other USE flags; `changes` maps each
              flag to true (on) or false (off).
@@ -83,7 +85,7 @@ import time
 import shlex
 import sys
 
-HELPER_VERSION = 6
+HELPER_VERSION = 7
 
 
 def say(obj):
@@ -297,10 +299,12 @@ def masked_problem(cp, atom, cpvs, settings, portdb, chain, reasons=None):
         reasons = {cpv: portage.getmaskingstatus(cpv, settings=settings, portdb=portdb) for cpv in cpvs}
     every = sorted({r for rs in reasons.values() for r in rs})
     comment = None
+    location = None
     if "package.mask" in every:
         for cpv in cpvs:
             try:
-                text = portage.getmaskingreason(cpv, settings=settings, portdb=portdb)
+                text, location = portage.getmaskingreason(
+                    cpv, settings=settings, portdb=portdb, return_location=True)
             except Exception:
                 text = None
             if text:
@@ -314,6 +318,7 @@ def masked_problem(cp, atom, cpvs, settings, portdb, chain, reasons=None):
         "atom": atom,
         "reasons": every,
         "comment": comment,
+        "file": location,
         "required_by": chain,
     }
 

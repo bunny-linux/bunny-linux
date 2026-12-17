@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use super::{ask, confirm, elevate, report_problems, runner_for, timestamp, Default};
 use crate::config::Config;
+use crate::lock_hold::LetIn;
 use crate::{applied, apply, lock, plan, VERBOSE};
 
 /// How a switch ended, so `add` and `remove` know whether to keep their edit.
@@ -38,7 +39,7 @@ pub(crate) fn switch_inner(
     root: &Path,
     removal_requested: bool,
 ) -> anyhow::Result<Switched> {
-    switch_with(config, yes, root, removal_requested, 0)
+    switch_with(config, yes, root, removal_requested, 0, &[])
 }
 
 /// How many times a switch may add the resolver's settings and try again.
@@ -46,12 +47,15 @@ pub(crate) fn switch_inner(
 /// first set is in (the resolver works from the config as it was).
 const RESOLVE_TRIES: u8 = 4;
 
+/// `let_in`: packages you chose to let past bunny.lock for this switch
+/// ([`held_by_lock`]).
 fn switch_with(
     config: &Path,
     yes: bool,
     root: &Path,
     removal_requested: bool,
     tries: u8,
+    let_in: &[LetIn],
 ) -> anyhow::Result<Switched> {
     let real_system = root == Path::new("/");
     let changing = super::changing(real_system, false)?;
@@ -161,26 +165,47 @@ fn switch_with(
         confirm: ask,
     };
     let mut runner = runner_for(real_system);
-    let (outcome, change) =
-        match lock::switch(&cfg, root, &plan, &lock_path, runner.as_mut(), &opts) {
-            Err(e) if e.is::<apply::Cancelled>() => {
-                println!("Nothing was changed.");
-                return Ok(Switched::NotApplied(ExitCode::SUCCESS));
-            }
-            Err(e) if e.is::<apply::Refused>() => {
-                eprintln!("✗ {e}");
-                return Ok(Switched::NotApplied(ExitCode::FAILURE));
-            }
-            Err(e) if e.is::<apply::NeedsChanges>() => {
-                let Ok(apply::NeedsChanges(resolution)) = e.downcast::<apply::NeedsChanges>()
-                else {
-                    unreachable!("checked just above");
-                };
-                drop(changing);
-                return add_resolution(config, yes, root, removal_requested, tries, &resolution);
-            }
-            result => result?,
-        };
+    let (outcome, change) = match lock::switch(
+        &cfg,
+        root,
+        &plan,
+        &lock_path,
+        let_in,
+        runner.as_mut(),
+        &opts,
+    ) {
+        Err(e) if e.is::<apply::Cancelled>() => {
+            println!("Nothing was changed.");
+            return Ok(Switched::NotApplied(ExitCode::SUCCESS));
+        }
+        Err(e) if e.is::<apply::Refused>() => {
+            eprintln!("✗ {e}");
+            return Ok(Switched::NotApplied(ExitCode::FAILURE));
+        }
+        Err(e) if e.is::<apply::NeedsChanges>() => {
+            let Ok(apply::NeedsChanges(resolution)) = e.downcast::<apply::NeedsChanges>() else {
+                unreachable!("checked just above");
+            };
+            drop(changing);
+            return add_resolution(
+                config,
+                yes,
+                root,
+                removal_requested,
+                tries,
+                let_in,
+                &resolution,
+            );
+        }
+        Err(e) if e.is::<apply::HeldByLock>() => {
+            let Ok(apply::HeldByLock(holds)) = e.downcast::<apply::HeldByLock>() else {
+                unreachable!("checked just above");
+            };
+            drop(changing);
+            return held_by_lock(config, yes, root, removal_requested, tries, let_in, &holds);
+        }
+        result => result?,
+    };
 
     println!("\n✓ This system now matches {}.", config.display());
     if let (true, Some(snapshot)) = (real_system, &outcome.snapshot) {
@@ -237,10 +262,18 @@ fn add_resolution(
     root: &Path,
     removal_requested: bool,
     tries: u8,
+    let_in: &[LetIn],
     resolution: &crate::helper::Resolution,
 ) -> anyhow::Result<Switched> {
     print!("\n{}", render_resolution(resolution));
     if !resolution.resolved {
+        // What's still in the way may be bunny.lock holding something back:
+        // that's a choice to offer, not a dead end. The resolver's settings
+        // are found again on the next try.
+        let holds = crate::lock_hold::find(&resolver_message(root, resolution));
+        if !holds.is_empty() {
+            return held_by_lock(config, yes, root, removal_requested, tries, let_in, &holds);
+        }
         eprintln!(
             "{}",
             crate::progress::say(&format!(
@@ -289,7 +322,7 @@ fn add_resolution(
     let new = crate::edit::apply_resolution(&text, resolution)?;
     std::fs::write(config, &new).with_context(|| format!("Couldn't write {}", config.display()))?;
     println!("Added them to {}. Trying again…\n", config.display());
-    match switch_with(config, yes, root, removal_requested, tries + 1)? {
+    match switch_with(config, yes, root, removal_requested, tries + 1, let_in)? {
         Switched::NotApplied(code) => {
             // Keep the config as it was if nothing came of it.
             std::fs::write(config, &text)
@@ -297,6 +330,143 @@ fn add_resolution(
             Ok(Switched::NotApplied(code))
         }
         done => Ok(done),
+    }
+}
+
+/// emerge's last message from the resolver: the whole one from its log when
+/// that can be read, otherwise the part it kept.
+fn resolver_message(root: &Path, resolution: &crate::helper::Resolution) -> String {
+    resolution
+        .log
+        .as_deref()
+        .and_then(|log| std::fs::read_to_string(root.join(log.trim_start_matches('/'))).ok())
+        .or_else(|| resolution.stuck.clone())
+        .unwrap_or_default()
+}
+
+/// bunny.lock holds back something this switch needs: says what, and asks
+/// whether to keep what you have (a USE flag on the package that wants the
+/// newer slot, written to the config), to let it in for this switch, or to
+/// stop. Then runs the switch again. Nothing was changed before this.
+fn held_by_lock(
+    config: &Path,
+    yes: bool,
+    root: &Path,
+    removal_requested: bool,
+    tries: u8,
+    let_in: &[LetIn],
+    holds: &[crate::lock_hold::Hold],
+) -> anyhow::Result<Switched> {
+    use crate::lock_hold::Pick;
+    let mut let_in = let_in.to_vec();
+    let mut keep = crate::helper::Resolution::default();
+    for hold in holds {
+        let choices = crate::lock_hold::choices(root, hold);
+        print!("\n{}", crate::progress::say(&choices.render()));
+        if let_in.iter().any(|l| l.package == hold.package) {
+            eprintln!(
+                "{}",
+                crate::progress::say(
+                    "  It was already let in for this switch, and emerge still can't use it, so \
+                     nothing was changed.\n  Run with --verbose to see emerge's whole message, \
+                     or update everything on purpose: `bunny update`."
+                )
+            );
+            return Ok(Switched::NotApplied(ExitCode::FAILURE));
+        }
+        if yes {
+            eprint!("{}", crate::progress::say(&choices.without_asking()));
+            return Ok(Switched::NotApplied(ExitCode::FAILURE));
+        }
+        if tries >= RESOLVE_TRIES {
+            eprintln!(
+                "{}",
+                crate::progress::say(&format!(
+                    "  bunny already tried {tries} times, so it stopped here (nothing was changed).\n  \
+                     {}",
+                    choices.without_asking().trim_start()
+                ))
+            );
+            return Ok(Switched::NotApplied(ExitCode::FAILURE));
+        }
+        let options = choices.options();
+        print!("{}", crate::lock_hold::render_options(&options));
+        let Some(pick) = ask_pick(&options)? else {
+            println!("Nothing was changed.");
+            return Ok(Switched::NotApplied(ExitCode::SUCCESS));
+        };
+        match pick {
+            Pick::Keep => {
+                if let Some(k) = &choices.keep {
+                    let flags = keep.use_flags.entry(k.package.clone()).or_default();
+                    flags.insert(k.on.clone(), true);
+                    flags.insert(k.off.clone(), false);
+                }
+            }
+            Pick::LetIn => let_in.push(choices.let_in.clone()),
+            Pick::Stop => {
+                println!("Nothing was changed.");
+                return Ok(Switched::NotApplied(ExitCode::SUCCESS));
+            }
+        }
+    }
+    let text = if keep.use_flags.is_empty() {
+        None
+    } else {
+        let text = std::fs::read_to_string(config)
+            .with_context(|| format!("Couldn't read {}", config.display()))?;
+        let new = crate::edit::apply_resolution(&text, &keep)?;
+        std::fs::write(config, &new)
+            .with_context(|| format!("Couldn't write {}", config.display()))?;
+        println!("Added it to {}.", config.display());
+        Some(text)
+    };
+    println!("Trying again…\n");
+    match switch_with(config, yes, root, removal_requested, tries + 1, &let_in)? {
+        Switched::NotApplied(code) => {
+            // Keep the config as it was if nothing came of it.
+            if let Some(text) = text {
+                std::fs::write(config, &text)
+                    .with_context(|| format!("Couldn't put {} back", config.display()))?;
+            }
+            Ok(Switched::NotApplied(code))
+        }
+        done => Ok(done),
+    }
+}
+
+/// Asks for one of the numbered options. None: no answer (Ctrl+C, or no
+/// more input), which never picks anything.
+fn ask_pick(
+    options: &[(crate::lock_hold::Pick, String)],
+) -> anyhow::Result<Option<crate::lock_hold::Pick>> {
+    use std::io::Write;
+    let default = crate::lock_hold::default_pick(options);
+    let numbers: Vec<String> = (1..=options.len()).map(|n| n.to_string()).collect();
+    print!(
+        "  Choose {} [{}]: ",
+        match numbers.split_last() {
+            Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+            None => String::new(),
+        },
+        default + 1
+    );
+    loop {
+        std::io::stdout().flush()?;
+        let Some(answer) = crate::interrupt::read_line()? else {
+            if crate::interrupt::happened() {
+                println!("\n(Ctrl+C: nothing chosen.)");
+            }
+            return Ok(None);
+        };
+        match crate::lock_hold::parse_pick(&answer, options.len(), default) {
+            Some(i) => return Ok(Some(options[i].0)),
+            None => print!(
+                "  Didn't catch that (got \"{}\"). Type a number from 1 to {}: ",
+                answer.trim(),
+                options.len()
+            ),
+        }
     }
 }
 
