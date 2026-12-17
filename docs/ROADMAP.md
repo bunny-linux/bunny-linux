@@ -883,6 +883,37 @@ animations).
       after that.
     - Mockup pages: "Through the day" and "Real screens, all day";
       the GIF "Bunny dusk transition".
+  - **The design debate (December 17, late; GPT-6 Luna and Gemma 4
+    31B on Duck.ai, one round of push-back each).** Ideas to take into
+    the look's cycle, nothing built:
+    - **Both agreed:** the identity holds (one north star, intimacy);
+      the sex appeal works because it comes from restraint, space and
+      pacing, not flirty words; the pill is the part most like Apple's
+      island; Bunny's strongest difference is the greeting, the room
+      and the History page with undo in plain words.
+    - **Cut the pill splitting into two drops.** For two things at
+      once, the pill widens instead ("♪ Blue in Green · Updating"),
+      with a maximum width; Gemma's orbiting satellite was turned down.
+    - **One family of metaphors:** liquid (the drop, the bloom). Snow
+      only in Moonlight; fewer named effects overall.
+    - **The pill's jobs must not be hidden:** a clear hover and focus
+      state, keyboard and screen-reader access, "Super+Space" shown in
+      the empty launcher, a first-run card. The pill stays crisp; the
+      light around it is atmosphere, never the thing you click.
+    - **"Safe Type":** a switch that swaps the italic display face for
+      bold Geist (thin italics can shimmer with astigmatism).
+    - **"Steady light"** offered during setup, next to the off switch.
+    - **Contrast and motion:** check every in-between shade for
+      contrast; reduced motion turns off the bloom, the drift and the
+      snow; never colour alone for state (the amber dot also says it).
+    - **Sound (Gemma's idea):** a soft wooden "thunk" when the launcher
+      opens, a rising swell for the login bloom; never a ping, ding or
+      pop.
+    - **Copy:** "come back and see me" is the intent, never words on
+      screen. Keep "You're here". Open question for the maintainer:
+      Luna would make greetings like "Still up?" opt-in because from an
+      OS they can feel like a comment on you; Claude would keep them on
+      by default, kind and never judging, with an easy off.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
