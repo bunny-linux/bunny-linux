@@ -914,6 +914,27 @@ animations).
       Luna would make greetings like "Still up?" opt-in because from an
       OS they can feel like a comment on you; Claude would keep them on
       by default, kind and never judging, with an easy off.
+    - **Round two, with the mockups as pictures** (five lights, the
+      Lamplight and Afterglow screens, the comparison, the dusk frames):
+      - Both: Settings › Appearance is the weakest screen (a plain theme
+        picker). Replace the small swatches with a large live preview of
+        the light across the day; make "follow the day" versus one fixed
+        light clearer. (Gemma wanted soft blurred shapes instead of
+        boxes; the live preview is the stronger fix.)
+      - Both: the small grey labels are too faint, worst on Lamplight and
+        Afterglow. Raise their contrast; no see-through grey in place of
+        real hierarchy. Gemma: brighten the words on Afterglow too.
+      - Both: the daytime lights read "boutique hotel" more than
+        seductive. Gemma: the night lights need deeper shadows and a
+        tighter, more concentrated light source.
+      - Both: the bunny is more name than identity; one sleeping bunny
+        is an Easter egg. Give Bunny one or two quiet signatures in how
+        things behave, or let the name stand.
+      - Split on the pill: Luna saw a small status control, not Apple's
+        island; Gemma still saw the island and suggested a less uniform,
+        hand-blown-glass shape.
+      - The comparison table is shorthand, not fact: say so on it, and
+        admit the trade (no dock or panel: atmosphere over efficiency).
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
