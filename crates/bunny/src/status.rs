@@ -843,7 +843,7 @@ impl Status {
                 if found.len() > SHOWN {
                     more(&mut out, &format!("  … and {} more", found.len() - SHOWN));
                 }
-                more_wrapped(
+                more(
                     &mut out,
                     "Run `bunny update` to get the fixes. Details: glsa-check --dump <number>",
                 );

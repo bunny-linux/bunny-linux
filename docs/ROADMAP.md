@@ -1537,6 +1537,14 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       further down that it loaded firmware, and "-c99" and "-101" count as
       one family of files. Same photo: Secure Boot's note ran past the
       window's edge (now wrapped).
+- [ ] **`bunny status` lines wider than the window** (December 17, found
+      by a VM test): some lines still pass 80 columns ("⚠ Updates  package
+      list from 31 days ago; there may be security fixes waiting", the
+      security line that ends in `glsa-check --dump <number>`, the Flatpak
+      "To keep them" line). Don't wrap blindly: a wrapped command can't be
+      copied. Each one becomes a sentence that wraps and, where there is
+      one, the command on a line of its own (as "Last start" and
+      "Repositories" do). Then a test that every status line fits.
 - [ ] **Firefox opens on Bunny's own pages** (the maintainer asked,
       December 17; after the release, with the look): Gentoo's Firefox
       opens on gentoo.org. A policy file (`policies.json` in Firefox's
