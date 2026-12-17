@@ -825,7 +825,15 @@ animations).
   start. Notifications say a version was saved first and carry **no
   Undo button** (decided December 17: going back is too big for one
   stray click; it happens in History, where you see what's undone).
-- **Still to talk through:** the power menu and shutting down.
+- **Power menu and shutting down:** opens from the pill or Super + Esc;
+  the pill grows into four choices (lock, sleep, restart, shut down);
+  restart says when an update is waiting for it ("to finish the
+  update"). Shutting down is a quiet fade to black, **no countdown**
+  (decided December 17). It only stops to ask when something would be
+  lost ("Kitty is still running something. Close it anyway?").
+- **Mockup:** "Bunny Linux: the first ten minutes" (eight screens, the
+  night-sky look with Bunny purple `#B05CF0` as the accent; the ripple
+  plays). For judging the purple, not a decision.
 
 ## Where we are
 
