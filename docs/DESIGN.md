@@ -538,7 +538,7 @@ makes either one work.
 | Command | Does |
 |---|---|
 | `bunny import` | Write a `bunny.toml` from the current system (world set, services, package.use) |
-| `bunny check` | Validate `bunny.toml` and explain any problems |
+| `bunny check` | Validate `bunny.toml` and explain any problems, each with the file and line it's on (the main config or the host file; found again in each file's own text with TOML's spans, since the two are merged before checking) |
 | `bunny plan` | Show what would change, how long it takes, what loses prebuilt binaries |
 | `bunny lock` | Record exactly what's installed in `bunny.lock` |
 | `bunny update` | Sync the tree and refresh `bunny.lock` |

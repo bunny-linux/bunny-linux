@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A mistake in the config says which file and line it's on (`Where:
+  hosts/laptop.toml, line 20`), so with a host file you no longer have to
+  guess which of the two files to open. `bunny check`, `bunny plan`,
+  `bunny switch` and the installer all show it.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.
