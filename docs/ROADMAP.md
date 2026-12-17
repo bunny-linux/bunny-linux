@@ -804,6 +804,42 @@ animations).
   Wallpaper brief for an artist: wine and plum slowly turning into
   cream, soft, with a little grain; or a quiet room at night with the
   bunny tiny on a velvet chair. Still ideas, nothing decided.
+- **Tonight's refinements to the evening look (December 17, late).**
+  Ideas only, nothing decided.
+  - **The feeling to keep:** attractive, a little seductive, grown-up;
+    the sex appeal stays, in a professional way (the maintainer: keep
+    the "horny" energy, all in a professional context). Warm light,
+    slow motion, a voice that talks to you; never crude, never a
+    gimmick.
+  - **One look; time gives it variety.** The design language stays one
+    thing. The colours follow the day, fading so slowly (over an hour
+    or two) that you never catch them moving: **Sun-kissed** in the
+    morning (warm sand, rosé, plum words), **Golden hour** in the
+    afternoon, **Afterglow** at dusk (pinks and plums), then night:
+    **Lamplight** (Bordeaux, the evening in, the default) or
+    **Moonlight** (indigo, silver words, a cool berry accent, silver in
+    place of gold; the evening out, where the snow can come back). Stop
+    at those; more and you'd never notice any of them. Every shade in
+    between must stay easy to read, and there's an off switch for one
+    look all day.
+  - **Each mood keeps one temperature.** The first Aubergine try looked
+    off because cool purple sat next to warm cream; Moonlight is all
+    cool, Lamplight all warm. Amber means "this needs you" in every
+    mood.
+  - **Lamplight, to refine next:** a real lamp glow, a touch warmer and
+    brighter near the top, darker toward the edges, not flat Bordeaux.
+  - **The pill follows the mood.** Apple's island is black because it
+    hides a camera; Binky's pill hides nothing, so it takes each mood's
+    "velvet" (deep Bordeaux, cool indigo, warm sand by day), always a
+    touch lighter than what's behind it so it stands out.
+  - **The launcher opens like a water drop:** a bead forms under the
+    pill, lets go, and swells into the card with a soft wobble; at rest
+    the card sits on its own with a clean gap under the pill. A proper
+    motion mockup comes later, separate from the screens.
+  - **A comparison once the look is put together:** Bunny next to macOS,
+    Windows 11, KDE, GNOME and COSMIC, same screens side by side.
+  - Mockup: the "Evening palettes" and "Fonts" pages of "Bunny Linux:
+    an evening, made for you".
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
