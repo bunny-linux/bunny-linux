@@ -533,7 +533,7 @@ impl Status {
                         plural(*count)
                     ),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny diff` shows them side by side, and how to keep or undo each.",
                 );
@@ -548,7 +548,7 @@ impl Status {
                     self.extra_services.join(", ")
                 ),
             );
-            more(
+            more_wrapped(
                 &mut out,
                 "Add them to `services` to keep them, or turn them off with rc-update.",
             );
@@ -585,7 +585,7 @@ impl Status {
                     "Versions",
                     &format!("{n} installed package{} not in bunny.lock yet", plural(*n)),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny plan` lists them. `bunny switch` records them in the lock.",
                 );
@@ -597,7 +597,7 @@ impl Status {
                     "Versions",
                     &format!("{n} difference{} from bunny.lock", plural(*n)),
                 );
-                more(
+                more_wrapped(
                     &mut out,
                     "`bunny plan` lists them. `bunny switch` puts them back; `bunny lock` accepts them.",
                 );
@@ -769,7 +769,7 @@ impl Status {
                     self.kernels_without_drivers.join(", ")
                 ),
             );
-            more(
+            more_wrapped(
                 &mut out,
                 "If the computer starts without network or graphics, hold Esc while starting",
             );
@@ -957,14 +957,27 @@ impl Status {
                     self.outside_repositories.join(", ")
                 ),
             );
-            more(
+            // The sentence wraps; the command keeps a line of its own, to
+            // copy.
+            more_wrapped(
                 &mut out,
                 &format!(
-                    "They work, but won't come to your next computer. To keep {}: bunny repo add {}{}",
-                    if self.outside_repositories.len() == 1 { "it" } else { "them" },
-                    self.outside_repositories[0],
-                    if self.outside_repositories.len() > 1 { " (then the others, one at a time)" } else { "" }
+                    "They work, but won't come to your next computer. To keep {}{}:",
+                    if self.outside_repositories.len() == 1 {
+                        "it"
+                    } else {
+                        "them"
+                    },
+                    if self.outside_repositories.len() > 1 {
+                        " (one at a time)"
+                    } else {
+                        ""
+                    }
                 ),
+            );
+            more(
+                &mut out,
+                &format!("  bunny repo add {}", self.outside_repositories[0]),
             );
         }
 
@@ -1011,9 +1024,12 @@ impl Status {
         // Secure Boot (information only: off isn't a problem)
         if let Some(sb) = &self.secure_boot {
             let (mark, text, note) = sb.status_line();
-            line(&mut out, mark, "Secure Boot", &text);
+            line_wrapped(&mut out, mark, "Secure Boot", &text);
             if let Some(note) = note {
-                more(&mut out, note);
+                // Wrapped: on the G16 (December 17) this line ran past the
+                // window's edge, and its last full stop sat alone on the
+                // next line.
+                more_wrapped(&mut out, note);
             }
         }
 
@@ -1328,6 +1344,28 @@ mod tests {
         );
     }
 
+    /// The G16, December 17: Secure Boot's "To turn it on" line ran past
+    /// the window's edge. Every line of the status fits 80 columns.
+    #[test]
+    fn the_secure_boot_note_is_wrapped() {
+        let mut s = good();
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(true),
+            own_keys: None,
+        });
+        let text = s.render();
+        assert!(
+            text.contains("· Secure Boot   off; the firmware is in Setup Mode"),
+            "{text}"
+        );
+        assert!(text.contains("To turn it on:"), "{text}");
+        assert!(text.contains("`bunny secure-boot enroll`"), "{text}");
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
+        }
+    }
+
     #[test]
     fn a_new_kernel_says_to_restart() {
         let mut s = good();
@@ -1380,7 +1418,7 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("To keep it: bunny repo add hyproverlay"),
+            text.contains("To keep it:\n                  bunny repo add hyproverlay\n"),
             "{text}"
         );
         assert!(s.all_good());

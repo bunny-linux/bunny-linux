@@ -243,11 +243,19 @@ fn read_kmsg(path: &Path) -> std::io::Result<String> {
 fn firmware(root: &Path, log: &str) -> Vec<Firmware> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
-    for line in log.lines() {
+    let lines: Vec<&str> = log.lines().collect();
+    for (at, line) in lines.iter().enumerate() {
         let Some((driver, file, error)) = firmware_line(line) else {
             continue;
         };
         if error != -2 || !seen.insert(file.clone()) {
+            continue;
+        }
+        if loaded_another(line, &lines[at + 1..]) {
+            // The same device says, further down, that it loaded firmware:
+            // it asked for the newest version first and took the one that's
+            // installed (the G16's Wi-Fi, December 17: "…-c99.ucode failed",
+            // then "loaded firmware version 101…").
             continue;
         }
         if !on_disk(root, &file) && newer_than_installed(root, &file) {
@@ -277,6 +285,50 @@ fn firmware(root: &Path, log: &str) -> Vec<Firmware> {
     }
     out.sort_by(|a, b| a.file.cmp(&b.file));
     out
+}
+
+/// One kernel message without the time a saved log has in front
+/// ("[    3.141592] ") or the record header of /dev/kmsg ("4,701,4000001,-;").
+fn message_of(line: &str) -> &str {
+    let line = line.trim_start();
+    let line = match line.strip_prefix('[') {
+        Some(rest) => rest.split_once(']').map_or(line, |(_, m)| m),
+        None => line,
+    };
+    match line.split_once(';') {
+        Some((header, m))
+            if header
+                .chars()
+                .all(|c| c.is_ascii_digit() || ",-".contains(c)) =>
+        {
+            m
+        }
+        _ => line,
+    }
+    .trim()
+}
+
+/// Whether the device that failed to load a file in `failed` says in a
+/// `later` message that it loaded firmware after all (another version).
+/// The device is what the message starts with: "iwlwifi 0000:00:14.3:".
+fn loaded_another(failed: &str, later: &[&str]) -> bool {
+    let message = message_of(failed);
+    let Some(at) = message
+        .find("Direct firmware load for ")
+        .or_else(|| message.find("firmware: failed to load "))
+    else {
+        return false;
+    };
+    let device = message[..at].trim();
+    // A driver name and its device, not a bare word that many lines share.
+    if device.split_whitespace().count() < 2 {
+        return false;
+    }
+    later.iter().any(|line| {
+        message_of(line)
+            .strip_prefix(device)
+            .is_some_and(|rest| rest.to_lowercase().contains("loaded firmware"))
+    })
 }
 
 /// (driver, file, error) from one kernel message, if it's a firmware load
@@ -361,6 +413,12 @@ fn numbered_stem(file: &str) -> Option<&str> {
             .len();
     let stem = &without_ext[..without_ext.len() - digits];
     let number = &without_ext[stem.len()..];
+    // Intel's newer Wi-Fi names put a "c" before the number ("-c99", next
+    // to the older "-101"): the same family of files.
+    let stem = match stem.strip_suffix('c') {
+        Some(family) if family.ends_with(['-', '_']) => family,
+        _ => stem,
+    };
     let first = number.split('.').next().unwrap_or("");
     // A version: 1 to 3 digits, no leading zero ("89", "70.1.1"). "0041"
     // is a part of a hardware ID (Bluetooth's ibt-0040-0041), not a version.
@@ -566,6 +624,49 @@ mod tests {
             ]
         );
         assert!(log.has_problems());
+    }
+
+    /// The G16's Wi-Fi (December 17): the driver asked for "…-c99.ucode",
+    /// didn't find it, and loaded "…-101.ucode". `bunny status` warned
+    /// about the first and told the maintainer to update. Both ways of
+    /// knowing better: the device says it loaded firmware, and a file of
+    /// the same family is installed.
+    #[test]
+    fn a_driver_that_fell_back_to_another_version_isnt_a_problem() {
+        let said = "[    7.654893] iwlwifi 0000:00:14.3: Detected Intel(R) Wi-Fi 7 BE201 320MHz\n\
+            [    7.655005] Loading firmware: iwlwifi-bz-b0-fm-c0-c99.ucode\n\
+            [    7.655022] iwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-bz-b0-fm-c0-c99.ucode failed with error -2\n\
+            [    7.655075] Loading firmware: iwlwifi-bz-b0-fm-c0-101.ucode\n\
+            [    7.657688] iwlwifi 0000:00:14.3: loaded firmware version 101.6ef20b19.0 bz-b0-fm-c0-101.ucode op_mode iwlmld\n";
+        // 1. From the log alone (nothing in /lib/firmware to compare with).
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        assert_eq!(firmware(r, said), vec![], "it loaded another version");
+        // The same failure with no later success is still a problem, and so
+        // is another device's success.
+        let failed_only: String = said.lines().take(3).collect::<Vec<_>>().join("\n");
+        assert_eq!(firmware(r, &failed_only).len(), 1);
+        let other_device = format!(
+            "{failed_only}\n[    8.1] iwlwifi 0000:03:00.0: loaded firmware version 89.1 so-a0-gf-a0-89.ucode\n"
+        );
+        assert_eq!(firmware(r, &other_device).len(), 1);
+        // /dev/kmsg's form of the same lines.
+        let kmsg = "4,1,7655022,-;iwlwifi 0000:00:14.3: Direct firmware load for iwlwifi-bz-b0-fm-c0-c99.ucode failed with error -2\n\
+            6,2,7657688,-;iwlwifi 0000:00:14.3: loaded firmware version 101.6ef20b19.0 bz-b0-fm-c0-101.ucode op_mode iwlmld\n";
+        assert_eq!(firmware(r, kmsg), vec![]);
+        // 2. From the files: "-c99" and "-101" are one family.
+        write(r, "lib/firmware/iwlwifi-bz-b0-fm-c0-101.ucode.zst", "");
+        assert_eq!(
+            firmware(r, &failed_only),
+            vec![],
+            "a sibling version is installed"
+        );
+        assert_eq!(
+            numbered_stem("iwlwifi-bz-b0-fm-c0-c99.ucode"),
+            numbered_stem("iwlwifi-bz-b0-fm-c0-101.ucode")
+        );
+        // A "c" that's part of a word isn't a version mark.
+        assert_eq!(numbered_stem("foo/misc7.bin"), None);
     }
 
     #[test]
