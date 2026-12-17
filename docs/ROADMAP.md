@@ -354,6 +354,54 @@ unattended sessions.
     same command can simply be run again. Check: Ctrl+C a VM install during
     the boot-tools emerge, then the install runs again without help.
 
+19. **Testing what the VM can't** (the maintainer, December 16, after a
+    shaky evening on the G16: the console font, a machine-check crash from
+    missing microcode, a lock blocking Firefox's LLVM, a config error that
+    didn't name its file). Every PR's tests passed; they test a fresh,
+    minimal VM, and check that bunny catches mistakes, not that it explains
+    them. In this order:
+    - **19a. bunny checks the last start** (cheapest; helps every user).
+      `bunny status` (and `bunny doctor`, its long form) reads the last
+      boot: OpenRC services that failed (`rc-status --crashed`, the
+      `* ERROR: … failed to start` lines in `/var/log/rc.log`), microcode
+      not updated (`dmesg`: no "Updated early from" on an Intel computer
+      with intel-microcode installed), a machine check or kernel oops in
+      the previous start (pstore, `/sys/fs/pstore`, when the kernel kept
+      one), firmware that didn't load. Each one plainly, with what to do:
+      "consolefont failed at the last start: run `doas bunny switch`" or a
+      link to its "If you see this" box. VM test: break a service, restart,
+      `bunny status` names it.
+    - **19b. It runs by itself, and reports** (automates real-hardware
+      testing without a spare machine): a small boot service runs 19a's
+      check after every start, writes it to `/var/log/bunny/boot-check.log`,
+      and with developer mode on, sends anything new to bunny-reports (as
+      `bunny report` does, personal details swapped). The night sessions
+      read bunny-reports first and turn a new finding into a roadmap item.
+      So every start of the G16 is a test, and nobody has to spot the
+      error on screen.
+    - **19c. A nightly rehearsal on real hardware, read-only**: when the
+      G16 is on, charging and idle at night, it syncs and runs `bunny
+      update --dry-run` (and `bunny plan` of its own config) and reports a
+      plan that fails to resolve. Nothing is installed. Tonight's Firefox
+      block would have shown up the night before. Off unless turned on
+      (`[developer] rehearse = true`, or a setting in developer mode).
+    - **19d. Error messages tested from your side**: a folder of broken
+      configs (an empty `""` in a host file's services, a typo'd package,
+      a USE flag on the wrong package, a package the lock blocks, a
+      missing host file) run through `bunny check` and `bunny plan`; each
+      message must name the file and line and say what to change. Unit
+      tests plus one VM test, like the canary.
+    - **19e. A lived-in VM** (needs the runner's disk space): a second test
+      VM with a full desktop config like the G16's (Hyprland, NVIDIA's
+      packages, Firefox, two LLVM slots), never reset, updated once a
+      week by the nightly runner with `bunny update`; the result goes on
+      an issue. Catches the lock and resolver problems a fresh install
+      can't.
+    - **Not automated, said plainly:** a real install on real hardware
+      needs a spare machine that can be erased every night (booting the
+      USB image over the network). Without one (the maintainer chose not to
+      buy one for now), real installs stay a hand test at each release.
+
 Needs the maintainer's hardware: the console font on the G16 **(G16)**,
 NVIDIA module signing and Secure Boot **(G16)**, Window Maker **(iMac)**.
 
