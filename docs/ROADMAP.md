@@ -1529,6 +1529,22 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
       asking anything, and the clock step gives up after a minute.
+- [~] **`bunny status` warned about Wi-Fi firmware that had loaded**
+      (December 17, the G16, the first real run of the start check): Intel's
+      Wi-Fi driver asked for `iwlwifi-bz-b0-fm-c0-c99.ucode`, didn't find
+      it, and loaded `…-101.ucode`; status said "a file didn't load" and to
+      update. Now a failed file doesn't count when the same device says
+      further down that it loaded firmware, and "-c99" and "-101" count as
+      one family of files. Same photo: Secure Boot's note ran past the
+      window's edge (now wrapped).
+- [ ] **Firefox opens on Bunny's own pages** (the maintainer asked,
+      December 17; after the release, with the look): Gentoo's Firefox
+      opens on gentoo.org. A policy file (`policies.json` in Firefox's
+      `distribution` folder, which `[files]` may already write) can set the
+      first page and the home page to the Guide's "Your first five
+      minutes" (and nothing else: no changed search engine, no add-ons).
+      With `[desktop] name`, or when `www-client/firefox` is in the config;
+      one line in the config to turn it off.
 - [~] **A preview bunny never updated itself** (December 17, the G16:
       `emerge --oneshot =app-admin/bunny-9999` by hand after every fix,
       because a version without a number never looks newer to Portage).
@@ -1555,7 +1571,9 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       wasn't in the startup image). bunny installs it on Intel computers
       (`[hardware] microcode`) and rebuilds startup images older than it.
       Confirm on the G16 that unplugging no longer crashes it.
-- [~] **The console font doesn't load on the G16** (December 13): the live
+- [x] **The console font doesn't load on the G16** (December 13; fixed by
+  #428, confirmed on the G16 December 17: `bunny status` says "every
+  system service started" after a restart): the live
       USB shows "setfont: ERROR … Unable to load such font with such kernel
       version" and "consolefont failed to start" at boot, and the installed
       G16 also used the kernel's default font (fastfetch: "VGA default

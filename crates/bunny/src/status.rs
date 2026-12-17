@@ -1011,9 +1011,12 @@ impl Status {
         // Secure Boot (information only: off isn't a problem)
         if let Some(sb) = &self.secure_boot {
             let (mark, text, note) = sb.status_line();
-            line(&mut out, mark, "Secure Boot", &text);
+            line_wrapped(&mut out, mark, "Secure Boot", &text);
             if let Some(note) = note {
-                more(&mut out, note);
+                // Wrapped: on the G16 (December 17) this line ran past the
+                // window's edge, and its last full stop sat alone on the
+                // next line.
+                more_wrapped(&mut out, note);
             }
         }
 
@@ -1326,6 +1329,28 @@ mod tests {
             text.contains("\n                  doas bunny add sys-firmware/sof-firmware\n"),
             "{text}"
         );
+    }
+
+    /// The G16, December 17: Secure Boot's "To turn it on" line ran past
+    /// the window's edge. Every line of the status fits 80 columns.
+    #[test]
+    fn the_secure_boot_note_is_wrapped() {
+        let mut s = good();
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(true),
+            own_keys: None,
+        });
+        let text = s.render();
+        assert!(
+            text.contains("· Secure Boot   off; the firmware is in Setup Mode"),
+            "{text}"
+        );
+        assert!(text.contains("To turn it on:"), "{text}");
+        assert!(text.contains("`bunny secure-boot enroll`"), "{text}");
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
+        }
     }
 
     #[test]

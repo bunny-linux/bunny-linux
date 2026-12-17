@@ -59,6 +59,10 @@ a minor version can change how things work).
   hosts/laptop.toml, line 20`), so with a host file you no longer have to
   guess which of the two files to open. `bunny check`, `bunny plan`,
   `bunny switch` and the installer all show it.
+- `bunny status` no longer warns about firmware when the driver loaded
+  another version of it (Intel's Wi-Fi asks for its newest file first, then
+  takes the one that's installed), and its Secure Boot note wraps to the
+  window.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.
