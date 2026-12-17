@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `doas bunny status` also says when Linux crashed in an earlier start (the
+  kernel's own words, kept by the firmware, and how to save and clear
+  them), when the processor reported a hardware error, and when a driver
+  asked for a firmware file that isn't installed (and which package has
+  it). As your user, it says that `doas bunny status` checks these.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.

@@ -32,7 +32,8 @@ note on the oldest open PR instead. From December 19, only fixes.
    `sudo` (Known issues).
 4. [ ] 19a part 2 and 19b: a crash in the previous start and firmware that
    didn't load; then the check runs after every start and reports
-   (developer mode). Two PRs.
+   (developer mode). Two PRs. 19a part 2 has its PR (`daily/last-start-crash`);
+   19b is still to do.
 5. [ ] 19d: broken configs whose messages must name the file and line.
 6. [ ] Flatpak apps installed outside the config (COSMIC Store, `flatpak
    install`, a bundle) show in `bunny status`, with "keep it" as one
@@ -415,8 +416,9 @@ unattended sessions.
       link to its "If you see this" box. VM test: break a service, restart,
       `bunny status` names it. Part 1 (December 16): failed services
       (`/run/openrc/failed`) and microcode that didn't load, both readable
-      without root. Part 2: a crash in the previous start (pstore, dmesg as
-      root) and firmware that didn't load.
+      without root. Part 2 (`daily/last-start-crash`, PR open): a crash the
+      kernel kept in pstore, a machine check at start, and firmware that
+      isn't installed (as root; as your user it says `doas bunny status`).
     - **19b. It runs by itself, and reports** (automates real-hardware
       testing without a spare machine): a small boot service runs 19a's
       check after every start, writes it to `/var/log/bunny/boot-check.log`,

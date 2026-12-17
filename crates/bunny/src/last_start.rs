@@ -15,6 +15,9 @@
 //!   processor runs (`/proc/cpuinfo`) is compared with the newest one in
 //!   `/lib/firmware/intel-ucode/` for this processor. Older means the
 //!   startup image doesn't have it (see `microcode.rs`).
+//!
+//! Part 2, in `boot_log.rs`: a crash the kernel kept from an earlier start,
+//! a machine check, and firmware that didn't load (as root).
 
 use std::path::Path;
 
@@ -32,6 +35,9 @@ pub struct LastStart {
     pub user_services: Vec<String>,
     /// The processor runs older microcode than the one installed.
     pub microcode: Option<Microcode>,
+    /// What the kernel said: a crash it kept, a machine check, firmware
+    /// that didn't load (see `boot_log.rs`).
+    pub boot_log: crate::boot_log::BootLog,
 }
 
 #[derive(Debug, PartialEq)]
@@ -43,7 +49,7 @@ pub struct Microcode {
 impl LastStart {
     /// Nothing that needs a look (per-user services don't count).
     pub fn is_empty(&self) -> bool {
-        self.failed.is_empty() && self.microcode.is_none()
+        self.failed.is_empty() && self.microcode.is_none() && !self.boot_log.has_problems()
     }
 }
 
@@ -67,6 +73,7 @@ pub fn check(root: &Path) -> Option<LastStart> {
         failed,
         user_services,
         microcode: microcode(root),
+        boot_log: crate::boot_log::check(root),
     })
 }
 
