@@ -409,6 +409,37 @@ If a step fails, bunny says which and why, puts the disk back to a state
 where you can simply run `bunny install` again, and changes nothing else.
 The most common cause is the network dropping.
 
+**To stop it yourself, press Ctrl+C once.** bunny stops what's running in
+the new system, unmounts it and locks the disk again (this takes a few
+seconds; pressing Ctrl+C again doesn't hurry it), then says:
+
+```
+✗ Stopped with Ctrl+C. The install isn't finished, so the new system won't start yet.
+  bunny unmounted it and locked the disk again, so nothing is left in use. To
+  carry on, run the same bunny install command again: it starts from the
+  beginning.
+```
+
+What that costs: the install starts over, so what was downloaded and
+compiled so far is done again. Nothing on the disk is worth keeping from a
+stopped install, and the USB itself is unchanged.
+
+> **If you see this:** `Something is still using the new system, so bunny
+> couldn't put all of it away.` A program in the new system didn't stop in
+> time. **On the live USB**, either restart the computer (that clears it),
+> or wait a minute and run the commands the message lists, then
+> `bunny install` again:
+>
+> ```
+> umount --recursive /mnt/bunny
+> cryptsetup close bunny-root
+> ```
+
+> **If you see this:** `it's in use (mounted at /mnt/bunny/boot)` next to
+> your disk in the list, after an install that was stopped. USB images from
+> before December 18, 2026 left the new system mounted after Ctrl+C. Run
+> the two commands above (or restart), then `bunny install` again.
+
 Under "Checking the download", bunny shows which key signed Gentoo's base
 system: `Signed by Gentoo's release key 13EB BDBE …`. That's Gentoo's own
 signature, checked with the key on the USB, so a mirror can't hand you a
