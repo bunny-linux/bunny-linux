@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The console font loads at boot on laptops where it failed with "Unable to
+  load such font with such kernel version" and "consolefont failed to start"
+  (seen on an Intel laptop): it now waits until the graphics driver has the
+  screen. Big screens (1440 dots tall or more) get a double-size copy of
+  bunny's font, so the text console stays readable. Run `doas bunny switch`
+  once to get both.
 - Two wrong explanations fixed, found by the canary's new checks on the newest
   Portage: a package blocked on purpose (`package.mask`) was explained as a
   testing version when some versions were also testing, and a package that

@@ -170,6 +170,67 @@ off yourself: in `/etc/rc.conf`, set
 rc_autostart_user="NO"
 ```
 
+## "consolefont failed to start" at boot
+
+> **If you see this:** `setfont: ERROR kdfontop.c:183 put_font_kdfontop:
+> Unable to load such font with such kernel version`, then
+> `ERROR: consolefont failed to start`, while the computer starts.
+
+**On your system**, as your user, switch once and restart:
+
+```
+doas bunny switch
+doas reboot
+```
+
+You should see the plan list "Console font" with "load it once the graphics
+driver has the screen, not before". After the restart the error is gone and
+the text console uses bunny's font. To check without restarting:
+
+```
+doas rc-service consolefont restart
+```
+
+should print `* Setting console font [bunny] ... [ ok ]` (or `bunny-2x` on a
+big screen).
+
+**Why it happens.** The console font service loads bunny's font
+early in startup. On some laptops (Intel graphics, seen on a 2560×1600
+screen) the graphics driver takes over the screen at that same moment, and
+for a split second the console can't take any font: the kernel says no, and
+`setfont` reports it as "such kernel version", which has nothing to do with
+your kernel's version. Loaded a moment later, the same font works.
+
+bunny fixes it with one line in `/etc/conf.d/consolefont`:
+
+```
+rc_need="udev-settle"
+```
+
+`udev-settle` is the service that waits until udev has set up every device,
+the graphics card included, so the font service now starts after it. Your
+startup doesn't get slower in practice: udev is busy setting up devices
+then anyway. bunny only adds the line when `/etc/init.d/udev-settle` exists
+(it comes with udev).
+
+**Big screens get a bigger font.** bunny's font is 8×16 dots, which is
+tiny on a 2560×1600 screen. On a screen 1440 dots tall or taller, bunny
+uses a double-size copy, `bunny-2x` (16×32, the size the kernel picks there
+by itself), so the console stays readable. It looks at the screen when you
+switch, so if you move the disk to a computer with a different screen,
+switch once there.
+
+**What it can't do yet.** The live USB doesn't have the fix until the
+next release, so you may still see the error there (it's harmless: the
+kernel's own font is used). Check which font your console uses:
+
+```
+doas showconsolefont -i
+```
+
+It prints the font's width and height: 16 and 32 with `bunny-2x`, 8 and 16
+with `bunny`.
+
 ## If emerge suggests something risky
 
 emerge sometimes offers to "fix" a problem by writing changes to

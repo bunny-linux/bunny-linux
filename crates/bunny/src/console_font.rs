@@ -33,8 +33,18 @@ const SOURCES: [&str; 2] = [
 ];
 /// bunny's copy, with ⚠ added, next to kbd's fonts (where dracut looks).
 pub const FONT: &str = "usr/share/consolefonts/bunny.psfu";
-/// The name it's set by in `/etc/conf.d/consolefont`.
+/// The same at double size (16×32), for big screens.
+pub const FONT_2X: &str = "usr/share/consolefonts/bunny-2x.psfu";
+/// The names they're set by in `/etc/conf.d/consolefont`.
 const NAME: &str = "bunny";
+const NAME_2X: &str = "bunny-2x";
+/// udev's "every device is set up" service: the font waits for it.
+const UDEV_SETTLE: &str = "etc/init.d/udev-settle";
+/// The line in `/etc/conf.d/consolefont` that makes the font wait for it.
+const WAIT_LINE: &str = "rc_need=\"udev-settle\"";
+/// Screens this tall or taller get the double-size font (what the kernel
+/// does by itself: 16×32 from 2560×1440 up; a 1920×1080 screen keeps 8×16).
+const BIG_SCREEN_HEIGHT: u32 = 1440;
 /// Where bunny kept the font before (set by its full path, which dracut
 /// can't follow): moved to [`FONT`].
 const OLD_FONT: &str = "usr/local/share/consolefonts/bunny.psfu";
@@ -67,13 +77,22 @@ pub enum Step {
     AtBoot,
     /// Tell dracut where the console settings are.
     Dracut,
+    /// Load the font only once the graphics driver has the screen.
+    Wait,
 }
 
 impl Step {
     pub fn describe(&self) -> String {
         match self {
-            Step::Font => format!("make a copy of kbd's eurlatgr font that also draws ⚠ (/{FONT})"),
+            Step::Font => format!(
+                "make a copy of kbd's eurlatgr font that also draws ⚠, and one at double \
+                 size for big screens (/{FONT}, /{FONT_2X})"
+            ),
             Step::Setting => format!("use it on the console (/{SETTINGS})"),
+            Step::Wait => format!(
+                "load it once the graphics driver has the screen, not before \
+                 (`{WAIT_LINE}` in /{SETTINGS})"
+            ),
             Step::AtBoot => "load it at every start (consolefont in the boot runlevel)".into(),
             Step::Dracut => format!(
                 "tell dracut where the console's keyboard layout and font are, for the \
@@ -95,13 +114,14 @@ fn current_setting(text: &str) -> Option<String> {
 /// What's left to set up at `root`. Nothing when kbd's font or OpenRC's
 /// `consolefont` service is missing, or when you chose another font.
 pub fn needed(root: &Path) -> Vec<Step> {
-    let ours = NAME.to_string();
+    let ours = wanted(root).to_string();
     let old = format!("/{OLD_FONT}");
     if !root.join(SERVICE).is_file() {
         return Vec::new();
     }
     // bunny's first copy drew ⚠ as `!`: that one is made again.
     let have_font = root.join(FONT).is_file()
+        && root.join(FONT_2X).is_file()
         && std::fs::read(root.join(FONT))
             .ok()
             .and_then(|f| crate::psf::draws_warning(&f))
@@ -109,11 +129,10 @@ pub fn needed(root: &Path) -> Vec<Step> {
     if !have_font && source(root).is_none() {
         return Vec::new();
     }
-    let setting = std::fs::read_to_string(root.join(SETTINGS))
-        .ok()
-        .and_then(|t| current_setting(&t))
-        .unwrap_or_default();
-    if setting != ours && setting != old && !STOCK.contains(&setting.as_str()) {
+    let text = std::fs::read_to_string(root.join(SETTINGS)).unwrap_or_default();
+    let setting = current_setting(&text).unwrap_or_default();
+    let bunnys = [NAME, NAME_2X].contains(&setting.as_str()) || setting == old;
+    if !bunnys && !STOCK.contains(&setting.as_str()) {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -126,10 +145,62 @@ pub fn needed(root: &Path) -> Vec<Step> {
     if std::fs::symlink_metadata(root.join(IN_BOOT)).is_err() {
         out.push(Step::AtBoot);
     }
+    if root.join(UDEV_SETTLE).is_file() && !waits(&text) {
+        out.push(Step::Wait);
+    }
     if root.join(DRACUT).is_file() && !dracut_knows(root) {
         out.push(Step::Dracut);
     }
     out
+}
+
+/// The font for this computer's screen: double size on a big one.
+fn wanted(root: &Path) -> &'static str {
+    if screen_height(root).is_some_and(|h| h >= BIG_SCREEN_HEIGHT) {
+        NAME_2X
+    } else {
+        NAME
+    }
+}
+
+/// The tallest screen connected now, from the graphics drivers' list of
+/// modes (`/sys/class/drm/card*-*/modes`, the best mode first), or the
+/// console's own framebuffer when no driver has one yet.
+fn screen_height(root: &Path) -> Option<u32> {
+    let height = |mode: &str, sep: char| -> Option<u32> {
+        mode.trim()
+            .split(sep)
+            .nth(1)?
+            .trim()
+            .split(['i', ' '])
+            .next()?
+            .parse()
+            .ok()
+    };
+    let drm = root.join("sys/class/drm");
+    let from_drm = std::fs::read_dir(&drm).ok().and_then(|d| {
+        d.flatten()
+            .filter(|e| {
+                std::fs::read_to_string(e.path().join("status"))
+                    .is_ok_and(|s| s.trim() == "connected")
+            })
+            .filter_map(|e| std::fs::read_to_string(e.path().join("modes")).ok())
+            .filter_map(|modes| height(modes.lines().next()?, 'x'))
+            .max()
+    });
+    from_drm.or_else(|| {
+        let size =
+            std::fs::read_to_string(root.join("sys/class/graphics/fb0/virtual_size")).ok()?;
+        height(&size, ',')
+    })
+}
+
+/// Whether the settings already make the font wait for udev.
+fn waits(text: &str) -> bool {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with('#'))
+        .any(|l| l.starts_with("rc_need=") && l.contains("udev-settle"))
 }
 
 /// Whether some file in `/etc/dracut.conf.d` (bunny's or yours) already
@@ -205,11 +276,29 @@ pub fn make(from: &Path, to: &Path) -> Result<()> {
     }
     let font = crate::psf::with_warning(&out.stdout)
         .with_context(|| format!("Couldn't add ⚠ to {}", from.display()))?;
+    let big = crate::psf::doubled(&font)
+        .with_context(|| format!("Couldn't make a double-size copy of {}", from.display()))?;
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir)
             .with_context(|| format!("Couldn't create {}", dir.display()))?;
     }
-    std::fs::write(to, font).with_context(|| format!("Couldn't write {}", to.display()))
+    std::fs::write(to, font).with_context(|| format!("Couldn't write {}", to.display()))?;
+    // The double-size copy next to it: `bunny.psfu` → `bunny-2x.psfu`.
+    let big_to = double_size_path(to);
+    std::fs::write(&big_to, big).with_context(|| format!("Couldn't write {}", big_to.display()))
+}
+
+/// Where `make` puts the double-size copy of `font`.
+fn double_size_path(font: &Path) -> std::path::PathBuf {
+    let name = font
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let name = match name.strip_suffix(".psfu") {
+        Some(stem) => format!("{stem}-2x.psfu"),
+        None => format!("{name}-2x"),
+    };
+    font.with_file_name(name)
 }
 
 /// Sets the font up as `steps` says, backing up the settings file into
@@ -240,9 +329,9 @@ pub fn apply(
             return Ok(notes);
         }
     }
-    if steps.contains(&Step::Setting) {
+    if steps.contains(&Step::Setting) || steps.contains(&Step::Wait) {
         let path = root.join(SETTINGS);
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
         if path.exists() {
             let to = backup.join(SETTINGS);
             if let Some(dir) = to.parent() {
@@ -255,7 +344,17 @@ pub fn apply(
             std::fs::create_dir_all(dir)
                 .with_context(|| format!("Couldn't create {}", dir.display()))?;
         }
-        std::fs::write(&path, with_setting(&text, NAME))
+        if steps.contains(&Step::Setting) {
+            text = with_setting(&text, wanted(root));
+        }
+        if steps.contains(&Step::Wait) && !waits(&text) {
+            text.push_str(&format!(
+                "\n# From bunny: load the font once the graphics driver has the screen.\n\
+                 # Before that the console can't take a font (\"Unable to load such font\n\
+                 # with such kernel version\").\n{WAIT_LINE}\n"
+            ));
+        }
+        std::fs::write(&path, text)
             .with_context(|| format!("Couldn't write {}", path.display()))?;
         // The old copy isn't used any more (undoing the switch brings it back).
         let _ = std::fs::remove_file(root.join(OLD_FONT));
@@ -271,7 +370,7 @@ pub fn apply(
     }
     if !steps
         .iter()
-        .any(|s| matches!(s, Step::Font | Step::Setting | Step::AtBoot))
+        .any(|s| matches!(s, Step::Font | Step::Setting | Step::AtBoot | Step::Wait))
     {
         return Ok(notes);
     }
@@ -382,6 +481,7 @@ mod tests {
         // Once the font exists and the service is in boot, nothing's left.
         std::fs::create_dir_all(r.join(FONT).parent().unwrap()).unwrap();
         std::fs::write(r.join(FONT), "font").unwrap();
+        std::fs::write(r.join(FONT_2X), "font").unwrap();
         std::os::unix::fs::symlink("/etc/init.d/consolefont", r.join(IN_BOOT)).unwrap();
         assert!(needed(r).is_empty());
     }
@@ -457,7 +557,87 @@ mod tests {
         assert_eq!(needed(r), [Step::Font]);
         let fixed = crate::psf::with_warning(&crate::psf::tests::sample(true)).unwrap();
         std::fs::write(r.join(FONT), fixed).unwrap();
+        // Made before the double-size copy existed: made again for it.
+        assert_eq!(needed(r), [Step::Font]);
+        std::fs::write(r.join(FONT_2X), "font").unwrap();
         assert!(needed(r).is_empty());
+    }
+
+    /// A big screen (the G16's 2560×1600) gets the double-size font; a
+    /// 1920×1080 one keeps the usual size.
+    #[test]
+    fn a_big_screen_gets_the_double_size_font() {
+        let root = gentoo_root();
+        let r = root.path();
+        let screen = |name: &str, status: &str, modes: &str| {
+            let d = r.join("sys/class/drm").join(name);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("status"), status).unwrap();
+            std::fs::write(d.join("modes"), modes).unwrap();
+        };
+        screen("card1-HDMI-A-1", "disconnected\n", "");
+        screen("card1-eDP-1", "connected\n", "1920x1080\n1280x720\n");
+        assert_eq!(wanted(r), NAME);
+        screen("card1-eDP-1", "connected\n", "2560x1600\n1920x1200\n");
+        assert_eq!(wanted(r), NAME_2X);
+        let backup = r.join("backup");
+        apply(
+            r,
+            &needed(r),
+            &backup,
+            &mut Recorder::default(),
+            &mut ServiceCommands::new(false),
+        )
+        .unwrap();
+        let settings = std::fs::read_to_string(r.join(SETTINGS)).unwrap();
+        assert!(
+            settings.contains("consolefont=\"bunny-2x\"\n"),
+            "{settings}"
+        );
+        // Already bunny's (the small one), on a big screen: switched.
+        std::fs::write(r.join(SETTINGS), "consolefont=\"bunny\"\n").unwrap();
+        assert!(needed(r).contains(&Step::Setting));
+        // No graphics driver yet: the console's framebuffer says the size.
+        std::fs::remove_dir_all(r.join("sys/class/drm")).unwrap();
+        std::fs::create_dir_all(r.join("sys/class/graphics/fb0")).unwrap();
+        std::fs::write(r.join("sys/class/graphics/fb0/virtual_size"), "2560,1600\n").unwrap();
+        assert_eq!(wanted(r), NAME_2X);
+    }
+
+    /// With udev's settle service, the font waits for it (so the graphics
+    /// driver has the screen first); the line is added once.
+    #[test]
+    fn the_font_waits_for_the_graphics_driver() {
+        let root = gentoo_root();
+        let r = root.path();
+        assert!(
+            !needed(r).contains(&Step::Wait),
+            "no udev-settle, nothing to wait for"
+        );
+        std::fs::write(r.join(UDEV_SETTLE), "#!/sbin/openrc-run\n").unwrap();
+        assert!(needed(r).contains(&Step::Wait));
+        let backup = r.join("backup");
+        apply(
+            r,
+            &[Step::Wait],
+            &backup,
+            &mut Recorder::default(),
+            &mut ServiceCommands::new(false),
+        )
+        .unwrap();
+        let settings = std::fs::read_to_string(r.join(SETTINGS)).unwrap();
+        assert!(
+            settings.contains("\nrc_need=\"udev-settle\"\n"),
+            "{settings}"
+        );
+        assert!(
+            settings.contains("consolefont=\"default8x16\""),
+            "only the line is added"
+        );
+        assert!(backup.join(SETTINGS).exists(), "backed up first");
+        assert!(!needed(r).contains(&Step::Wait));
+        // A commented-out line doesn't count.
+        assert!(!waits("# rc_need=\"udev-settle\"\n"));
     }
 
     #[test]
@@ -477,6 +657,9 @@ mod tests {
             crate::psf::draws_warning(&std::fs::read(&to).unwrap()),
             Some(true)
         );
+        // The double-size copy sits next to it, as PSF2.
+        let big = std::fs::read(dir.path().join("out/bunny-2x.psfu")).unwrap();
+        assert_eq!(big[..4], [0x72, 0xb5, 0x4a, 0x86]);
     }
 
     #[test]

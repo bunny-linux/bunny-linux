@@ -1388,7 +1388,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       host file); a config of your own with `app-admin/bunny-bin` stops
       before the first switch and says what to change. Later: preview
       builds say "0.2.0+preview" in `bunny --version`, so the gap shows.
-- [ ] **The console font doesn't load on the G16** (December 13): the live
+- [~] **The console font doesn't load on the G16** (December 13): the live
       USB shows "setfont: ERROR … Unable to load such font with such kernel
       version" and "consolefont failed to start" at boot, and the installed
       G16 also used the kernel's default font (fastfetch: "VGA default
@@ -2178,6 +2178,11 @@ switch); Wi-Fi checked on its own now and then.
   the maintainer likes). Diagnosis commands are with the maintainer
   (`setfont eurlatgr`, `setfont bunny`, `setfont -d eurlatgr`,
   `cat /proc/fb`); the fix should keep HiDPI screens at a large size.
+  Found (December 17, dmesg): i915 switches the console to "colour dummy
+  device" at about 9.4 s, while the consolefont service runs; setfont
+  later works. Fix in progress: `rc_need="udev-settle"` in
+  `/etc/conf.d/consolefont`, and `bunny-2x` (16×32, PSF2) on screens 1440
+  dots tall or more.
 
 - [~] **Error explanations against the newest Portage** (the "just a script"
   debate, December 16): `explain.rs` recognises most problems by emerge's

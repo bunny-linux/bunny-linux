@@ -52,7 +52,8 @@ the Nix store ([what that means](start/the-big-idea.md)).
 - [sbctl](https://github.com/Foxboron/sbctl), for your own Secure Boot keys
   (being worked on).
 - The console font: bunny's `bunny.psfu` is a copy of `eurlatgr` from
-  [kbd](https://github.com/legionus/kbd) with a ⚠ drawn in.
+  [kbd](https://github.com/legionus/kbd) with a ⚠ drawn in, and
+  `bunny-2x.psfu` is the same at double size for big screens.
 
 ## Desktops
 
