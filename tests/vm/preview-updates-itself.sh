@@ -50,7 +50,7 @@ section "Already the newest: left as it is"
 if [ "${#newest}" = 40 ]; then
     echo "$newest" > "$r/usr/share/bunny/commit"
     b update --root "$r" --yes "$r/etc/bunny/bunny.toml"
-    expect "it says so" "It's already the newest ($short)"
+    expect "it says so" "already the newest ($short)"
     refuse "bunny isn't rebuilt" "bunny-9999"
 fi
 
