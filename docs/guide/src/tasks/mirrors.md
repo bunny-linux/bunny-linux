@@ -27,7 +27,7 @@ A Bunny Linux system downloads three kinds of things, from three settings:
 | What | Used when | The setting |
 |---|---|---|
 | **Source code** (Gentoo calls these *distfiles*) | a program is compiled on your computer | `GENTOO_MIRRORS` in `/etc/portage/make.conf` |
-| **Ready-made packages** (the *binhost*) | a program is installed already built, which is most of them on a default install | `sync-uri` in `/etc/portage/binrepos.conf/gentoobinhost.conf` |
+| **Ready-made packages** (the *binhost*) | a program is installed already built, which is most of them on a default install | `sync-uri` in a file in `/etc/portage/binrepos.conf/` |
 | **The package list** (the *tree*) | `bunny update` fetches the newest list, once a day at most | `sync-uri` for `[gentoo]` in `/etc/portage/repos.conf` |
 
 Steps 1 to 4 set the first two, which is where the waiting is. Step 5 is
@@ -117,18 +117,39 @@ step that speeds up most updates.
 **On your Bunny Linux system, as your user,** in the same window:
 
 ```sh
-doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = ${MIRROR}releases/|" /etc/portage/binrepos.conf/gentoobinhost.conf
+doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = ${MIRROR}releases/|" /etc/portage/binrepos.conf/*.conf
 ```
 
-The file `/etc/portage/binrepos.conf/gentoobinhost.conf` says where
-ready-made packages come from. Its `sync-uri` line holds a long address,
-and this command replaces only the front of it (the server) and keeps the
-end (which set of packages fits your system).
+The folder `/etc/portage/binrepos.conf/` holds one small file that says
+where ready-made packages come from. Its `sync-uri` line holds a long
+address, and this command replaces only the front of it (the server) and
+keeps the end (which set of packages fits your system).
 
-Check that your server really has them:
+> **The file's name depends on when your system was installed.** Installs
+> from late 2026 call it `gentoo.conf`; older ones call it
+> `gentoobinhost.conf`, which is the name
+> [Gentoo's wiki](https://wiki.gentoo.org/wiki/Binary_package_quickstart)
+> still uses. The command above works for both, and leaves alone any other
+> file there that doesn't point at Gentoo's packages (a builder of your
+> own, say).
+
+Look at the result:
 
 ```sh
-wget -q --spider "$(sed -n 's/^sync-uri *= *//p' /etc/portage/binrepos.conf/gentoobinhost.conf | sed 's|/*$||')/Packages" && echo "Ready-made packages: found on your server."
+grep -h "^sync-uri" /etc/portage/binrepos.conf/*.conf
+```
+
+You should see your server's address, then
+`releases/amd64/binpackages/` and a few more words, like:
+
+```text
+sync-uri = https://mirror.example.org/gentoo/releases/amd64/binpackages/23.0/x86-64
+```
+
+Then check that your server really has them:
+
+```sh
+wget -q --spider "$(grep -h '^sync-uri.*/releases/' /etc/portage/binrepos.conf/*.conf | head -n 1 | sed 's|^sync-uri *= *||; s|/*$||')/Packages" && echo "Ready-made packages: found on your server."
 ```
 
 You should see:
@@ -144,14 +165,20 @@ Ready-made packages: found on your server.
 > keep your server for source code:
 >
 > ```sh
-> doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" /etc/portage/binrepos.conf/gentoobinhost.conf
+> doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" /etc/portage/binrepos.conf/*.conf
 > ```
 
 > **If you see this: `No such file or directory`**
 >
-> Your system has no `gentoobinhost.conf`. That happens when bunny was
-> added to a Gentoo system that never used ready-made packages. There's
-> nothing to change here; you're done with this step.
+> Your system has no file for ready-made packages. That happens when bunny
+> was added to a Gentoo system that never used them. There's nothing to
+> change here; you're done with this step.
+
+> **If you see this: `Not a directory`**
+>
+> On some older installs `/etc/portage/binrepos.conf` is one file, not a
+> folder. Run the same commands with `/etc/portage/binrepos.conf` at the
+> end, in place of `/etc/portage/binrepos.conf/*.conf`.
 
 That's it. The next `bunny update` or `bunny add` downloads from your
 server. Nothing needs restarting.
@@ -180,17 +207,24 @@ getent hosts "rsync.${CC}.gentoo.org" && echo "Gentoo has package-list servers f
 > There are none under that code. Stop here and keep the default, or look
 > for the nearest country on <https://www.gentoo.org/support/rsync-mirrors/>.
 
-Then look at what's in Portage's repository folder:
+Then make sure Portage's repository folder is there, and look inside:
 
 ```sh
+doas mkdir -p /etc/portage/repos.conf
 ls /etc/portage/repos.conf/
 ```
 
-> **Warning:** if that list already has a file called `gentoo.conf`, don't
-> run the next command, which would replace it. Open yours instead
+On a fresh Bunny Linux install the folder didn't exist yet (Portage uses
+its built-in settings until there is one), so `ls` prints nothing, or only
+files whose names start with `bunny-`.
+
+> **Warning:** if `ls` shows a file called `gentoo.conf`, don't run the
+> next command, which would replace it. Open yours instead
 > (`doas nano /etc/portage/repos.conf/gentoo.conf`) and change its
 > `sync-uri` line to `rsync://rsync.de.gentoo.org/gentoo-portage`, with
-> your own two letters. A fresh Bunny Linux install has no such file.
+> your own two letters. The same goes if `mkdir` said `File exists`: then
+> `/etc/portage/repos.conf` is one file, and the line to change is in it,
+> under `[gentoo]`.
 
 ```sh
 printf '[gentoo]\nsync-uri = rsync://rsync.%s.gentoo.org/gentoo-portage\n' "$CC" | doas tee /etc/portage/repos.conf/gentoo.conf
@@ -225,7 +259,7 @@ doas sed -i '/^GENTOO_MIRRORS=/d' /etc/portage/make.conf
 Ready-made packages:
 
 ```sh
-doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" /etc/portage/binrepos.conf/gentoobinhost.conf
+doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" /etc/portage/binrepos.conf/*.conf
 ```
 
 The package list (only if you made the file in step 5):

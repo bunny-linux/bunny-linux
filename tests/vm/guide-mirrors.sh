@@ -8,7 +8,9 @@
 config
 
 conf=/etc/portage/make.conf
-bin=/etc/portage/binrepos.conf/gentoobinhost.conf
+bins=/etc/portage/binrepos.conf
+# The file step 4 changes: gentoo.conf today, gentoobinhost.conf before.
+bin=$(grep -l '^sync-uri.*/releases/' "$bins"/*.conf 2>/dev/null | head -n 1)
 repo=/etc/portage/repos.conf/gentoo.conf
 
 # What bunny says before the page's steps, to compare with afterwards.
@@ -18,32 +20,21 @@ b status bunny.toml
 repos_before=$(printf '%s\n' "$out" | grep -c "Repositories")
 
 section "What a fresh install has (what the page says before step 1)"
-echo "--- binrepos on this system (for the page's wording) ---"
-ls -la /etc/portage/ /etc/portage/binrepos.conf /etc/portage/binrepos.conf/ 2>&1 | sed 's/^/      | /'
-for f in /etc/portage/binrepos.conf /etc/portage/binrepos.conf/* /usr/share/portage/config/binrepos.conf; do
-    [ -f "$f" ] && { echo "      | == $f"; sed 's/^/      | /' "$f"; }
-done
-ls /usr/share/portage/config/ 2>&1 | tr '\n' ' ' | sed 's/^/      | /'; echo
-emerge --info 2>/dev/null | grep -A 10 "Binary Repositories" | sed 's/^/      | /'
-grep -n "FEATURES\|BINHOST" /etc/portage/make.conf | sed 's/^/      | /'
 if portageq envvar GENTOO_MIRRORS | grep -q "distfiles.gentoo.org"; then
     pass "source code comes from Gentoo's own address"
 else
     fail "source code comes from Gentoo's own address" "$(portageq envvar GENTOO_MIRRORS)"
 fi
-if [ -f "$bin" ]; then
-    pass "gentoobinhost.conf is there"
-    if grep -q '^sync-uri *= *.*/releases/' "$bin"; then
-        pass "its sync-uri has /releases/ in it, which step 4 relies on"
-    else
-        fail "its sync-uri has /releases/ in it, which step 4 relies on" "$(cat "$bin")"
-    fi
+if [ -n "$bin" ]; then
+    pass "binrepos.conf/ has a file whose sync-uri has /releases/ in it (step 4 relies on it)"
+    look "that file is $(basename "$bin") (the page says gentoo.conf on installs from late 2026)"
 else
-    fail "gentoobinhost.conf is there" "the page says a fresh install has it"
+    fail "binrepos.conf/ has a file whose sync-uri has /releases/ in it" "$(ls -la "$bins" 2>&1)"
+    finish
 fi
-before_uri=$(sed -n 's/^sync-uri *= *//p' "$bin" 2>/dev/null)
-[ -e "$repo" ] && fail "a fresh install has no repos.conf/gentoo.conf (step 5 says so)" \
-    || pass "a fresh install has no repos.conf/gentoo.conf (step 5 says so)"
+before_uri=$(sed -n 's/^sync-uri *= *//p' "$bin")
+[ -e /etc/portage/repos.conf ] && look "/etc/portage/repos.conf exists here; the page says a fresh install has none" \
+    || pass "a fresh install has no /etc/portage/repos.conf yet (step 5 makes it)"
 
 section "Step 2: the address, and the check that it answers"
 MIRROR="https://distfiles.gentoo.org"
@@ -71,7 +62,7 @@ got=$(portageq envvar GENTOO_MIRRORS)
     || fail "portageq shows the address, then Gentoo's as the spare" "$got"
 
 section "Step 4: ready-made packages"
-doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://mirror.invalid/gentoo/releases/|" "$bin"
+doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://mirror.invalid/gentoo/releases/|" "$bins"/*.conf
 tail_before=${before_uri#*/releases/}
 tail_now=$(sed -n 's/^sync-uri *= *//p' "$bin"); tail_now=${tail_now#*/releases/}
 grep -q '^sync-uri = https://mirror.invalid/gentoo/releases/' "$bin" \
@@ -81,15 +72,18 @@ grep -q '^sync-uri = https://mirror.invalid/gentoo/releases/' "$bin" \
     && pass "the end of the address is kept ($tail_now)" \
     || fail "the end of the address is kept" "before: $tail_before, now: $tail_now"
 # failure case: a server without the packages prints nothing, as the box says
-if wget -q --spider "$(sed -n 's/^sync-uri *= *//p' "$bin" | sed 's|/*$||')/Packages"; then
+page_check() {
+    wget -q --spider "$(grep -h '^sync-uri.*/releases/' "$bins"/*.conf | head -n 1 | sed 's|^sync-uri *= *||; s|/*$||')/Packages"
+}
+if page_check; then
     fail "the check prints nothing for a server that doesn't have them"
 else
     pass "the check prints nothing for a server that doesn't have them"
 fi
 # The box's way back, which is also "Changing your mind".
-doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" "$bin"
+doas sed -i "s|^sync-uri *= *.*/releases/|sync-uri = https://distfiles.gentoo.org/releases/|" "$bins"/*.conf
 now_uri=$(sed -n 's/^sync-uri *= *//p' "$bin")
-if wget -q --spider "$(printf '%s' "$now_uri" | sed 's|/*$||')/Packages"; then
+if page_check; then
     pass "with Gentoo's address back, the check finds the packages"
 else
     fail "with Gentoo's address back, the check finds the packages" "$now_uri"
@@ -97,13 +91,15 @@ fi
 if [ "$now_uri" = "$before_uri" ]; then
     pass "and the file's address is what the install wrote"
 else
-    look "the install's address was '$before_uri'; the page's way back writes '$now_uri' (tell Claude if they differ in more than the server)"
+    fail "and the file's address is what the install wrote" "the install's: '$before_uri', after the page's way back: '$now_uri'"
 fi
-if emerge --info 2>/dev/null | grep -A 6 "Binary Repositories" | grep -q "sync-uri: https://distfiles.gentoo.org/releases/"; then
-    pass "Portage reads the file"
-else
-    look "emerge --info didn't list the binary repository as expected: $(emerge --info 2>/dev/null | grep -A 6 'Binary Repositories' | tr '\n' ' ')"
-fi
+info=$(emerge --info 2>/dev/null | grep -A 6 "Binary Repositories")
+printf '%s\n' "$info" | grep -q "sync-uri: https://distfiles.gentoo.org/releases/" \
+    && pass "Portage reads the file" \
+    || fail "Portage reads the file" "$info"
+printf '%s\n' "$info" | grep -q "verify-signature: True" \
+    && pass "and still checks the packages' signatures (the page's safety paragraph)" \
+    || fail "and still checks the packages' signatures (the page's safety paragraph)" "$info"
 
 section "Step 5: the package list"
 CC="de"
@@ -116,6 +112,10 @@ fi
 getent hosts "rsync.zz.gentoo.org" >/dev/null \
     && fail "a made-up country code finds nothing" \
     || pass "a made-up country code finds nothing"
+doas mkdir -p /etc/portage/repos.conf
+[ -z "$(ls /etc/portage/repos.conf/ | grep -v '^bunny-')" ] \
+    && pass "ls shows nothing but bunny's own files, as the page says" \
+    || look "ls /etc/portage/repos.conf/ shows: $(ls /etc/portage/repos.conf/ | tr '\n' ' ')"
 printf '[gentoo]\nsync-uri = rsync://rsync.%s.gentoo.org/gentoo-portage\n' "$CC" | doas tee "$repo" >/dev/null
 cfg=$(portageq repos_config / 2>&1)
 printf '%s\n' "$cfg" | grep -q "sync-uri = rsync://rsync.de.gentoo.org/gentoo-portage" \
