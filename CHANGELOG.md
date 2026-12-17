@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status` says what went wrong at the last start: a service that
+  failed to start and still isn't running (with what to do about it), and,
+  on an Intel computer, microcode that was installed but didn't load.
 - On an Intel computer, bunny installs the processor's newest microcode
   (Intel's own fixes for the processor) and rebuilds the startup image so
   it loads at start. Without it, the processor runs the older microcode from

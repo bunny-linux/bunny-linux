@@ -360,7 +360,7 @@ unattended sessions.
     didn't name its file). Every PR's tests passed; they test a fresh,
     minimal VM, and check that bunny catches mistakes, not that it explains
     them. In this order:
-    - **19a. bunny checks the last start** (cheapest; helps every user).
+    - [~] **19a. bunny checks the last start** (cheapest; helps every user).
       `bunny status` (and `bunny doctor`, its long form) reads the last
       boot: OpenRC services that failed (`rc-status --crashed`, the
       `* ERROR: … failed to start` lines in `/var/log/rc.log`), microcode
@@ -370,7 +370,10 @@ unattended sessions.
       one), firmware that didn't load. Each one plainly, with what to do:
       "consolefont failed at the last start: run `doas bunny switch`" or a
       link to its "If you see this" box. VM test: break a service, restart,
-      `bunny status` names it.
+      `bunny status` names it. Part 1 (December 16): failed services
+      (`/run/openrc/failed`) and microcode that didn't load, both readable
+      without root. Part 2: a crash in the previous start (pstore, dmesg as
+      root) and firmware that didn't load.
     - **19b. It runs by itself, and reports** (automates real-hardware
       testing without a spare machine): a small boot service runs 19a's
       check after every start, writes it to `/var/log/bunny/boot-check.log`,
