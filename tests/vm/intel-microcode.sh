@@ -40,7 +40,7 @@ expect "it names the kernel" "~ kernel "
 ANSWERS='y' b switch bunny.toml
 status_is "the switch works" 0
 expect "bunny rebuilds it" "Rebuilding the startup image with the processor's newest microcode"
-expect "it says how to check" "Updated early from"
+expect "it says how to check" "dmesg | grep microcode"
 if doas sh -c "[ -n \"\$(find '$after' -newer '$entry' -print -quit)\" ]"; then
     pass "the new image is in place"
 else
