@@ -832,6 +832,19 @@ pub(crate) fn update_cmd(
             crate::sync::skip_message(synced, now)
         ),
     }
+    let mut runner = runner_for(real_system);
+    // A preview bunny has no version number, so the update above never
+    // brings a newer one: ask the repository, and rebuild it when the code
+    // has moved on (`live_bunny.rs`).
+    let preview = crate::live_bunny::is_preview(root).then(|| {
+        crate::live_bunny::state(
+            crate::live_bunny::built_from(root, runner.as_mut()),
+            crate::live_bunny::newest(),
+        )
+    });
+    if let Some(state) = &preview {
+        println!("\n{}", crate::progress::say(&state.before()));
+    }
     let undoable = root.join(".snapshots").is_dir();
     if undoable {
         println!("A snapshot is taken first, so you can roll back if you don't like the result.");
@@ -854,7 +867,6 @@ pub(crate) fn update_cmd(
         verbose: VERBOSE.load(std::sync::atomic::Ordering::Relaxed),
         confirm: ask,
     };
-    let mut runner = runner_for(real_system);
     let (outcome, change) = match lock::update(
         &cfg,
         root,
@@ -873,6 +885,12 @@ pub(crate) fn update_cmd(
         }
         result => result?,
     };
+    // After everything else, and inside the same snapshot.
+    let mut own_note = String::new();
+    if let Some(state) = preview.filter(|state| state.rebuilds()) {
+        println!("\nRebuilding bunny itself from its newest code…");
+        own_note = crate::live_bunny::rebuild(root, &state, runner.as_mut())?;
+    }
 
     if outcome.held_back.is_empty() {
         println!("\n✓ Updated.");
@@ -890,6 +908,9 @@ pub(crate) fn update_cmd(
     }
     for note in &outcome.notes {
         println!("{}", crate::progress::note(note));
+    }
+    if !own_note.is_empty() {
+        println!("{}", crate::progress::say(&format!("  {own_note}")));
     }
     // An update's point is the new versions, so it lists them.
     report_lock_change(&change, true);
