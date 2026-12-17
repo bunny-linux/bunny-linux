@@ -832,8 +832,10 @@ animations).
   (decided December 17). It only stops to ask when something would be
   lost ("Kitty is still running something. Close it anyway?").
 - **Mockup:** "Bunny Linux: the first ten minutes" (eight screens, the
-  night-sky look with Bunny purple `#B05CF0` as the accent; the ripple
-  plays). For judging the purple, not a decision.
+  night-sky look; the ripple plays). The first purple, `#B05CF0`, was too
+  strong and neon ("Tron vibes", the maintainer, December 17); the mockup
+  now uses a soft pastel lavender, `#C9B8E2`, with no glows, to sit with
+  the cream. For judging, not a decision.
 
 ## Where we are
 
