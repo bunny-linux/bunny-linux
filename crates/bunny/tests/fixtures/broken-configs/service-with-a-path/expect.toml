@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 7
+says = [
+    "\"/etc/init.d/sshd\" in `services`",
+    "Fix: Use the plain service name",
+]

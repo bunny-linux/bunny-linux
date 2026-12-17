@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 2
+says = [
+    "no comma between them",
+    "Fix: add the missing ]",
+]

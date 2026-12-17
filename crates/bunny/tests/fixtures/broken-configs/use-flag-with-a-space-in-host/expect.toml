@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "hosts/laptop.toml"
+line = 2
+says = [
+    "\"llvm slot 22\" in the USE flags for www-client/firefox",
+    "Fix: Flags are words",
+]

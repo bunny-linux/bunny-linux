@@ -361,6 +361,14 @@ pub(crate) fn unknown_packages_note(cfg: &Config, root: &Path) -> Option<String>
             "don't"
         }
     );
+    // Which file and line each name is on (not for a package bunny adds
+    // by itself, which isn't in the files).
+    let place = |name: &str| -> String {
+        crate::place::Key::item(&["packages"], name)
+            .and_then(|key| crate::place::describe(&cfg.sources, &key))
+            .map(|at| format!("    Where: {at}\n"))
+            .unwrap_or_default()
+    };
     for name in &unknown {
         let similar = crate::repo::suggest(&packages, name);
         if similar.is_empty() {
@@ -382,6 +390,7 @@ pub(crate) fn unknown_packages_note(cfg: &Config, root: &Path) -> Option<String>
                 out.push('\n');
             }
         }
+        out.push_str(&place(name));
     }
     out.push_str("  Fix the names in your config, or find them with: bunny search <name>\n");
     Some(out)
@@ -438,6 +447,30 @@ mod tests {
 
         let fine = crate::config::Config::parse("packages = [\"app-misc/tmux\"]\n").unwrap();
         assert!(super::unknown_packages_note(&fine, repos.path()).is_none());
+
+        // Read from files, each name says which file and line it's on
+        // (roadmap 19d): one in bunny.toml, one in the host file.
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("bunny.toml");
+        std::fs::write(
+            &config,
+            "packages = [\n    \"app-misc/tmux\",\n    \"www-client/firefx\",\n]\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("hosts")).unwrap();
+        std::fs::write(
+            dir.path().join("hosts/laptop.toml"),
+            "# This computer\npackages = [\"app-misc/tree\"]\n",
+        )
+        .unwrap();
+        let cfg = crate::config::Config::load_for_host(&config, Some("laptop")).unwrap();
+        let note = super::unknown_packages_note(&cfg, repos.path()).unwrap();
+        let shown = note.replace(&format!("{}/", dir.path().display()), "");
+        assert!(
+            shown.contains("treemacs?\n    Where: hosts/laptop.toml, line 2\n"),
+            "{shown}"
+        );
+        assert!(shown.contains("    Where: bunny.toml, line 3\n"), "{shown}");
         // A listed repository that isn't downloaded yet: can't tell, so quiet.
         let later = crate::config::Config::parse(
             "packages = [\"www-client/firefx\"]\nrepositories = [\"steam-overlay\"]\n",

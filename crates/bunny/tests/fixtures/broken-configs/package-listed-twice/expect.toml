@@ -1,0 +1,8 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 4
+says = [
+    "listed twice in `packages`",
+    "lines 2 and 4",
+    "Fix: Remove one of them",
+]

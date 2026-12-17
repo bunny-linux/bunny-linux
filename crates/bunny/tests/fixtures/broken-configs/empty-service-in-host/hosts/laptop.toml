@@ -1,0 +1,6 @@
+packages = ["sys-kernel/gentoo-kernel-bin"]
+
+# Left behind when "iwd" was taken out (the G16, December 16).
+services = [
+    "",
+]

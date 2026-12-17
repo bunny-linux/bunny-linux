@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 10
+says = [
+    "isn't `name = value`",
+    "Fix: write each setting as name = value",
+]

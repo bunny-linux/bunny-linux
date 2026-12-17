@@ -1,0 +1,4 @@
+[boot]
+undo_entry = true
+
+packages = ["app-editors/nano"]

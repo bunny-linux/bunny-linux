@@ -32,7 +32,10 @@ note on the oldest open PR instead. From December 19, only fixes.
 4. [x] 19a part 2 (a crash in an earlier start, a hardware error, missing
    firmware: #439) and 19b (the check runs after every start and reports:
    #440, which also reports what #439 finds). Merged December 17.
-5. [ ] 19d: broken configs whose messages must name the file and line.
+5. [~] 19d: broken configs whose messages must name the file and line
+   (20 cases in `crates/bunny/tests/fixtures/broken-configs`, a test that
+   reads them all; TOML mistakes in plain words with a Fix; places on the
+   unknown-package and unknown-flag notes). PR `daily/broken-configs`.
 6. [x] Flatpak apps installed outside the config show in `bunny status`;
    `bunny add --flatpak` keeps them (#441, merged December 17).
 7. [ ] Queue 18: Ctrl+C during the install cleans up after itself.

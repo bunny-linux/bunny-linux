@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A config that isn't valid TOML is explained: under the reader's message,
+  bunny says what it means and what to change ("a list isn't closed … the
+  mistake is usually at the end of line 3", "the closest one is
+  `undo_entry`"). A package name that doesn't exist and a USE flag its
+  package doesn't have now say which file and line they're on.
 - Every start is checked by itself: a small service, `bunny-boot-check`,
   runs last at each start and writes what went wrong (a service that didn't
   start, microcode that didn't load) to `/var/log/bunny/boot-check.log`,

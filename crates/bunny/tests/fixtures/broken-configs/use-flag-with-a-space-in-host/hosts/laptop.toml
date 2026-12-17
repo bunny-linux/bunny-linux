@@ -1,0 +1,2 @@
+[pkg."www-client/firefox"]
+use = ["pgo", "llvm slot 22"]

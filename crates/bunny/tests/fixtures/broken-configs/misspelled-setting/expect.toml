@@ -1,0 +1,7 @@
+# What bunny must say about this config (see ../README.md).
+file = "bunny.toml"
+line = 10
+says = [
+    "The closest one is `undo_entry`",
+    "Fix: change `undo_entri` to `undo_entry`",
+]
