@@ -46,6 +46,8 @@ alpha (bunny 0.2.1)".
      (week 2) is done. For a bigger version (0.2, 0.3…), also the
      maintainer's newcomer read-through and a review by a separate agent
      that hasn't seen the code.
+   - **The real-hardware walk is done** (see "On real hardware before a
+     release" below), on the build being released.
 2. Open a PR titled "Release v0.2.0" and merge it once the checks pass.
 3. Tag `main` and push the tag. The commands are for the maintainer's machine:
 
@@ -87,6 +89,42 @@ alpha (bunny 0.2.1)".
 
 If the tag doesn't match the version in `Cargo.toml`, or `CHANGELOG.md` has no
 section for it, the release stops before publishing anything and says which.
+
+## On real hardware before a release
+
+Decided December 17, 2026, after the outside review of the testing plan
+(GPT-6 and Mistral on Duck.ai): the VM tests and the check bunny runs at
+every start can't see what happens when real hardware changes state. On
+December 16 a laptop crashed about ten seconds after its charger was pulled,
+long after a clean start.
+
+Once per release, on a real computer running the build that's about to be
+released (for the maintainer: the laptop), about ten minutes. After each
+step, run the collector and note anything that isn't `✓`:
+
+```sh
+doas bunny status
+```
+
+As root it also reads the kernel's log: a crash kept from an earlier start,
+a hardware error, firmware that didn't load.
+
+1. **A cold start:** turn the computer off completely, then on. Collector.
+2. **A restart:** `doas reboot`. Collector.
+3. **Sleep and wake:** close the lid (or `loginctl suspend`), wait a
+   minute, wake it. Check the screen, Wi-Fi and sound came back. Collector.
+4. **The charger, on a laptop:** with a program open, pull the charger,
+   wait a minute, plug it back in, wait a minute. Collector.
+5. **A second screen,** if there is one to hand: plug it in, unplug it.
+   Collector.
+
+Steps 3 to 5 are done by hand on purpose: nothing switches a daily
+computer's power by itself. A finding becomes a fix before the release, or
+a line under "Known issues" in the release notes saying what it is and how
+to live with it. Note in the release PR which computer the walk was done on.
+
+What this doesn't prove: other hardware. It's one computer; the Guide's
+"Tested hardware" page says which.
 
 ## An outside review at each milestone
 

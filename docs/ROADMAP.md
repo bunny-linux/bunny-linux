@@ -36,8 +36,10 @@ note on the oldest open PR instead. From December 19, only fixes.
    (#443, merged December 17: 20 cases, TOML mistakes in plain words).
 6. [x] Flatpak apps installed outside the config show in `bunny status`;
    `bunny add --flatpak` keeps them (#441, merged December 17).
-7. [~] Queue 18: Ctrl+C during the install cleans up after itself (PR
-   `daily/install-ctrl-c`).
+7. [x] Queue 18: Ctrl+C during the install cleans up after itself (#444,
+   merged December 17).
+
+All seven are done (December 17). Nothing else starts this week.
 
 **First job of the fixes-only week (Saturday December 19):** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
@@ -457,6 +459,38 @@ unattended sessions.
       week by the nightly runner with `bunny update`; the result goes on
       an issue. Catches the lock and resolver problems a fresh install
       can't.
+    - **From the outside review of this plan** (December 17; GPT-6 and
+      Mistral on Duck.ai, asked to be harsh, then argued with):
+      - **Taken, done:** hardware state changes are the gap (a clean start
+        proves nothing about sleep, waking or the charger; December 16's
+        crash came ten seconds after unplugging). A once-per-release
+        walk by hand with `doas bunny status` after each step:
+        `docs/RELEASING.md`, "On real hardware before a release". Not
+        automated on purpose: nothing switches a daily computer's power
+        by itself.
+      - **Taken, for the fixes-only week (small):** the start check runs
+        once, at the end of starting, so it never sees a failure after
+        waking from sleep. Run it again after a resume (an elogind sleep
+        hook, or the next `bunny status` noticing a resume in the kernel's
+        log). And `bunny status` should tell "checked, fine" from "not
+        checked" (as your user it can't read the kernel's log: it says so,
+        keep it that way for every new line).
+      - **Taken, into 19e:** take a snapshot of the lived-in VM before each
+        weekly update, so a failure can be gone back to and looked at.
+      - **Taken, into 19d:** only say a Fix when it's certain; a wrong fix
+        is worse than none (the broken-config cases keep to this).
+      - **An idea for after the release, not before:** rehearse the whole
+        update, not just the plan, inside a throwaway btrfs snapshot of
+        the root (the reviewer: useful as staging, but `/boot` is outside
+        the snapshot and package scripts can reach shared folders, so
+        isolate the mounts, never write the real boot files, and never
+        make it the next start by default).
+      - **Argued down:** cutting the start check (it's already one late,
+        one-time service that counts each finding once: the reviewer took
+        the cut back); cutting the nightly rehearsal 19c in favour of
+        `emerge --pretend` in the fresh VM (a fresh VM has neither the old
+        lock nor two LLVM versions, so it would have passed: the reviewer
+        conceded, and called 19c the cheapest way to catch that kind).
     - **Not automated, said plainly:** a real install on real hardware
       needs a spare machine that can be erased every night (booting the
       USB image over the network). Without one (the maintainer chose not to
