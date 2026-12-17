@@ -35,6 +35,9 @@ else
 fi
 
 section "The kernel takes both fonts"
+# From /: setfont looks in the current folder first, and the test's own
+# ~/bunny program would be taken for a font called "bunny".
+cd / || exit 1
 if doas setfont -C /dev/tty1 bunny-2x 2>err.txt; then
     pass "setfont bunny-2x on tty1"
 else
@@ -52,15 +55,16 @@ else
 fi
 
 section "Done once"
+cd "$HOME" || exit 1
 b plan bunny.toml
 refuse "nothing left for the console font" "Console font, so"
 
 section "Boot order"
 # OpenRC starts what consolefont needs first: udev-settle must be in it.
-if doas rc-depend consolefont 2>/dev/null | grep -q udev-settle; then
+if doas /lib/rc/bin/rc-depend consolefont 2>/dev/null | grep -q udev-settle; then
     pass "OpenRC starts udev-settle before consolefont"
 else
-    fail "boot order" "rc-depend consolefont: $(doas rc-depend consolefont 2>&1)"
+    fail "boot order" "rc-depend consolefont: $(doas /lib/rc/bin/rc-depend consolefont 2>&1)"
 fi
 look "On the G16: doas bunny switch, restart, and 'consolefont failed to start' should be gone, with the bigger font."
 finish
