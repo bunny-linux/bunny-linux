@@ -2157,6 +2157,13 @@ switch); Wi-Fi checked on its own now and then.
   terminal's width), as `bunny plan` does. Goes with the tidy install
   screen (item 16).
 - [x] **GitHub skipped both scheduled VM test runs on the night of December
+- [~] **The "compile" column on wide screens** (the G16's fresh install,
+  December 16). Looking closer, the column was lined up (the photo's angle
+  made it look like it drifted), but one long rebuild reason pushed every
+  label to the far edge, and with everything compiling every row said
+  `compile`. Fix: the column waits for versions up to 28 characters only,
+  and an all-compile (or all ready-made) list drops the row labels.
+- **GitHub skipped both scheduled VM test runs on the night of December
   15** (`pr-tests.yml`, 3:37 and 8:37 UTC): GitHub's timer doesn't
   promise to run, so a quiet night can leave PRs untested until someone
   starts a run by hand. Fix: start the run from a scheduled task outside
