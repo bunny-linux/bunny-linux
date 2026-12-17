@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `doas bunny status` also says when Linux crashed in an earlier start (the
+  kernel's own words, kept by the firmware, and how to save and clear
+  them), when the processor reported a hardware error, and when a driver
+  asked for a firmware file that isn't installed (and which package has
+  it). As your user, it says that `doas bunny status` checks these.
 - After moving to NetworkManager, dhcpcd (and iwd, wpa_supplicant, connman
   or a netifrc `net.*` service) no longer keeps starting at boot beside it
   when its package stays installed or you took it out in two steps. While
