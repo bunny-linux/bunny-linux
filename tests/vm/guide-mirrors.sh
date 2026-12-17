@@ -18,6 +18,14 @@ b status bunny.toml
 repos_before=$(printf '%s\n' "$out" | grep -c "Repositories")
 
 section "What a fresh install has (what the page says before step 1)"
+echo "--- binrepos on this system (for the page's wording) ---"
+ls -la /etc/portage/ /etc/portage/binrepos.conf /etc/portage/binrepos.conf/ 2>&1 | sed 's/^/      | /'
+for f in /etc/portage/binrepos.conf /etc/portage/binrepos.conf/* /usr/share/portage/config/binrepos.conf; do
+    [ -f "$f" ] && { echo "      | == $f"; sed 's/^/      | /' "$f"; }
+done
+ls /usr/share/portage/config/ 2>&1 | tr '\n' ' ' | sed 's/^/      | /'; echo
+emerge --info 2>/dev/null | grep -A 10 "Binary Repositories" | sed 's/^/      | /'
+grep -n "FEATURES\|BINHOST" /etc/portage/make.conf | sed 's/^/      | /'
 if portageq envvar GENTOO_MIRRORS | grep -q "distfiles.gentoo.org"; then
     pass "source code comes from Gentoo's own address"
 else
