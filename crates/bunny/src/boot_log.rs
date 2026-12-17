@@ -255,6 +255,18 @@ fn firmware(root: &Path, log: &str) -> Vec<Firmware> {
             // that's installed (iwlwifi, GPU drivers): not a problem.
             continue;
         }
+        let driver = if is_regulatory(&file) {
+            // The kernel's Wi-Fi code (cfg80211) asks for the list of what
+            // each country allows at every start, through a stand-in driver
+            // ("faux_driver" since Linux 6.14). Without Wi-Fi it doesn't
+            // matter; with it, Wi-Fi keeps to the strictest rules.
+            if !has_wifi(root) {
+                continue;
+            }
+            "Wi-Fi's country rules".to_string()
+        } else {
+            driver
+        };
         out.push(Firmware {
             installed: on_disk(root, &file),
             package: package_for(&file),
@@ -360,11 +372,25 @@ fn numbered_stem(file: &str) -> Option<&str> {
 
 /// Which Gentoo package normally has a firmware file.
 fn package_for(file: &str) -> &'static str {
-    if file.starts_with("intel/sof") || file.starts_with("intel/avs") {
+    if is_regulatory(file) {
+        "net-wireless/wireless-regdb"
+    } else if file.starts_with("intel/sof") || file.starts_with("intel/avs") {
         "sys-firmware/sof-firmware"
     } else {
         "sys-kernel/linux-firmware"
     }
+}
+
+/// The Wi-Fi country rules (`regulatory.db` and its signature).
+fn is_regulatory(file: &str) -> bool {
+    file == "regulatory.db" || file == "regulatory.db.p7s"
+}
+
+/// Whether the computer has a Wi-Fi device (`/sys/class/ieee80211/phy0`…).
+fn has_wifi(root: &Path) -> bool {
+    std::fs::read_dir(root.join("sys/class/ieee80211"))
+        .map(|mut d| d.next().is_some())
+        .unwrap_or(false)
 }
 
 /// Whether a package is installed (its folder in Portage's list).
@@ -560,6 +586,27 @@ mod tests {
         assert!(log.firmware[0].installed);
         assert_eq!(log.firmware[0].file, "i915/adlp_dmc.bin");
         assert!(!log.has_problems());
+    }
+
+    /// The test VM on December 17: cfg80211 asks for regulatory.db at every
+    /// start, through "faux_driver". No Wi-Fi: nothing to say. With Wi-Fi:
+    /// the right package, and a name a person understands.
+    #[test]
+    fn wifi_country_rules() {
+        let root = fake();
+        let r = root.path();
+        write(
+            r,
+            KMSG,
+            "4,1,1,-;faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2\n",
+        );
+        assert_eq!(check(r).firmware, vec![]);
+        std::fs::create_dir_all(r.join("sys/class/ieee80211/phy0")).unwrap();
+        let log = check(r);
+        assert_eq!(log.firmware.len(), 1);
+        assert_eq!(log.firmware[0].driver, "Wi-Fi's country rules");
+        assert_eq!(log.firmware[0].package, "net-wireless/wireless-regdb");
+        assert!(log.has_problems());
     }
 
     #[test]

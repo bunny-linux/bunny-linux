@@ -39,11 +39,9 @@ refuse "no panic" "panicked at"
 refuse "no hint to use doas when already root" "also checks for crashes"
 refuse "no crash in a fresh VM" "⚠ Crash"
 refuse "no hardware error in a fresh VM" "⚠ Hardware"
-if printf '%s\n' "$out" | grep -q "Firmware"; then
-    look "the fresh VM already has a Firmware line: $(printf '%s\n' "$out" | grep -o 'Firmware.*' | cut -c1-200)"
-else
-    pass "no Firmware line in a fresh VM"
-fi
+# The VM's kernel asks for regulatory.db (Wi-Fi's country rules) at every
+# start; without Wi-Fi that isn't a problem, so it mustn't show.
+refuse "no Firmware line in a fresh VM (no Wi-Fi: regulatory.db doesn't count)" "Firmware"
 
 section "A firmware file that isn't installed"
 # failure case: a driver's firmware is missing; status must name the file,
