@@ -767,6 +767,66 @@ go into 0.2:
    COSMIC's theme files so they match. VM test on a Mango or Hyprland VM.
 
 
+### The first ten minutes: a brainstorm (the maintainer, December 17)
+
+Ideas only, kept for consideration ("we'll keep it all in consideration").
+Nothing here is decided or built, and none of it goes before the 0.2
+release. Mockups come at the end of the discussion, starting from the
+earlier boot, login and desktop mockups (the maintainer liked their
+animations).
+
+- **Colour: a blend, to try in the mockups.** Keep the black and cream
+  base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
+  boot line, the focused password field, the pill when it's busy), a
+  pinker, brighter one than Gentoo's so it reads as Bunny's; orange-red
+  only for "this needs you". DESIGN.md already lists Lilac `#C6B6FF` as
+  an accent choice; this would make a deeper purple the default.
+  Decided only after the mockups.
+- **Power on:** Limine's menu hidden; the bunny on black with a thin
+  purple line, no text. The disk's password field lives inside that same
+  screen. Esc shows the real messages.
+- **The boot menu shows itself after a change, then hides again.** After
+  an update or a switch that touches the next start, the menu appears on
+  that start with the new version picked; once the desktop is reached,
+  the start is marked good and the menu hides on later starts (as
+  Fedora does). Goes with queue item 4b.2, trial boots. While the menu
+  is hidden, the boot screen shows "hold Esc for options" for a moment.
+- **Login:** carries on from the boot screen (same black, the falling
+  snow from the old mockup), a big quiet clock, the password field with
+  a soft purple glow. A Settings choice, off by default: skip this login
+  when the disk password was just typed at boot.
+- **Login to desktop: a ripple.** On the right password, a ripple spreads
+  from the field to the edges of the screen, showing the desktop as it
+  goes, and gathers into Binky's pill at the top. (A field that floats up
+  into the pill was considered and dropped: it might look odd.)
+- **Binky is a choice in the installer, off by default,** and can be
+  turned on or off later in Settings (one line in `bunny.toml`).
+- **First start only:** the pill grows into a short hello card (the
+  launcher's keys, the corner for Wi-Fi, sound and battery), then
+  shrinks away for good.
+- **Installing an app (parked, to look into later):** a store that is
+  one more editor of `bunny.toml`. For Gentoo packages it needs its own
+  backend calling `bunny add` (Gentoo has no maintained one for the
+  COSMIC or KDE stores, as far as we know; check). Under the install
+  button, one line saying ready-made or built for this computer, with
+  roughly how long, and a switch; the default follows the install's
+  choice. Flatpaks from the store should land in the config by
+  themselves (today `bunny status` shows them and `bunny add --flatpak`
+  keeps them). Whether COSMIC's Store can show any of this, or Bunny
+  needs a small store of its own, is the open question.
+- **Updates:** no pop-up; a small dot on the pill (cream for normal
+  updates, orange-red for a security fix). Clicking it shows the updates
+  in plain words and roughly how long, one button; the pill shows
+  progress while you work; at the end, "up to date", a quiet "restart
+  when you're ready" after a kernel change, or an orange card that says
+  what failed and that nothing changed.
+- **When something goes wrong:** Settings › History (mockup "Bunny Linux:
+  History, undo you can see"), or the boot menu if the computer won't
+  start. Notifications say a version was saved first and carry **no
+  Undo button** (decided December 17: going back is too big for one
+  stray click; it happens in History, where you see what's undone).
+- **Still to talk through:** the power menu and shutting down.
+
 ## Where we are
 
 | Phase | What it gives you | Status |
