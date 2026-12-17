@@ -79,6 +79,9 @@ pub struct Status {
     pub secure_boot: Option<crate::secureboot::State>,
     /// A newer kernel or NVIDIA driver waits for a restart.
     pub restart: Vec<crate::restart::Reason>,
+    /// What went wrong at the last start (failed services, microcode that
+    /// didn't load); `None` off a running OpenRC system.
+    pub last_start: Option<crate::last_start::LastStart>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -242,6 +245,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         } else {
             Vec::new()
         },
+        last_start: crate::last_start::check(root),
         now,
     }
 }
@@ -285,6 +289,7 @@ impl Status {
             && self.generations.is_some()
             && !self.reboot_pending
             && self.restart.is_empty()
+            && self.last_start.as_ref().is_none_or(|l| l.is_empty())
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
             && self.boot_undo_waiting.is_none()
@@ -713,6 +718,50 @@ impl Status {
             }
         }
 
+        // What went wrong at the last start (roadmap 19a): services that
+        // failed and are still not running, microcode that didn't load.
+        if let Some(start) = &self.last_start {
+            if start.failed.is_empty() {
+                line(&mut out, "✓", "Last start", "every service started");
+            } else {
+                let names = start.failed.join(", ");
+                line_wrapped(
+                    &mut out,
+                    "⚠",
+                    "Last start",
+                    &format!(
+                        "{names} didn't start, and {} not running",
+                        if start.failed.len() == 1 { "is" } else { "are" }
+                    ),
+                );
+                for service in start.failed.iter().take(3) {
+                    more_wrapped(
+                        &mut out,
+                        &format!("{service}: {}", crate::last_start::advice(service)),
+                    );
+                }
+                if start.failed.len() > 3 {
+                    more(&mut out, "rc-status --all lists them all.");
+                }
+            }
+            if let Some(m) = &start.microcode {
+                line_wrapped(
+                    &mut out,
+                    "⚠",
+                    "Microcode",
+                    &format!(
+                        "the processor runs {:#x}; {:#x} is installed but didn't load",
+                        m.running, m.installed
+                    ),
+                );
+                more_wrapped(
+                    &mut out,
+                    "The startup image doesn't have it yet. `doas bunny switch` rebuilds it, \
+                     then restart.",
+                );
+            }
+        }
+
         // bunny itself isn't a package: `bunny update` never updates it.
         if let Some(note) = &self.bunny_unpackaged {
             line(
@@ -863,8 +912,47 @@ mod tests {
             outside_repositories: vec![],
             bunny_unpackaged: None,
             restart: vec![],
+            last_start: None,
             now: NOW,
         }
+    }
+
+    /// The G16 on December 16: consolefont failed at every start, and the
+    /// processor ran the firmware's microcode. Both now show, with what to
+    /// do; a clean start says so in one line.
+    #[test]
+    fn says_what_went_wrong_at_the_last_start() {
+        let mut s = good();
+        s.last_start = Some(crate::last_start::LastStart::default());
+        assert!(s.all_good());
+        assert!(s
+            .render()
+            .contains("✓ Last start    every service started\n"));
+        s.last_start = Some(crate::last_start::LastStart {
+            failed: vec!["consolefont".into()],
+            microcode: Some(crate::last_start::Microcode {
+                running: 0x11b,
+                installed: 0x122,
+            }),
+        });
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Last start    consolefont didn't start, and is not running\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("consolefont: The console font loads before"),
+            "{text}"
+        );
+        assert!(text.contains("doas bunny switch"), "{text}");
+        assert!(
+            text.contains(
+                "⚠ Microcode     the processor runs 0x11b; 0x122 is installed but didn't load"
+            ),
+            "{text}"
+        );
+        assert!(text.contains("Things marked ⚠ or ✗ need a look"));
     }
 
     #[test]

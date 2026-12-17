@@ -30,6 +30,7 @@ mod install;
 mod interrupt;
 mod keep_going;
 mod kernels;
+mod last_start;
 mod lock;
 mod make_conf;
 mod microcode;
