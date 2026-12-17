@@ -737,6 +737,10 @@ pub fn resume_offset(choices: &Choices, runner: &mut dyn Runner) -> Result<Optio
 /// running in the new system (a compiler emerge started, gpg's helper from
 /// checking a download). `proc` is `/proc`.
 pub fn running_inside(proc: &Path, mnt: &Path) -> Vec<u32> {
+    // Never the whole computer: every process's root is inside "/".
+    if !mnt.is_absolute() || mnt.parent().is_none() {
+        return Vec::new();
+    }
     let mut pids: Vec<u32> = std::fs::read_dir(proc)
         .into_iter()
         .flatten()
@@ -909,6 +913,10 @@ mod tests {
             [77, 812, 901]
         );
         assert!(running_inside(Path::new("/nonexistent"), Path::new("/mnt/bunny")).is_empty());
+        // Never everything on the computer, whatever the folder is set to.
+        assert!(running_inside(proc.path(), Path::new("/")).is_empty());
+        assert!(running_inside(proc.path(), Path::new("")).is_empty());
+        assert!(running_inside(proc.path(), Path::new("mnt/bunny")).is_empty());
     }
 
     #[test]
