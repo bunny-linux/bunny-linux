@@ -369,6 +369,13 @@ unattended sessions.
     sealed-off build container), stopped one step short as above.
     The tested baseline (phase 6) is the other half of the same goal: a
     Gentoo change reaches people only after it has passed our tests.
+    **Considered, kept as a note only (the maintainer, December 17):** a
+    second box that becomes the next system: everything builds and
+    installs into a copy, you look inside it or throw it away, and a
+    restart moves you onto it (openSUSE's atomic updates). Not planned:
+    every change, even adding one small app, would need a restart, and
+    that feels like wrestling with the system rather than Gentoo's
+    freedom. If it ever comes back, only as a choice, never the default.
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
