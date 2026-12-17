@@ -9,11 +9,22 @@ Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 
 ## This week's push, then a fixes-only week (the maintainer, December 16)
 
-**The calendar.** Now to Friday December 18: the bulk push below. December
-19 to 24: fixes only (week 2 of the two-week cycle: `main` on the G16 and
-in the VMs, one Guide section re-read, a fresh VM install from the install
-page's own commands). December 24: freeze; that build stays on the G16 over
-the weekend. **Monday December 28: the release.**
+**The calendar** (moved up on December 17: the push finished a day and a
+half early, and the maintainer asked to start the fixes-only week now).
+**From the evening of Thursday December 17 to December 24: fixes only**
+(week 2 of the two-week cycle: `main` on the G16 and in the VMs, one Guide
+section re-read, a fresh VM install from the install page's own commands).
+December 24: freeze; that build stays on the G16 over the weekend.
+**Monday December 28: the release** (unchanged: the earlier start is extra
+time for fixes, not an earlier release).
+
+**Night sessions, from the night of December 17/18 to December 24:** take
+the first unchecked item of "Fixes for the fixes-only week" below, one PR
+each with its VM test, and mark it `[~]`. Nothing from the queue or the
+0.3 bulk until the release, at any hour (this overrides the last
+session's "0.3 bulk first"). When every fix is taken, stop and leave a
+short note on the oldest open PR instead. A bug found in a report, or a
+FAIL in a PR's automated VM test, still comes first.
 
 **Until Friday, this list comes before the queue below.** Cut down on
 December 16 (late evening) from 22 items to 7: everything merged this week
@@ -41,7 +52,28 @@ note on the oldest open PR instead. From December 19, only fixes.
 
 All seven are done (December 17). Nothing else starts this week.
 
-**First job of the fixes-only week (Saturday December 19):** the runner
+### Fixes for the fixes-only week
+
+Small, one PR each. New ones are added here as they're found (from the
+G16, reports and the nightly runs); anything that adds a feature waits for
+the cycle after the release.
+
+1. [ ] **The runner can test `main`** (described just below; first).
+2. [ ] **"Last change" names an update as an update.** After `bunny
+   update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
+   G16, December 17): the notes only know a switch and a rollback. Record
+   an update as its own kind and print "an update". Old notes without the
+   kind keep reading as "a switch".
+3. [ ] **Status lines wider than 80 columns**: the item "`bunny status`
+   lines wider than the window" further down (the Updates, security and
+   Flatpak lines; a sentence that wraps, the command on its own line, and
+   a test that every status line fits).
+4. [ ] **The start check after waking from sleep** (from the testing
+   debate, December 16, "Taken, for the fixes-only week"): run it again
+   after a resume, and let `bunny status` tell "checked, fine" from "not
+   checked".
+
+**First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
 (December 17) nothing runs their VM tests on the combined build. Add a way
