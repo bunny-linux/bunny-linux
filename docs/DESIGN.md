@@ -1911,6 +1911,29 @@ testing and decisions.
   password into the recording) and over the installer writing the
   recording (bunny would then depend on the installer to be recorded).
   Other commands run without a terminal stay unrecorded.
+- **The start check (roadmap 19b, December 17, 2026):** an OpenRC service,
+  `bunny-boot-check`, in the `default` runlevel with `after *`, runs
+  `bunny boot-check --quiet` last at each start. It reads what
+  `last_start.rs` reads (services in `/run/openrc/failed` still not
+  running, microcode that didn't load), appends one block per start to
+  `/var/log/bunny/boot-check.log` (last 60 kept) and remembers the
+  findings' keys in `/var/lib/bunny/boot-check.toml`, so each is marked new
+  or "also at the start before". With `[dev] report` on and something new,
+  it writes a recording (`<stamp>-boot-check`) into the recordings folder of
+  the first config admin with an account (else the first user from uid
+  1000), owned by them and refusing any link on the way, since it runs as
+  root in their home; `bunny report` sends it like any other. With
+  `"auto"`, bunny starts itself again in the background (`--send`), which
+  tries `gh` as that person (`Person::run_as`; nobody is logged in, so
+  there's no `DOAS_USER`) every 30 seconds for about five minutes while the
+  network comes up, then notes the outcome in the log. The service always
+  returns 0. It's on by default (`[boot] check`, default `true`); a switch
+  adds or removes it through `InitSystem::add_late_service` /
+  `remove_own_service`, only where `/sbin/openrc-run` exists. bunny's own
+  `bunny-…` services aren't "your" services, so `bunny import` and the
+  plan's "not in your config" leave them out. Chosen over a cron job (it
+  must run once per start, after the services) and over checking in the
+  startup image (too early: the services haven't run yet).
 - **Naming the USB images (December 12, 2026):** an image is named after
   Bunny Linux's own version, not the bunny tool's, and says the same in its
   `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take

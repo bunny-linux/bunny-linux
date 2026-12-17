@@ -29,7 +29,7 @@ pub mod options;
 pub mod tidy;
 
 /// The `[boot]` section.
-#[derive(Debug, Default, Deserialize, PartialEq, Clone)]
+#[derive(Debug, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Boot {
     /// Add an "Undo" entry to the boot menu after each change.
@@ -49,6 +49,27 @@ pub struct Boot {
     /// in the host file, since it depends on the computer's firmware.
     #[serde(default)]
     pub secure_boot: bool,
+    /// Check what went wrong after every start and write it to
+    /// `/var/log/bunny/boot-check.log` ([`crate::boot_check`]; on unless
+    /// `check = false`). It doesn't touch the boot menu or the startup image.
+    #[serde(default = "check_by_default")]
+    pub check: bool,
+}
+
+fn check_by_default() -> bool {
+    true
+}
+
+impl Default for Boot {
+    fn default() -> Boot {
+        Boot {
+            undo_entry: false,
+            kernel_options: Vec::new(),
+            loader: Loader::default(),
+            secure_boot: false,
+            check: true,
+        }
+    }
 }
 
 /// `[boot] loader`.

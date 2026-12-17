@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Every start is checked by itself: a small service, `bunny-boot-check`,
+  runs last at each start and writes what went wrong (a service that didn't
+  start, microcode that didn't load) to `/var/log/bunny/boot-check.log`,
+  marking what's new since the start before. In developer mode, anything
+  new is kept for `bunny report` (and sent by itself with `report =
+  "auto"`). A switch adds it; `check = false` under `[boot]` turns it off.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.

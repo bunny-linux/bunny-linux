@@ -88,6 +88,34 @@ In `~/.local/state/bunny/sessions/`: a `.log` file with the raw recording
 and a `.toml` file with the command, the time and whether it's been sent.
 Delete them whenever you like.
 
+## Problems at start-up
+
+The [start check](../tasks/status.md#every-start-is-checked) runs after
+every start. In developer mode, when it finds something that wasn't there
+at the start before (a service that didn't start, microcode that didn't
+load), it also leaves a recording, `<time>-boot-check`, in the recordings
+folder of the first person in `admins` under `[security]` (or the first
+person's account, if there's no `[security]`), owned by them:
+
+- with `report = true`, `bunny report` sends it with the others;
+- with `report = "auto"`, it's sent by itself as that person (with their
+  `gh` sign-in), in the background once the network is up. It tries for
+  about five minutes; if that doesn't work, the log says so and `bunny
+  report` sends it later.
+
+The same problem at the next start isn't kept again: the log says "nothing
+new since the start before". The log, `/var/log/bunny/boot-check.log`, says
+on each start's last line what developer mode did ("kept for a report",
+"sending a report to …", "sent the report: <link>").
+
+> **If you see this:** "Developer mode: not kept for a report: no user to
+> keep it for." No account with a user ID from 1000 exists, or the one in
+> `admins` doesn't. Add yourself to `admins` under `[security]`.
+
+> **If you see this:** "Developer mode: couldn't send the report (… isn't
+> signed in to GitHub …)." Run `gh auth login` once as yourself, then
+> `bunny report`.
+
 ## Recording an install (preview USBs)
 
 The live USB has no `bunny.toml`, so there's nowhere to turn developer mode
@@ -114,8 +142,9 @@ any USB is also recorded when developer mode is already on for that command
 
 bunny runs the command inside `script` (from util-linux), which records a
 terminal exactly as it appears without changing how the command behaves.
-Only commands typed in a terminal are recorded; `bunny report` itself and
-commands run from scripts aren't. When bunny re-runs itself through sudo or
+Only commands typed in a terminal are recorded; `bunny report` itself,
+`bunny boot-check` (it keeps its own recording, see above) and commands run
+from scripts aren't. When bunny re-runs itself through sudo or
 doas, the same recording continues.
 
 One exception: `bunny install` run without a terminal (the graphical

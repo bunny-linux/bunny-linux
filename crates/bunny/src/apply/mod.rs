@@ -330,6 +330,11 @@ pub fn switch(
     //      so dconf is there for `dconf update`).
     let dark_notes = crate::dark::apply(&plan.dark, root, runner)?;
     outcome.notes.extend(dark_notes);
+    // 7a-check. [boot] check: the service that checks each start (files
+    //           only; it runs from the next start).
+    if let Some(said) = crate::boot_check::apply(plan.boot_check, root, runner.dry())? {
+        println!("  {said}");
+    }
     // 7a''. [network] dns_cache: NetworkManager's setting.
     if !runner.dry() {
         crate::network::apply(plan.dns_cache, root)?;

@@ -30,7 +30,7 @@ note on the oldest open PR instead. From December 19, only fixes.
    lock blocks a newer LLVM").
 3. [ ] dhcpcd left starting after the NetworkManager move; that page's
    `sudo` (Known issues).
-4. [ ] 19a part 2 and 19b: a crash in the previous start and firmware that
+4. [~] 19a part 2 and 19b: a crash in the previous start and firmware that
    didn't load; then the check runs after every start and reports
    (developer mode). Two PRs.
 5. [ ] 19d: broken configs whose messages must name the file and line.
@@ -417,7 +417,7 @@ unattended sessions.
       (`/run/openrc/failed`) and microcode that didn't load, both readable
       without root. Part 2: a crash in the previous start (pstore, dmesg as
       root) and firmware that didn't load.
-    - **19b. It runs by itself, and reports** (automates real-hardware
+    - [~] **19b. It runs by itself, and reports** (automates real-hardware
       testing without a spare machine): a small boot service runs 19a's
       check after every start, writes it to `/var/log/bunny/boot-check.log`,
       and with developer mode on, sends anything new to bunny-reports (as
