@@ -785,6 +785,25 @@ animations).
   pill that squishes), the bunny as a character, and undo you can see.
   The pill is the piece closest to Apple's, so it earns its place by
   behaving like water, not like Apple's island.
+- **The newest direction: "an evening, made for you" (December 17, later
+  that night; replaces the snow and the lavender below).** The mood:
+  slow, intimate, evening, personal; "come back and see me" (the
+  maintainer). Plum night `#140D12`, velvet `#261922`, cream words
+  `#F1E6D6`, one wine accent `#9E3A57`, gold `#C9A96E` rarely, amber
+  `#E8A44A` only for "this needs you". Italic serif for big moments,
+  Geist for everyday words, Geist Mono for the system. Motion like wine:
+  the bloom (a drop of wine in water) from the login into the desktop,
+  the pill that pours open and splits into two drops, shutting down as
+  the bloom in reverse. A greeting that follows the time ("Still up,
+  Nikki?" late at night), the bunny asleep on the lock screen. The Guide
+  takes the same palette but stays light and readable (serif for titles
+  only); the website can carry the animations. Mockup: "Bunny Linux: an
+  evening, made for you" (13 screens, installer to goodnight). Binky in
+  the installer: offered but off while it's young, ticked and
+  recommended once it's solid (to settle, maybe with the other AIs).
+  Wallpaper brief for an artist: wine and plum slowly turning into
+  cream, soft, with a little grain; or a quiet room at night with the
+  bunny tiny on a velvet chair. Still ideas, nothing decided.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
