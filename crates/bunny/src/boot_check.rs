@@ -153,6 +153,58 @@ pub fn findings(start: &LastStart) -> Vec<Finding> {
             command: "doas bunny switch".into(),
         });
     }
+    // What the kernel kept (`boot_log.rs`): a crash from an earlier start,
+    // a hardware error at this one, firmware a driver asked for and didn't
+    // get. The check runs as root, so it can read all of it.
+    let log = &start.boot_log;
+    if let Some(crash) = log.crashes.first() {
+        let reason = crash.reason.as_deref().unwrap_or("no reason kept");
+        out.push(Finding {
+            // One finding per crash kept: a new crash is new, the same one
+            // seen again at the next start isn't.
+            key: format!("crash:{}:{}", crash.when.unwrap_or(0), log.crashes.len()),
+            what: format!(
+                "Linux stopped in an earlier start (a kernel {}): \"{reason}\".",
+                crash.kind
+            ),
+            why: format!(
+                "{} To keep its messages in /var/log/pstore and free the firmware's space:",
+                crate::boot_log::crash_advice(crash)
+            ),
+            command: crate::boot_log::KEEP_AND_CLEAR.join(" && "),
+        });
+    }
+    if log.machine_check {
+        out.push(Finding {
+            key: "machine-check".into(),
+            what: "The processor reported an error (a machine check) at this start.".into(),
+            why: "Often left from a crash just before it. To read it:".into(),
+            command: "doas dmesg | grep -i 'hardware error'".into(),
+        });
+    }
+    for firmware in log.firmware.iter().filter(|f| !f.installed) {
+        out.push(Finding {
+            key: format!("firmware:{}", firmware.file),
+            what: format!(
+                "{} asked for firmware that isn't installed: {}.",
+                firmware.driver, firmware.file
+            ),
+            why: if firmware.have_package {
+                format!(
+                    "{} is installed but doesn't have this file (it may be newer than the \
+                     package). This updates it:",
+                    firmware.package
+                )
+            } else {
+                format!("It comes with {}. To install it:", firmware.package)
+            },
+            command: if firmware.have_package {
+                "doas bunny update".into()
+            } else {
+                format!("doas bunny add {}", firmware.package)
+            },
+        });
+    }
     out
 }
 
@@ -531,7 +583,60 @@ mod tests {
                 running: 0x11b,
                 installed: 0x122,
             }),
+            boot_log: Default::default(),
         }
+    }
+
+    /// The G16's December 16 crash, and a missing firmware file: both are
+    /// findings, each with its command; firmware that's installed (asked
+    /// for too early) isn't.
+    #[test]
+    fn what_the_kernel_kept_is_a_finding_too() {
+        use crate::boot_log::{BootLog, Crash, Firmware};
+        let firmware = |file: &str, installed: bool, have_package: bool| Firmware {
+            driver: "iwlwifi".into(),
+            file: file.into(),
+            installed,
+            package: "sys-kernel/linux-firmware",
+            have_package,
+        };
+        let start = LastStart {
+            boot_log: BootLog {
+                crashes: vec![Crash {
+                    kind: "panic",
+                    when: Some(1_797_469_000),
+                    reason: Some(
+                        "Kernel panic - not syncing: Timeout: Not all CPUs entered broadcast \
+                         exception handler"
+                            .into(),
+                    ),
+                }],
+                machine_check: true,
+                firmware: vec![
+                    firmware("iwlwifi-a.ucode", false, false),
+                    firmware("iwlwifi-b.ucode", false, true),
+                    firmware("iwlwifi-c.ucode", true, true),
+                ],
+                needs_root: false,
+            },
+            ..Default::default()
+        };
+        let found = findings(&start);
+        let keys: Vec<&str> = found.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "crash:1797469000:1",
+                "machine-check",
+                "firmware:iwlwifi-a.ucode",
+                "firmware:iwlwifi-b.ucode"
+            ]
+        );
+        assert!(found[0].what.contains("broadcast exception handler"));
+        assert!(found[0].why.contains("machine check"), "{}", found[0].why);
+        assert!(found[0].command.contains("/var/log/pstore"));
+        assert_eq!(found[2].command, "doas bunny add sys-kernel/linux-firmware");
+        assert_eq!(found[3].command, "doas bunny update");
     }
 
     #[test]
