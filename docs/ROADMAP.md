@@ -24,15 +24,19 @@ test, and mark it `[~]`. **When all seven are taken, stop: don't start
 anything else from the queue or the 0.3 bulk this week;** leave a short
 note on the oldest open PR instead. From December 19, only fixes.
 
-1. [ ] Config problems name the file and line (Known issues: "A config
+1. [~] Config problems name the file and line (Known issues: "A config
    problem doesn't say which file or line").
 2. [ ] The lock and a slot a package picks by itself (Known issues: "The
    lock blocks a newer LLVM").
+3. [~] dhcpcd left starting after the NetworkManager move; that page's
+2. [~] The lock and a slot a package picks by itself (Known issues: "The
+   lock blocks a newer LLVM"). PR `daily/lock-slot-choice`.
 3. [ ] dhcpcd left starting after the NetworkManager move; that page's
    `sudo` (Known issues).
 4. [~] 19a part 2 and 19b: a crash in the previous start and firmware that
    didn't load; then the check runs after every start and reports
-   (developer mode). Two PRs.
+   (developer mode). Two PRs. 19a part 2 has its PR (`daily/last-start-crash`);
+   19b is still to do.
 5. [ ] 19d: broken configs whose messages must name the file and line.
 6. [ ] Flatpak apps installed outside the config (COSMIC Store, `flatpak
    install`, a bundle) show in `bunny status`, with "keep it" as one
@@ -418,6 +422,10 @@ unattended sessions.
       without root. Part 2: a crash in the previous start (pstore, dmesg as
       root) and firmware that didn't load.
     - [~] **19b. It runs by itself, and reports** (automates real-hardware
+      without root. Part 2 (`daily/last-start-crash`, PR open): a crash the
+      kernel kept in pstore, a machine check at start, and firmware that
+      isn't installed (as root; as your user it says `doas bunny status`).
+    - **19b. It runs by itself, and reports** (automates real-hardware
       testing without a spare machine): a small boot service runs 19a's
       check after every start, writes it to `/var/log/bunny/boot-check.log`,
       and with developer mode on, sends anything new to bunny-reports (as
@@ -2251,13 +2259,13 @@ switch); Wi-Fi checked on its own now and then.
 
 ## Known issues / small fixes
 
-- [ ] **A config problem doesn't say which file or line** (December 16,
+- [~] **A config problem doesn't say which file or line** (December 16,
   the G16): taking `iwd` out of the host file left `services = [""]`, and
   `bunny switch` said `"" in services isn't a valid service name` for
   "bunny.toml (with hosts/Bunny-Laptop.toml)", without saying which of the
   two. Name the file and line (toml gives spans), e.g.
   `hosts/Bunny-Laptop.toml, line 20`.
-- [ ] **The lock blocks a newer LLVM a package picks by itself** (December
+- [~] **The lock blocks a newer LLVM a package picks by itself** (December
   16, the G16): Firefox chose `llvm_slot_23`; clang 23 was installed but
   lld 23 wasn't, and `bunny.lock` masked it, so the resolver gave up with
   emerge's raw mask message. Fixed by hand with `use = ["pgo",
@@ -2265,12 +2273,22 @@ switch); Wi-Fi checked on its own now and then.
   see "masked by bunny's lock" and offer the choice: use the slot that's
   installed (and say which), or let the newer one through for this switch.
   Same for any `*_slot_*` / `*_single_target_*` choice.
+- [~] **dhcpcd still starts at boot after moving to NetworkManager**
+  Same for any `*_slot_*` / `*_single_target_*` choice. (PR
+  `daily/lock-slot-choice`: recognised before the resolver runs; asks keep
+  / let in for this switch / stop. Left for later: a `--yes` way to let
+  one in, and a real capture of the G16 message for the test fixture.)
 - [ ] **dhcpcd still starts at boot after moving to NetworkManager**
   (December 16, the G16): the plan said "Also starting at boot, but not in
   your config (left alone): dhcpcd". Find out why it wasn't taken out (the
   package still installed? the move done in two steps?), and make the
   NetworkManager page and the plan say what to do. That page also still
   says `sudo`; Bunny's default is doas.
+  Found (`daily/network-leftovers`): bunny only took a service out of the
+  boot list when its package was removed, so dhcpcd stayed whenever its
+  package did (needed by another package, a declined cleanup, or the move
+  done in two switches). Now, while NetworkManager is in `services`, other
+  network services not in `services` stop starting at boot.
 - [ ] **Firefox with `pgo`: a box in the Guide** (USE flags page): about
   double the compile time, a hidden screen for the training run (Xvfb with
   `X`, tinywl without), and add it in the same switch as Firefox so it

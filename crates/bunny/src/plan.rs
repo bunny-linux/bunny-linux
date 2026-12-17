@@ -66,6 +66,12 @@ pub struct Plan {
     /// Services that stop starting at boot because the package they come
     /// from is removed: (service, package).
     pub stop_services: Vec<(String, String)>,
+    /// Network services (dhcpcd, iwd, …) that are set to start at boot but
+    /// not in the config, while the config has NetworkManager: they'd fight
+    /// it for the network, so they stop starting at boot (not stopped now:
+    /// the connection in use keeps working until the next restart). Wins
+    /// over `stop_services` and `extra_services` for the same name.
+    pub network_stops: Vec<String>,
     /// Services set to start at boot whose start script no longer exists,
     /// usually left behind when a package was removed.
     pub leftover_services: Vec<String>,
@@ -208,6 +214,7 @@ impl Plan {
             && self.move_own_repository.is_empty()
             && !self.check_after_sync
             && self.enable_services.is_empty()
+            && self.network_stops.is_empty()
             && self.firewall_rules.is_empty()
             && self.security.is_empty()
             && self.boot.is_empty()
@@ -291,6 +298,11 @@ impl Plan {
                 .map(|r| format!("- repository {r}")),
         );
         parts.extend(self.enable_services.iter().map(|s| format!("start {s}")));
+        parts.extend(
+            self.network_stops
+                .iter()
+                .map(|s| format!("{s} off at boot")),
+        );
         if !self.security.is_empty() {
             if let Some(p) = self.security.privilege {
                 parts.push(format!("admin rights: {}", p.command()));
@@ -529,9 +541,14 @@ impl Plan {
             out.push('\n');
         }
 
-        if !self.stop_services.is_empty() {
+        let stop_services: Vec<&(String, String)> = self
+            .stop_services
+            .iter()
+            .filter(|(s, _)| !self.network_stops.contains(s))
+            .collect();
+        if !stop_services.is_empty() {
             out.push_str("Stops starting at boot (its package is removed):\n");
-            for (service, package) in &self.stop_services {
+            for (service, package) in stop_services {
                 let _ = writeln!(out, "  - {service} (from {package})");
             }
             out.push('\n');
@@ -707,6 +724,17 @@ impl Plan {
                  It doesn't know your Wi-Fi network yet: after restarting, connect once with\n      \
                  bunny wifi\n",
                 self.network_takes_over_from.join(", ")
+            );
+        }
+        if !self.network_stops.is_empty() {
+            out.push_str("Stops starting at boot (NetworkManager handles the network):\n");
+            for name in &self.network_stops {
+                let _ = writeln!(out, "  - {name}");
+            }
+            out.push_str(
+                "  Two programs managing the network fight over it (addresses come and go).\n  \
+                 They keep running until the next restart, so this connection isn't cut.\n  \
+                 To keep one anyway, add it to `services`.\n\n",
             );
         }
 
@@ -1050,6 +1078,9 @@ pub fn services_of_removed(
 /// NetworkManager's service name.
 pub const NETWORK_MANAGER: &str = "NetworkManager";
 
+/// The package NetworkManager's service comes with.
+pub const NETWORK_MANAGER_PACKAGE: &str = "net-misc/networkmanager";
+
 /// Services that manage the network themselves, and stop working (or cut
 /// the connection) once NetworkManager takes the network over: iwd and
 /// wpa_supplicant (Wi-Fi), dhcpcd, connman, and netifrc's `net.<device>`
@@ -1261,6 +1292,20 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     );
 
     let enable_services: Vec<String> = wanted_services.difference(&enabled).cloned().collect();
+    let network_manager_coming = init.service_exists(NETWORK_MANAGER)
+        || to_add
+            .iter()
+            .any(|p| plain_name(p) == NETWORK_MANAGER_PACKAGE);
+    let network_stops: Vec<String> =
+        if wanted_services.contains(NETWORK_MANAGER) && network_manager_coming {
+            enabled
+                .difference(&wanted_services)
+                .filter(|s| is_network_service(s))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
     let network_takes_over_from = if enable_services.iter().any(|s| s == NETWORK_MANAGER) {
         enabled
             .iter()
@@ -1335,9 +1380,11 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .difference(&wanted_services)
             .filter(|s| init.service_exists(s))
             .filter(|s| !stop_services.iter().any(|(name, _)| name == *s))
+            .filter(|s| !network_stops.contains(*s))
             .cloned()
             .collect(),
         stop_services,
+        network_stops,
         removal_requested: false,
         from_desktop,
         from_hardware,

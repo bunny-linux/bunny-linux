@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Result};
 
 use super::package_use::restore_files;
-use super::{cmd, Cancelled, NeedsChanges, Options, Outcome, Refused, Runner};
+use super::{cmd, Cancelled, HeldByLock, NeedsChanges, Options, Outcome, Refused, Runner};
 use crate::emerge::Merge;
 use crate::explain;
 use crate::plan::Plan;
@@ -114,6 +114,14 @@ fn ask_portage(
             "emerge",
             &format!("$ {}\n{raw}", pretend.join(" ")),
         );
+        // bunny.lock holds back something this needs (a newer slot of a
+        // package you have): the switch asks what to do, before the
+        // resolver spends minutes on something it can't change.
+        let holds = crate::lock_hold::find(&output);
+        if !holds.is_empty() && !runner.dry() {
+            discard(root, runner, outcome)?;
+            return Err(HeldByLock(holds).into());
+        }
         // A circle of packages that need each other to be built: the
         // prebuilt copies of them break it (asked first), then emerge is
         // asked again, once.
@@ -208,6 +216,10 @@ fn explain_left_out(
     let (_ok, raw) = runner.run_quiet(&pretend, &mut |_| {})?;
     let output = explain::strip_ansi(&raw);
     discard(root, runner, outcome)?;
+    let holds = crate::lock_hold::find(&output);
+    if !holds.is_empty() && !runner.dry() {
+        return Err(HeldByLock(holds).into());
+    }
     let log = save_log(
         root,
         &opts.stamp,

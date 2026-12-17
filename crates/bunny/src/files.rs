@@ -24,6 +24,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::config::Problem;
+use crate::place::Key;
 
 /// One line of `[files]`: the source, or the source and a mode.
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -96,6 +97,7 @@ pub fn problems(files: &BTreeMap<String, FileSpec>, dir: &Path) -> Vec<Problem> 
             problems.push(Problem {
                 what: format!("\"{target}\" in [files] isn't a full path."),
                 fix: format!("Write where the file goes, from /, like {example}."),
+                at: Key::entry(&["files", target]),
             });
             continue;
         }
@@ -105,6 +107,7 @@ pub fn problems(files: &BTreeMap<String, FileSpec>, dir: &Path) -> Vec<Problem> 
                 fix: "[files] only writes system settings (in /etc) and your own \
                       programs (in /usr/local), where packages don't put files."
                     .into(),
+                at: Key::entry(&["files", target]),
             });
             continue;
         }
@@ -120,6 +123,7 @@ pub fn problems(files: &BTreeMap<String, FileSpec>, dir: &Path) -> Vec<Problem> 
                 fix: "Set it with bunny.toml's own settings instead (the Guide's \
                       config reference lists them)."
                     .into(),
+                at: Key::entry(&["files", target]),
             });
             continue;
         }
@@ -129,6 +133,7 @@ pub fn problems(files: &BTreeMap<String, FileSpec>, dir: &Path) -> Vec<Problem> 
                 fix: "Use an octal mode like \"0644\" (everyone reads it) or \"0600\" \
                       (only root)."
                     .into(),
+                at: Key::entry(&["files", target]),
             });
         }
         let source = source_path(dir, spec);
@@ -142,6 +147,7 @@ pub fn problems(files: &BTreeMap<String, FileSpec>, dir: &Path) -> Vec<Problem> 
                     "Put the file there (sources are next to bunny.toml, in {}), or fix the path.",
                     dir.display()
                 ),
+                at: Key::entry(&["files", target]),
             });
         }
     }

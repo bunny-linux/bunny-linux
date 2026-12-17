@@ -19,6 +19,9 @@ bunny keeps an eye on:
 | **Repositories** | Only shown when Portage has a repository your config doesn't list (added with `eselect repository` or by hand). | It works, but won't come to your next computer: `bunny repo add <name>` records it. |
 | **Last start** | Every system service OpenRC started when the computer started is running. | A service failed while the computer started and still isn't running. The line names it, and the line under it says what to do: for most, `doas rc-service <name> start` shows why; for `consolefont`, `doas bunny switch` (see ["consolefont failed to start"](when-things-go-wrong.md#consolefont-failed-to-start-at-boot)). Once it's running (started by hand, or at the next start), the line goes. A `·` **Your services** line (`user.you`) is harmless: your per-user services need elogind; it says how to turn them off. |
 | **Microcode** | (only shown when there's a problem) | On an Intel computer: the processor runs older microcode than the one installed, so it didn't load at start. `doas bunny switch` rebuilds the startup image with it; then restart. See [Your processor's updates](hardware.md#your-processors-updates-microcode). |
+| **Crash** | (only shown when there's a problem; needs root) | Linux crashed in an earlier start (a kernel panic or an "oops") and the firmware kept its last messages. The line says when, and the lines under it what the kernel said, what it usually means, and two commands that keep a copy in `/var/log/pstore` and clear it from the firmware's small storage (then the line goes). A panic that says "Not all CPUs entered broadcast exception handler" is the processor's own error: see ["KERNEL PANIC! … Not all CPUs entered broadcast exception handler"](when-things-go-wrong.md#kernel-panic--not-all-cpus-entered-broadcast-exception-handler). |
+| **Hardware** | (only shown when there's a problem; needs root) | The processor reported an error (a "machine check") at this start, usually left over from a crash just before it. `doas dmesg \| grep -i 'hardware error'` shows it. The newest microcode and a BIOS update from the computer's maker fix many. |
+| **Firmware** | (only shown when there's a problem; needs root) | A driver asked for a firmware file that isn't installed, so its device (Wi-Fi, Bluetooth, sound, graphics) may not work or may lack features. The line names the file and the driver, and says which package has it (`doas bunny add sys-kernel/linux-firmware`, or `sys-firmware/sof-firmware` for sound) or, if that package is already installed, to update and restart. `regulatory.db` is Wi-Fi's country rules (which channels and power your country allows), from `net-wireless/wireless-regdb`; Linux asks for it at every start, so it's only shown on a computer with Wi-Fi, where without it Wi-Fi keeps to the strictest rules. A `·` **Firmware** line means the file is installed but was asked for before the disk was ready (from the startup image): usually harmless. |
 | **Secure Boot** | Information only: whether the firmware has Secure Boot on. It's off on Bunny Linux today. | Nothing to do; [Secure Boot](secure-boot.md) says where it stands. |
 
 The **Security** line needs `glsa-check`, from Gentoo's gentoolkit. If it isn't
@@ -35,11 +38,33 @@ system's bunny is the copy the 0.1 alpha installer put in `/usr/local/bin`.
 `sudo bunny add app-admin/bunny-bin` installs the package and removes the
 copy (see [Getting bunny](../start/getting-bunny.md#update-bunny-itself)).
 
-**What "Last start" can't see yet:** a crash in the previous start (a
-kernel panic, like "Not all CPUs entered broadcast exception handler"),
-firmware that didn't load, or a service that started and then stopped by
-itself. Those still need `doas dmesg` and the logs in `/var/log`. Planned
-(roadmap item 19).
+**Crash, Hardware and Firmware need root.** The kernel's messages and the
+crashes it kept are root's only, so as your user `bunny status` says, under
+**Last start**, that `doas bunny status` checks these too:
+
+```sh
+doas bunny status
+```
+
+**What these lines can't see:**
+
+- A crash the firmware didn't keep. Linux leaves its last messages with
+  the firmware (EFI) or in memory that survives a restart only when it
+  can; a sudden power loss or a frozen screen leaves nothing. To check your
+  own computer, after a crash: `doas ls /sys/fs/pstore` (empty means
+  nothing was kept).
+- Firmware messages from long ago, on a computer that's been running for
+  weeks: bunny reads the kernel's messages now and the copy OpenRC saved
+  at start (`/var/log/dmesg`); the oldest may have scrolled out of the
+  first.
+- A firmware file a driver asks for quietly (some, like Wi-Fi's, try newer
+  versions first and say nothing if an older one loads: that isn't a
+  problem, and bunny doesn't count it either).
+- A service that started and then stopped by itself. That still needs
+  its log in `/var/log`.
+
+Planned: a check that runs after every start and writes this to a log on
+its own (roadmap item 19b).
 
 ## Every start is checked
 

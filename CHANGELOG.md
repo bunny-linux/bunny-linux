@@ -16,6 +16,29 @@ a minor version can change how things work).
   marking what's new since the start before. In developer mode, anything
   new is kept for `bunny report` (and sent by itself with `report =
   "auto"`). A switch adds it; `check = false` under `[boot]` turns it off.
+- `doas bunny status` also says when Linux crashed in an earlier start (the
+  kernel's own words, kept by the firmware, and how to save and clear
+  them), when the processor reported a hardware error, and when a driver
+  asked for a firmware file that isn't installed (and which package has
+  it). As your user, it says that `doas bunny status` checks these.
+- After moving to NetworkManager, dhcpcd (and iwd, wpa_supplicant, connman
+  or a netifrc `net.*` service) no longer keeps starting at boot beside it
+  when its package stays installed or you took it out in two steps. While
+  `NetworkManager` is in `services`, the plan lists them under "Stops
+  starting at boot (NetworkManager handles the network)" and the switch
+  takes them out of the boot list, without cutting the connection in use.
+  A network service you list in `services` stays. The "Move the network to
+  NetworkManager" Guide page uses `doas` and says how to check it worked.
+- When a program you add needs a newer version of something bunny.lock
+  keeps where it is (Firefox picking LLVM 23 while you have lld 22), bunny
+  no longer shows emerge's "have been masked" message or calls it a Gentoo
+  block. It says what's held back and asks: keep the version you have (it
+  adds the USE flag that picks it, like `llvm_slot_22`, to the program's
+  `[pkg]` section), let the newer one in for this switch only, or stop.
+- A mistake in the config says which file and line it's on (`Where:
+  hosts/laptop.toml, line 20`), so with a host file you no longer have to
+  guess which of the two files to open. `bunny check`, `bunny plan`,
+  `bunny switch` and the installer all show it.
 - `bunny status` says what went wrong at the last start: a service that
   failed to start and still isn't running (with what to do about it), and,
   on an Intel computer, microcode that was installed but didn't load.
