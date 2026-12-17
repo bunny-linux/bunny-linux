@@ -275,6 +275,68 @@ unattended sessions.
     to fall back on when bunny hits a case it doesn't know. The answer is
     the Guide's "why" under every block and item 4h (watching newcomers),
     not less bunny.
+4l. **Build first, then install: Portage in its own box** (the maintainer,
+    December 17: "I like this idea, and I think we should go for it";
+    "we'll put this on the list"; "a little bit at a time while everything
+    else is still going. Not during this stability week"). **The
+    direction for Bunny's long-term shape. Not before the 0.2 release.
+    After it: one small move per cycle, next to the look and Binky, never
+    in place of them.**
+    **Why:** today Portage builds and installs one package at a time,
+    straight into the running system. When package 40 of 90 fails, the
+    system is half-updated, and the snapshot is how you get back. Built
+    first and installed at the end, a failed build changes nothing. That
+    turns "Gentoo you can undo" into "Gentoo that can't half-break", and
+    it keeps everything Gentoo gives (USE flags, compiling, OpenRC).
+    `bunny.toml`, `bunny plan` and `bunny switch` look the same to the
+    person using them.
+    **Where it stops (decided with the maintainer, December 17):**
+    Portage builds in the box and **Portage still installs** the finished
+    packages. bunny's own installer and solver ("Long-term: Portage-free
+    systems", below) stay a far-off maybe: installing means running each
+    package's setup scripts, protecting config files and keeping the
+    record of what's installed, and a mistake there fails quietly. It
+    would also stop `bunny leave` from leaving plain Gentoo behind.
+    **The moves, each one useful alone, each its own PR with a failure
+    case in its VM test. Write the design into DESIGN.md before move 2.**
+    1. **Keep a package file of everything Portage builds**
+       (`FEATURES="buildpkg"`, in bunny's block of make.conf, with a
+       setting to turn it off). Small. Measure the disk it takes on the
+       laptop before making it the default, and let `bunny clean` clear
+       old ones.
+    2. **Fetch first.** Before anything is installed, `bunny switch` and
+       `bunny update` download every source file and every ready-made
+       package the plan needs, and check them (checksums, signatures). A
+       failed download or a bad signature then stops before the system
+       changes. For a system on ready-made packages only, this is already
+       most of the win. **What it can't do on the running system:**
+       compile everything before installing anything, because Portage
+       only builds a package once the ones it needs are installed. That
+       is what the box is for.
+    3. **The box.** bunny makes a writable snapshot of the system, off to
+       the side, and Portage builds inside it (installing there as it
+       goes, and saving a package file of each). A failure stays in the
+       box. When every package is built, the running system installs
+       them from the package files: minutes, nothing compiles. Ready-made
+       packages skip the box. To settle in the design: what the box needs
+       mounted, where it lives, how it's thrown away, what Ctrl+C and a
+       full disk do, and how this meets the "Clean build container" item
+       in phase 6 (that one builds from a pinned stage3, for packages to
+       share; this one builds from your own system, for your own update)
+       and `bunny serve` (the same idea with the box on another machine).
+    4. **Trust it before it's the default:** unhappy paths in the VM (a
+       build that fails, a full disk, Ctrl+C, power off mid-install),
+       then weeks on the laptop behind a setting, then the default.
+    **Costs, guessed and not measured (measure in move 1):** a little
+    more time per update (packing and unpacking each package), a few
+    gigabytes for kept package files; the box itself is a snapshot and
+    shares its space with the system.
+    **Pictures** (in the maintainer's chat of December 17): "how an
+    update moves, today and built first" and "the road"; the end picture
+    is the November board "Bunny Linux: how it fits together" (the
+    sealed-off build container), stopped one step short as above.
+    The tested baseline (phase 6) is the other half of the same goal: a
+    Gentoo change reaches people only after it has passed our tests.
 5. **`bunny serve`, part 1** (phase 6): one machine shares the packages it
    built (Portage's binary packages, over HTTP, e.g. over Tailscale) and
    another uses them with `[build] binhost = "http://desktop:…"`. VM test:
