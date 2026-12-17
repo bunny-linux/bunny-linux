@@ -95,7 +95,8 @@ markers).
 | ufw rules for SSH and KDE Connect, before ufw is turned on | `firewall.rs` | Only adds missing rules, never removes one; the plan says so |
 | `/etc/NetworkManager/conf.d/bunny-dns.conf` (`[network] dns_cache`) | `network.rs` | Snapshot |
 | dconf profile and `00-bunny-dark`, `/etc/gtk-3.0` and `gtk-4.0` `settings.ini`, `dconf update` (`[desktop] dark`) | `dark.rs` | A file of yours already there is left alone; turning it off removes bunny's files |
-| Console font: `/usr/share/consolefonts/bunny.psfu`, `/etc/conf.d/consolefont`, the `consolefont` service, `/etc/dracut.conf.d/bunny-console.conf`, and one rebuild of the startup images | `console_font.rs`, `psf.rs` | Settings backed up; a font you chose is left alone; old startup images go to the backup; if dracut fails the old images stay |
+| Console font: `/usr/share/consolefonts/bunny.psfu` and `bunny-2x.psfu`, `/etc/conf.d/consolefont` (the font's name and `rc_need="udev-settle"`), the `consolefont` service, `/etc/dracut.conf.d/bunny-console.conf`, and one rebuild of the startup images | `console_font.rs`, `psf.rs` | Settings backed up; a font you chose is left alone; old startup images go to the backup; if dracut fails the old images stay |
+| The processor's microcode: `sys-firmware/intel-microcode` on an Intel computer (a package like any other), and a rebuild of each startup image in `/boot` older than it (step 7b') | `microcode.rs`, `apply/mod.rs`, `apply/boot_menu.rs` (`rebuild_images`) | Only with dracut; each image is built to a `.bunny-new` file and swapped in only when complete; the old one goes to the backup folder first; if dracut fails, the old images stay and the switch ends with a note. `/boot` may be outside the snapshot, so the backup folder is the put-back. Checked again after the packages are in, so an image Gentoo already rebuilt isn't rebuilt twice |
 
 ### `[files]`: your own files copied into place
 
