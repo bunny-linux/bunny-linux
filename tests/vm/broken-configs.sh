@@ -62,7 +62,7 @@ b check "$c/bunny.toml"
 failed_with_error "the check fails"
 expect "it names the host file" "$c/hosts/$host.toml (the settings for this computer) has a"
 expect "the line" "TOML parse error at line 3"
-expect "the closest real name" "The closest one is \`hardware\`."
+expect "what's wrong, in plain words" "bunny has no setting called \`hardwear\` here."
 expect "the fix" "Fix: change \`hardwear\` to \`hardware\`"
 
 section "A value of the wrong kind"
