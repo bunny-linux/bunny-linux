@@ -197,7 +197,10 @@ The computer's `hosts/<computer>.toml` ends with:
 keywords = ["**"]
 ```
 
-which accepts that newest version. Once a release newer than your USB is
+which accepts that newest version. `bunny update` keeps it up to date: it
+asks the repository for the newest commit and rebuilds bunny when yours is
+older (see [Update bunny itself](../start/getting-bunny.md#update-bunny-itself)).
+Once a release newer than your USB is
 out, remove those two lines and run `bunny update` to go back to releases.
 If your own config installs the ready-made release (`app-admin/bunny-bin`),
 the install stops before the first switch and says what to change: put

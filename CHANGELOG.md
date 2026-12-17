@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- On a preview install, `bunny update` updates bunny itself: it checks
+  whether bunny's code has moved on since yours was built, says so before
+  asking, and rebuilds it after everything else. Before, a preview bunny
+  only got newer by running emerge by hand.
 - Ctrl+C during `bunny install` cleans up after itself: bunny stops what's
   running in the new system, unmounts it and locks the disk again, so the
   same command can simply be run again. Before, the disk stayed mounted and

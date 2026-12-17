@@ -1529,6 +1529,16 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       12, the graphical installer on the G16, no Wi-Fi joined): it stopped
       at "Setting the clock". `bunny install` now checks it's online before
       asking anything, and the clock step gives up after a minute.
+- [~] **A preview bunny never updated itself** (December 17, the G16:
+      `emerge --oneshot =app-admin/bunny-9999` by hand after every fix,
+      because a version without a number never looks newer to Portage).
+      `bunny update` now asks the repository for the newest commit and
+      rebuilds bunny when yours is older (`live_bunny.rs`). The overlay's
+      ebuild should note the commit it built in `/usr/share/bunny/commit`
+      (branch `daily/bunny-9999-commit` in bunny-overlay, waiting to be
+      merged); until then bunny reads git-r3's `EGIT_VERSION` from the
+      saved build, or its own note. Later: `bunny status` says when a
+      preview is behind (needs the network, so only after a sync).
 - [~] **A preview install got an older bunny than the USB** (December 16,
       the G16 with Limine, compile everything): the USB wrote
       `loader = "limine"`, the system got the 0.2.0 release (from before

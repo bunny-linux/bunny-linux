@@ -72,6 +72,35 @@ repository, the overlay included, and installs the newest release. It syncs
 at most once a day; to get a release that came out since, run
 `bunny update --sync`.
 
+**On a preview install** (from a preview USB), bunny is built from its
+newest code, not a release, and `bunny update` keeps that up to date too.
+Before it asks, it says where yours stands:
+
+```
+bunny itself is a preview build (made from its newest code, not a release).
+Newer code is out (yours: 1a2b3c4, newest: 9f8e7d6), so bunny is rebuilt too,
+after everything else: a few minutes of compiling.
+```
+
+and ends with `✓ bunny itself: rebuilt from the newest code (1a2b3c4 →
+9f8e7d6).` When yours is already the newest, it says so and leaves it. The
+rebuild happens inside the update's snapshot, so `bunny rollback` undoes it
+with the rest.
+
+Why it needs saying: this bunny has no version number (its package is
+`app-admin/bunny-9999`), so to Portage nothing ever looks newer. bunny asks
+the repository itself which commit is newest (`git ls-remote`, which only
+reads) and compares it with the one yours was built from.
+
+What it can't do: without a network (or without git) it can't ask, says
+so, and leaves bunny as it is. If the rebuild fails, the bunny you have
+stays and keeps working; the rest of the update is still done. To rebuild by
+hand:
+
+```sh
+doas emerge --oneshot =app-admin/bunny-9999
+```
+
 > **If you see this:** `⚠ bunny  not a package, so it doesn't get updates`
 > in `bunny status`. Bunny Linux 0.1 alpha's installer copied bunny to
 > `/usr/local/bin` instead of installing its package, so updates never
