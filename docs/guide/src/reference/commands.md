@@ -21,6 +21,7 @@ That's useful for testing.
 | `bunny explain [file]` | Explains an emerge message. Without a file, paste it and press Ctrl+D. |
 | `bunny repo list [--config file]` | Lists the repositories in `repositories`, each marked "downloaded" or "not downloaded yet: the next switch gets it", after Gentoo's own (always there). |
 | `bunny import -o <file>` | Writes a config describing the system as it is now: packages, services, package repositories (bunny's and any you added), USE flags, accepted licences and the profile. It creates the file's folder if it doesn't exist yet, and never overwrites a file unless you add `--force`. |
+| `doas bunny boot-check [--quiet]` | What went wrong at this start (services that didn't start, microcode that didn't load), added as a block to `/var/log/bunny/boot-check.log`. The `bunny-boot-check` service runs it after every start; in developer mode a new problem is kept for `bunny report`. Writes only its log and `/var/lib/bunny/boot-check.toml`. See [Every start is checked](../tasks/status.md#every-start-is-checked). |
 
 ## Changing (show the plan and ask first)
 

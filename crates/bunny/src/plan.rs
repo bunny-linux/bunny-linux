@@ -83,6 +83,8 @@ pub struct Plan {
     pub boot: crate::boot::Changes,
     /// What's left to set up for the console font that draws ✓ ✗ ⚠.
     pub console_font: Vec<crate::console_font::Step>,
+    /// `[boot] check`: the service that checks each start, to add or remove.
+    pub boot_check: Option<crate::boot_check::Change>,
     /// `[files]` that are new or different on the system.
     pub files: Vec<crate::files::Change>,
     /// `[files]` targets only root can read (a plan run as yourself).
@@ -217,6 +219,7 @@ impl Plan {
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
+            && self.boot_check.is_none()
             && self.microcode_images.is_empty()
             && self.files.is_empty()
             && self.dark.is_empty()
@@ -316,6 +319,11 @@ impl Plan {
         }
         if !self.console_font.is_empty() {
             parts.push("console font".into());
+        }
+        match self.boot_check {
+            Some(crate::boot_check::Change::Add) => parts.push("check each start".into()),
+            Some(crate::boot_check::Change::Remove) => parts.push("no start check".into()),
+            None => {}
         }
         if !self.microcode_images.is_empty() {
             parts.push("microcode in the startup image".into());
@@ -883,6 +891,9 @@ impl Plan {
                 "    /etc/conf.d/consolefont is backed up first, and undoing this change puts it back.\n\n",
             );
         }
+        if let Some(change) = self.boot_check {
+            out.push_str(&crate::boot_check::render(change));
+        }
         if let Some(who) = self.dns_cache_bypassed {
             let _ = writeln!(
                 out,
@@ -1390,6 +1401,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         secure_boot_keys: config.boot.secure_boot && !crate::secureboot::has_keys(root),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
+        boot_check: crate::boot_check::change(config.boot.check, root),
         from_microcode: crate::microcode::wanted(config, root)
             .filter(|m| !config.packages.iter().any(|p| p == m)),
         microcode_images: if to_add.iter().any(|p| p == crate::microcode::INTEL)

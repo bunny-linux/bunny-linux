@@ -218,10 +218,14 @@ pub struct Meta {
     pub reported: Option<String>,
 }
 
-/// Commands that are never recorded: reporting itself, and bunny's internal
-/// helper.
+/// Commands that are never recorded: reporting itself, bunny's internal
+/// helper, and the start check (it saves its own recording when there's
+/// something new, see `boot_check.rs`).
 fn recordable(subcommand: Option<&str>) -> bool {
-    !matches!(subcommand, None | Some("report" | "helper" | "help"))
+    !matches!(
+        subcommand,
+        None | Some("report" | "helper" | "help" | "boot-check")
+    )
 }
 
 /// Records this command if developer mode is on: runs bunny again inside
@@ -411,7 +415,7 @@ fn finish_recording(
     })
 }
 
-fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
+pub(crate) fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
     std::fs::write(path, toml::to_string(meta)?)
         .with_context(|| format!("Couldn't write {}", path.display()))
 }
@@ -836,7 +840,7 @@ pub fn compose(
 }
 
 /// `20261118-031707` as `2026-11-18 03:17 UTC`.
-fn readable_time(stamp: &str) -> String {
+pub(crate) fn readable_time(stamp: &str) -> String {
     let d: Vec<char> = stamp.chars().collect();
     if d.len() != 15 || d[8] != '-' {
         return stamp.to_string();
@@ -867,7 +871,25 @@ pub fn send_sessions(dev: &Dev, bases: &[PathBuf], automatic: bool) -> Result<St
 /// Sends a report already built with `prepare` (so `bunny report` doesn't
 /// build it, and run `bunny status`, a second time after "Send it?").
 pub fn send_prepared(dev: &Dev, bases: &[PathBuf], title: &str, body: &str) -> Result<String> {
-    let url = file_issue(dev.repo(), title, body)?;
+    send_prepared_as(dev, bases, title, body, gh_person().as_ref())
+}
+
+/// Sends recordings as one issue with `person`'s GitHub sign-in (the start
+/// check runs as root with nobody logged in, so there's no `DOAS_USER` to
+/// find them by). Marks them sent.
+pub fn send_as(dev: &Dev, bases: &[PathBuf], person: &Person) -> Result<String> {
+    let (title, body) = prepare(dev, bases, true)?;
+    send_prepared_as(dev, bases, &title, &body, Some(person))
+}
+
+fn send_prepared_as(
+    dev: &Dev,
+    bases: &[PathBuf],
+    title: &str,
+    body: &str,
+    person: Option<&Person>,
+) -> Result<String> {
+    let url = file_issue(dev.repo(), title, body, person)?;
     for base in bases {
         let path = base.with_extension("toml");
         if let Some(mut meta) = read_meta(&path) {
@@ -1005,10 +1027,10 @@ fn issue_command(repo: &str, title: &str, person: Option<&Person>) -> Vec<String
     }
 }
 
-/// Files an issue with the GitHub CLI and the user's own login.
-fn file_issue(repo: &str, title: &str, body: &str) -> Result<String> {
-    let person = gh_person();
-    let cmd = issue_command(repo, title, person.as_ref());
+/// Files an issue with the GitHub CLI and the user's own login (`person`'s,
+/// when there is one).
+fn file_issue(repo: &str, title: &str, body: &str, person: Option<&Person>) -> Result<String> {
+    let cmd = issue_command(repo, title, person);
     let mut child = Command::new(&cmd[0])
         .args(&cmd[1..])
         .stdin(std::process::Stdio::piped())
@@ -1033,7 +1055,7 @@ fn file_issue(repo: &str, title: &str, body: &str) -> Result<String> {
             String::from_utf8_lossy(&out.stderr),
             String::from_utf8_lossy(&out.stdout)
         );
-        bail!("{}", explain_gh_failure(repo, &said, person.as_ref()));
+        bail!("{}", explain_gh_failure(repo, &said, person));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }

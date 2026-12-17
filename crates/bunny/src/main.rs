@@ -4,6 +4,7 @@ mod applied;
 mod apply;
 mod atomic;
 mod boot;
+mod boot_check;
 mod boot_log;
 mod bunny_copy;
 mod commands;
@@ -233,6 +234,24 @@ enum Command {
         from: PathBuf,
         /// Where to write bunny's copy
         to: PathBuf,
+    },
+    /// Check what went wrong at this start and write it to
+    /// /var/log/bunny/boot-check.log (run by the bunny-boot-check service
+    /// after every start)
+    #[command(hide = true)]
+    BootCheck {
+        /// Print nothing (the log has it)
+        #[arg(long)]
+        quiet: bool,
+        /// Path to the config (for developer mode)
+        #[arg(long, default_value = DEFAULT_CONFIG)]
+        config: PathBuf,
+        /// System root (for testing on a fake system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+        /// Send this kept recording (bunny starts itself with this)
+        #[arg(long, hide = true)]
+        send: Option<PathBuf>,
     },
     /// Finish an undo from the boot menu: put /boot's kernel back (run at start-up)
     #[command(hide = true)]
@@ -591,6 +610,12 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Diff { config, root } => diff_cmd(&config, &root),
         Command::Hardware { root } => commands::hardware_cmd(&root),
+        Command::BootCheck {
+            quiet,
+            config,
+            root,
+            send,
+        } => boot_check::command(&config, &root, quiet, send.as_deref()),
         Command::Helper { args } => {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             let cmd = helper::command(&args);

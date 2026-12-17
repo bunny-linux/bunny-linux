@@ -1,0 +1,30 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# Bunny Linux: checks what went wrong at each start (installed by bunny).
+#
+# Runs last, once every other service has had its turn, and writes what it
+# found to /var/log/bunny/boot-check.log (`bunny boot-check`). In developer
+# mode, anything new is also kept for `bunny report` (and sent by itself with
+# report = "auto"). It never stops the computer from starting. To turn it
+# off: `check = false` under [boot] in bunny.toml, then `doas bunny switch`.
+
+# shellcheck disable=SC2034  # read by openrc-run
+description="Checks what went wrong at this start (bunny)"
+
+depend() {
+    need localmount
+    after *
+}
+
+start() {
+    for bunny in /usr/bin/bunny /usr/local/bin/bunny; do
+        [ -x "$bunny" ] || continue
+        ebegin "Checking this start"
+        "$bunny" boot-check --quiet
+        eend $? "bunny couldn't check this start; run: doas bunny boot-check"
+        # A failure here never stops the computer from starting.
+        return 0
+    done
+    ewarn "bunny isn't installed, so this start wasn't checked"
+    return 0
+}

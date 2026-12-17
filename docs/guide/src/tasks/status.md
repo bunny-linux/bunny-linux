@@ -67,6 +67,81 @@ doas bunny status
 Planned: a check that runs after every start and writes this to a log on
 its own (roadmap item 19b).
 
+## Every start is checked
+
+bunny checks each start by itself and writes down what went wrong, so you
+don't have to catch a message as it scrolls past. To read it:
+
+**On your Bunny system, as your user:**
+
+```sh
+tail -n 20 /var/log/bunny/boot-check.log
+```
+
+You should see one block per start, the newest last. A good start looks
+like this:
+
+```text
+== 2026-12-17 09:20 UTC · kernel 6.12.58-gentoo-dist
+✓ Nothing went wrong: every system service started.
+```
+
+and one with a problem says what happened, whether it's new, and the
+command that fixes it, on a line of its own:
+
+```text
+== 2026-12-17 09:20 UTC · kernel 6.12.58-gentoo-dist
+⚠ consolefont didn't start, and is not running. (new)
+    The console font loads before the graphics driver is ready on some laptops. This makes it wait for the driver (then restart):
+      doas bunny switch
+```
+
+The same check, right now (it adds a block to the log too):
+
+```sh
+doas bunny boot-check
+```
+
+**How it works.** A small service, `bunny-boot-check`, starts last, after
+every other service OpenRC starts with the computer. It runs `bunny
+boot-check`, which reads the same things as the **Last start** and
+**Microcode** lines above, writes a block to `/var/log/bunny/boot-check.log`
+(the last 60 starts are kept), and remembers what it found in
+`/var/lib/bunny/boot-check.toml`, which is how it knows "new" from "also at
+the start before". It takes a fraction of a second and never stops the
+computer from starting: if bunny isn't there or can't write the log, you see
+one line at start-up and the computer carries on.
+
+**In [developer mode](../reference/developer-mode.md),** a start with
+something new is also kept as a recording for `bunny report`; with `report =
+"auto"`, it's sent by itself once the network is up. See [Problems at
+start-up](../reference/developer-mode.md#problems-at-start-up).
+
+**Turning it off.** It's on unless you say otherwise. To turn it off, add
+this to `/etc/bunny/bunny.toml`:
+
+```toml
+[boot]
+check = false
+```
+
+then `doas bunny switch`. The plan shows "Checking each start: turned off";
+the service goes, and the log stays. Skipping it costs you nothing at start
+up; you just lose the written record (`bunny status` still reads the last
+start when you run it).
+
+> **Check your own system:** `rc-update show default | grep bunny-boot-check`
+> shows `bunny-boot-check | default` when it's on. Nothing there? Run `doas
+> bunny switch`: the plan adds it (shown as "Checking each start").
+
+**What it can't see yet:** the same things as **Last start** above (a crash
+in the previous start, firmware that didn't load, a service that stopped by
+itself later), and anything after it runs: a service started by hand later,
+or a problem in your desktop after you log in. It checks the start it runs
+in, so a start that never got as far as OpenRC's services (stuck in the boot
+menu or at the disk password) leaves no block; the boot menu's undo entries
+are for that (see [Undo a change](undo.md#if-the-system-doesnt-start-at-all)).
+
 ## In scripts and scheduled checks
 
 ```sh

@@ -25,6 +25,15 @@ pub trait InitSystem {
     fn add_boot_service(&self, name: &str, script: &str) -> io::Result<()>;
     /// Whether that service is installed as `script` and starts at boot.
     fn has_boot_service(&self, name: &str, script: &str) -> bool;
+    /// Installs one of bunny's own services that runs at the end of each
+    /// start, once everything else has had its turn (OpenRC's `default`
+    /// runlevel). Writes files only, so it works on a fake root.
+    fn add_late_service(&self, name: &str, script: &str) -> io::Result<()>;
+    /// Whether that service is installed as `script` and runs at each start.
+    fn has_late_service(&self, name: &str, script: &str) -> bool;
+    /// Takes one of bunny's own services away again: out of every runlevel,
+    /// and its service file. Nothing to do is fine.
+    fn remove_own_service(&self, name: &str) -> io::Result<()>;
     /// The file a package installs for this service (`/etc/init.d/<name>`),
     /// as written in the package database: to find which package it's from.
     fn service_file(&self, name: &str) -> String;
@@ -72,6 +81,39 @@ impl OpenRc {
     }
 }
 
+/// The start of the names of bunny's own services.
+const OWN_PREFIX: &str = "bunny-";
+
+impl OpenRc {
+    /// Writes `/etc/init.d/<name>` and links it into `runlevel`.
+    fn add_own(&self, name: &str, script: &str, runlevel: &str) -> io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let init_d = self.root.join("etc/init.d");
+        std::fs::create_dir_all(&init_d)?;
+        let path = init_d.join(name);
+        let tmp = init_d.join(format!(".{name}.bunny-new"));
+        std::fs::write(&tmp, script)?;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+        std::fs::rename(&tmp, &path)?;
+        let dir = self.root.join("etc/runlevels").join(runlevel);
+        std::fs::create_dir_all(&dir)?;
+        let link = dir.join(name);
+        if std::fs::symlink_metadata(&link).is_err() {
+            std::os::unix::fs::symlink(format!("/etc/init.d/{name}"), &link)?;
+        }
+        Ok(())
+    }
+
+    fn has_own(&self, name: &str, script: &str, runlevel: &str) -> bool {
+        std::fs::read_to_string(self.root.join("etc/init.d").join(name))
+            .ok()
+            .as_deref()
+            == Some(script)
+            && std::fs::symlink_metadata(self.root.join("etc/runlevels").join(runlevel).join(name))
+                .is_ok()
+    }
+}
+
 impl InitSystem for OpenRc {
     fn name(&self) -> &'static str {
         "OpenRC"
@@ -86,8 +128,12 @@ impl InitSystem for OpenRc {
         Ok(all)
     }
 
+    /// bunny's own services (`bunny-…`, like the start check) aren't
+    /// yours: they come from bunny's settings, not from `services`.
     fn user_services(&self) -> io::Result<BTreeSet<String>> {
-        self.runlevel("default")
+        let mut found = self.runlevel("default")?;
+        found.retain(|name| !name.starts_with(OWN_PREFIX));
+        Ok(found)
     }
 
     fn service_exists(&self, name: &str) -> bool {
@@ -97,29 +143,33 @@ impl InitSystem for OpenRc {
     /// Writes `/etc/init.d/<name>` and links it into the `boot` runlevel,
     /// which is what `rc-update add <name> boot` does.
     fn add_boot_service(&self, name: &str, script: &str) -> io::Result<()> {
-        use std::os::unix::fs::PermissionsExt;
-        let init_d = self.root.join("etc/init.d");
-        std::fs::create_dir_all(&init_d)?;
-        let path = init_d.join(name);
-        let tmp = init_d.join(format!(".{name}.bunny-new"));
-        std::fs::write(&tmp, script)?;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
-        std::fs::rename(&tmp, &path)?;
-        let boot = self.root.join("etc/runlevels/boot");
-        std::fs::create_dir_all(&boot)?;
-        let link = boot.join(name);
-        if std::fs::symlink_metadata(&link).is_err() {
-            std::os::unix::fs::symlink(format!("/etc/init.d/{name}"), &link)?;
-        }
-        Ok(())
+        self.add_own(name, script, "boot")
     }
 
     fn has_boot_service(&self, name: &str, script: &str) -> bool {
-        std::fs::read_to_string(self.root.join("etc/init.d").join(name))
-            .ok()
-            .as_deref()
-            == Some(script)
-            && std::fs::symlink_metadata(self.root.join("etc/runlevels/boot").join(name)).is_ok()
+        self.has_own(name, script, "boot")
+    }
+
+    /// The same in the `default` runlevel (`rc-update add <name> default`).
+    fn add_late_service(&self, name: &str, script: &str) -> io::Result<()> {
+        self.add_own(name, script, "default")
+    }
+
+    fn has_late_service(&self, name: &str, script: &str) -> bool {
+        self.has_own(name, script, "default")
+    }
+
+    fn remove_own_service(&self, name: &str) -> io::Result<()> {
+        for level in ["sysinit", "boot", "default"] {
+            let link = self.root.join("etc/runlevels").join(level).join(name);
+            if std::fs::symlink_metadata(&link).is_ok() {
+                std::fs::remove_file(&link)?;
+            }
+        }
+        match std::fs::remove_file(self.root.join("etc/init.d").join(name)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
     }
 
     fn service_file(&self, name: &str) -> String {
@@ -179,6 +229,27 @@ mod tests {
         assert_eq!(mode & 0o777, 0o755);
         // Boot services aren't "your" services.
         assert!(rc.user_services().unwrap().is_empty());
+    }
+
+    #[test]
+    fn adds_and_removes_a_late_service() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        let rc = OpenRc::new(r);
+        rc.remove_own_service("bunny-y").unwrap(); // nothing there: fine
+        assert!(!rc.has_late_service("bunny-y", "#!/sbin/openrc-run\n"));
+        rc.add_late_service("bunny-y", "#!/sbin/openrc-run\n")
+            .unwrap();
+        assert!(rc.has_late_service("bunny-y", "#!/sbin/openrc-run\n"));
+        assert!(!rc.has_boot_service("bunny-y", "#!/sbin/openrc-run\n"));
+        assert!(r.join("etc/runlevels/default/bunny-y").is_symlink());
+        // bunny's own, so not one of yours (it would end up in bunny.toml).
+        add(r, "default", "sshd");
+        assert_eq!(rc.user_services().unwrap(), set(&["sshd"]));
+        rc.remove_own_service("bunny-y").unwrap();
+        assert!(!r.join("etc/init.d/bunny-y").exists());
+        assert!(std::fs::symlink_metadata(r.join("etc/runlevels/default/bunny-y")).is_err());
+        assert!(r.join("etc/init.d/sshd").exists());
     }
 
     fn set(items: &[&str]) -> BTreeSet<String> {

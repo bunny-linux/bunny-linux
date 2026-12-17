@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Every start is checked by itself: a small service, `bunny-boot-check`,
+  runs last at each start and writes what went wrong (a service that didn't
+  start, microcode that didn't load) to `/var/log/bunny/boot-check.log`,
+  marking what's new since the start before. In developer mode, anything
+  new is kept for `bunny report` (and sent by itself with `report =
+  "auto"`). A switch adds it; `check = false` under `[boot]` turns it off.
 - `bunny status` lists system-wide Flatpak apps that aren't in your config
   (installed from the COSMIC Store, with `flatpak install`, or from a file),
   and says where each came from. Apps from Flathub get one command that keeps
