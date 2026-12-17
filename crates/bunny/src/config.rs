@@ -5,6 +5,8 @@ use std::fmt;
 use std::path::Path;
 
 use anyhow::{Context, Result};
+
+use crate::place::{Key, Source};
 use serde::Deserialize;
 
 /// The whole config file.
@@ -70,6 +72,11 @@ pub struct Config {
     /// a file for this computer.
     #[serde(skip)]
     pub host_left_out: Option<std::path::PathBuf>,
+    /// The files this config was read from, with their text: the main one,
+    /// then the host file. Problems are looked up in them to say which file
+    /// and line they're on.
+    #[serde(skip)]
+    pub sources: Vec<Source>,
 }
 
 /// `hosts/<host name>.toml` next to the config: what belongs to one
@@ -320,6 +327,10 @@ pub struct PkgSettings {
 pub struct Problem {
     pub what: String,
     pub fix: String,
+    /// What it's about in the config, so bunny can say which file and line
+    /// (see [`Config::place`]). `None` for problems that aren't about one
+    /// setting.
+    pub at: Option<crate::place::Key>,
 }
 
 impl fmt::Display for Problem {
@@ -536,6 +547,10 @@ impl Config {
             .with_context(|| format!("Couldn't read {}", path.display()))?;
         let mut config = Self::parse(&text)
             .with_context(|| format!("{} has a mistake in it", path.display()))?;
+        config.sources.push(Source {
+            path: path.to_path_buf(),
+            text,
+        });
         config.dir = Some(
             path.parent()
                 .filter(|p| !p.as_os_str().is_empty())
@@ -553,6 +568,10 @@ impl Config {
                             host_file.display()
                         )
                     })?;
+                    config.sources.push(Source {
+                        path: host_file.clone(),
+                        text,
+                    });
                     config.add_host(name, host_file, layer);
                     if let Some(h) = config.host.as_mut() {
                         h.borrowed = borrowed;
@@ -602,6 +621,25 @@ impl Config {
         });
     }
 
+    /// Which file and line `problem` is on, like `hosts/laptop.toml, line
+    /// 20`. `None` when it isn't about one setting, or the setting isn't in
+    /// the files (bunny added it, or the config wasn't read from a file).
+    pub fn place(&self, problem: &Problem) -> Option<String> {
+        crate::place::describe(&self.sources, problem.at.as_ref()?)
+    }
+
+    /// `problem` for people: what's wrong, which file and line (when bunny
+    /// can tell), and how to fix it.
+    pub fn show(&self, problem: &Problem) -> String {
+        match self.place(problem) {
+            Some(at) => format!(
+                "{}\n    Where: {at}\n    Fix: {}",
+                problem.what, problem.fix
+            ),
+            None => problem.to_string(),
+        }
+    }
+
     /// Where `[files]` sources are: the config's folder.
     pub fn files_dir(&self) -> std::path::PathBuf {
         self.dir.clone().unwrap_or_else(|| ".".into())
@@ -649,26 +687,29 @@ impl Config {
                 problems.push(Problem {
                     what: format!("\"{atom}\" in `packages` isn't a full package name."),
                     fix: "Use category/name, for example \"www-client/firefox\".".into(),
+                    at: Key::item(&["packages"], atom),
                 });
             }
         }
-        check_duplicates(&self.packages, "packages", &mut problems);
+        check_duplicates(&self.packages, &["packages"], &mut problems);
 
         for name in &self.services {
             if name.is_empty() || name.contains('/') || name.contains(char::is_whitespace) {
                 problems.push(Problem {
                     what: format!("\"{name}\" in `services` isn't a valid service name."),
                     fix: "Use the plain service name, for example \"sshd\".".into(),
+                    at: Key::item(&["services"], name),
                 });
             }
         }
-        check_duplicates(&self.services, "services", &mut problems);
+        check_duplicates(&self.services, &["services"], &mut problems);
 
         for (atom, settings) in &self.pkg {
             if !is_package_name(atom) {
                 problems.push(Problem {
                     what: format!("[pkg.\"{atom}\"] isn't a full package name."),
                     fix: "Use category/name, for example [pkg.\"www-client/firefox\"].".into(),
+                    at: Key::entry(&["pkg", atom]),
                 });
             }
             for flag in &settings.use_flags {
@@ -677,6 +718,7 @@ impl Config {
                         what: format!("\"{flag}\" in the USE flags for {atom} isn't a valid flag."),
                         fix: "Flags are words like \"pgo\", or \"-telemetry\" to turn one off."
                             .into(),
+                        at: Key::item(&["pkg", atom, "use"], flag),
                     });
                 }
             }
@@ -688,6 +730,7 @@ impl Config {
                         fix: "Use \"~amd64\" for testing versions (or \"**\" for any version, \
                               including unreleased ones from git)."
                             .into(),
+                        at: Key::item(&["pkg", atom, "keywords"], keyword),
                     });
                 }
             }
@@ -701,6 +744,7 @@ impl Config {
                             "Use the licence's name as Gentoo writes it, like \"Spotify\" \
                               (emerge says which one), or a group like \"@BINARY-REDISTRIBUTABLE\"."
                                 .into(),
+                        at: Key::item(&["pkg", atom, "license"], name),
                     });
                 }
             }
@@ -716,6 +760,7 @@ impl Config {
                     fix: "Remove the line to keep the default, or list what to accept, like \
                           [\"@FREE\", \"@BINARY-REDISTRIBUTABLE\"]."
                         .into(),
+                    at: Key::entry(&["system", "licenses"]),
                 });
             }
             for name in names {
@@ -725,6 +770,7 @@ impl Config {
                         fix: "Use licence names and groups, like [\"@FREE\", \
                               \"@BINARY-REDISTRIBUTABLE\"], or [\"*\"] to accept every licence."
                             .into(),
+                        at: Key::item(&["system", "licenses"], name),
                     });
                 }
             }
@@ -737,16 +783,18 @@ impl Config {
                     fix: "Use the name from Gentoo's list, like \"guru\" \
                           (see https://repos.gentoo.org)."
                         .into(),
+                    at: Key::item(&["repositories"], name),
                 });
             } else if name == "gentoo" {
                 problems.push(Problem {
                     what: "\"gentoo\" is in `repositories`, but Gentoo's own is always there."
                         .into(),
                     fix: "Remove it from the list.".into(),
+                    at: Key::item(&["repositories"], "gentoo"),
                 });
             }
         }
-        check_duplicates(&self.repositories, "repositories", &mut problems);
+        check_duplicates(&self.repositories, &["repositories"], &mut problems);
         for option in &self.boot.kernel_options {
             if let Some(why) = crate::boot::options::invalid(option) {
                 problems.push(Problem {
@@ -754,10 +802,15 @@ impl Config {
                     fix: "Write each option as its own string, like \
                           [\"i915.enable_dpcd_backlight=1\", \"quiet\"]."
                         .into(),
+                    at: Key::item(&["boot", "kernel_options"], option),
                 });
             }
         }
-        check_duplicates(&self.boot.kernel_options, "kernel_options", &mut problems);
+        check_duplicates(
+            &self.boot.kernel_options,
+            &["boot", "kernel_options"],
+            &mut problems,
+        );
         problems.extend(self.hardware.problems());
         problems.extend(self.build.problems());
 
@@ -844,13 +897,15 @@ fn is_use_flag(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || "+_@-".contains(c))
 }
 
-fn check_duplicates(items: &[String], field: &str, problems: &mut Vec<Problem>) {
+fn check_duplicates(items: &[String], path: &[&str], problems: &mut Vec<Problem>) {
+    let field = path.last().copied().unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
     for item in items {
         if !seen.insert(item) {
             problems.push(Problem {
                 what: format!("\"{item}\" is listed twice in `{field}`."),
                 fix: "Remove one of them.".into(),
+                at: Key::item(path, item),
             });
         }
     }
@@ -862,6 +917,7 @@ fn check_use_conflicts(atom: &str, flags: &[String], problems: &mut Vec<Problem>
             problems.push(Problem {
                 what: format!("{atom} has the USE flag \"{flag}\" both on and off."),
                 fix: format!("Keep either \"{flag}\" or \"-{flag}\"."),
+                at: Key::item(&["pkg", atom, "use"], flag),
             });
         }
     }
@@ -1032,6 +1088,92 @@ mod tests {
         let c = Config::load_for_host(&config, Some("desktop")).unwrap();
         assert_eq!(c.packages.len(), 2);
         assert!(c.host.is_none());
+    }
+
+    #[test]
+    fn problems_say_which_file_and_line() {
+        // The G16, December 16: taking iwd out of the host file left
+        // `services = [""]`, and bunny didn't say which of the two files.
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("bunny.toml");
+        std::fs::write(
+            &config,
+            "packages = [\"app-misc/tmux\"]\nservices = [\"sshd\"]\n\n\
+             [pkg.\"app-misc/tmux\"]\nuse = [\n  \"vim-syntax\",\n  \"bad!flag\",\n]\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.path().join("hosts")).unwrap();
+        let host = dir.path().join("hosts/laptop.toml");
+        std::fs::write(
+            &host,
+            "packages = [\"sys-kernel/gentoo-kernel-bin\"]\n\nservices = [\n  \"\",\n]\n\n\
+             [build]\ncflags = \"\"\n",
+        )
+        .unwrap();
+
+        let c = Config::load_for_host(&config, Some("laptop")).unwrap();
+        let shown: Vec<String> = c.problems().iter().map(|p| c.show(p)).collect();
+        assert_eq!(shown.len(), 3, "{shown:#?}");
+        let find = |what: &str| {
+            shown
+                .iter()
+                .find(|s| s.contains(what))
+                .unwrap_or_else(|| panic!("{what} in {shown:#?}"))
+                .clone()
+        };
+        let host_name = host.display().to_string();
+        let main_name = config.display().to_string();
+        let empty = find("isn't a valid service name");
+        assert!(
+            empty.contains(&format!("Where: {host_name}, line 4\n")),
+            "{empty}"
+        );
+        assert!(
+            empty.contains("    Fix: Use the plain service name"),
+            "{empty}"
+        );
+        let flag = find("bad!flag");
+        assert!(
+            flag.contains(&format!("Where: {main_name}, line 7\n")),
+            "{flag}"
+        );
+        let cflags = find("`cflags` in [build] is empty");
+        assert!(
+            cflags.contains(&format!("Where: {host_name}, line 8\n")),
+            "{cflags}"
+        );
+
+        // Read from text, not a file: no "Where", the rest as before.
+        let c = Config::parse("services = [\"\"]\n").unwrap();
+        let problem = &c.problems()[0];
+        assert_eq!(c.show(problem), problem.to_string());
+        assert!(!c.show(problem).contains("Where"));
+    }
+
+    #[test]
+    fn a_problem_bunny_added_itself_has_no_line() {
+        // `[network] dns_cache` without NetworkManager is about a setting
+        // that's there; a desktop's own services aren't in any file.
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("bunny.toml");
+        std::fs::write(
+            &config,
+            "services = [\"sshd\"]\n\n[network]\ndns_cache = true\n",
+        )
+        .unwrap();
+        let c = Config::load_for_host(&config, None).unwrap();
+        let problems = c.problems();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert_eq!(
+            c.place(&problems[0]),
+            Some(format!("{}, line 4", config.display()))
+        );
+        let made_up = Problem {
+            what: "x".into(),
+            fix: "y".into(),
+            at: Key::item(&["services"], "NetworkManager"),
+        };
+        assert_eq!(c.place(&made_up), None);
     }
 
     #[test]

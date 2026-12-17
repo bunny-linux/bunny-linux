@@ -51,6 +51,13 @@ pub enum Problem {
         /// Gentoo's package.mask comment.
         #[serde(default)]
         comment: Option<String>,
+        /// The package.mask file the mask came from (helper version 7 and
+        /// later): bunny's own pins are `…/zz-bunny-lock`.
+        #[serde(default)]
+        file: Option<String>,
+        /// What was asked for, like `llvm-core/lld:23`.
+        #[serde(default)]
+        atom: Option<String>,
         #[serde(default)]
         required_by: Vec<String>,
     },
@@ -605,7 +612,10 @@ import sys, types, json
 portage = types.ModuleType("portage")
 MASKS = {"www-client/oldbrowser-52.0": ["package.mask"], "a/half-1": ["package.mask"], "a/half-2": []}
 portage.getmaskingstatus = lambda cpv, settings=None, portdb=None: MASKS[cpv]
-portage.getmaskingreason = lambda cpv, settings=None, portdb=None: "# Jane Dev (2026-10-01)\n# Unmaintained.\n# Removal soon.\n"
+def getmaskingreason(cpv, settings=None, portdb=None, return_location=False):
+    text = "# Jane Dev (2026-10-01)\n# Unmaintained.\n# Removal soon.\n"
+    return (text, "/var/db/repos/gentoo/profiles/package.mask") if return_location else text
+portage.getmaskingreason = getmaskingreason
 sys.modules["portage"] = portage
 class Pkg:
     def __init__(self, cp, version, repo="gentoo"):
@@ -700,6 +710,8 @@ print(json.dumps(problems(Graph(), settings, trees)))
                 name: "www-client/oldbrowser".into(),
                 reasons: vec!["package.mask".into()],
                 comment: Some("Unmaintained. Removal soon.".into()),
+                file: Some("/var/db/repos/gentoo/profiles/package.mask".into()),
+                atom: Some("www-client/oldbrowser".into()),
                 required_by: vec![],
             }
         );

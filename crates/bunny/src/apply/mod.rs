@@ -82,12 +82,32 @@ impl std::fmt::Display for NeedsChanges {
 
 impl std::error::Error for NeedsChanges {}
 
+/// emerge refused because bunny.lock holds back something it needs (a newer
+/// slot of a package you have, usually). Nothing was changed; the switch
+/// asks what to do ([`crate::lock_hold`]).
+#[derive(Debug)]
+pub struct HeldByLock(pub Vec<crate::lock_hold::Hold>);
+
+impl std::fmt::Display for HeldByLock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.0.iter().map(|h| h.package.as_str()).collect();
+        write!(
+            f,
+            "bunny.lock holds back {}, which this switch needs. Nothing was changed.",
+            names.join(", ")
+        )
+    }
+}
+
+impl std::error::Error for HeldByLock {}
+
 /// Marks an error as coming from before anything was changed.
 pub fn nothing_changed(e: anyhow::Error) -> anyhow::Error {
     if e.is::<NothingChanged>()
         || e.is::<Cancelled>()
         || e.is::<Refused>()
         || e.is::<NeedsChanges>()
+        || e.is::<HeldByLock>()
     {
         return e;
     }
@@ -96,7 +116,11 @@ pub fn nothing_changed(e: anyhow::Error) -> anyhow::Error {
 
 /// Whether nothing on the system was changed when `e` happened.
 pub fn changed_nothing(e: &anyhow::Error) -> bool {
-    e.is::<NothingChanged>() || e.is::<Cancelled>() || e.is::<Refused>() || e.is::<NeedsChanges>()
+    e.is::<NothingChanged>()
+        || e.is::<Cancelled>()
+        || e.is::<Refused>()
+        || e.is::<NeedsChanges>()
+        || e.is::<HeldByLock>()
 }
 
 /// emerge refused before installing anything (its dry run failed), and the
