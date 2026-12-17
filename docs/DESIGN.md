@@ -166,6 +166,18 @@ system (creating it if there was none) and shows what changed.
 pins, takes a snapshot, runs the full world update, then writes the new lock
 and pins. If the update fails, the old pins are put back.
 
+**When the lock holds back what a switch needs** (December 17, 2026, after
+the G16's Firefox picked LLVM 23 while the lock held lld at 22): emerge's
+"all ebuilds … have been masked" with bunny's pin file named is recognised
+(`lock_hold`), before the resolver runs, and the switch asks: keep the slot
+you have (the needing package's `*_slot_*` / `*_single_target_*` flag for
+it, written to its `[pkg]` like the resolver's settings), let the package
+in for this switch only (pinned to the installed slot only, or not pinned
+when the newer version is in the same slot), or stop. Pins stay "nothing
+newer" across every slot otherwise: pinning per slot would let `--deep`
+pull new slots (Rust, LLVM) into an ordinary switch. With `--yes` it stops
+and prints the `[pkg]` lines.
+
 **`bunny update` keeps going** (decided December 13, 2026; NixOS users'
 top complaint is one broken package stopping an update). Only `bunny
 update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`

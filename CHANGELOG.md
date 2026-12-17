@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When a program you add needs a newer version of something bunny.lock
+  keeps where it is (Firefox picking LLVM 23 while you have lld 22), bunny
+  no longer shows emerge's "have been masked" message or calls it a Gentoo
+  block. It says what's held back and asks: keep the version you have (it
+  adds the USE flag that picks it, like `llvm_slot_22`, to the program's
+  `[pkg]` section), let the newer one in for this switch only, or stop.
 - A mistake in the config says which file and line it's on (`Where:
   hosts/laptop.toml, line 20`), so with a host file you no longer have to
   guess which of the two files to open. `bunny check`, `bunny plan`,

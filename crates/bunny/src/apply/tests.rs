@@ -830,6 +830,41 @@ fn use_changes_emerge_still_wants_are_offered_and_nothing_changes() {
 }
 
 #[test]
+fn a_newer_slot_held_back_by_the_lock_is_a_choice_and_nothing_changes() {
+    // The G16, December 16: Firefox picked LLVM 23 and bunny.lock held lld
+    // at 22. The switch asks what to do instead of showing emerge's mask
+    // message (and before the resolver spends minutes on it).
+    let root = fake_system();
+    let world = portage::world_path(root.path());
+    let world_before = std::fs::read_to_string(&world).unwrap();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![(
+            "--pretend --update",
+            false,
+            fixture("masked-by-lock-llvm.txt"),
+        )],
+        ..Scripted::default()
+    };
+    let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap_err();
+    assert!(crate::apply::changed_nothing(&err));
+    let Ok(super::HeldByLock(holds)) = err.downcast::<super::HeldByLock>() else {
+        panic!("expected the lock's hold to be offered as a choice");
+    };
+    assert_eq!(holds.len(), 1);
+    assert_eq!(holds[0].package, "llvm-core/lld");
+    assert_eq!(holds[0].wanted_slot.as_deref(), Some("23"));
+    assert_eq!(holds[0].needed_by.as_deref(), Some("www-client/firefox"));
+    assert!(
+        !runner.commands.iter().any(|c| c.contains("resolve")),
+        "the resolver isn't asked: {:?}",
+        runner.commands
+    );
+    assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
+}
+
+#[test]
 fn a_refusal_without_settings_to_offer_changes_nothing_and_is_explained() {
     let root = fake_system();
     let world = portage::world_path(root.path());

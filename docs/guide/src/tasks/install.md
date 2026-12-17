@@ -264,6 +264,62 @@ Saying yes adds `license = ["Spotify"]` to `[pkg."media-sound/spotify"]`
 If emerge still can't work it out, bunny says so, shows the end of emerge's
 message, and changes nothing.
 
+## When bunny.lock holds back something it needs
+
+A program can need a newer version of something you already have, most
+often a newer **slot** (a version that installs beside the old one, like
+LLVM 23 next to LLVM 22). [bunny.lock](../reference/lock-and-pins.md)
+keeps every package at the version you have, so emerge can't use the newer
+one. bunny asks what you'd like, instead of showing emerge's "have been
+masked" message:
+
+```text
+✗ bunny.lock is holding back lld 23, which firefox needs.
+  bunny.lock keeps every package at the version you have: lld 22.1.3 (slot 22).
+  Anything newer counts as an update, and updates wait for `bunny update`.
+  firefox picked the newer one by itself, with its USE flag llvm_slot_23.
+
+  What would you like to do?
+    1) Keep lld 22: firefox uses the one you have. Adds to bunny.toml:
+       [pkg."www-client/firefox"]
+       use = ["llvm_slot_22", "-llvm_slot_23"]
+    2) Let lld 23 in for this switch, beside lld 22. Only lld is let through;
+       everything else stays as bunny.lock says, and the lock then records both.
+    3) Stop here. Nothing is changed.
+  Choose 1, 2 or 3 [1]:
+```
+
+Type a number and press Enter (Enter alone picks the number in brackets).
+
+- **1, keep what you have:** the program is told to use the version you
+  already have, with the USE flag that picks it (here Firefox's
+  `llvm_slot_22`), written into its `[pkg]` section. Nothing new comes in.
+  This is offered only when the program has a flag for the version you have.
+- **2, let it in:** for this one switch, lld's pin covers only the slot you
+  have (22), so lld 23 installs beside it. Every other package stays pinned.
+  Afterwards bunny.lock lists both slots. When the newer version is in the
+  *same* slot (or bunny can't tell), lld's pin is left out for this switch
+  instead, so lld itself may move to its newest version.
+- **3, stop:** nothing changes, and settings added earlier in this switch
+  are taken back out of `bunny.toml`.
+
+Then the switch runs again on its own. If the program needs more settings
+after that (the section above), bunny asks about those next.
+
+The same works for any choice of version a program makes with a flag:
+`llvm_slot_*`, `python_single_target_*`, `lua_single_target_*`.
+
+> **If you see this:** `bunny didn't ask, because of --yes. Nothing was
+> changed.` With `--yes` bunny can't ask, so it stops and prints the
+> `[pkg]` lines for option 1. Add them to `bunny.toml` and run it again, or
+> run the command without `--yes` to choose option 2, or update everything
+> on purpose with `doas bunny update`.
+
+What this can't do yet: it doesn't pick an option for you, and with
+`--yes` there's no way to say "let it in" (only by running without
+`--yes`). To check whether your lock is holding something back right now,
+run the switch without `--yes`: the question above is the check.
+
 ## Big programs with Flatpak
 
 Some big desktop programs are easier as **Flatpaks**: ready-made bundles from
