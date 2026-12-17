@@ -7,6 +7,56 @@ with VM test steps. The maintainer tests in the VM and merges.
 Legend: `[ ]` to do · `[~]` PR open, waiting for testing · `[x]` merged
 **(VM)** = can only be fully checked in the VM; the PR must include exact steps.
 
+## This week's push, then a fixes-only week (the maintainer, December 16)
+
+**The calendar.** Now to Friday December 18: the bulk push below. December
+19 to 24: fixes only (week 2 of the two-week cycle: `main` on the G16 and
+in the VMs, one Guide section re-read, a fresh VM install from the install
+page's own commands). December 24: freeze; that build stays on the G16 over
+the weekend. **Monday December 28: the release.**
+
+**Until Friday, this list comes before the queue below.** Night sessions
+take the first unchecked item, one PR each with its VM test, and mark it
+`[~]`. Groups A, B and E go to `main`; C to `next/0.3`; D as its item says.
+The open-PR limit doesn't block this list. From December 19, only fixes.
+
+A. Plain words (0.2):
+1. [ ] Config problems name the file and line (Known issues: "A config
+   problem doesn't say which file or line").
+2. [ ] The lock and a slot a package picks by itself (Known issues: "The
+   lock blocks a newer LLVM").
+3. [ ] dhcpcd left starting after the NetworkManager move; that page's
+   `sudo` (Known issues).
+4. [ ] 19a part 2: a crash in the previous start, firmware that didn't load.
+5. [ ] 19b: the check runs after every start and reports (developer mode).
+6. [ ] 19d: broken configs whose messages must name the file and line.
+7. [ ] Firefox with `pgo`: the Guide box (Known issues).
+
+B. The installer (0.2):
+8. [ ] Queue 16: a tidy install screen (no `>>>` lines).
+9. [ ] Queue 17: the disk list says what's on each disk.
+10. [ ] Queue 18: Ctrl+C during the install cleans up after itself.
+
+C. The look (on `next/0.3`; "The 0.3 bulk" below):
+11. [ ] Limine's look (0.3 bulk 2).
+12. [ ] GRUB's look (0.3 bulk 3).
+13. [ ] The login screen, part 1 (0.3 bulk 4).
+14. [ ] The console's palette (0.3 bulk 5; the font part is done, #428).
+
+D. Binky ("The 0.3 bulk" 8 to 11):
+15. [ ] Binky part 1: bunny writes `/run/bunny/status` (`next/0.3`).
+16. [ ] Binky part 2: `gui-apps/binky` in the overlay and `[desktop] name`.
+17. [ ] Binky part 3: polish what exists (the binky repo, screenshots).
+18. [ ] Binky part 4: the power menu (the binky repo).
+
+E. Flatpak's gaps (0.2; "Flatpak in `bunny.toml`" below, in its order):
+19. [ ] Apps installed outside the config (COSMIC Store, `flatpak
+    install`, a bundle) show in `bunny status`, with "keep it" as one
+    command.
+20. [ ] `bunny update` updates Flatpak apps; `bunny.lock` records them.
+21. [ ] `bunny import` and `bunny add --flatpak`.
+22. [ ] The plan warns when no portal backend is installed.
+
 ## The queue (the maintainer, December 15): work these in this order
 
 This overrides "first unchecked item" until the list is empty. Each is one
