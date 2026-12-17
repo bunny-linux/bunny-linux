@@ -1545,6 +1545,21 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       copied. Each one becomes a sentence that wraps and, where there is
       one, the command on a line of its own (as "Last start" and
       "Repositories" do). Then a test that every status line fits.
+- [ ] **Choosing download servers (mirrors)** (the maintainer asked,
+      December 17; after the release): bunny picks none today. Gentoo's
+      defaults are used for all three kinds: the package list (the sync),
+      source downloads (`GENTOO_MIRRORS`, unset, so Gentoo's own address
+      hands out a nearby mirror) and ready-made packages (the binhost in
+      `binrepos.conf`). Someone can still set them by hand (bunny leaves
+      the rest of make.conf and repos.conf word for word), but it isn't in
+      `bunny.toml`, so it doesn't come to the next computer, and the Guide
+      has no page for it. Wanted: `mirrors = ["https://…"]` in the host
+      file (it depends on where the computer is), shown in the plan like
+      the other make.conf settings; a Guide page, "Pick faster download
+      servers", with how to find them (Gentoo's mirror list, and
+      `mirrorselect`), what skipping it costs (nothing for most people;
+      slow downloads far from a mirror) and how to check; maybe later
+      `bunny mirrors`, which times a few and suggests the fastest.
 - [ ] **Firefox opens on Bunny's own pages** (the maintainer asked,
       December 17; after the release, with the look): Gentoo's Firefox
       opens on gentoo.org. A policy file (`policies.json` in Firefox's
@@ -1572,13 +1587,14 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       host file); a config of your own with `app-admin/bunny-bin` stops
       before the first switch and says what to change. Later: preview
       builds say "0.2.0+preview" in `bunny --version`, so the gap shows.
-- [~] **Processor microcode on Intel computers** (December 16: the G16
+- [x] **Processor microcode on Intel computers** (December 16: the G16
       crashed with a machine check, "Not all CPUs entered broadcast
       exception handler", when the charger was pulled; it ran its firmware's
       microcode 0x11b because intel-microcode wasn't installed, and then
       wasn't in the startup image). bunny installs it on Intel computers
       (`[hardware] microcode`) and rebuilds startup images older than it.
-      Confirm on the G16 that unplugging no longer crashes it.
+      Confirmed on the G16, December 17: with microcode 0x122 loaded, the
+      charger was pulled and plugged back and it stayed up.
 - [x] **The console font doesn't load on the G16** (December 13; fixed by
   #428, confirmed on the G16 December 17: `bunny status` says "every
   system service started" after a restart): the live
