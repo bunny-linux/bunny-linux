@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB's boot menu entry that runs everything from memory is now
+  called "Bunny Linux live USB (run from memory)", so it fits the screen;
+  before, its long name was cut off on laptops. The Guide's install page
+  lists every menu entry and when to pick it. Building the USB image now
+  checks the menu first (titles that fit, every entry finds the USB), and
+  the image's automatic check starts the run-from-memory entry too.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go

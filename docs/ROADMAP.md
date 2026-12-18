@@ -72,7 +72,7 @@ the cycle after the release.
    debate, December 16, "Taken, for the fixes-only week"): run it again
    after a resume, and let `bunny status` tell "checked, fine" from "not
    checked".
-5. [ ] **The live USB's boot menu entry is cut off** on the G16's screen
+5. [~] **The live USB's boot menu entry is cut off** on the G16's screen
    (the item "The USB's boot menu entry … is cut off" further down):
    shorten `tools/iso/grub.cfg`'s entry to "Bunny Linux live USB (run from
    memory)" and put the rest ("then the USB can be removed") in the Guide's
@@ -2216,9 +2216,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
 - [x] **vim on the live USB**, next to nano (the maintainer, December 12;
       split out of "Pick your editor" so it's on the alpha USB). (Done in
       #293: vim 9.2 runs on the USB, booted from Ventoy on the G16.)
-- [ ] **The USB's boot menu entry "load everything into memory, then the USB
+- [~] **The USB's boot menu entry "load everything into memory, then the USB
       can be removed" is cut off** on the G16's screen. Shorter: "Bunny
       Linux live USB (run from memory)", with the rest in the Guide.
+      (`daily/usb-menu-short`: the new name, the Guide's table of entries,
+      `tools/iso/menu-check.sh` in the image build and the ISO workflow,
+      which now also starts the run-from-memory entry.)
 
 - [x] **A fresh install compiled `sys-libs/zlib` (1.3.2-r1 → 1.4)** because no
       prebuilt package was available. Find out whether the binhost is behind
