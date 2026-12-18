@@ -90,7 +90,15 @@ refuse "no panic" "panicked at"
 # ---------------------------------------------------------------------------
 section "With room again, the same apply finishes"
 doas rm -f "$fill"
-left=$(free_mb /)
+# btrfs hands deleted space back only when it commits (up to 30 seconds),
+# so flush it and wait for the room to show before trying again.
+doas sync
+doas btrfs filesystem sync / >/dev/null 2>&1 || true
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    left=$(free_mb /)
+    [ "$left" -ge 1024 ] && break
+    sleep 5
+done
 [ "$left" -ge 1024 ] && pass "the room is back (${left} MB free)" ||
     fail "the room is back" "only ${left} MB free"
 ANSWERS='y' b apply bunny.toml
