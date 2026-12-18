@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status` says when a switch or update didn't finish: stopped with
+  Ctrl+C, stopped by an error, or cut off (bunny closed, the computer went
+  off). It shows what it was doing and both ways on, each command on its own
+  line: run the same command again to finish it, or `bunny rollback` to go
+  back to just before it. Before, status only said the config wasn't applied
+  yet, and "Last change" quietly kept naming the switch before.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go

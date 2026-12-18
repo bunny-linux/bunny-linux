@@ -86,6 +86,10 @@ pub struct Status {
     /// What went wrong at the last start (failed services, microcode that
     /// didn't load); `None` off a running OpenRC system.
     pub last_start: Option<crate::last_start::LastStart>,
+    /// A switch or update that started changing the system and didn't
+    /// finish ([`crate::unfinished`]), and whether it's still running.
+    pub unfinished: Option<crate::unfinished::Unfinished>,
+    pub unfinished_running: bool,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -256,6 +260,11 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
             Vec::new()
         },
         last_start: crate::last_start::check(root),
+        // A rollback waiting for a restart replaces the half-changed system
+        // (and its note) at the next start.
+        unfinished: crate::unfinished::read(root).filter(|_| !reboot_pending),
+        // Only the real system's lock says whether bunny is running.
+        unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
         now,
     }
 }
@@ -298,6 +307,7 @@ impl Status {
             && matches!(self.lock_state, LockState::Matches(_))
             && self.generations.is_some()
             && !self.reboot_pending
+            && (self.unfinished.is_none() || self.unfinished_running)
             && self.restart.is_empty()
             && self.last_start.as_ref().is_none_or(|l| l.is_empty())
             && !self.tree_stale()
@@ -616,6 +626,25 @@ impl Status {
                 let when = self.when(&s.at);
                 let what = s.kind_label(self.last_to_number);
                 line(&mut out, "·", "Last change", &format!("{what}, {when}"));
+            }
+        }
+        // A switch or update that stopped part-way (roadmap: Ctrl+C in the
+        // middle of `bunny apply`): what it was doing and both ways on.
+        if let Some(unfinished) = &self.unfinished {
+            let running = self.unfinished_running;
+            line(
+                &mut out,
+                if running { "·" } else { "⚠" },
+                "Unfinished",
+                &unfinished.headline(running),
+            );
+            more(&mut out, &format!("Started {}.", self.when(&unfinished.at)));
+            for words in unfinished.explain(running) {
+                if words.starts_with("  ") {
+                    more(&mut out, &words);
+                } else {
+                    more_wrapped(&mut out, &words);
+                }
             }
         }
         if self.reboot_pending {
@@ -1143,6 +1172,8 @@ mod tests {
             bunny_unpackaged: None,
             restart: vec![],
             last_start: None,
+            unfinished: None,
+            unfinished_running: false,
             now: NOW,
         }
     }
@@ -1150,6 +1181,88 @@ mod tests {
     /// The G16 on December 16: consolefont failed at every start, and the
     /// processor ran the firmware's microcode. Both now show, with what to
     /// do; a clean start says so in one line.
+    /// Ctrl+C in the middle of a switch (the fixes-only week, item 6):
+    /// status says it didn't finish, how it stopped, and both ways on.
+    #[test]
+    fn a_switch_stopped_with_ctrl_c_says_so_and_both_ways_on() {
+        let mut s = good();
+        assert!(!s.render().contains("Unfinished"));
+        s.unfinished = Some(crate::unfinished::Unfinished {
+            what: crate::unfinished::What::Switch,
+            at: "20261117-101500".into(),
+            summary: "+ tmux".into(),
+            generation: Some("bunny-20261117-101500".into()),
+            stopped: Some(crate::unfinished::Why::CtrlC),
+        });
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Unfinished    a switch was stopped with Ctrl+C\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("                It was doing: + tmux\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\n                  bunny switch\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("\n                  bunny rollback\n"),
+            "{text}"
+        );
+        // The last change that finished is still named as such.
+        assert!(text.contains("Last change   a switch"), "{text}");
+        assert!(text.contains("need a look"), "{text}");
+        for l in text.lines() {
+            assert!(l.chars().count() <= 80, "too wide: {l}");
+        }
+    }
+
+    #[test]
+    fn a_switch_still_running_is_not_a_problem() {
+        let mut s = good();
+        s.unfinished = Some(crate::unfinished::Unfinished {
+            what: crate::unfinished::What::Update,
+            at: "20261117-101500".into(),
+            summary: String::new(),
+            generation: None,
+            stopped: None,
+        });
+        s.unfinished_running = true;
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("· Unfinished    an update is running right now\n"),
+            "{text}"
+        );
+        assert!(text.contains("Wait for it to finish"), "{text}");
+    }
+
+    #[test]
+    fn gather_reads_the_unfinished_note() {
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join("bunny.toml");
+        let s = gather(&config, root.path(), NOW);
+        assert_eq!(s.unfinished, None);
+        crate::unfinished::start(
+            root.path(),
+            &crate::unfinished::Unfinished {
+                what: crate::unfinished::What::Switch,
+                at: "20261117-101500".into(),
+                summary: "+ tmux".into(),
+                generation: None,
+                stopped: None,
+            },
+        )
+        .unwrap();
+        let s = gather(&config, root.path(), NOW);
+        assert_eq!(s.unfinished.unwrap().summary, "+ tmux");
+        // A test root never asks the real system's lock.
+        assert!(!s.unfinished_running);
+    }
+
     #[test]
     fn says_what_went_wrong_at_the_last_start() {
         let mut s = good();
