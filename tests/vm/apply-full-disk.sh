@@ -101,7 +101,9 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
 done
 [ "$left" -ge 1024 ] && pass "the room is back (${left} MB free)" ||
     fail "the room is back" "only ${left} MB free"
-ANSWERS='y' b apply bunny.toml
+# "Apply these changes?", then emerge's list ("Install these?"): yes to both.
+ANSWERS='y
+y' b apply bunny.toml
 status_is "bunny apply works" 0
 expect "it finished" "This system now matches"
 refuse "no full-disk message now" "The disk is full"
