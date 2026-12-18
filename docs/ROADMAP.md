@@ -987,6 +987,25 @@ animations).
       - Next, after 0.2: put these versions on the real screens (login,
         desktop, launcher, lock); keep the curve big on the login and
         lock screens and quieter behind open windows.
+    - **Round five: "Still up?", after midnight.** The maintainer asked
+      for Moonlight to feel kinky, still professional: a hint for people
+      who know, never a picture of anything. Tried on the silver curve:
+      fishnet, black patent with a red edge, rope, satin ribbon; then
+      fishnet breathing, fishnet with silk, and smoked glass.
+      - Luna and Gemma: fishnet first (faint, or it turns literal);
+        rope fails (a cord is a depiction); patent reads as a club flyer.
+        Kinky works as an undertone, never the headline. Gemma: a slow
+        breathing light; Luna: smoked glass. Both warned that a personal
+        late-night greeting can embarrass on a shared screen, and that
+        Gentoo users may see the look as decoration.
+      - **Decided by the maintainer:** fishnet and silk: the silver
+        curve's light falls through a faint fishnet, and below it a dark
+        silk shimmer drifts slowly and brightens when the mouse moves
+        (still under reduce motion). Greeting "Still up, Nikki?", with
+        "Come in quietly." under the password.
+      - Must come with it: one plain switch for the late-night look and
+        the name in greetings (shared screens), and the whole look easy
+        to turn off for people who want a plain desktop.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
