@@ -100,9 +100,23 @@ expect "it says how to finish it" "  bunny switch"
 expect "it says how to undo it" "  bunny rollback"
 refuse "it doesn't say all is in order" "Everything is in order."
 refuse "another bunny isn't still holding the lock" "is running right now"
-widest=$(printf '%s\n' "$out" | awk '{ if (length($0) > w) w = length($0) } END { print w + 0 }')
-[ "$widest" -le 80 ] && pass "every status line fits 80 columns" ||
-    fail "every status line fits 80 columns" "widest: $widest"
+# The Unfinished line and the lines under it, in characters (awk counts
+# bytes, and ✓ ⚠ ✗ are three each). The other status lines are item 3's.
+widest=$(printf '%s\n' "$out" | python3 -c '
+import sys
+lines = sys.stdin.read().splitlines()
+start = next((i for i, l in enumerate(lines) if "Unfinished" in l), None)
+block = []
+if start is not None:
+    block = [lines[start]]
+    for l in lines[start + 1:]:
+        if not l.startswith("  "):
+            break
+        block.append(l)
+print(max((len(l) for l in block), default=0))
+')
+[ "$widest" -le 80 ] && pass "the Unfinished lines fit 80 columns" ||
+    fail "the Unfinished lines fit 80 columns" "widest: $widest"
 show
 look "Read the Unfinished lines above: do they say plainly what happened and what to do?"
 
