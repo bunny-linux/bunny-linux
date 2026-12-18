@@ -111,6 +111,7 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     add(Kind::Other, slot_conflicts(&lines));
     add(Kind::Other, blockers(&lines));
     add(Kind::Other, circular(&lines));
+    add(Kind::Other, disk_full(&lines));
     add(Kind::Other, fetch_failures(&lines));
     add(Kind::Other, failed_packages(&lines));
     add(Kind::Other, portage_crash(&lines));
@@ -1385,6 +1386,26 @@ fn download_failed_files<'a>(lines: &[&'a str]) -> Vec<&'a str> {
     files
 }
 
+/// The disk filled up while emerge was downloading or building.
+fn disk_full(lines: &[&str]) -> Vec<Explanation> {
+    if !lines.iter().any(|l| l.contains("No space left on device")) {
+        return Vec::new();
+    }
+    vec![Explanation::new(
+        Severity::Problem,
+        "The disk filled up while emerge was working.",
+    )
+    .detail("emerge stopped there. Packages it had already finished stay installed;")
+    .detail("the one it was on wasn't.")
+    .detail("If this was a switch or an update, bunny took a snapshot first, so")
+    .detail("`bunny rollback` takes you back to how it was before.")
+    .fix(
+        "free some space (`bunny clean --keep 3` removes all but the newest\n\
+             3 generations; more ways in the Guide: Free up space), then run\n\
+             the switch again: it picks up where this stopped.",
+    )]
+}
+
 fn fetch_failures(lines: &[&str]) -> Vec<Explanation> {
     let files = download_failed_files(lines);
     // Whether a server said the file isn't there (404).
@@ -2260,6 +2281,28 @@ For more information, see the MASKED PACKAGES section in the emerge
             text.contains("  Tip: run `eselect news read` to read them."),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_full_disk_is_explained() {
+        let output = ">>> Compiling source in /var/tmp/portage/dev-lang/go-1.23.4/work/go ...\n\
+                      cp: error writing 'pkg/tool/linux_amd64/compile': No space left on device\n\
+                      * ERROR: dev-lang/go-1.23.4::gentoo failed (compile phase):\n";
+        let found = explain(output);
+        let e = found
+            .iter()
+            .find(|e| e.title == "The disk filled up while emerge was working.")
+            .unwrap_or_else(|| panic!("{found:?}"));
+        assert_eq!(e.severity, Severity::Problem);
+        let text = e.render();
+        assert!(text.contains("bunny rollback"), "{text}");
+        assert!(text.contains("bunny clean --keep 3"), "{text}");
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "{line}");
+        }
+        assert!(explain("all fine\n")
+            .iter()
+            .all(|e| !e.title.starts_with("The disk filled up")));
     }
 
     #[test]
