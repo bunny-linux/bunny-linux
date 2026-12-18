@@ -1032,6 +1032,24 @@ animations).
         Mockup: "6 · Now and then · lace, its edge lit (chosen)".
       - Set aside: the seam (too short to read), the silk version (lovely
         but too quiet), the bolder band (louder than the rest of the day).
+      - Then put on the same arch as 10 pm and after midnight: it rises,
+        crests and falls away, so the last three screens share one shape.
+    - **Dusk, changed (December 17, later still): one curve.** Seen next
+      to the rest of the day, the flames felt busy. The maintainer asked
+      for less: polished, sun-warmed, classic, with definition rather
+      than haze. Tried: fewer flames, one satin sheen, golden hour with
+      one line, palm shade, then a single sculpted curve.
+      - **Decided by the maintainer:** dusk is one long, flowing curve
+        down the right side, lit crisply along its edge by the low sun
+        and falling into soft shadow, with a matte warmth just inside the
+        lit edge (a glossy sheen was tried and read as glass). It
+        replaces the flames; the moving flames stay in the mockups as a
+        set-aside idea. Mockup: "3 · Dusk · one curve, matte warmth".
+      - **Every greeting one weight heavier** (Cormorant Garamond italic
+        at 600 instead of the lighter weight): the thin weight felt too
+        delicate; the heavier one is more sure of itself and still
+        elegant. Check it against the boot and installer type when the
+        look is built.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
