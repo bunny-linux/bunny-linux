@@ -978,8 +978,9 @@ animations).
       - **Decided by the maintainer:** morning, the tan line; afternoon,
         one beam of honey light, no bands; dusk, the line under a silk
         wrap; night, the line curves, and a faint lace shadow fills the
-        curve's light, spread wide (no lace strip along the bottom: it
-        read as a border sewn on); Moonlight, the same curve in silver;
+        curve's light, kept close to the line so the screen keeps its
+        space (the wider and bigger versions were tried and set aside;
+        no lace strip along the bottom: it read as a border sewn on); Moonlight, the same curve in silver;
         now and then, a door left ajar with its light through lace on
         the floor. Lace only ever as light through lace. Mockup page
         "The conclusion".
