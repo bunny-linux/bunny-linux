@@ -1,0 +1,157 @@
+# Runs the automated VM tests (tests/vm) against main on the home test
+# machine, each in a fresh VM, and puts the result on one issue, "Automated
+# VM tests of main" (label main-test), as a new comment each run.
+#
+# Why: pr-tests.yml tests each PR on its own branch. Once several PRs are
+# merged in a morning, nothing tested their tests on the combined build;
+# this does (docs/VM-TESTS.md, "Testing main").
+#
+# Safety, as in pr-tests.yml: never for `pull_request` events or pushes,
+# only on a schedule and by hand, always as main has it. bunny is built on
+# GitHub's machines; on the test machine it only runs inside the test VM.
+# The test machine's job has a read-only token; the issue is written from
+# GitHub's machines.
+#
+# Off switch for the nightly run: set the repository variable
+# MAIN_TESTS_NIGHTLY to "off" (Settings → Secrets and variables → Actions
+# → Variables). Running it by hand still works.
+name: VM tests of main
+
+on:
+  schedule:
+    # Every night at 4:37 UTC (11:37 PM in Toronto in winter): an hour
+    # after the first PR test run, which is usually done by then. The
+    # runner takes one job at a time, so if it isn't, this waits for it.
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Test names separated by spaces, like "limine flatpak-apps" (empty = every test in tests/vm)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build bunny from main
+    if: ${{ github.event_name != 'schedule' || vars.MAIN_TESTS_NIGHTLY != 'off' }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pack.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl -p bunny
+      - name: Pack
+        id: pack
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          printf 'main\tmain branch\t%s\n' "$sha" > out/info
+          cp target/x86_64-unknown-linux-musl/release/bunny out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bunny-main
+          path: out
+          retention-days: 3
+
+  test:
+    name: Test main in the VM
+    needs: build
+    # Any runner with the bunny-vm label (tools/test-box/setup-runner.sh).
+    runs-on: [self-hosted, bunny-vm]
+    # Every test is about 3.5 hours with three lanes (eleven real installs
+    # of 20-40 minutes each, about fifty quick tests of a few minutes).
+    timeout-minutes: 480
+    outputs:
+      ran: ${{ steps.vm.outputs.ran }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The commit that was built, so its tests match its bunny.
+          ref: ${{ needs.build.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: bunny-main
+          path: builds/bunny-main
+      - name: Each test in a fresh VM
+        id: vm
+        env:
+          BUNNY_BUILDS: ${{ github.workspace }}/builds
+          TEST_OUT: ${{ github.workspace }}/results
+          TESTS: ${{ inputs.tests }}
+          # The same lanes and sizes as pr-tests.yml (see there why).
+          JOBS: "3"
+          MEM: 8G
+          CPUS: 5
+          VM_NAME: bunny-runner-vm
+          PORT: "2299"
+        run: |
+          if [ ! -f "$HOME/bunny-vm/disk.qcow2" ]; then
+            echo "::warning title=No test VM yet::The test machine has no test VM yet, so nothing was tested. Set it up once: docs/VM-TESTS.md, \"Setting it up\"."
+            exit 0
+          fi
+          # Test names only: letters, digits, dashes, dots and slashes.
+          case "$TESTS" in
+            *[!a-z0-9./\ -]*)
+              echo "::error title=Not a test name::\"$TESTS\" isn't a list of test names (like: limine flatpak-apps)."
+              exit 1 ;;
+          esac
+          echo "ran=yes" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2086 # one test name per word
+          tools/test-prs.sh --main $TESTS
+          cat "$TEST_OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.vm.outputs.ran == 'yes' }}
+        with:
+          name: main-test-results
+          path: results
+          retention-days: 14
+
+  issue:
+    name: Result on the issue
+    needs: test
+    if: ${{ !cancelled() && needs.test.outputs.ran == 'yes' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: main-test-results
+          path: results
+      - name: A comment on "Automated VM tests of main"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          sh tools/test-box/main-report.sh results "$RUN_URL" > body.md
+          gh label create main-test --color 5B8DEF --description "Automated VM tests of main" 2>/dev/null || true
+          issue=$(gh issue list --label main-test --state open --json number --jq '.[0].number')
+          if [ -z "$issue" ]; then
+            printf '%s\n' \
+              "The automated VM tests of \`main\`: every test in \`tests/vm\`, each in a fresh VM, on one build of main (\`.github/workflows/main-tests.yml\`, docs/VM-TESTS.md \"Testing main\")." \
+              "" \
+              "Each run adds a comment below: what failed first, then every test's result. A FAIL here gets fixed before new work." \
+              > intro.md
+            url=$(gh issue create --title "Automated VM tests of main" --label main-test --body-file intro.md)
+            issue=${url##*/}
+          fi
+          gh issue comment "$issue" --body-file body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"

@@ -15,6 +15,7 @@ reads).
 tools/test-prs.sh --setup     # once: asks the VM user's password 3 times
 tools/test-prs.sh             # every open daily PR
 tools/test-prs.sh 337 338     # just these
+tools/test-prs.sh --main      # every test against main (see "Testing main")
 ```
 
 `--setup` makes a snapshot `clean-install-auto` of the fresh VM where the
@@ -119,6 +120,50 @@ itself, as yourself after adding yourself to the kvm group: install it
 (`tools/bunny-vm.sh run <Bunny Linux image>`, at the test machine's screen),
 `tools/bunny-vm.sh snap clean-install`, `tools/test-prs.sh --setup`, and
 `tools/test-box/send-vm.sh localhost`, which hands it to the runner.
+
+## Testing main
+
+Each PR's test runs on that PR's branch. Once several PRs are merged, their
+tests also need to pass on the combined build, `main`:
+
+```sh
+tools/test-prs.sh --main                       # every test in tests/vm
+tools/test-prs.sh --main limine flatpak-apps   # just these
+tools/test-prs.sh --main --list                # only say which it would run
+```
+
+It builds `main` once (once per lane with `JOBS`), and runs each test in
+its own fresh VM after the smoke test, exactly as for a PR. The tests come
+from that commit of `main`; the list comes from your checkout's
+`tests/vm` (all of them but `lib.sh` and `smoke.sh`, real installs first so
+they spread over the lanes). A name main doesn't have says so in the report
+instead of being skipped quietly. The report is the same
+`~/bunny-test-report.md`, one heading per test (`## main: limine`).
+
+**On the test machine:** `.github/workflows/main-tests.yml` ("VM tests of
+main") does the same:
+
+- **When:** every night at 4:37 UTC (11:37 PM in Toronto in winter), an hour
+  after the first PR run (the runner takes one job at a time, so it waits if
+  that one isn't done), and by hand: Actions tab → "VM tests of main" → Run
+  workflow, optionally with test names (`limine flatpak-apps`).
+- **How long:** all of them take about three and a half hours with three
+  lanes: eleven real installs of 20–40 minutes each, and about fifty quick
+  tests of a few minutes.
+- **Results:** a new comment on the issue "Automated VM tests of main"
+  (label `main-test`; the first run opens it): what failed first, each with
+  the end of what it printed, then the things to look at, then every
+  test's result. The whole report is also the run's summary, and its files
+  are kept for 14 days (`main-test-results`).
+- **Turning the nightly run off:** set the repository variable
+  `MAIN_TESTS_NIGHTLY` to `off` (Settings → Secrets and variables → Actions
+  → Variables). Running it by hand still works. Delete the variable to turn
+  it back on.
+- **Safety:** the same as for PRs: never on pushes or `pull_request` events,
+  bunny built on GitHub's machines and only run inside the VM, a read-only
+  token on the test machine.
+
+A FAIL there gets fixed before new work, like a FAIL on a PR.
 
 ## Writing one
 
