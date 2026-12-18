@@ -1098,6 +1098,29 @@ animations).
       the chain is the special-day moment. The afternoon stays as it
       was (a deeper bronze and crisp-edged beams were tried; the soft
       beam reads most like real light).
+    - **After midnight says "Late night" (December 18).** The greeting
+      becomes "Late night, *name*." with "Come in quietly" under it. A
+      question about why you're awake ("Still up?") reads as a comment
+      on you by the hundredth night; "Late night" just names the hour.
+      "Still up?" can stay as a choice in Settings. Mockup: "3 · After
+      midnight · "Late night"" on the "Fixes from the third debate" page.
+- **The interface: a line of light along the top (proposed, December 18;
+  built after 0.2).** Instead of the pill, one thin warm line of light
+  along the top edge, the same line as in the wallpapers. Pointing at
+  it, clicking it or pressing Super+Space opens a card with the time,
+  quick switches, what's playing and missed notifications. A download
+  fills the line; it hides completely in fullscreen games; a line on
+  every screen, notifications only on the one you're using; a clarity
+  mode with solid, larger type and no motion. Tested in mockups
+  ("The line of light: three tests") and talked through with other
+  models; what's settled so far:
+  - **The time and battery are cut out of a soft swell in the line**,
+    so the line never breaks: it widens gently into a lens of light
+    where the words sit, dark letters on cream.
+  - **Quick switches are gold when on**, with dark letters. Wine and red
+    are kept for real problems, so they still mean something.
+  - Still open: how the card opens (spreading rather than sliding), and
+    exact speeds for every motion, measured so nothing feels slower.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
