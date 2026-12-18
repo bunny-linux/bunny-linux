@@ -93,6 +93,18 @@ the cycle after the release.
    half-applied generation. Same rule: fix when small, otherwise a new
    fix here.
 
+8. [ ] **"Run from memory" shows a blank screen while it copies** (seen on
+   the G16 from a Ventoy stick, December 18). The entry starts with
+   `quiet`, so nothing shows while the whole image is copied into memory,
+   which takes a long time and looks exactly like a freeze: people would
+   pull the plug. Show one calm line that says what is happening and how
+   far along it is ("Copying Bunny Linux into memory… 40%"), or the boot
+   picture with a progress line, then the usual quiet start. Keep the other
+   entries as they are. Boot menus and the startup image are a hotspot: the
+   `root-path` label, the checklist, and a VM test that the entry still
+   boots and shows the line, with a `# failure case:` line (the copy is
+   refused or fails: a plain message, not a blank screen).
+
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
 
