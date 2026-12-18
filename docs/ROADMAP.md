@@ -979,7 +979,7 @@ animations).
         space (the wider and bigger versions were tried and set aside;
         no lace strip along the bottom: it read as a border sewn on); Moonlight, the same curve in silver;
         now and then, a door left ajar with its light through lace on
-        the floor. Lace only ever as light through lace. Mockup page
+        the floor (replaced December 17: see "Now and then, settled"). Lace only ever as light through lace. Mockup page
         "The conclusion".
       - Next, after 0.2: put these versions on the real screens (login,
         desktop, launcher, lock); keep the curve big on the login and
@@ -1018,6 +1018,20 @@ animations).
         still, gaps filled" and the moving version beside it.
       - Thin strands are out (they read as unsettling); the motion
         version costs a little battery, so it stays opt-in.
+    - **Now and then, settled (December 17, late).** The door left ajar
+      felt stiff next to the softer screens. The maintainer asked to stay
+      with the materials the day already uses (lace, sheer, silk, the
+      line of light) and to try textile details instead of a scene.
+      Tried: a lace band, a seam, a seam under lace, silk with a lace hem;
+      then four takes on the lace band (bolder, its edge lit, with a seam,
+      with a little silk).
+      - **Decided by the maintainer** (with a second opinion at home): a
+        band of lace curving in from the bottom-right corner, its top
+        edge catching the day's line of light, a faint sheer below it.
+        The line of light carries through to the last screen of the day.
+        Mockup: "6 · Now and then · lace, its edge lit (chosen)".
+      - Set aside: the seam (too short to read), the silk version (lovely
+        but too quiet), the bolder band (louder than the rest of the day).
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
