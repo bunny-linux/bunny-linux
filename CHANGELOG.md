@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After `bunny update`, `bunny status` says the last change was "an
+  update", not "a switch", and `bunny rollback list` says "before an
+  update" and "Running now: your system after the update at …". Updates
+  from before this change keep reading as a switch.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go
