@@ -1069,6 +1069,12 @@ animations).
         from the chain (birthday, release day), drawn from the final
         logo once the artist's files arrive. Not before: no guessed
         bunny.
+    - **The day is five screens (December 17, late).** Morning,
+      afternoon, dusk, 10 pm, after midnight. "Now and then" is dropped:
+      the day tells the whole story without it, and the bunny charm on
+      the chain is the special-day moment. The afternoon stays as it
+      was (a deeper bronze and crisp-edged beams were tried; the soft
+      beam reads most like real light).
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
