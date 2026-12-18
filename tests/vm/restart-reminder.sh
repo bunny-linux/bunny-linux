@@ -15,6 +15,9 @@ refuse "no restart reminder yet" "Restart to use the new kernel"
 section "A newer kernel is installed"
 doas mkdir -p "$fake"
 doas touch "$fake/modules.dep"
+# And the kernel itself (Gentoo's dist-kernels keep a copy here): when the
+# running kernel's folder has one, drivers alone don't count (restart.rs).
+doas touch "$fake/vmlinuz"
 b status
 # The reminder wraps to fit 80 columns (status-fits-80): compare the words,
 # wherever the lines break, and the command on a line of its own.

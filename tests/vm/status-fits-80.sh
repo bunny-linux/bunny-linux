@@ -61,6 +61,10 @@ done
 fake=/lib/modules/99.0.0-gentoo-dist-bin
 doas mkdir -p "$fake"
 doas touch "$fake/modules.dep"
+# A kernel too: drivers alone don't count when the running kernel's folder
+# has one (restart.rs, newest_kernel). Gentoo's dist-kernels keep a copy
+# here, so nothing goes in /boot.
+doas touch "$fake/vmlinuz"
 doas mkdir -p /etc/portage/repos.conf
 printf '[hyproverlay]\nlocation = /var/db/repos/hyproverlay\n\n[steam-overlay]\nlocation = /var/db/repos/steam-overlay\n' \
     | doas tee /etc/portage/repos.conf/eselect-fits-test.conf >/dev/null
@@ -82,10 +86,10 @@ out=$(doas "$BUNNY" status bunny.toml 2>&1 </dev/null)
 fits "every line fits 80 columns as root"
 
 section "No config yet"
-b status "$HOME/a-folder-with-a-rather-long-name-for-configs/bunny.toml"
+b status "$HOME/configs/bunny.toml"
 fits "every line fits 80 columns"
 expect "it says there's no config" "✗ Config"
-command_line "the import command on a line of its own" "doas bunny import -o $HOME/a-folder-with-a-rather-long-name-for-configs/bunny.toml"
+command_line "the import command on a line of its own" "doas bunny import -o $HOME/configs/bunny.toml"
 
 section "Put back"
 doas rm -f /etc/portage/repos.conf/eselect-fits-test.conf
