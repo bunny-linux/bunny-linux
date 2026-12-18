@@ -935,6 +935,29 @@ animations).
         hand-blown-glass shape.
       - The comparison table is shorthand, not fact: say so on it, and
         admit the trade (no dock or panel: atmosphere over efficiency).
+    - **Later that night: a summer day by the pool.** The maintainer
+      asked for more sex appeal by day ("a summer tan with tan lines").
+      Now: Sun-kissed is warm bronze with a crisp pale "tan line" of
+      light; Siesta is deep honey-bronze; Afterglow is copper and wine
+      (the cool plum broke the one-temperature rule) and keeps the tan
+      line under a silk wrap, "something warm after swimming"; night got
+      deeper shadows and a tighter lamp. Each light got three versions
+      of its signature (mockup page "Every light, three ways").
+    - **Round three (pictures of all fifteen):**
+      - Luna: morning A tan line, afternoon C pool light, dusk A silk
+        wrap, night A lamp overhead, Moonlight B moon through the window.
+        Candlelight is a romance cliché; snow is out of season for a
+        summer story; pool light could compete with the greeting.
+      - Gemma: morning B linen curtain, afternoon B leaf shadows, dusk A,
+        night B lampshade cone, Moonlight B. Defends candlelight's
+        flicker; agrees snow should go; city lights look like a stock
+        photo; the tan line must stay subtle or it turns literal; pool
+        light is too busy next to the text.
+      - Both: dusk A (silk wrap) and Moonlight B (window). Both against
+        snow in the summer story and against the city lights.
+      - Still the maintainer's choice: morning (tan line or curtain),
+        afternoon (pool, leaves or blinds), night (lamp, lampshade or
+        candles).
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
