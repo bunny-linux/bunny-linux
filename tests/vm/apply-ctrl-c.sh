@@ -117,7 +117,9 @@ print(max((len(l) for l in block), default=0))
 ')
 [ "$widest" -le 80 ] && pass "the Unfinished lines fit 80 columns" ||
     fail "the Unfinished lines fit 80 columns" "widest: $widest"
-show
+# The Unfinished lines themselves, for the LOOK below (show would print
+# the end of status, which is other lines).
+printf '%s\n' "$out" | sed -n '/Unfinished/,/^[^ ]/p' | sed '$!b; /^[^ ]/d' | sed 's/^/      | /'
 look "Read the Unfinished lines above: do they say plainly what happened and what to do?"
 
 # ---------------------------------------------------------------------------
