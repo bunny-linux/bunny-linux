@@ -1003,6 +1003,21 @@ animations).
       - Must come with it: one plain switch for the late-night look and
         the name in greetings (shared screens), and the whole look easy
         to turn off for people who want a plain desktop.
+    - **Dusk, settled (December 17, late).** Dusk was the hardest screen:
+      a clean drawn line kept feeling rigid next to the others. Both
+      debate AIs pointed to motion and timing over shapes, and the
+      maintainer's own reference was a water-ripple lamp in his room:
+      slow, warm light moving on a wall.
+      - **Decided by the maintainer:** dusk is slow, silky flames in
+        copper and gold, many and of varied width, flowing diagonally up
+        from the bottom right, with warm light filling the spaces between
+        them, on the copper dusk. A still by default; slow motion as an
+        option you switch on (stopped under reduce motion). The flames
+        fade out behind the words and the power buttons; every bit of
+        text passes the contrast check. Mockup: "Dusk · the flames,
+        still, gaps filled" and the moving version beside it.
+      - Thin strands are out (they read as unsettling); the motion
+        version costs a little battery, so it stays opt-in.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
