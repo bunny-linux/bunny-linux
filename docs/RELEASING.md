@@ -71,8 +71,14 @@ alpha (bunny 0.2.1)".
      `bunny-linux-0.1-alpha-x86_64.iso`), not the bunny tool's tag; change
      that file before tagging a new Bunny Linux version. The same text goes
      in the image's `/etc/os-release`. That workflow builds
-     the image with `tools/build-iso.sh` and boots it in QEMU first; if it
-     doesn't start, nothing is attached.
+     the image with `tools/build-iso.sh` and boots it in QEMU first (the
+     first menu entry, then the run-from-memory one); if it doesn't start,
+     nothing is attached. Before building, `tools/iso/menu-check.sh` checks
+     the boot menu: titles short enough for an 80-column screen (60
+     characters at most), every entry pointing at the USB, the first entry
+     starting Linux, a run-from-memory entry (`rd.live.ram=1`). Run it
+     yourself after changing `tools/iso/grub.cfg`; `--self-test` shows it
+     refusing broken menus.
    - `bunny-<version>-source.tar.xz`: bunny's source with the Rust crates
      it uses (only bunny's, not the graphical installer's), checked to build
      with nothing downloaded. `app-admin/bunny` in the overlay compiles a

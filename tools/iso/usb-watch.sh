@@ -10,7 +10,7 @@
 # It only uses bash's own commands in its loop (no programs from the USB drive,
 # which may not be readable any more): `read` from sysfs, `printf`, and a
 # timed `read` on a pipe as its sleep. Started by the bunny-usb-watch
-# service. With rd.live.ram=1 (the "copy to memory" entry) the USB drive isn't
+# service. With rd.live.ram=1 (the "run from memory" entry) the USB drive isn't
 # needed after start-up, so there's nothing to watch.
 
 flag=/run/bunny-usb-gone

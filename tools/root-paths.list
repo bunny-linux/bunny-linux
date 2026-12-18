@@ -29,6 +29,8 @@ code crates/bunny/src/apply/boot_code.rs      # grub-install on the EFI partitio
 code crates/bunny/src/apply/boot_menu.rs      # rebuilding the boot menu
 code crates/bunny/src/kernels.rs              # kernel copies on /boot
 code crates/bunny/src/secureboot.rs           # Secure Boot keys and signing
+ci tools/iso/grub.cfg                         # the live USB's boot menu (ISO workflow boots it)
+ci tools/iso/menu-check.sh                    # what checks that menu
 
 # Rollback
 code crates/bunny/src/rollback.rs             # the subvolume swap
