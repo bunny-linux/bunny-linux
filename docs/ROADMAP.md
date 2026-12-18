@@ -72,7 +72,7 @@ the cycle after the release.
    debate, December 16, "Taken, for the fixes-only week"): run it again
    after a resume, and let `bunny status` tell "checked, fine" from "not
    checked".
-5. [~] **The live USB's boot menu entry is cut off** on the G16's screen
+5. [x] **The live USB's boot menu entry is cut off** on the G16's screen (#480, merged December 18 after the maintainer checked it on the G16: all four entries fit, "run from memory" reaches the live USB)
    (the item "The USB's boot menu entry … is cut off" further down):
    shorten `tools/iso/grub.cfg`'s entry to "Bunny Linux live USB (run from
    memory)" and put the rest ("then the USB can be removed") in the Guide's
