@@ -1050,6 +1050,14 @@ animations).
         delicate; the heavier one is more sure of itself and still
         elegant. Check it against the boot and installer type when the
         look is built.
+    - **After midnight, one addition (December 17, late).** Polished
+      versions of 10 pm (black satin) and after midnight (a fine gold
+      chain instead of the mesh) were tried. The maintainer kept the
+      earlier designs, with one change: after midnight keeps the faint
+      diamond mesh and the silk, and adds a fine gold chain lying along
+      the silver curve, catching the light in a few places. The greeting
+      stays "Still up?". Mockup: "5 · After midnight · ... and a gold
+      chain".
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
