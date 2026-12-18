@@ -794,8 +794,8 @@ animations).
   Geist for everyday words, Geist Mono for the system. Motion like wine:
   the bloom (a drop of wine in water) from the login into the desktop,
   the pill that pours open and splits into two drops, shutting down as
-  the bloom in reverse. A greeting that follows the time ("Still up,
-  Nikki?" late at night), the bunny asleep on the lock screen. The Guide
+  the bloom in reverse. A greeting that follows the time ("Still up?"
+  late at night), the bunny asleep on the lock screen. The Guide
   takes the same palette but stays light and readable (serif for titles
   only); the website can carry the animations. Mockup: "Bunny Linux: an
   evening, made for you" (13 screens, installer to goodnight). Binky in
@@ -806,11 +806,9 @@ animations).
   bunny tiny on a velvet chair. Still ideas, nothing decided.
 - **Tonight's refinements to the evening look (December 17, late).**
   Ideas only, nothing decided.
-  - **The feeling to keep:** attractive, a little seductive, grown-up;
-    the sex appeal stays, in a professional way (the maintainer: keep
-    the "horny" energy, all in a professional context). Warm light,
-    slow motion, a voice that talks to you; never crude, never a
-    gimmick.
+  - **The feeling to keep:** warm, intimate and grown-up, an
+    opinionated desktop with its own mood. Warm light, slow motion, a
+    voice that talks to you; never crude, never a gimmick.
   - **One look; time gives it variety.** The design language stays one
     thing. The colours follow the day, fading so slowly (over an hour
     or two) that you never catch them moving: **Sun-kissed** in the
@@ -887,8 +885,8 @@ animations).
     31B on Duck.ai, one round of push-back each).** Ideas to take into
     the look's cycle, nothing built:
     - **Both agreed:** the identity holds (one north star, intimacy);
-      the sex appeal works because it comes from restraint, space and
-      pacing, not flirty words; the pill is the part most like Apple's
+      the warmth works because it comes from restraint, space and
+      pacing, not cute words; the pill is the part most like Apple's
       island; Bunny's strongest difference is the greeting, the room
       and the History page with undo in plain words.
     - **Cut the pill splitting into two drops.** For two things at
@@ -925,7 +923,7 @@ animations).
         Afterglow. Raise their contrast; no see-through grey in place of
         real hierarchy. Gemma: brighten the words on Afterglow too.
       - Both: the daytime lights read "boutique hotel" more than
-        seductive. Gemma: the night lights need deeper shadows and a
+        intimate. Gemma: the night lights need deeper shadows and a
         tighter, more concentrated light source.
       - Both: the bunny is more name than identity; one sleeping bunny
         is an Easter egg. Give Bunny one or two quiet signatures in how
@@ -936,46 +934,45 @@ animations).
       - The comparison table is shorthand, not fact: say so on it, and
         admit the trade (no dock or panel: atmosphere over efficiency).
     - **Later that night: a summer day by the pool.** The maintainer
-      asked for more sex appeal by day ("a summer tan with tan lines").
-      Now: Sun-kissed is warm bronze with a crisp pale "tan line" of
-      light; Siesta is deep honey-bronze; Afterglow is copper and wine
-      (the cool plum broke the one-temperature rule) and keeps the tan
-      line under a silk wrap, "something warm after swimming"; night got
+      asked for more warmth by day, a summer story. Now: Sun-kissed is
+      warm bronze with one crisp pale line of light; Siesta is deep honey-bronze; Afterglow is copper and wine
+      (the cool plum broke the one-temperature rule) and keeps the line
+      of light under a silk wrap, "something warm after swimming"; night got
       deeper shadows and a tighter lamp. Each light got three versions
       of its signature (mockup page "Every light, three ways").
     - **Round three (pictures of all fifteen):**
-      - Luna: morning A tan line, afternoon C pool light, dusk A silk
+      - Luna: morning A line of light, afternoon C pool light, dusk A silk
         wrap, night A lamp overhead, Moonlight B moon through the window.
         Candlelight is a romance cliché; snow is out of season for a
         summer story; pool light could compete with the greeting.
       - Gemma: morning B linen curtain, afternoon B leaf shadows, dusk A,
         night B lampshade cone, Moonlight B. Defends candlelight's
         flicker; agrees snow should go; city lights look like a stock
-        photo; the tan line must stay subtle or it turns literal; pool
+        photo; the line must stay subtle or it turns literal; pool
         light is too busy next to the text.
       - Both: dusk A (silk wrap) and Moonlight B (window). Both against
         snow in the summer story and against the city lights.
-      - Still the maintainer's choice: morning (tan line or curtain),
+      - Still the maintainer's choice: morning (line of light or curtain),
         afternoon (pool, leaves or blinds), night (lamp, lampshade or
         candles).
     - **Round four, and the conclusion: one line of light all day.**
-      The maintainer leaned on the tan line and asked for the same idea
-      at every hour, then for lace and a refined lingerie language after
-      dark. Tried: the line at every light, lace as light through lace,
-      and five lingerie pieces at night (lace edge, sheer, satin straps,
-      the curve, curve plus lace edge).
+      The maintainer leaned on the line of light and asked for the same
+      idea at every hour, then for finer textile details after dark.
+      Tried: the line at every light, lace as light through lace, and
+      five details at night (lace edge, sheer, satin ribbons, the curve,
+      curve plus lace edge).
       - Luna and Gemma agree: the line holds up as the signature; Siesta
         was weakest (several bands read as generic wallpaper); the door
         line at night needs a visible spill or it reads as a divider;
         only door-through-lace earns a place, now and then; cut the
-        straps (too literal, a costume) and the sheer panel (reads as a
+        ribbons (too literal) and the sheer panel (reads as a
         fabric sample, not light); the curve is the find.
       - Readability test (WCAG contrast on every bit of text): the
         greetings passed everywhere; the Sleep / Restart / Shut down
         buttons failed where the light lands, worst in the afternoon,
         and the afternoon Wi-Fi status failed narrowly. Fixed with a
         small frosted backing behind the buttons and full-strength text.
-      - **Decided by the maintainer:** morning, the tan line; afternoon,
+      - **Decided by the maintainer:** morning, the line of light; afternoon,
         one beam of honey light, no bands; dusk, the line under a silk
         wrap; night, the line curves, and a faint lace shadow fills the
         curve's light, kept close to the line so the screen keeps its
@@ -988,20 +985,20 @@ animations).
         desktop, launcher, lock); keep the curve big on the login and
         lock screens and quieter behind open windows.
     - **Round five: "Still up?", after midnight.** The maintainer asked
-      for Moonlight to feel kinky, still professional: a hint for people
-      who know, never a picture of anything. Tried on the silver curve:
-      fishnet, black patent with a red edge, rope, satin ribbon; then
-      fishnet breathing, fishnet with silk, and smoked glass.
-      - Luna and Gemma: fishnet first (faint, or it turns literal);
-        rope fails (a cord is a depiction); patent reads as a club flyer.
-        Kinky works as an undertone, never the headline. Gemma: a slow
+      for Moonlight to feel bolder, still professional: a hint, never a
+      picture of anything. Tried on the silver curve: a wide diamond
+      mesh, black gloss with a red edge, a cord, a satin ribbon; then the
+      mesh breathing, the mesh with silk, and smoked glass.
+      - Luna and Gemma: the mesh first (faint, or it turns literal);
+        the cord fails (too literal); black gloss reads as a club flyer.
+        Boldness works as an undertone, never the headline. Gemma: a slow
         breathing light; Luna: smoked glass. Both warned that a personal
         late-night greeting can embarrass on a shared screen, and that
         Gentoo users may see the look as decoration.
-      - **Decided by the maintainer:** fishnet and silk: the silver
-        curve's light falls through a faint fishnet, and below it a dark
+      - **Decided by the maintainer:** mesh and silk: the silver
+        curve's light falls through a faint diamond mesh, and below it a dark
         silk shimmer drifts slowly and brightens when the mouse moves
-        (still under reduce motion). Greeting "Still up, Nikki?", with
+        (still under reduce motion). Greeting "Still up?", with
         "Come in quietly." under the password.
       - Must come with it: one plain switch for the late-night look and
         the name in greetings (shared screens), and the whole look easy
