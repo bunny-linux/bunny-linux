@@ -958,6 +958,34 @@ animations).
       - Still the maintainer's choice: morning (tan line or curtain),
         afternoon (pool, leaves or blinds), night (lamp, lampshade or
         candles).
+    - **Round four, and the conclusion: one line of light all day.**
+      The maintainer leaned on the tan line and asked for the same idea
+      at every hour, then for lace and a refined lingerie language after
+      dark. Tried: the line at every light, lace as light through lace,
+      and five lingerie pieces at night (lace edge, sheer, satin straps,
+      the curve, curve plus lace edge).
+      - Luna and Gemma agree: the line holds up as the signature; Siesta
+        was weakest (several bands read as generic wallpaper); the door
+        line at night needs a visible spill or it reads as a divider;
+        only door-through-lace earns a place, now and then; cut the
+        straps (too literal, a costume) and the sheer panel (reads as a
+        fabric sample, not light); the curve is the find.
+      - Readability test (WCAG contrast on every bit of text): the
+        greetings passed everywhere; the Sleep / Restart / Shut down
+        buttons failed where the light lands, worst in the afternoon,
+        and the afternoon Wi-Fi status failed narrowly. Fixed with a
+        small frosted backing behind the buttons and full-strength text.
+      - **Decided by the maintainer:** morning, the tan line; afternoon,
+        one beam of honey light, no bands; dusk, the line under a silk
+        wrap; night, the line curves, and a faint lace shadow fills the
+        curve's light, spread wide (no lace strip along the bottom: it
+        read as a border sewn on); Moonlight, the same curve in silver;
+        now and then, a door left ajar with its light through lace on
+        the floor. Lace only ever as light through lace. Mockup page
+        "The conclusion".
+      - Next, after 0.2: put these versions on the real screens (login,
+        desktop, launcher, lock); keep the curve big on the login and
+        lock screens and quieter behind open windows.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
