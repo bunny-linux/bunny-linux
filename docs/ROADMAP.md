@@ -1058,6 +1058,17 @@ animations).
       the silver curve, catching the light in a few places. The greeting
       stays "Still up?". Mockup: "5 · After midnight · ... and a gold
       chain".
+    - **Morning, one addition (December 17, late).** The same fine gold
+      chain appears in the morning, draped like a necklace across the
+      bronze and crossing the line of light, catching the sun in a few
+      places with a faint shadow under it. So the chain opens the day
+      and comes back after midnight. Mockup: "1 · Morning · the tan line,
+      a gold chain across it".
+      - Set aside: the chain lying along the line (reads as a cable).
+      - **Planned, special days only:** a small gold bunny charm hanging
+        from the chain (birthday, release day), drawn from the final
+        logo once the artist's files arrive. Not before: no guessed
+        bunny.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
