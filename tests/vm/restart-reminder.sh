@@ -16,8 +16,18 @@ section "A newer kernel is installed"
 doas mkdir -p "$fake"
 doas touch "$fake/modules.dep"
 b status
-expect "status says to restart" "⚠ Restart to use the new kernel (99.0.0-gentoo-dist; this one is $running)"
-expect "with the command to run" "reboot"
+# The reminder wraps to fit 80 columns (status-fits-80): compare the words,
+# wherever the lines break, and the command on a line of its own.
+if printf '%s' "$out" | tr -s ' \n' '  ' | grep -qF "⚠ Restart to use the new kernel (99.0.0-gentoo-dist; this one is $running):"; then
+    pass "status says to restart"
+else
+    fail "status says to restart" "$(printf '%s' "$out" | grep -A2 'Restart to use')"
+fi
+if printf '%s\n' "$out" | sed 's/^ *//' | grep -qx "doas reboot"; then
+    pass "with the command to run, on a line of its own"
+else
+    fail "with the command to run, on a line of its own" "$(printf '%s' "$out" | grep -A3 'Restart to use')"
+fi
 b status --check
 status_is "status --check says something needs a look" 1
 

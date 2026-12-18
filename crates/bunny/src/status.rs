@@ -490,26 +490,24 @@ impl Status {
                 crate::progress::wrap(text, UNDER, UNDER, crate::progress::MESSAGE_WIDTH)
             );
         };
+        // A command to copy, on a line of its own (see `command_lines`).
+        let command = |out: &mut String, text: &str| out.push_str(&command_lines(text));
+        let admin = crate::security::admin();
 
         // Your config
         let config = self.config.display();
         match &self.config_state {
             ConfigState::Missing => {
-                line(&mut out, "✗", "Config", &format!("there's no {config}"));
-                more(
-                    &mut out,
-                    &format!(
-                        "Create one from this system: {} bunny import -o {config}",
-                        crate::security::admin()
-                    ),
-                );
+                line_wrapped(&mut out, "✗", "Config", &format!("there's no {config}"));
+                more(&mut out, "Create one from this system:");
+                command(&mut out, &format!("{admin} bunny import -o {config}"));
             }
             ConfigState::Unreadable => {
-                line(&mut out, "✗", "Config", &format!("{config} can't be read"));
+                line_wrapped(&mut out, "✗", "Config", &format!("{config} can't be read"));
                 more(&mut out, "Run `bunny check` to see why.");
             }
             ConfigState::Problems(n) => {
-                line(
+                line_wrapped(
                     &mut out,
                     "✗",
                     "Config",
@@ -532,7 +530,7 @@ impl Status {
                 );
             }
             ConfigState::Differs { count, summary } => {
-                line(
+                line_wrapped(
                     &mut out,
                     "⚠",
                     "Config",
@@ -549,7 +547,7 @@ impl Status {
         }
 
         if !self.extra_services.is_empty() {
-            more(
+            more_wrapped(
                 &mut out,
                 &format!(
                     "Also starting at boot, not in your config: {}",
@@ -572,7 +570,7 @@ impl Status {
                 );
             }
             LockState::Unreadable => {
-                line(
+                line_wrapped(
                     &mut out,
                     "✗",
                     "Versions",
@@ -626,17 +624,44 @@ impl Status {
                 line(&mut out, "·", "Last change", &format!("{what}, {when}"));
             }
         }
+        // Reminders that wrap under their ⚠, the command on a line of its
+        // own: "Restart to use the new kernel (…; this one is …)" is wider
+        // than the window with any kernel's name. Reminders in a row with
+        // the same command (a rollback and a new kernel both need a
+        // restart) show it once, after the last of them.
+        let mut reminders: Vec<String> = Vec::new();
         if self.reboot_pending {
-            more(
-                &mut out,
-                &format!(
-                    "⚠ Restart to finish the rollback: {} reboot",
-                    crate::security::admin()
-                ),
-            );
+            reminders.push(format!("Restart to finish the rollback: {admin} reboot"));
         }
-        for words in crate::restart::words(&self.restart) {
-            more(&mut out, &format!("⚠ {words}"));
+        reminders.extend(crate::restart::words(&self.restart));
+        let split: Vec<(&str, Option<&str>)> = reminders
+            .iter()
+            .map(|words| match words.rsplit_once(": ") {
+                Some((text, to_run)) => (text, Some(to_run)),
+                None => (words.as_str(), None),
+            })
+            .collect();
+        for (i, (text, to_run)) in split.iter().enumerate() {
+            let same_next = split.get(i + 1).is_some_and(|(_, next)| next == to_run);
+            let text = match to_run {
+                Some(_) if !same_next => format!("{text}:"),
+                Some(_) => format!("{text}."),
+                None => text.to_string(),
+            };
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(
+                    &text,
+                    &format!("{UNDER}⚠ "),
+                    &format!("{UNDER}  "),
+                    crate::progress::MESSAGE_WIDTH
+                )
+            );
+            if let (Some(to_run), false) = (to_run, same_next) {
+                // Two in from the sentence, as everywhere else.
+                out.push_str(&command_lines_at(to_run, UNDER.len() + 4));
+            }
         }
 
         // Undo
@@ -696,10 +721,7 @@ impl Status {
             );
             // The command on a line of its own, whole.
             more(&mut out, "bunny tries again at the next start, or run:");
-            more(
-                &mut out,
-                &format!("{} bunny finish-undo", crate::security::admin()),
-            );
+            more(&mut out, &format!("{admin} bunny finish-undo"));
         } else if let Some(record) = &self.boot_undo {
             let after = record.kernels_after.join(", ");
             if record.kernels_before == record.kernels_after {
@@ -743,7 +765,6 @@ impl Status {
             }
         }
         if self.kernels_unchecked && self.boot_undo_waiting.is_none() {
-            let admin = crate::security::admin();
             if kernel_line {
                 // Under the Kernel line that's already there.
                 more(
@@ -768,7 +789,7 @@ impl Status {
             }
         }
         if !self.kernels_without_drivers.is_empty() && self.boot_undo_waiting.is_none() {
-            line(
+            line_wrapped(
                 &mut out,
                 "⚠",
                 "Kernel",
@@ -779,11 +800,8 @@ impl Status {
             );
             more_wrapped(
                 &mut out,
-                "If the computer starts without network or graphics, hold Esc while starting",
-            );
-            more(
-                &mut out,
-                "and pick another kernel under \"Advanced options\".",
+                "If the computer starts without network or graphics, hold Esc while starting \
+                 and pick another kernel under \"Advanced options\".",
             );
         }
 
@@ -796,18 +814,26 @@ impl Status {
                     "Updates",
                     "the Gentoo package tree was never synced",
                 );
-                more(&mut out, "Run `bunny update`.");
+                more(&mut out, "To get it:");
+                command(&mut out, &format!("{admin} bunny update"));
             }
             Some(t) => {
                 let ago = ago(self.now - t);
                 if self.tree_stale() {
+                    // The age on the line, the sentence under it, and the
+                    // command on a line of its own (all of it once passed
+                    // 80 columns).
                     line(
                         &mut out,
                         "⚠",
                         "Updates",
-                        &format!("package list from {ago}; there may be security fixes waiting"),
+                        &format!("package list from {ago}"),
                     );
-                    more(&mut out, "Run `bunny update`.");
+                    more_wrapped(
+                        &mut out,
+                        "There may be security fixes waiting. To get them:",
+                    );
+                    command(&mut out, &format!("{admin} bunny update"));
                 } else {
                     line(
                         &mut out,
@@ -846,15 +872,36 @@ impl Status {
                 );
                 const SHOWN: usize = 5;
                 for a in found.iter().take(SHOWN) {
-                    more(&mut out, &format!("  {}  {}", a.id, a.title));
+                    // A long title wraps under itself, after the number.
+                    let first = format!("{UNDER}  {}  ", a.id);
+                    let rest = " ".repeat(first.chars().count());
+                    let _ = writeln!(
+                        out,
+                        "{}",
+                        crate::progress::wrap(
+                            &a.title,
+                            &first,
+                            &rest,
+                            crate::progress::MESSAGE_WIDTH
+                        )
+                    );
                 }
                 if found.len() > SHOWN {
                     more(&mut out, &format!("  … and {} more", found.len() - SHOWN));
                 }
-                more(
-                    &mut out,
-                    "Run `bunny update` to get the fixes. Details: glsa-check --dump <number>",
-                );
+                more(&mut out, "To get the fixes:");
+                command(&mut out, &format!("{admin} bunny update"));
+                if let Some(first) = found.first() {
+                    more(
+                        &mut out,
+                        if found.len() == 1 {
+                            "To read the advisory in full:"
+                        } else {
+                            "To read one in full (here, the first):"
+                        },
+                    );
+                    command(&mut out, &format!("glsa-check --dump {}", first.id));
+                }
             }
             Some(crate::glsa::Check::NotInstalled) => {
                 line(
@@ -863,13 +910,11 @@ impl Status {
                     "Security",
                     "not checked: glsa-check isn't installed",
                 );
-                more(
-                    &mut out,
-                    "To turn this on: bunny add app-portage/gentoolkit",
-                );
+                more(&mut out, "To turn this on:");
+                command(&mut out, "bunny add app-portage/gentoolkit");
             }
             Some(crate::glsa::Check::Failed(why)) => {
-                line(
+                line_wrapped(
                     &mut out,
                     "·",
                     "Security",
@@ -895,9 +940,9 @@ impl Status {
                     ),
                 );
                 for service in start.failed.iter().take(3) {
-                    let (why, command) = crate::last_start::advice(service);
+                    let (why, to_run) = crate::last_start::advice(service);
                     more_wrapped(&mut out, &format!("{service}: {why}"));
-                    more(&mut out, &format!("  {command}"));
+                    command(&mut out, &to_run);
                 }
                 if start.failed.len() > 3 {
                     more(&mut out, "rc-status --all lists them all.");
@@ -919,9 +964,9 @@ impl Status {
                         start.user_services.join(", ")
                     ),
                 );
-                let (why, command) = crate::last_start::advice(&start.user_services[0]);
+                let (why, to_run) = crate::last_start::advice(&start.user_services[0]);
                 more_wrapped(&mut out, &why);
-                more(&mut out, &format!("  {command}"));
+                command(&mut out, &to_run);
             }
             if let Some(m) = &start.microcode {
                 line_wrapped(
@@ -1036,13 +1081,17 @@ impl Status {
                 "bunny",
                 "not a package, so it doesn't get updates",
             );
-            more(&mut out, note);
+            more_wrapped(&mut out, note);
+            command(
+                &mut out,
+                &format!("{admin} {}", crate::bunny_copy::FIX_COMMAND),
+            );
         }
 
         // Repositories added outside bunny (information: they work, but
         // don't come along to another computer)
         if !self.outside_repositories.is_empty() {
-            line(
+            line_wrapped(
                 &mut out,
                 "·",
                 "Repositories",
@@ -1069,9 +1118,9 @@ impl Status {
                     }
                 ),
             );
-            more(
+            command(
                 &mut out,
-                &format!("  bunny repo add {}", self.outside_repositories[0]),
+                &format!("bunny repo add {}", self.outside_repositories[0]),
             );
         }
 
@@ -1099,13 +1148,19 @@ impl Status {
                     &mut out,
                     &format!("From {}: {}", self.flatpak_source, keepable.join(", ")),
                 );
+                // The command on a line of its own; with many apps it
+                // goes on over more lines, each ending in ` \`, so it
+                // still pastes as one.
                 more(
                     &mut out,
                     &format!(
-                        "To keep {} in your config: bunny add --flatpak {}",
+                        "To keep {} in your config:",
                         if keepable.len() == 1 { "it" } else { "them" },
-                        keepable.join(" ")
                     ),
+                );
+                command(
+                    &mut out,
+                    &format!("bunny add --flatpak {}", keepable.join(" ")),
                 );
             }
             for outside in &self.outside_flatpaks {
@@ -1160,6 +1215,73 @@ impl notes::State {
             },
         }
     }
+}
+
+/// A command to copy, on lines of its own, two columns in from the text
+/// above it. When it's wider than the window, it goes on over more lines
+/// (never inside quotes), each but the last ending in ` \`: the shell
+/// reads them as one command, so it still pastes whole. A single word
+/// wider than a line is left whole.
+pub(crate) fn command_lines(command: &str) -> String {
+    command_lines_at(command, 18)
+}
+
+/// [`command_lines`], starting `indent` columns in (lines that go on, two
+/// more).
+fn command_lines_at(command: &str, indent: usize) -> String {
+    let first = " ".repeat(indent);
+    let rest = " ".repeat(indent + 2);
+    // Words, keeping a quoted part ('hardware error') in one piece.
+    let mut words: Vec<String> = Vec::new();
+    let mut word = String::new();
+    let mut quote: Option<char> = None;
+    for c in command.chars() {
+        match (quote, c) {
+            (None, ' ') => {
+                if !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+            }
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                word.push(c);
+            }
+            (Some(q), c) if c == q => {
+                quote = None;
+                word.push(c);
+            }
+            _ => word.push(c),
+        }
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    // Room for " \" at the end of a line that goes on.
+    let width = crate::progress::MESSAGE_WIDTH - 2;
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = first;
+    let mut empty = true;
+    for (i, w) in words.iter().enumerate() {
+        let last = i + 1 == words.len();
+        let room = if last {
+            crate::progress::MESSAGE_WIDTH
+        } else {
+            width
+        };
+        if !empty && line.chars().count() + 1 + w.chars().count() > room {
+            lines.push(std::mem::replace(&mut line, rest.clone()));
+            empty = true;
+        }
+        if !empty {
+            line.push(' ');
+        }
+        line.push_str(w);
+        empty = false;
+    }
+    lines.push(line);
+    let mut out = lines.join(" \\\n");
+    out.push('\n');
+    out
 }
 
 fn plural(n: usize) -> &'static str {
@@ -1559,10 +1681,24 @@ mod tests {
             newest: "6.18.68-gentoo-dist".into(),
         }];
         let text = s.render();
+        // Wider than the window on one line: the sentence wraps under its
+        // ⚠, and the command has a line of its own.
         assert!(
-            text.contains("⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is 6.18.67-gentoo-dist)"),
+            text.contains(
+                "                ⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one\n"
+            ),
             "{text}"
         );
+        assert!(
+            flat(&text).contains(
+                "⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is \
+                 6.18.67-gentoo-dist):"
+            ),
+            "{text}"
+        );
+        let command = format!("{} reboot", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        fits(&text);
         assert!(!s.all_good());
     }
 
@@ -1637,11 +1773,12 @@ mod tests {
             text.contains("From flathub: org.gnome.Calculator, com.github.tchx84.Flatseal"),
             "{text}"
         );
-        // One command keeps them all.
+        // One command keeps them all, on lines of its own: too wide for
+        // one line, it goes on after a ` \`, so it still pastes whole.
         assert!(
             text.contains(
-                "To keep them in your config: bunny add --flatpak org.gnome.Calculator \
-                 com.github.tchx84.Flatseal\n"
+                "To keep them in your config:\n                  bunny add --flatpak \
+                 org.gnome.Calculator \\\n                    com.github.tchx84.Flatseal\n"
             ),
             "{text}"
         );
@@ -1650,13 +1787,7 @@ mod tests {
             flat.contains("org.test.Bundled was installed from a file. It won't update unless"),
             "{text}"
         );
-        // Wrapped to the console, except the command (to copy it whole).
-        assert!(
-            text.lines()
-                .filter(|l| !l.contains("bunny add --flatpak"))
-                .all(|l| l.chars().count() <= 80),
-            "{text}"
-        );
+        fits(&text);
         // Information, not a problem.
         assert!(s.all_good());
         assert!(text.contains("Everything is in order."));
@@ -1770,8 +1901,17 @@ mod tests {
         let mut s = good();
         s.tree_synced = Some(NOW - 12 * 86_400);
         let text = s.render();
-        assert!(text.contains("package list from 12 days ago; there may be security fixes waiting"));
-        assert!(text.contains("Run `bunny update`."));
+        assert!(
+            text.contains("⚠ Updates       package list from 12 days ago\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("There may be security fixes waiting. To get them:\n"),
+            "{text}"
+        );
+        let command = format!("{} bunny update", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        fits(&text);
         assert!(!s.all_good());
     }
 
@@ -1787,10 +1927,12 @@ mod tests {
         s.reboot_pending = true;
         let text = s.render();
         assert!(text.contains("rolled back to generation 1"));
-        assert!(text.contains(&format!(
-            "Restart to finish the rollback: {} reboot",
-            crate::security::admin()
-        )));
+        assert!(
+            text.contains("                ⚠ Restart to finish the rollback:\n"),
+            "{text}"
+        );
+        let command = format!("{} reboot", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
     }
 
     #[test]
@@ -1850,7 +1992,14 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("202501-03  OpenSSL: Multiple vulnerabilities"));
-        assert!(text.contains("Run `bunny update` to get the fixes."));
+        assert!(text.contains("To get the fixes:\n"), "{text}");
+        assert!(text.contains("To read the advisory in full:\n"), "{text}");
+        assert!(
+            text.lines()
+                .any(|l| l.trim() == "glsa-check --dump 202501-03"),
+            "{text}"
+        );
+        fits(&text);
     }
 
     #[test]
@@ -1962,6 +2111,17 @@ mod tests {
         assert!(text.contains("(it had 6.12.60-gentoo-dist"), "{text}");
     }
 
+    /// Every line of `text` fits an 80-column console.
+    fn fits(text: &str) {
+        for l in text.lines() {
+            assert!(
+                l.chars().count() <= 80,
+                "{} columns: {l}\n{text}",
+                l.chars().count()
+            );
+        }
+    }
+
     /// `text` with every run of spaces and line breaks made one space, to
     /// look for a sentence wherever it was wrapped.
     fn flat(text: &str) -> String {
@@ -1972,15 +2132,6 @@ mod tests {
     /// command to finish an undo stays whole on its own line.
     #[test]
     fn the_kernel_lines_fit_80_columns() {
-        let fits = |text: &str| {
-            for l in text.lines() {
-                assert!(
-                    l.chars().count() <= 80,
-                    "{} columns: {l}\n{text}",
-                    l.chars().count()
-                );
-            }
-        };
         let record = |before: &[&str], after: &[&str]| crate::finish_undo::Record {
             to: "bunny-20261117-091500".into(),
             at: "20261118-080000".into(),
@@ -2023,6 +2174,232 @@ mod tests {
         s.boot_undo = None;
         s.boot_undo_waiting = Some("bunny-20261117-091500".into());
         fits(&s.render());
+    }
+
+    /// Roadmap, fixes-only week 3: every line of `bunny status` fits an
+    /// 80-column console, with everything it can say showing at once and
+    /// long, real-looking names (December 17, a VM test found the Updates,
+    /// Security and Flatpak lines past the edge). Commands stay whole on
+    /// lines of their own, so they can be copied.
+    #[test]
+    fn every_status_line_fits_80_columns() {
+        use crate::boot_log::{BootLog, Crash, Firmware};
+        use crate::flatpak::{Origin, Outside};
+        let copy = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(copy.path().join("usr/local/bin")).unwrap();
+        std::fs::write(copy.path().join(crate::bunny_copy::COPY), "old").unwrap();
+        let advisory = |id: &str, title: &str| crate::glsa::Advisory {
+            id: id.into(),
+            title: title.into(),
+            packages: vec![],
+        };
+        let mut s = good();
+        s.config_state = ConfigState::Differs {
+            count: 7,
+            summary: "+ app-misc/tree, + media-video/obs-studio, tidier boot menu, console \
+                      font, and 3 more"
+                .into(),
+        };
+        s.extra_services = vec![
+            "bluetooth".into(),
+            "cups".into(),
+            "power-profiles-daemon".into(),
+            "tailscale".into(),
+        ];
+        s.lock_state = LockState::Differs(12);
+        s.last = Some(notes::State {
+            last: notes::Kind::Rollback,
+            at: "20261117-100000".into(),
+            to: Some("bunny-20261117-091500".into()),
+        });
+        s.last_to_number = Some(14);
+        s.reboot_pending = true;
+        s.restart = vec![
+            crate::restart::Reason::Kernel {
+                running: "6.18.67-gentoo-dist-bin".into(),
+                newest: "6.18.68-gentoo-dist-bin".into(),
+            },
+            crate::restart::Reason::Nvidia {
+                loaded: "580.105.08".into(),
+                installed: "580.119.02".into(),
+            },
+        ];
+        s.kernels_without_drivers = vec!["6.18.68-gentoo-dist-bin".into()];
+        s.tree_synced = Some(NOW - 31 * 86_400);
+        s.security = Some(crate::glsa::Check::Done(vec![
+            advisory(
+                "202512-14",
+                "Mozilla Firefox, Mozilla Thunderbird: Multiple Vulnerabilities",
+            ),
+            advisory("202512-02", "OpenSSL: Multiple vulnerabilities"),
+            advisory(
+                "202511-30",
+                "GStreamer, GStreamer Plugins: Multiple Vulnerabilities",
+            ),
+            advisory("202511-11", "glibc: Multiple Vulnerabilities"),
+            advisory("202510-07", "WebKitGTK+: Multiple Vulnerabilities"),
+            advisory("202510-01", "curl: Multiple Vulnerabilities"),
+        ]));
+        s.last_start = Some(crate::last_start::LastStart {
+            failed: vec![
+                "consolefont".into(),
+                "NetworkManager".into(),
+                "bluetooth".into(),
+                "tailscale".into(),
+            ],
+            user_services: vec!["user.you".into()],
+            microcode: Some(crate::last_start::Microcode {
+                running: 0x4119,
+                installed: 0x4128,
+            }),
+            boot_log: BootLog {
+                crashes: vec![Crash {
+                    kind: "panic",
+                    when: Some(NOW - 2 * 3_600),
+                    reason: Some(
+                        "Kernel panic - not syncing: Timeout: Not all CPUs entered \
+                         broadcast exception handler"
+                            .into(),
+                    ),
+                }],
+                machine_check: true,
+                firmware: vec![Firmware {
+                    driver: "bluetooth".into(),
+                    file: "intel/ibt-0040-0041.sfi".into(),
+                    installed: false,
+                    package: "sys-kernel/linux-firmware",
+                    have_package: true,
+                }],
+                needs_root: true,
+            },
+        });
+        s.bunny_unpackaged = crate::bunny_copy::status_note(copy.path());
+        s.outside_repositories = vec!["hyproverlay".into(), "steam-overlay".into()];
+        s.outside_flatpaks = [
+            "org.gnome.Calculator",
+            "com.github.tchx84.Flatseal",
+            "io.github.flattool.Warehouse",
+            "com.valvesoftware.Steam",
+        ]
+        .iter()
+        .map(|app| Outside {
+            app: app.to_string(),
+            origin: Origin::Source,
+        })
+        .collect();
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(true),
+            own_keys: None,
+        });
+        let text = s.render();
+        fits(&text);
+        let admin = crate::security::admin();
+        // Each command whole, on a line of its own.
+        for command in [
+            format!("{admin} bunny update"),
+            "glsa-check --dump 202512-14".to_string(),
+            format!("{admin} bunny add app-admin/bunny-bin"),
+            "bunny repo add hyproverlay".to_string(),
+            format!("{admin} reboot"),
+        ] {
+            assert!(
+                text.lines().any(|l| l.trim() == command),
+                "{command}\n{text}"
+            );
+        }
+        // The Flatpak command goes on over lines ending in ` \`.
+        let flatpak: Vec<&str> = text
+            .lines()
+            .skip_while(|l| !l.contains("bunny add --flatpak"))
+            .take_while(|l| l.ends_with(" \\") || l.contains("com.valvesoftware.Steam"))
+            .collect();
+        assert!(flatpak.len() >= 2, "{text}");
+        // One restart command for the three reminders.
+        let reboot = format!("{admin} reboot");
+        assert_eq!(
+            text.lines().filter(|l| l.trim() == reboot).count(),
+            1,
+            "{text}"
+        );
+        assert!(
+            flatpak
+                .last()
+                .unwrap()
+                .trim_end()
+                .ends_with("com.valvesoftware.Steam"),
+            "{text}"
+        );
+        // Nothing lost in the wrapping.
+        let flat = flat(&text);
+        for words in [
+            "Also starting at boot, not in your config: bluetooth, cups, \
+             power-profiles-daemon, tailscale",
+            "Mozilla Firefox, Mozilla Thunderbird: Multiple Vulnerabilities",
+            "There may be security fixes waiting.",
+            "⚠ Restart to finish the rollback. ⚠ Restart to use the new kernel",
+            "Restart to use the new NVIDIA driver (580.119.02; 580.105.08 is still loaded):",
+            "hold Esc while starting and pick another kernel under \"Advanced options\".",
+            "The switch this starts installs the package and removes the old copy",
+        ] {
+            assert!(flat.contains(words), "{words}\n{text}");
+        }
+
+        // And the other forms of the first lines.
+        for (config, lock) in [
+            (ConfigState::Missing, LockState::Missing),
+            (ConfigState::Problems(3), LockState::Unreadable),
+            (ConfigState::Unreadable, LockState::NewPackages(40)),
+        ] {
+            s.config_state = config;
+            s.lock_state = lock;
+            s.tree_synced = None;
+            s.security = Some(crate::glsa::Check::NotInstalled);
+            s.generations = None;
+            fits(&s.render());
+        }
+        s.config = "/etc/bunny/bunny.toml".into();
+        s.config_state = ConfigState::Missing;
+        let text = s.render();
+        assert!(
+            text.lines()
+                .any(|l| l.trim() == format!("{admin} bunny import -o /etc/bunny/bunny.toml")),
+            "{text}"
+        );
+    }
+
+    /// A command too wide for the window goes on over more lines, each
+    /// ending in ` \`, never inside quotes; a short one stays as it is.
+    #[test]
+    fn commands_go_on_over_lines_that_paste_as_one() {
+        assert_eq!(
+            command_lines("doas bunny update"),
+            "                  doas bunny update\n"
+        );
+        let long = "bunny add --flatpak org.gnome.Calculator com.github.tchx84.Flatseal \
+                    io.github.flattool.Warehouse";
+        let lines = command_lines(long);
+        assert_eq!(
+            lines,
+            "                  bunny add --flatpak org.gnome.Calculator \\\n\
+             \x20                   com.github.tchx84.Flatseal io.github.flattool.Warehouse\n"
+        );
+        fits(&lines);
+        // What the shell reads: the same command.
+        let joined = lines.replace(" \\\n", " ");
+        assert_eq!(
+            joined.split_whitespace().collect::<Vec<_>>().join(" "),
+            long
+        );
+        // A quoted part stays together.
+        let quoted = command_lines(
+            "doas sh -c 'mv /sys/fs/pstore/dmesg-* /var/log/pstore/ && echo the crash records \
+             were moved'",
+        );
+        assert!(
+            quoted.contains("'mv /sys/fs/pstore/dmesg-* /var/log/pstore/ && echo the crash"),
+            "{quoted}"
+        );
     }
 
     #[test]
