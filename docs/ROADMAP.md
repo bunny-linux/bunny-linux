@@ -66,7 +66,7 @@ the cycle after the release.
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the
    kind keep reading as "a switch".
-3. [~] **Status lines wider than 80 columns** (`daily/status-fits-80`): the item "`bunny status`
+3. [x] **Status lines wider than 80 columns** (#478, merged December 19) (`daily/status-fits-80`): the item "`bunny status`
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
@@ -194,6 +194,12 @@ it finds becomes its own fix here.
     evening, not a PR): reads the day's comment on "Daytime tests", reruns
     anything that looks flaky, and puts what's real on this list as a fix.
     It doesn't open fix PRs (the night sessions do).
+
+21. [ ] **`bunny status`: a long label pushes its text out of line**
+    (seen reviewing #478, December 19): "Your services" is wider than the
+    other labels, so its text starts a column later than every other row.
+    Give the label column the width of the longest label, or shorten it
+    ("Services (you)"). A unit test with the full set of labels.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
