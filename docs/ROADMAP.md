@@ -58,7 +58,7 @@ Small, one PR each. New ones are added here as they're found (from the
 G16, reports and the nightly runs); anything that adds a feature waits for
 the cycle after the release.
 
-1. [~] **The runner can test `main`** (described just below; first):
+1. [x] **The runner can test `main`** (#476, merged December 19; nightly at 12:40 AM Toronto, after the first PR run):
    `tools/test-prs.sh --main [tests]` and the "VM tests of main" workflow,
    nightly and by hand, results on the issue "Automated VM tests of main".
 2. [ ] **"Last change" names an update as an update.** After `bunny
@@ -120,7 +120,7 @@ the cycle after the release.
    `docs/VM-TESTS.md` and use `/usr/bin/bunny` (keeping the packaged one
    aside) for tests on real machines.
 
-10. [~] **Secure Boot, attacked on purpose** (the maintainer, December 19:
+10. [x] **Secure Boot, attacked on purpose** (#490, merged December 19: a changed kernel was refused, and so was a module with its signature cut off; the two known gaps showed as expected) (the maintainer, December 19:
     test it to find gaps, not only to see it work; `daily/secure-boot-attacks`,
     a VM test only). With Secure Boot on: every kernel and undo copy really
     signed (`sbctl verify`, the signature's maths); a kernel with one byte
@@ -133,6 +133,41 @@ the cycle after the release.
     for later: a kernel installed by plain `emerge` stays unsigned until the
     next `bunny apply`, and `bunny status` doesn't warn about a kernel the
     firmware won't start.
+
+**More tests for the rest of the week** (the maintainer, December 19: "make
+0.2 as stable as possible"; tests and fixes only, so they belong in the
+fixes-only week). Night sessions take them in order once 2 to 9 have PRs.
+Each is a VM test that joins the nightly `main` run once merged; a problem
+it finds becomes its own fix here.
+
+11. [ ] **Updating from the last release.** Everyone on 0.1 alpha meets
+    0.2 by updating, not by installing fresh. A real install with the
+    released bunny (`v0.2.0`, from the release downloads), then the
+    installed system updated to this build's bunny and switched: it
+    starts, `bunny status` is clean, undo still goes back to before the
+    update. `# failure case:` the update stopped half-way (Ctrl+C), then
+    run again.
+12. [ ] **The Guide's install page, run as written.** The commands in the
+    manual-install pages' code blocks, taken from the Markdown in order
+    and run in a fresh VM (questions answered as the page says). A page
+    that has drifted from what bunny does fails here, not on a newcomer's
+    computer. Only the "On the live USB" and "On your new system" blocks;
+    the page marks any it can't run in a VM.
+13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
+    files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
+    encryption; a few changed USE flags and one package compiled from
+    source; Flatpak apps. One real install each night, rotating by the
+    day of the year, so the nightly run stays about the same length.
+14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+    (from 10): with Secure Boot on, a kernel in /boot not signed with your
+    key (installed by plain `emerge`, or a signing that failed) gets a ⚠
+    line saying it won't start and the command that signs it. A fix, with
+    a unit test and a VM test (copy an unsigned kernel in, status warns).
+15. [ ] **Power cut in the middle of a switch.** The VM killed (not shut
+    down) while `bunny apply` is installing, then started: it starts, status
+    says the switch didn't finish, and the same command finishes it.
+    `# failure case:` killed while the boot menu is being written (a
+    hotspot: the menu must still start the system).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
