@@ -62,6 +62,7 @@ section "The self-test (a copy, the other entries, and the failure cases)"
 out=$("$dir/ram-progress.sh" --self-test 2>&1); code=$?
 status_is "the self-test passes" 0
 expect "a copy shows how far it is, then that it's done" "✓ self-test: a copy shows how far it is, then that it's done"
+expect "stopped right after the copy, it still says done" "✓ self-test: stopped right after the copy (before its next look): it still says done"
 expect "only plain ASCII on the screen" "✓ self-test: the screen only gets plain ASCII"
 expect "the other entries print nothing" "✓ self-test: the other entries (no rd.live.ram) print nothing"
 expect "rd.live.ram=0 prints nothing" "✓ self-test: rd.live.ram=0 prints nothing"

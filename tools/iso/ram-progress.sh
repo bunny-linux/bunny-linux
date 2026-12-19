@@ -75,6 +75,24 @@ memory_mb() {
     echo 0
 }
 
+done_line() {
+    say "\rCopying Bunny Linux into memory... done ($total_mb MB).      \n"
+    say "Starting Bunny Linux. The USB can come out once it has started.\n"
+}
+
+# Stopped by the pre-pivot hook: the copy is over by then (dracut copies
+# before it mounts the image), so a finished copy gets its "done" line and
+# anything else ends the line where it was.
+# shellcheck disable=SC2329 # called from the TERM trap
+last_word() {
+    trap - TERM
+    if [ -e "$dest" ] && [ "$(size_of "$dest")" -ge "$total" ]; then
+        done_line
+    else
+        say "\n"
+    fi
+}
+
 watch_copy() {
     wanted rd.live.ram || return 0
 
@@ -128,11 +146,14 @@ watch_copy() {
     warned=0
     last=-1
     waited=0
+    # dracut can finish the copy and reach the system's start within one
+    # look (seen in the ISO workflow's VM), and the pre-pivot hook then
+    # stops this watcher: on that signal, say where the copy got to first.
+    trap 'last_word; exit 0' TERM
     while :; do
         now=$(size_of "$dest")
         if [ -e "$dest" ] && [ "$now" -ge "$total" ]; then
-            say "\rCopying Bunny Linux into memory... done ($total_mb MB).      \n"
-            say "Starting Bunny Linux. The USB can come out once it has started.\n"
+            done_line
             return 0
         fi
         if [ -e "$dest" ]; then
@@ -187,7 +208,7 @@ self_test() {
     }
     watcher() { # watcher <case>, in the background; its pid in $pid
         BUNNY_RAM_RUN="$c/run" BUNNY_RAM_PROC="$c/proc" BUNNY_RAM_CONSOLE="$c/console" \
-            BUNNY_RAM_TICK=0.1 BUNNY_RAM_STALL=${stall_ticks:-20} BUNNY_RAM_GIVE_UP=300 \
+            BUNNY_RAM_TICK=${tick_s:-0.1} BUNNY_RAM_STALL=${stall_ticks:-20} BUNNY_RAM_GIVE_UP=300 \
             sh "$me" &
         pid=$!
     }
@@ -232,6 +253,25 @@ self_test() {
     else
         kill "$pid" 2>/dev/null
         no "a copy shows how far it is, then that it's done" "it was still watching after the copy ended"
+    fi
+
+    # dracut finishes the copy and starts the system within one look, so
+    # the pre-pivot hook stops the watcher before it sees 100%: it still
+    # says "done" (seen in the ISO workflow, December 19).
+    setup fast "root=live:CDLABEL=BUNNY rd.live.image rd.overlay rd.live.ram=1 quiet" 8000000
+    image
+    tick_s=3 watcher
+    sleep 0.5
+    truncate -s 50M "$c/run/initramfs/squashed.img"
+    sleep 3.2
+    truncate -s 100M "$c/run/initramfs/squashed.img"
+    sleep 0.3
+    kill -TERM "$pid" 2>/dev/null
+    if wait_for 5 && tr '\r' '\n' <"$c/console" | grep -q 'Copying Bunny Linux into memory\.\.\. done (100 MB)'; then
+        ok "stopped right after the copy (before its next look): it still says done"
+    else
+        kill -9 "$pid" 2>/dev/null
+        no "stopped right after the copy (before its next look): it still says done" "$(tr '\r' '\n' <"$c/console")"
     fi
 
     # 2. The other entries: no rd.live.ram, so nothing at all is printed.
