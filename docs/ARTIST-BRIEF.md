@@ -1,6 +1,10 @@
 # Hiring an artist: logo and wallpapers
 
-**Not yet.** The maintainer decided to hire once Bunny Linux is a working OS
+**Logo: done (December 19, 2026).** Hand-drawn by Nataliia Fedorova, bought
+outright with the copyright assigned to the maintainer; the files are in
+`branding/logo`. **Wallpapers: not yet.**
+
+The rest of this page was written before hiring. The maintainer decided to hire once Bunny Linux is a working OS
 (it installs, starts into a desktop, and is usable day to day). Whoever
 reaches that milestone first, a daily session or a live one, reminds the
 maintainer and points here.
