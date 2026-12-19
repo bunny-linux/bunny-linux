@@ -8,7 +8,7 @@ what's next is in [ROADMAP.md](ROADMAP.md).
 
 ## Where to start
 
-1. Read the [Guide](https://bunny-linux.github.io/bunny-linux/guide/)'s "Start here"
+1. Read the [Guide](https://bunnylinux.org/guide/)'s "Start here"
    pages. They're short and say what bunny does for a user, which is the
    spec for the code.
 2. Build it and run the read-only commands against the example config:

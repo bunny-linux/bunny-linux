@@ -25,7 +25,7 @@ questions, sharing setups, and working on Bunny together.
 > later) and runs day to day on the maintainer's laptop. It's young: try it
 > in a VM or on a spare computer first. Download it from the
 > [Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest),
-> and see the [Guide](https://bunny-linux.github.io/bunny-linux/guide/start/installing.html)
+> and see the [Guide](https://bunnylinux.org/guide/start/installing.html)
 > to install it.
 
 ## Why I'm making Bunny Linux
@@ -107,7 +107,7 @@ full to-do list in the [roadmap](docs/ROADMAP.md).
 - **[Changelog](CHANGELOG.md)** and **[how releases work](docs/RELEASING.md)**.
 - **[Security](SECURITY.md)**: how to report a security problem privately,
   and which versions get fixes.
-- **[The Bunny Linux Guide](https://bunny-linux.github.io/bunny-linux/guide/)**: how to use
+- **[The Bunny Linux Guide](https://bunnylinux.org/guide/)**: how to use
   bunny, from first steps to every setting. Source in `docs/guide/`.
 
 - [Design](docs/DESIGN.md): what Bunny Linux is, every decision so far, and the
@@ -145,7 +145,7 @@ tools/bunny-vm.sh run path/to/gentoo-install.iso
 ```
 
 The VM has UEFI, Secure Boot (in Setup Mode), a TPM 2.0 chip and 3D graphics.
-The Guide's [Testing in a virtual machine](https://bunny-linux.github.io/bunny-linux/guide/reference/testing-in-a-vm.html)
+The Guide's [Testing in a virtual machine](https://bunnylinux.org/guide/reference/testing-in-a-vm.html)
 page has the whole setup: installing Gentoo in it, snapshots, trying the
 live USB, and testing a build of bunny.
 
@@ -161,7 +161,7 @@ working.
 Bunny Linux is a thin layer over other people's work: Gentoo (Portage, its
 packages, the Handbook and wiki), the idea of NixOS, OpenRC, the boot tools,
 the desktops it sets up, and the libraries `bunny` is built from. The
-Guide's [Credits](https://bunny-linux.github.io/bunny-linux/guide/credits.html)
+Guide's [Credits](https://bunnylinux.org/guide/credits.html)
 page names them all.
 
 ## Licence

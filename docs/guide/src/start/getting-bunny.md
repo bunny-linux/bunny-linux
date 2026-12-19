@@ -23,8 +23,9 @@
 > [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux) (it
 > was bunnyos-dev/bunnyos). Old GitHub links, including the overlay's git
 > address, redirect to the new place. This Guide moved too, to
-> <https://bunny-linux.github.io/bunny-linux/guide/>; its old address doesn't
-> redirect, so update your bookmark. If you added the overlay with the old
+> <https://bunnylinux.org/guide/> (December 19, 2026). Its
+> `bunny-linux.github.io` address forwards there; the one before that
+> (under bunnyos-dev) doesn't, so update your bookmark. If you added the overlay with the old
 > address, the next `bunny switch` updates it for you (the plan shows it
 > first).
 
