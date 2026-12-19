@@ -1,0 +1,194 @@
+# Daytime tests on the home test machine (the maintainer's desktop, which
+# sits idle most of the day): tests too long for the night, one round an
+# hour, each stepping aside the moment the computer is in use
+# (tools/test-box/may-run.sh). Results go on one issue, "Daytime tests"
+# (label daytime-test), one comment a day that grows with each round.
+#
+# The rounds take turns (by the hour): same-config-twice (the same
+# bunny.toml installed twice must give the same system) and undo-cycles
+# (add, undo, restart, again and again). Add a kind to KINDS below; a new
+# tests/vm test marked "# schedule: daytime" can be one.
+#
+# Safety, as in pr-tests.yml: never for pull requests or pushes, only on a
+# schedule and by hand, as main has it. bunny is built on GitHub's
+# machines and only runs inside the test VM; the test machine's jobs have a
+# read-only token; the issue is written from GitHub's machines.
+# Privacy: why the computer was in use never leaves it (may-run.sh).
+#
+# Off switch: the repository variable DAYTIME_TESTS set to "off". Running it
+# by hand still works.
+name: Daytime tests
+
+on:
+  schedule:
+    # Every hour from 14:23 to 23:23 UTC: 9:23 AM to 6:23 PM in Toronto in
+    # winter, so the last round ends well before the night's PR run (12:30 AM).
+    - cron: "23 14-23 * * *"
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Which round (undo-cycles, or a daytime test like same-config-twice); empty = whose turn it is
+        default: ""
+
+permissions:
+  contents: read
+
+# One round at a time, and at most one waiting.
+concurrency:
+  group: daytime-tests
+  cancel-in-progress: false
+
+env:
+  KINDS: "same-config-twice undo-cycles"
+
+jobs:
+  free:
+    name: Is the computer free?
+    if: ${{ github.event_name != 'schedule' || vars.DAYTIME_TESTS != 'off' }}
+    runs-on: [self-hosted, bunny-vm]
+    timeout-minutes: 5
+    outputs:
+      free: ${{ steps.check.outputs.free }}
+      kind: ${{ steps.check.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - id: check
+        env:
+          KIND: ${{ inputs.kind }}
+        run: |
+          kind=$KIND
+          if [ -z "$kind" ]; then
+            # Whose turn: by the hour, so the kinds take turns through the day.
+            # shellcheck disable=SC2086 # one kind per word
+            set -- $KINDS
+            n=$(( $(date -u +%-H) % $# + 1 ))
+            eval "kind=\${$n}"
+          fi
+          case "$kind" in *[!a-z0-9-]*) echo "::error::\"$kind\" isn't a kind."; exit 1 ;; esac
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$HOME/bunny-vm/disk.qcow2" ]; then
+            echo "::warning title=No test VM yet::Set it up once: docs/VM-TESTS.md, \"Setting it up\"."
+            echo "free=no" >> "$GITHUB_OUTPUT"
+          elif sh tools/test-box/may-run.sh >/dev/null; then
+            echo "free=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "The computer is in use, so this round is skipped. The next one tries again in an hour."
+            echo "free=no" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build bunny from main
+    needs: free
+    if: ${{ needs.free.outputs.free == 'yes' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl -p bunny
+      - name: Pack
+        run: |
+          mkdir -p out
+          printf 'main\tmain branch\t%s\n' "$(git rev-parse HEAD)" > out/info
+          cp target/x86_64-unknown-linux-musl/release/bunny out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bunny-main
+          path: out
+          retention-days: 2
+
+  round:
+    name: The round
+    needs: [free, build]
+    runs-on: [self-hosted, bunny-vm]
+    # Two real installs take up to about 90 minutes.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: bunny-main
+          path: builds/bunny-main
+      - name: Run it
+        env:
+          BUNNY_BUILDS: ${{ github.workspace }}/builds
+          TEST_OUT: ${{ github.workspace }}/results
+          KIND: ${{ needs.free.outputs.kind }}
+          MEM: 8G
+          CPUS: 8
+          VM_NAME: bunny-runner-vm
+          PORT: "2299"
+        run: |
+          sh tools/test-box/daytime.sh "$KIND"
+          cat "$TEST_OUT/daytime.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: daytime-results
+          path: results
+          retention-days: 14
+
+  issue:
+    name: Result on the issue
+    needs: round
+    if: ${{ !cancelled() && needs.round.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/download-artifact@v4
+        # A round that timed out may have left no files.
+        continue-on-error: true
+        with:
+          name: daytime-results
+          path: results
+      - name: Add the round to today's comment on "Daytime tests"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -s results/daytime.md ] || printf -- '- ✗ the round left no result (see the run)\n' > results/daytime.md
+          # The round's lines, the first with a link to its run.
+          { sed "1s|\$| ([the run]($RUN_URL))|" results/daytime.md; echo; } > entry.md
+          gh label create daytime-test --color C9A86A --description "Daytime tests on the home test machine" 2>/dev/null || true
+          issue=$(gh issue list --label daytime-test --state open --json number --jq '.[0].number')
+          if [ -z "$issue" ]; then
+            printf '%s\n' \
+              "Tests too long for the night, run while the home test machine is free (\`.github/workflows/daytime-tests.yml\`, docs/VM-TESTS.md \"Daytime tests\")." \
+              "" \
+              "One comment a day; each round adds its result. A FAIL that repeats, or that a session confirms, becomes a fix on the roadmap." \
+              > intro.md
+            url=$(gh issue create --title "Daytime tests" --label daytime-test --body-file intro.md)
+            issue=${url##*/}
+          fi
+          day=$(TZ=America/Toronto date +%F)
+          marker="<!-- bunny-daytime $day -->"
+          id=$(gh api --paginate "repos/$GH_REPO/issues/$issue/comments?per_page=100" \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api "repos/$GH_REPO/issues/comments/$id" --jq .body > body.md
+            cat entry.md >> body.md
+            # A comment holds 65536 characters at most: keep the newest rounds.
+            if [ "$(wc -c < body.md)" -gt 60000 ]; then
+              { head -n 3 body.md; echo "(older rounds of the day cut: see the runs)"; tail -c 55000 body.md; } > cut.md
+              mv cut.md body.md
+            fi
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@body.md --jq .html_url
+          else
+            { echo "$marker"; echo "**Daytime tests, $(TZ=America/Toronto date '+%A, %B %-d')**"; echo; cat entry.md; } > body.md
+            gh issue comment "$issue" --body-file body.md
+          fi

@@ -168,6 +168,32 @@ it finds becomes its own fix here.
     says the switch didn't finish, and the same command finishes it.
     `# failure case:` killed while the boot menu is being written (a
     hotspot: the menu must still start the system).
+16. [~] **Daytime tests** (the maintainer, December 19: "my PC is almost
+    always not doing anything"; `daily/daytime-tests`). One round an hour
+    through the day, stepping aside whenever the desktop is in use, results
+    on the issue "Daytime tests". The first two rounds: the same config
+    installed twice must give the same system (`same-config-twice`), and
+    add, undo, restart, again and again (`undo-cycles`).
+17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+    in a VM, `bunny add` random packages with random USE flag changes, one
+    at a time, and keep every failure's output. The point is bunny's
+    messages, not Gentoo's broken builds: each failure must say in plain
+    words what happened and what to do (a ✗ line and a next step, never
+    only emerge's output). Each round writes what it tried and what bunny
+    said; a message that fails the check is a LOOK line with the output.
+18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
+    `cargo fuzz` target for reading a config (and a host file), run an
+    hour a day by a scheduled workflow; a crash is saved as a test case
+    and opens an issue. Any panic is a bug: a broken config gets a
+    message naming the file and line.
+19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+    VM killed at a random second during `bunny apply`, then started; it
+    must start, and the same command must finish the switch. Each round
+    tries a few different moments and notes when each cut came.
+20. [ ] **Sorting the daytime results** (a scheduled session in the
+    evening, not a PR): reads the day's comment on "Daytime tests", reruns
+    anything that looks flaky, and puts what's real on this list as a fix.
+    It doesn't open fix PRs (the night sessions do).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

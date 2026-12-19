@@ -66,13 +66,17 @@ die() { say "✗ $*"; exit 1; }
 is_main_test() { case "$1" in main-?*) return 0 ;; *) return 1 ;; esac; }
 
 # The tests --main runs when none are named: every tests/vm/*.sh in this
-# checkout but the helpers and the smoke test (which runs with each anyway).
+# checkout but the helpers, the smoke test (which runs with each anyway) and
+# the daytime tests (# schedule: daytime).
 # Real installs (# needs: spare-disk) first: they take 20–40 minutes, so
 # starting them first spreads them over the lanes and the run ends sooner.
 main_tests() {
     for f in "$here"/tests/vm/*.sh; do
         name=$(basename "$f" .sh)
         case "$name" in lib|smoke) continue ;; esac
+        # Daytime tests (an hour or more each) run only when named: the
+        # daytime runs name them (tools/test-box/daytime.sh).
+        grep -q '^# schedule: daytime' "$f" && continue
         if grep -q '^# needs: spare-disk' "$f"; then echo "0 $name"; else echo "1 $name"; fi
     done | sort | cut -d' ' -f2
 }

@@ -165,6 +165,49 @@ main") does the same:
 
 A FAIL there gets fixed before new work, like a FAIL on a PR.
 
+## Daytime tests
+
+The test machine is idle most of the day, so it runs tests too long for the
+night then (`.github/workflows/daytime-tests.yml`, the maintainer, December
+19): one round an hour from 9:23 AM to 6:23 PM Toronto time, each stepping
+aside the moment the computer is in use.
+
+- **The rounds take turns:**
+  - `same-config-twice` installs the same `bunny.toml` twice and compares
+    the two systems: packages, USE flags, what bunny writes, services,
+    users.
+  - `undo-cycles` adds a small package, undoes it and restarts, again and
+    again for 50 minutes.
+
+  `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
+  line `# schedule: daytime` is a daytime test: the nightly run of `main`
+  leaves it out unless it's named, and the workflow's `KINDS` list says
+  which ones take turns.
+- **It steps aside** (`tools/test-box/may-run.sh`) when a game is running
+  (Steam, Wine, gamescope), when a heavy program is open (Blender, OBS,
+  Kdenlive, Krita, GIMP), or, before a round starts, when the computer is
+  already busy (like a compile). During a round it checks every minute and
+  stops its VMs at once. To pause it by hand for the next 8 hours:
+
+  ```sh
+  touch /var/tmp/bunny-tests-pause
+  ```
+
+  To let it run again before then:
+
+  ```sh
+  rm /var/tmp/bunny-tests-pause
+  ```
+- **Privacy:** the reason it stepped aside never leaves the computer. The
+  logs and the issue only say "in use". The run times on the public Actions
+  page still show when rounds ran.
+- **Results:** one issue, "Daytime tests" (label `daytime-test`), one
+  comment a day that grows with each round. A FAIL that repeats, or that a
+  session confirms, becomes a fix on the roadmap.
+- **Off switch:** the repository variable `DAYTIME_TESTS` set to `off`.
+  Running it by hand still works (Actions → "Daytime tests" → Run workflow,
+  optionally with a kind).
+
 ## Writing one
 
 A test is a plain `sh` script that sources the helpers and prints one line
