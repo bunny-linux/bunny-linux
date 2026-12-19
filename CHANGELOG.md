@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The project's social accounts, Mastodon
+  (<https://mastodon.social/@bunnylinux>) and Bluesky
+  (<https://bsky.app/profile/bunnylinux.bsky.social>), are now linked from
+  the README, the Guide's front page and the footer of the website's home
+  and download pages.
 - After `bunny update`, `bunny status` says the last change was "an
   update", not "a switch", and `bunny rollback list` says "before an
   update" and "Running now: your system after the update at …". Updates

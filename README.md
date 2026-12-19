@@ -18,7 +18,9 @@ polished, quiet experience from power button to desktop.
 
 **Community:** come say hi on the
 **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**. Help,
-questions, sharing setups, and working on Bunny together.
+questions, sharing setups, and working on Bunny together. News and progress
+are on [Mastodon](https://mastodon.social/@bunnylinux) and
+[Bluesky](https://bsky.app/profile/bunnylinux.bsky.social).
 
 > **Status: 0.1 alpha** (December 13, 2026), with bunny 0.2.0. It installs
 > from its own USB (in the terminal; a graphical installer comes back
