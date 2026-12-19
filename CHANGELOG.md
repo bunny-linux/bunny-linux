@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The project's Bluesky account now uses the handle `@bunnylinux.org`, so
+  the links to it in the README, the Guide and the website footers point at
+  <https://bsky.app/profile/bunnylinux.org>.
 - The website has a Help page, <https://bunnylinux.org/help.html>: where to
   look in the Guide, where to ask a question (the Fluxer help forum), where
   to report a bug (GitHub issues) and how to report a security problem
