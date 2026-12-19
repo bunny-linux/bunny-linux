@@ -61,8 +61,9 @@ how it was made.
 
 Here's how I think about it. Bunny is a skeleton that holds together work
 made by people, starting with Gentoo, which doesn't accept AI-written
-contributions. The skeleton is the part AI built. Bunny's art won't be:
-starting with the logo, it will be made by a human artist, not generated.
+contributions. The skeleton is the part AI built. Bunny's art isn't:
+the logo was hand-drawn by an artist, Nataliia Fedorova, not generated, and
+the rest of Bunny's art will be made by people too.
 
 I don't want vibe coding to stay Bunny's identity. You're welcome to use AI
 in what you contribute; I'm not against it. But I'd love experienced people
