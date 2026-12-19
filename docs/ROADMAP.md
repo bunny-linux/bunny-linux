@@ -58,7 +58,9 @@ Small, one PR each. New ones are added here as they're found (from the
 G16, reports and the nightly runs); anything that adds a feature waits for
 the cycle after the release.
 
-1. [ ] **The runner can test `main`** (described just below; first).
+1. [~] **The runner can test `main`** (described just below; first):
+   `tools/test-prs.sh --main [tests]` and the "VM tests of main" workflow,
+   nightly and by hand, results on the issue "Automated VM tests of main".
 2. [ ] **"Last change" names an update as an update.** After `bunny
    update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
    G16, December 17): the notes only know a switch and a rollback. Record
