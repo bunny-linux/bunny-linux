@@ -179,7 +179,7 @@ nobody would notice until it's too late. These are the **hotspots**:
 |---|---|---|
 | Disk selection and confirmation | `install/disks.rs`, `install/layout.rs`, `install/mounted.rs`, `commands/install.rs`, the graphical installer (`crates/bunny-installer`) | A mistake erases the wrong disk |
 | `[files]` path checks | `files.rs` | A config decides where root writes |
-| Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs` | A computer that doesn't start; not in the snapshot |
+| Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`; the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts |
 | Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
 | Release workflows | `.github/workflows/release.yml`, `.github/workflows/iso.yml`, `tools/release-notes.sh` | What everyone downloads |
 | This gate itself | `tools/root-paths.list`, `tools/root-path-check.sh`, `.github/workflows/root-path.yml` | Weakening it would be quiet |

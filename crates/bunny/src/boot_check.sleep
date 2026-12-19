@@ -1,0 +1,18 @@
+#!/bin/sh
+# Bunny Linux: checks again after waking from sleep (installed by bunny).
+#
+# elogind runs this with "pre" before the computer sleeps and "post" once
+# it's awake again. After waking, it runs the start check once more, a few
+# seconds later in the background, so waking up never waits for it and a
+# driver that fails just after waking has had time to say so. What it finds
+# goes to /var/log/bunny/boot-check.log, marked "after waking from sleep".
+# To turn it off: `check = false` under [boot] in bunny.toml, then
+# `doas bunny switch`.
+
+[ "$1" = post ] || exit 0
+for bunny in /usr/bin/bunny /usr/local/bin/bunny; do
+    [ -x "$bunny" ] || continue
+    (sleep 15; "$bunny" boot-check --quiet --after-sleep) </dev/null >/dev/null 2>&1 &
+    exit 0
+done
+exit 0

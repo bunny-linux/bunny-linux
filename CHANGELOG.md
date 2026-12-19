@@ -14,6 +14,18 @@ a minor version can change how things work).
   update", not "a switch", and `bunny rollback list` says "before an
   update" and "Running now: your system after the update at …". Updates
   from before this change keep reading as a switch.
+- The live USB's boot menu entry that runs everything from memory is now
+  called "Bunny Linux live USB (run from memory)", so it fits the screen;
+  before, its long name was cut off on laptops. The Guide's install page
+  lists every menu entry and when to pick it. Building the USB image now
+  checks the menu first (titles that fit, every entry finds the USB), and
+  the image's automatic check starts the run-from-memory entry too.
+- The start check now also runs after waking from sleep, where elogind is
+  set up (any desktop): a switch adds a small script that elogind runs
+  after waking, and the log marks that block "after waking from sleep".
+  `bunny status` has a new **Start check** line that tells "checked, fine"
+  from "not checked": when it last ran, whether that was after waking, and
+  how to check now when this start or this wake-up wasn't checked.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go
