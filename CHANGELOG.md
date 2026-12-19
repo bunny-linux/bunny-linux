@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Right after a new bunny replaces an older one, `bunny status` no longer
+  says the start check "didn't run" when the older bunny did run it: it
+  says "checked … by an older bunny", with `doas bunny boot-check` to
+  refresh its notes. Notes from an earlier start still say "this start
+  wasn't checked".
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page

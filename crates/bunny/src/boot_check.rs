@@ -59,6 +59,9 @@ pub const SLEEP_HOOK_PATH: &str = "etc/elogind/system-sleep/bunny-boot-check";
 const ELOGIND: &str = "etc/elogind";
 /// A new random ID at each start of the kernel (readable by everyone).
 const BOOT_ID: &str = "proc/sys/kernel/random/boot_id";
+/// The kernel's numbers since it started; its `btime` line is when this
+/// start began (seconds since 1970).
+const PROC_STAT: &str = "proc/stat";
 /// How many times the computer went to sleep and woke since this start.
 const SLEEPS: &str = "sys/power/suspend_stats/success";
 /// How many starts the log keeps.
@@ -323,6 +326,14 @@ pub enum Coverage {
     NotSinceWaking { when: Option<i64>, hook: bool },
     /// It hasn't run at this start. `ever` says whether it ran before.
     NotThisStart { ever: bool },
+    /// The notes were written by an older bunny, which didn't note which
+    /// start it checked (right after a new bunny replaces it). `this_start`
+    /// is true when its time shows it ran after this start began.
+    OlderBunny {
+        when: Option<i64>,
+        this_start: bool,
+        problems: usize,
+    },
     /// Its notes can't be read (as your user, when they're root's only).
     CantRead,
 }
@@ -343,7 +354,10 @@ pub fn coverage(root: &Path) -> Option<Coverage> {
     let state: State = toml::from_str(&text).unwrap_or_default();
     let (boot_id, sleeps) = this_start(root);
     let when = crate::status::parse_stamp(&state.when);
-    Some(if state.boot_id.is_empty() || state.boot_id != boot_id {
+    if state.boot_id.is_empty() {
+        return Some(older_notes(root, &state, when, sleeps));
+    }
+    Some(if state.boot_id != boot_id {
         Coverage::NotThisStart { ever: true }
     } else if sleeps > state.sleeps {
         Coverage::NotSinceWaking {
@@ -357,6 +371,43 @@ pub fn coverage(root: &Path) -> Option<Coverage> {
             after_sleep: state.after_sleep,
         }
     })
+}
+
+/// Notes in the format from before #479 (no start ID): an older bunny
+/// wrote them. Seen on the G16 on December 18: right after a new bunny
+/// replaced the old one, status said the service "didn't run", although it
+/// had. Its time tells whether it ran at this start: after this start
+/// began, it did; before, it was an earlier start. Older notes had no
+/// sleep count, and an older bunny never checked after waking.
+fn older_notes(root: &Path, state: &State, when: Option<i64>, sleeps: u64) -> Coverage {
+    match (when, started(root)) {
+        (Some(at), Some(began)) if at < began => Coverage::NotThisStart { ever: true },
+        (Some(_), Some(_)) if sleeps > 0 => Coverage::NotSinceWaking {
+            when,
+            hook: root.join(SLEEP_HOOK_PATH).exists(),
+        },
+        (Some(_), Some(_)) => Coverage::OlderBunny {
+            when,
+            this_start: true,
+            problems: state.seen.len(),
+        },
+        _ => Coverage::OlderBunny {
+            when,
+            this_start: false,
+            problems: state.seen.len(),
+        },
+    }
+}
+
+/// When this start began (seconds since 1970), from the kernel's `btime`.
+fn started(root: &Path) -> Option<i64> {
+    std::fs::read_to_string(root.join(PROC_STAT))
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// What developer mode did with this start's findings, for the log.
@@ -1129,13 +1180,105 @@ mod tests {
         let hook = check(&cfg, r, "20261217-120000", true).unwrap().unwrap();
         assert!(hook.block.contains("· after waking from sleep\n"));
 
-        // Notes from before this change (no start ID): not this start.
+        // Notes from before this change with no time at all: an older
+        // bunny wrote them, and nothing says which start.
         std::fs::write(r.join(STATE), "seen = []\n").unwrap();
-        assert_eq!(coverage(r), Some(Coverage::NotThisStart { ever: true }));
+        assert_eq!(
+            coverage(r),
+            Some(Coverage::OlderBunny {
+                when: None,
+                this_start: false,
+                problems: 0
+            })
+        );
         // Notes that can't be read.
         std::fs::remove_file(r.join(STATE)).unwrap();
         std::fs::create_dir(r.join(STATE)).unwrap();
         assert_eq!(coverage(r), Some(Coverage::CantRead));
+    }
+
+    /// When this start began, as the kernel's `/proc/stat` says it.
+    fn began(r: &Path, stamp: &str) {
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        let at = crate::status::parse_stamp(stamp).unwrap();
+        std::fs::write(
+            r.join(PROC_STAT),
+            format!("cpu  1 2 3 4\nintr 5\nctxt 6\nbtime {at}\nprocesses 7\n"),
+        )
+        .unwrap();
+    }
+
+    /// Seen on the G16 testing #479 (December 18): right after a new bunny
+    /// replaced an older one, the notes were still in the old format (no
+    /// start ID), and status said the service "didn't run", although it
+    /// had. Notes written after this start began were this start's.
+    #[test]
+    fn notes_from_an_older_bunny_say_so() {
+        let root = system();
+        let r = root.path();
+        std::fs::create_dir_all(r.join("etc/init.d")).unwrap();
+        std::fs::write(r.join("etc/init.d").join(SERVICE), SCRIPT).unwrap();
+        this_boot(r, "cccc", 0);
+        began(r, "20261218-080000");
+        // What the bunny before #479 wrote: what it saw, and when.
+        let old = "seen = [\"service:iwd\"]\nwhen = \"20261218-080130\"\n";
+        std::fs::create_dir_all(r.join("var/lib/bunny")).unwrap();
+        std::fs::write(r.join(STATE), old).unwrap();
+        let at = crate::status::parse_stamp("20261218-080130");
+        assert_eq!(
+            coverage(r),
+            Some(Coverage::OlderBunny {
+                when: at,
+                this_start: true,
+                problems: 1
+            })
+        );
+
+        // The same notes from a start before this one: not checked.
+        began(r, "20261218-120000");
+        assert_eq!(coverage(r), Some(Coverage::NotThisStart { ever: true }));
+
+        // This start's, but it has slept since: the older bunny never
+        // checked after waking.
+        began(r, "20261218-080000");
+        this_boot(r, "cccc", 2);
+        assert_eq!(
+            coverage(r),
+            Some(Coverage::NotSinceWaking {
+                when: at,
+                hook: false
+            })
+        );
+
+        // No /proc/stat to compare with: an older bunny's, start unknown.
+        std::fs::remove_file(r.join(PROC_STAT)).unwrap();
+        assert_eq!(
+            coverage(r),
+            Some(Coverage::OlderBunny {
+                when: at,
+                this_start: false,
+                problems: 1
+            })
+        );
+
+        // The new bunny's own check replaces them: plain "checked" again.
+        this_boot(r, "cccc", 0);
+        began(r, "20261218-080000");
+        let cfg = config(r, "packages = []\n");
+        check(&cfg, r, "20261218-090000", false).unwrap();
+        assert!(matches!(coverage(r), Some(Coverage::Checked { .. })));
+    }
+
+    #[test]
+    fn started_reads_btime_only() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        assert_eq!(started(r), None);
+        std::fs::create_dir_all(r.join("proc")).unwrap();
+        std::fs::write(r.join(PROC_STAT), "cpu 1\nbtime 1797580800\n").unwrap();
+        assert_eq!(started(r), Some(1_797_580_800));
+        std::fs::write(r.join(PROC_STAT), "cpu 1\nbtime garbage\n").unwrap();
+        assert_eq!(started(r), None);
     }
 
     #[test]
