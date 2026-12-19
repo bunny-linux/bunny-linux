@@ -24,6 +24,7 @@ bunny keeps an eye on:
 | **Crash** | (only shown when there's a problem; needs root) | Linux crashed in an earlier start (a kernel panic or an "oops") and the firmware kept its last messages. The line says when, and the lines under it what the kernel said, what it usually means, and two commands that keep a copy in `/var/log/pstore` and clear it from the firmware's small storage (then the line goes). A panic that says "Not all CPUs entered broadcast exception handler" is the processor's own error: see ["KERNEL PANIC! … Not all CPUs entered broadcast exception handler"](when-things-go-wrong.md#kernel-panic--not-all-cpus-entered-broadcast-exception-handler). |
 | **Hardware** | (only shown when there's a problem; needs root) | The processor reported an error (a "machine check") at this start, usually left over from a crash just before it. `doas dmesg \| grep -i 'hardware error'` shows it. The newest microcode and a BIOS update from the computer's maker fix many. |
 | **Firmware** | (only shown when there's a problem; needs root) | A driver asked for a firmware file that isn't installed, so its device (Wi-Fi, Bluetooth, sound, graphics) may not work or may lack features. The line names the file and the driver, and says which package has it (`doas bunny add sys-kernel/linux-firmware`, or `sys-firmware/sof-firmware` for sound) or, if that package is already installed, to update and restart. `regulatory.db` is Wi-Fi's country rules (which channels and power your country allows), from `net-wireless/wireless-regdb`; Linux asks for it at every start, so it's only shown on a computer with Wi-Fi, where without it Wi-Fi keeps to the strictest rules. A `·` **Firmware** line means the file is installed but was asked for before the disk was ready (from the startup image): usually harmless. A driver that asks for its newest firmware first and then loads an older version that is installed (Intel's Wi-Fi does at every start: "Direct firmware load for iwlwifi-…-c99.ucode failed", then "loaded firmware version 101…") isn't shown: nothing is wrong. |
+| **Start check** | (only shown where the [start check](#every-start-is-checked) is on) It ran at the end of this start, and again after the computer last woke from sleep, and found nothing wrong: "checked 5 minutes ago, after waking from sleep: nothing wrong". It runs as root, so this line also covers the crashes and firmware that your user can't read. | ⚠ "found 2 problems": `tail -n 20 /var/log/bunny/boot-check.log` shows them, each with what to do. A `·` line means **not checked**, which isn't the same as fine: "not checked since waking from sleep" (it runs about 15 seconds after waking; without elogind it doesn't run after waking at all), "this start wasn't checked" (the service didn't run at the end of this start), or "not run yet" (just turned on: it runs from the next start). `doas bunny boot-check` checks now, on a line of its own. |
 | **Secure Boot** | Information only: whether the firmware has Secure Boot on. It's off on Bunny Linux today. | Nothing to do; [Secure Boot](secure-boot.md) says where it stands. |
 
 The **Security** line needs `glsa-check`, from Gentoo's gentoolkit. If it isn't
@@ -64,9 +65,6 @@ doas bunny status
   problem, and bunny doesn't count it either).
 - A service that started and then stopped by itself. That still needs
   its log in `/var/log`.
-
-Planned: a check that runs after every start and writes this to a log on
-its own (roadmap item 19b).
 
 ## Every start is checked
 
@@ -113,6 +111,51 @@ the start before". It takes a fraction of a second and never stops the
 computer from starting: if bunny isn't there or can't write the log, you see
 one line at start-up and the computer carries on.
 
+### After waking from sleep
+
+Waking from sleep can go wrong in ways a fresh start doesn't (a Wi-Fi card
+that doesn't come back, a driver that asks for firmware again). OpenRC
+doesn't start its services again after waking, so the service above can't
+see it. **When elogind is set up** (any Bunny desktop has it), a switch also
+puts a small script in `/etc/elogind/system-sleep/bunny-boot-check`.
+elogind runs it after waking, and about 15 seconds later it runs the same
+check again, in the background so waking never waits for it. Its block in
+the log is marked:
+
+```text
+== 2026-12-17 23:41 UTC · kernel 6.12.58-gentoo-dist · after waking from sleep
+✓ Nothing went wrong: every system service started.
+```
+
+Problems the check at the start already found are marked "also at the start
+before"; anything new since then is "new".
+
+`bunny status` tells "checked, fine" from "not checked": its **Start check**
+line says when the check last ran and whether that was after waking, or
+says plainly that this start, or this wake-up, wasn't checked. It knows
+because the check notes which start it saw (the kernel's random ID for each
+start, `/proc/sys/kernel/random/boot_id`) and how many times the computer
+had slept by then (`/sys/power/suspend_stats/success`); both can be read as
+your user, so no `doas` is needed for this line.
+
+> **Check your own system:** `ls -l /etc/elogind/system-sleep/` shows
+> `bunny-boot-check` (with `x` in its permissions) when it's set up. Not
+> there, and `/etc/elogind` exists? Run `doas bunny switch`. To try it:
+> put the computer to sleep, wake it, wait 20 seconds, then `bunny status`
+> shows "checked just now, after waking from sleep".
+
+**What it can't do after waking:**
+
+- Without elogind (a system with no desktop), nothing runs after waking:
+  `bunny status` says "not checked since waking from sleep", and `doas
+  bunny boot-check` checks by hand (that block is marked "after waking"
+  too).
+- Hibernation isn't counted by the kernel's sleep count, so after waking
+  from hibernation `bunny status` can't tell whether it was checked; the
+  script still runs, and the log has the block.
+- A problem that starts more than about 15 seconds after waking (a device
+  that drops out a minute later) isn't seen until the next check.
+
 **In [developer mode](../reference/developer-mode.md),** a start with
 something new is also kept as a recording for `bunny report`; with `report =
 "auto"`, it's sent by itself once the network is up. See [Problems at
@@ -127,7 +170,7 @@ check = false
 ```
 
 then `doas bunny switch`. The plan shows "Checking each start: turned off";
-the service goes, and the log stays. Skipping it costs you nothing at start
+the service and the sleep script go, and the log stays. Skipping it costs you nothing at start
 up; you just lose the written record (`bunny status` still reads the last
 start when you run it).
 

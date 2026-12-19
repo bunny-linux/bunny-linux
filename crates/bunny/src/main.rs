@@ -246,6 +246,9 @@ enum Command {
         /// Print nothing (the log has it)
         #[arg(long)]
         quiet: bool,
+        /// The computer just woke from sleep (elogind's sleep hook says so)
+        #[arg(long)]
+        after_sleep: bool,
         /// Path to the config (for developer mode)
         #[arg(long, default_value = DEFAULT_CONFIG)]
         config: PathBuf,
@@ -615,10 +618,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Hardware { root } => commands::hardware_cmd(&root),
         Command::BootCheck {
             quiet,
+            after_sleep,
             config,
             root,
             send,
-        } => boot_check::command(&config, &root, quiet, send.as_deref()),
+        } => boot_check::command(&config, &root, quiet, after_sleep, send.as_deref()),
         Command::Helper { args } => {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             let cmd = helper::command(&args);

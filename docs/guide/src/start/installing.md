@@ -108,13 +108,26 @@ way. To watch every start-up message instead (handy when something doesn't
 start), pick **Bunny Linux live USB (show start-up messages)** in that menu.
 A minute later you're at the live USB's terminal.
 
+The whole menu, and when to pick each entry:
+
+| Entry | What it does |
+|---|---|
+| **Install Bunny Linux** | Starts quietly and runs from the USB drive. The one to pick if you're not sure. |
+| **Bunny Linux live USB (show start-up messages)** | The same, but shows every start-up message. Pick it when something doesn't start, to see where it stops. |
+| **Bunny Linux live USB (run from memory)** | Copies the whole image (about 900 MB) into memory first, so you can **pull the USB drive out** once you're at the terminal and use the port for something else. It takes a little longer to start, and those 900 MB stay in use while the live USB runs. |
+| **Restart into the computer's firmware settings** | Opens the firmware's setup screen (for Secure Boot, VMD or the boot order) instead of starting Linux. |
+
 Keep the USB drive plugged in until the install is done: Bunny Linux runs from
-it. If it comes out, the console says "The USB drive was
-removed": put it back and restart the computer. (To free the USB port, pick
-**Bunny Linux live USB (load everything into memory, then the USB can be
-removed)** in the menu instead: it takes a little longer to start, and keeps
-the whole image, about 900 MB, in memory.) The live USB also has `lspci` and `lsusb`, to see what
-hardware Linux finds.
+it, unless you picked **run from memory**. If it comes out, the console says
+"The USB drive was removed": put it back and restart the computer. The live
+USB also has `lspci` and `lsusb`, to see what hardware Linux finds.
+
+> **If you see this:** a menu entry cut off at the edge of the screen, ending
+> in the middle of a word. That's the run-from-memory entry on earlier USB
+> images, 0.1 and 0.2 (it was called "load everything into memory, then the
+> USB can be removed"); it works the same, only its name didn't fit the screen. To
+> check which image you have, look at `bunny-live.txt` on the USB drive, or
+> run `cat /etc/bunny-live` on the live USB.
 
 Everything happens in the terminal: you get online with `bunny wifi` (or a
 cable), then run `bunny install`. (A graphical installer comes back in a

@@ -52,6 +52,13 @@ jobs:
           sudo apt-get install -y musl-tools squashfs-tools xorriso mtools \
             grub-common grub-efi-amd64-bin qemu-system-x86 ovmf \
             libinput-dev libudev-dev libxkbcommon-dev libfontconfig1-dev
+      - name: Check the boot menu
+        run: |
+          # Titles that fit an 80-column screen, every entry finds the USB,
+          # a run-from-memory entry; the self-test shows it catches broken
+          # menus (tools/iso/menu-check.sh).
+          tools/iso/menu-check.sh --self-test
+          tools/iso/menu-check.sh tools/iso/grub.cfg
       - name: Build bunny (static, runs on the USB)
         run: cargo build --release --locked --target x86_64-unknown-linux-musl
       - name: Name the ISO
@@ -136,12 +143,52 @@ jobs:
           echo "✗ The live system didn't start. The last of its messages:"
           tail -60 boot.log
           exit 1
+      - name: Check that the run-from-memory entry starts
+        if: success()
+        run: |
+          # The second way people start the USB (the Guide's install page:
+          # to free the USB port). Its own kernel line from the menu (the
+          # entry with rd.live.ram=1), with the console on the serial port
+          # instead of quiet. It copies the whole image into memory first,
+          # so it gets more memory than the check above.
+          args=$(awk '/^[ \t]*linux .*rd\.live\.ram=1/ { $1 = ""; $2 = ""; print; exit }' tools/iso/grub.cfg \
+            | sed 's/\bquiet\b//; s/  */ /g; s/^ //; s/ $//')
+          [ -n "$args" ] || { echo "✗ The menu has no entry with rd.live.ram=1."; exit 1; }
+          echo "Starting with: $args console=ttyS0"
+          accel="-accel tcg"
+          [ -w /dev/kvm ] && accel="-accel kvm"
+          timeout 900 qemu-system-x86_64 $accel -m 4096 -nographic -no-reboot \
+            -cdrom "dist/${{ steps.name.outputs.iso }}" \
+            -kernel "$RUNNER_TEMP/vmlinuz" -initrd "$RUNNER_TEMP/initramfs.img" \
+            -append "$args console=ttyS0" \
+            > boot-ram.log 2>&1 &
+          qemu=$!
+          for _ in $(seq 1 160); do
+            if grep -qE "Starting (local|DHCP Client Daemon)" boot-ram.log; then
+              echo "✓ The run-from-memory entry started (OpenRC is starting services)."
+              if ! grep -qi "to RAM" boot-ram.log; then
+                echo "::warning::The startup image didn't say it copied the image to memory (dracut's \"Copying live image to RAM\"); look at boot-ram.log."
+              fi
+              kill "$qemu" 2>/dev/null || true
+              exit 0
+            fi
+            if grep -qiE "dracut Warning: (Could not boot|Unable to process)|Kernel panic|emergency shell" boot-ram.log; then
+              break
+            fi
+            sleep 5
+          done
+          kill "$qemu" 2>/dev/null || true
+          echo "✗ The run-from-memory entry didn't start. The last of its messages:"
+          tail -60 boot-ram.log
+          exit 1
       - name: Keep the boot messages
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: iso-boot-log
-          path: boot.log
+          path: |
+            boot.log
+            boot-ram.log
           if-no-files-found: ignore
       - name: Keep the ISO (when not releasing)
         if: github.ref_type != 'tag'

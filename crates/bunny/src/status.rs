@@ -90,6 +90,9 @@ pub struct Status {
     /// finish ([`crate::unfinished`]), and whether it's still running.
     pub unfinished: Option<crate::unfinished::Unfinished>,
     pub unfinished_running: bool,
+    /// Whether the start check ran at this start and since the computer
+    /// last woke from sleep; `None` where it isn't set up.
+    pub start_check: Option<crate::boot_check::Coverage>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -265,6 +268,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         unfinished: crate::unfinished::read(root).filter(|_| !reboot_pending),
         // Only the real system's lock says whether bunny is running.
         unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
+        start_check: crate::boot_check::coverage(root),
         now,
     }
 }
@@ -310,6 +314,10 @@ impl Status {
             && (self.unfinished.is_none() || self.unfinished_running)
             && self.restart.is_empty()
             && self.last_start.as_ref().is_none_or(|l| l.is_empty())
+            && !matches!(
+                self.start_check,
+                Some(crate::boot_check::Coverage::Checked { problems, .. }) if problems > 0
+            )
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
             && self.boot_undo_waiting.is_none()
@@ -963,6 +971,92 @@ impl Status {
             self.render_boot_log(&start.boot_log, &mut out);
         }
 
+        // Whether the start check ran at this start, and since waking from
+        // sleep: "checked, fine" isn't the same as "not checked".
+        if let Some(coverage) = &self.start_check {
+            use crate::boot_check::Coverage;
+            let when = |at: &Option<i64>| match at {
+                Some(t) => ago(self.now - t),
+                None => "at this start".to_string(),
+            };
+            match coverage {
+                Coverage::Checked {
+                    when: at,
+                    problems,
+                    after_sleep,
+                } => {
+                    let woke = if *after_sleep {
+                        ", after waking from sleep"
+                    } else {
+                        ""
+                    };
+                    if *problems == 0 {
+                        line_wrapped(
+                            &mut out,
+                            "✓",
+                            "Start check",
+                            &format!("checked {}{woke}: nothing wrong", when(at)),
+                        );
+                    } else {
+                        line_wrapped(
+                            &mut out,
+                            "⚠",
+                            "Start check",
+                            &format!(
+                                "checked {}{woke}: found {problems} problem{}",
+                                when(at),
+                                plural(*problems)
+                            ),
+                        );
+                        more(&mut out, "To read what it found and what to do:");
+                        more(&mut out, "  tail -n 20 /var/log/bunny/boot-check.log");
+                    }
+                }
+                Coverage::NotSinceWaking { when: at, hook } => {
+                    line_wrapped(
+                        &mut out,
+                        "·",
+                        "Start check",
+                        &format!("not checked since waking from sleep (checked {})", when(at)),
+                    );
+                    more_wrapped(
+                        &mut out,
+                        if *hook {
+                            "elogind runs it about 15 seconds after waking. To check now:"
+                        } else {
+                            "It runs after waking only with elogind, which isn't set up. To \
+                             check now:"
+                        },
+                    );
+                    more(&mut out, "  doas bunny boot-check");
+                }
+                Coverage::NotThisStart { ever } => {
+                    line_wrapped(
+                        &mut out,
+                        "·",
+                        "Start check",
+                        if *ever {
+                            "this start wasn't checked: the bunny-boot-check service didn't \
+                             run at its end"
+                        } else {
+                            "not run yet: it runs at the end of each start, from the next one on"
+                        },
+                    );
+                    more(&mut out, "To check now:");
+                    more(&mut out, "  doas bunny boot-check");
+                }
+                Coverage::CantRead => {
+                    line_wrapped(
+                        &mut out,
+                        "·",
+                        "Start check",
+                        "its notes can't be read as your user. To see them:",
+                    );
+                    more(&mut out, "  doas bunny status");
+                }
+            }
+        }
+
         // bunny itself isn't a package: `bunny update` never updates it.
         if let Some(note) = &self.bunny_unpackaged {
             line(
@@ -1174,7 +1268,97 @@ mod tests {
             last_start: None,
             unfinished: None,
             unfinished_running: false,
+            start_check: None,
             now: NOW,
+        }
+    }
+
+    /// The fixes-only week: "checked, fine" and "not checked" read
+    /// differently, and a check that found problems says where to read them.
+    #[test]
+    fn says_whether_the_start_check_ran() {
+        use crate::boot_check::Coverage;
+        let mut s = good();
+        assert!(!s.render().contains("Start check"), "not set up: no line");
+        s.start_check = Some(Coverage::Checked {
+            when: Some(NOW - 300),
+            problems: 0,
+            after_sleep: true,
+        });
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains(
+                "✓ Start check   checked 5 minutes ago, after waking from sleep: nothing wrong\n"
+            ),
+            "{text}"
+        );
+
+        s.start_check = Some(Coverage::Checked {
+            when: None,
+            problems: 2,
+            after_sleep: false,
+        });
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Start check   checked at this start: found 2 problems\n"),
+            "{text}"
+        );
+        assert!(text.contains("\n                  tail -n 20 /var/log/bunny/boot-check.log\n"));
+
+        s.start_check = Some(Coverage::NotSinceWaking {
+            when: Some(NOW - 7_200),
+            hook: true,
+        });
+        assert!(s.all_good(), "not checked isn't a problem in itself");
+        let text = s.render();
+        assert!(
+            text.contains(
+                "· Start check   not checked since waking from sleep (checked 2 hours ago)\n"
+            ),
+            "{text}"
+        );
+        assert!(text.contains("elogind runs it about 15 seconds after waking"));
+        assert!(text.contains("\n                  doas bunny boot-check\n"));
+        s.start_check = Some(Coverage::NotSinceWaking {
+            when: None,
+            hook: false,
+        });
+        assert!(s.render().contains("only with elogind, which isn't set up"));
+
+        s.start_check = Some(Coverage::NotThisStart { ever: true });
+        let text = s.render();
+        assert!(
+            text.contains("· Start check   this start wasn't checked"),
+            "{text}"
+        );
+        s.start_check = Some(Coverage::NotThisStart { ever: false });
+        assert!(s
+            .render()
+            .contains("not run yet: it runs at the end of each start"));
+        s.start_check = Some(Coverage::CantRead);
+        let text = s.render();
+        assert!(text.contains("can't be read as your user"), "{text}");
+        assert!(text.contains("\n                  doas bunny status\n"));
+
+        // Every line fits an 80-column console.
+        for coverage in [
+            Coverage::NotSinceWaking {
+                when: Some(NOW - 90_000),
+                hook: false,
+            },
+            Coverage::NotThisStart { ever: true },
+            Coverage::Checked {
+                when: Some(NOW - 7_200),
+                problems: 12,
+                after_sleep: true,
+            },
+        ] {
+            s.start_check = Some(coverage);
+            for line in s.render().lines() {
+                assert!(line.chars().count() <= 80, "{line}");
+            }
         }
     }
 

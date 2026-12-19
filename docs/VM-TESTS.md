@@ -31,7 +31,8 @@ own, through `.github/workflows/pr-tests.yml`. For now that's the
 maintainer's desktop, as a separate `runner` user
 (`tools/test-box/setup-runner.sh`); later, a small dedicated PC.
 
-- **When:** every night at 3:37 UTC (10:37 PM in Toronto in winter), and by
+- **When:** every night at 5:30 UTC (12:30 AM in Toronto in winter) and
+  8:37 UTC (3:37 AM), and by
   hand (Actions tab → "PR tests in the VM" → Run workflow, optionally with
   PR numbers). Never on pushes: a pushed branch could carry its own version
   of the workflow, which would then run on the runner's computer.
