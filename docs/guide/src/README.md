@@ -45,4 +45,6 @@ asks first. Every change can be undone.
 
 Come say hi on the **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**,
 a chat app a lot like Discord. Ask for help, share your setup, or tell us
-which page of this Guide left you guessing.
+which page of this Guide left you guessing. For news and progress, follow
+Bunny Linux on [Mastodon](https://mastodon.social/@bunnylinux) or
+[Bluesky](https://bsky.app/profile/bunnylinux.bsky.social).
