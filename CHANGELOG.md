@@ -14,6 +14,17 @@ a minor version can change how things work).
   update", not "a switch", and `bunny rollback list` says "before an
   update" and "Running now: your system after the update at …". Updates
   from before this change keep reading as a switch.
+- The project's Mastodon account, <https://mastodon.social/@bunnylinux>, is
+  linked from the website's home page, so Mastodon can show its website as
+  verified. Nothing changes on the page itself.
+- The website and the Guide have their own address: <https://bunnylinux.org>.
+  bunny and the live USB now point there; the old
+  `bunny-linux.github.io` links forward to it.
+- The website, the Guide and the README show the real bunny logo, and the
+  browser tab shows it as the favicon.
+- Bunny Linux has its real logo: a hand-drawn bunny by Nataliia Fedorova.
+  The files are in `branding/logo`, and the Guide's Credits page names her.
+  The system still shows the placeholder logo until it's swapped in.
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page

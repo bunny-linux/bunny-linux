@@ -16,7 +16,7 @@ renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
 redirects old repository and git links, so existing installs keep syncing;
 `bunny switch` also rewrites the bunny overlay's old sync address in
 `repos.conf` to the new one. The Guide moved to
-<https://bunny-linux.github.io/bunny-linux/guide/> and its old address does not
+<https://bunnylinux.org/guide/> and its old address does not
 redirect.
 
 ## The idea
