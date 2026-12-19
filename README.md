@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/web/bunny-full-white-640.png">
+    <img src="branding/logo/web/bunny-full-black-640.png" alt="The Bunny Linux logo: a hand-drawn rabbit mid-hop, eyes closed and smiling" width="260">
+  </picture>
+</p>
+
 # Bunny Linux
 
 A Gentoo-based operating system with NixOS-style reproducibility and a

@@ -23,6 +23,20 @@ Each design comes as:
 - **`-black.png` and `-white.png`**: transparent images, 4167 × 4167 px. Black
   for light backgrounds, white for dark ones.
 
+## For the web (`web/`)
+
+Made from the files above, for the website, the Guide and GitHub:
+
+- `favicon.svg`: the solid icon, dark on light pages and cream on dark ones
+  (it follows the browser's light or dark mode). `favicon-64.png` is the
+  same as a picture, cream on a dark rounded square.
+- `apple-touch-icon.png` (180 px) and `avatar-512.png` (512 px, for
+  GitHub's organisation picture and similar).
+- `bunny-mark.svg`: the solid icon with no colour of its own, used as a
+  mask so the site's header mark takes the text colour.
+- `bunny-full-black-640.png` and `bunny-full-white-640.png`: the full
+  illustration, small enough for the README.
+
 ## Credit
 
 Logo illustration by Nataliia Fedorova. The Guide's
