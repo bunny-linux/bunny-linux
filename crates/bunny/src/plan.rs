@@ -201,6 +201,20 @@ impl Plan {
         names.iter().map(|n| self.label(n)).collect()
     }
 
+    /// Whether this plan downloads or builds anything, so it needs free room
+    /// on the disk. A plan that only takes things away doesn't: that's how
+    /// you free a full disk.
+    pub fn needs_room(&self) -> bool {
+        !self.add_packages.is_empty()
+            || !self.use_changes.is_empty()
+            || !self.keyword_changes.is_empty()
+            || !self.license_changes.is_empty()
+            || !self.hardware_changes.is_empty()
+            || !self.build_changes.is_empty()
+            || !self.add_repositories.is_empty()
+            || self.check_after_sync
+    }
+
     pub fn is_empty(&self) -> bool {
         self.add_packages.is_empty()
             && self.remove_packages.is_empty()
@@ -1441,6 +1455,27 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_taking_things_away_needs_no_room() {
+        let removing = Plan {
+            remove_packages: vec!["app-misc/tmux".into()],
+            ..Plan::default()
+        };
+        assert!(!removing.needs_room());
+        assert!(!Plan::default().needs_room());
+        let adding = Plan {
+            add_packages: vec!["app-misc/tmux".into()],
+            remove_packages: vec!["app-misc/screen".into()],
+            ..Plan::default()
+        };
+        assert!(adding.needs_room());
+        let syncing = Plan {
+            check_after_sync: true,
+            ..Plan::default()
+        };
+        assert!(syncing.needs_room());
+    }
 
     #[test]
     fn the_change_count_matches_the_summary() {

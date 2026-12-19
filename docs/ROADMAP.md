@@ -86,7 +86,7 @@ the cycle after the release.
    plain words, the next `bunny apply` finishes cleanly, and nothing is
    left half-written (`/etc/bunny`, the lock). If it finds a bug, fix it
    in the same PR when small; otherwise write it here as a new fix.
-7. [ ] **Unhappy path: a full disk during `bunny apply`** (same item of
+7. [~] **Unhappy path: a full disk during `bunny apply`** (same item of
    #321). A VM test that fills the disk to a few MB before an apply,
    then checks bunny stops before changing anything (or rolls back), says
    in plain words that the disk is full and what to free, and leaves no

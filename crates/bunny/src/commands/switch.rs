@@ -116,6 +116,13 @@ fn switch_with(
         return Ok(Switched::NothingToDo);
     }
 
+    if real_system && plan.needs_room() {
+        if let Some(message) = crate::space::stop_check(root, "switch", &crate::words::again()) {
+            eprintln!("\n{}", crate::progress::say(&message));
+            return Ok(Switched::NotApplied(ExitCode::FAILURE));
+        }
+    }
+
     let foreign = apply::foreign_package_use_files(root);
     if !foreign.is_empty() {
         println!(
@@ -814,6 +821,12 @@ pub(crate) fn update_cmd(
     if report_problems(&cfg, config) != ExitCode::SUCCESS {
         eprintln!("Fix these first, then run `bunny update` again.");
         return Ok(super::your_input());
+    }
+    if real_system {
+        if let Some(message) = crate::space::stop_check(root, "update", "`bunny update`") {
+            eprintln!("\n{}", crate::progress::say(&message));
+            return Ok(ExitCode::FAILURE);
+        }
     }
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -22,6 +22,12 @@ a minor version can change how things work).
   `bunny status` has a new **Start check** line that tells "checked, fine"
   from "not checked": when it last ran, whether that was after waking, and
   how to check now when this start or this wake-up wasn't checked.
+- A full disk no longer breaks a switch halfway: with less than 1 GB free,
+  `bunny apply` and `bunny update` stop before changing anything, say the
+  disk is full and what to free. A change that only removes things still
+  goes ahead. And if the disk fills up during a switch anyway, `bunny
+  explain` (and the switch's own summary) now says so in plain words.
+
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go
