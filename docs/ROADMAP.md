@@ -72,7 +72,7 @@ the cycle after the release.
    debate, December 16, "Taken, for the fixes-only week"): run it again
    after a resume, and let `bunny status` tell "checked, fine" from "not
    checked".
-5. [ ] **The live USB's boot menu entry is cut off** on the G16's screen
+5. [x] **The live USB's boot menu entry is cut off** on the G16's screen (#480, merged December 18 after the maintainer checked it on the G16: all four entries fit, "run from memory" reaches the live USB)
    (the item "The USB's boot menu entry … is cut off" further down):
    shorten `tools/iso/grub.cfg`'s entry to "Bunny Linux live USB (run from
    memory)" and put the rest ("then the USB can be removed") in the Guide's
@@ -92,6 +92,18 @@ the cycle after the release.
    in plain words that the disk is full and what to free, and leaves no
    half-applied generation. Same rule: fix when small, otherwise a new
    fix here.
+
+8. [ ] **"Run from memory" shows a blank screen while it copies** (seen on
+   the G16 from a Ventoy stick, December 18). The entry starts with
+   `quiet`, so nothing shows while the whole image is copied into memory,
+   which takes a long time and looks exactly like a freeze: people would
+   pull the plug. Show one calm line that says what is happening and how
+   far along it is ("Copying Bunny Linux into memory… 40%"), or the boot
+   picture with a progress line, then the usual quiet start. Keep the other
+   entries as they are. Boot menus and the startup image are a hotspot: the
+   `root-path` label, the checklist, and a VM test that the entry still
+   boots and shows the line, with a `# failure case:` line (the copy is
+   refused or fails: a plain message, not a blank screen).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1098,6 +1110,29 @@ animations).
       the chain is the special-day moment. The afternoon stays as it
       was (a deeper bronze and crisp-edged beams were tried; the soft
       beam reads most like real light).
+    - **After midnight says "Late night" (December 18).** The greeting
+      becomes "Late night, *name*." with "Come in quietly" under it. A
+      question about why you're awake ("Still up?") reads as a comment
+      on you by the hundredth night; "Late night" just names the hour.
+      "Still up?" can stay as a choice in Settings. Mockup: "3 · After
+      midnight · "Late night"" on the "Fixes from the third debate" page.
+- **The interface: a line of light along the top (proposed, December 18;
+  built after 0.2).** Instead of the pill, one thin warm line of light
+  along the top edge, the same line as in the wallpapers. Pointing at
+  it, clicking it or pressing Super+Space opens a card with the time,
+  quick switches, what's playing and missed notifications. A download
+  fills the line; it hides completely in fullscreen games; a line on
+  every screen, notifications only on the one you're using; a clarity
+  mode with solid, larger type and no motion. Tested in mockups
+  ("The line of light: three tests") and talked through with other
+  models; what's settled so far:
+  - **The time and battery are cut out of a soft swell in the line**,
+    so the line never breaks: it widens gently into a lens of light
+    where the words sit, dark letters on cream.
+  - **Quick switches are gold when on**, with dark letters. Wine and red
+    are kept for real problems, so they still mean something.
+  - Still open: how the card opens (spreading rather than sliding), and
+    exact speeds for every motion, measured so nothing feels slower.
 - **Colour: a blend, to try in the mockups.** Keep the black and cream
   base (DESIGN.md "Look and feel"); a deep purple as the one accent (the
   boot line, the focused password field, the pill when it's busy), a
@@ -2181,9 +2216,12 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
 - [x] **vim on the live USB**, next to nano (the maintainer, December 12;
       split out of "Pick your editor" so it's on the alpha USB). (Done in
       #293: vim 9.2 runs on the USB, booted from Ventoy on the G16.)
-- [ ] **The USB's boot menu entry "load everything into memory, then the USB
+- [~] **The USB's boot menu entry "load everything into memory, then the USB
       can be removed" is cut off** on the G16's screen. Shorter: "Bunny
       Linux live USB (run from memory)", with the rest in the Guide.
+      (`daily/usb-menu-short`: the new name, the Guide's table of entries,
+      `tools/iso/menu-check.sh` in the image build and the ISO workflow,
+      which now also starts the run-from-memory entry.)
 
 - [x] **A fresh install compiled `sys-libs/zlib` (1.3.2-r1 → 1.4)** because no
       prebuilt package was available. Find out whether the binhost is behind

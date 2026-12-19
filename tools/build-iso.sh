@@ -71,6 +71,10 @@ installer="${INSTALLER:-}"
 for tool in wget tar xz sha512sum mksquashfs grub-mkrescue xorriso mformat; do
     command -v "$tool" >/dev/null 2>&1 || fail "$tool is missing. See the top of this script for what to install."
 done
+# The boot menu, before the long build: titles that fit the screen, every
+# entry finds the USB (tools/iso/menu-check.sh says what's wrong).
+"$here/iso/menu-check.sh" "$here/iso/grub.cfg" \
+    || fail "The USB's boot menu (tools/iso/grub.cfg) has the problems above. Fix them and build again."
 [ -z "$installer" ] || [ -x "$installer" ] \
     || fail "INSTALLER=$installer isn't a program you can run. Build it: cargo build --release -p bunny-installer"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
@@ -180,6 +184,8 @@ else
     sed '/^menuentry "Bunny Linux live USB (terminal)"/,/^}/d' \
         "$here/iso/grub.cfg" >"$iso/boot/grub/grub.cfg"
 fi
+"$here/iso/menu-check.sh" "$iso/boot/grub/grub.cfg" \
+    || fail "The boot menu written into the image has the problems above (tools/build-iso.sh changes tools/iso/grub.cfg when there's no graphical installer)."
 version="$("$bunny" --version | awk '{print $NF}')"
 printf 'Bunny Linux %s live USB, bunny %s, built %s from %s\n' \
     "$distro_version" "$version" "$(date -u +%Y-%m-%d)" "$file" > "$iso/bunny-live.txt"

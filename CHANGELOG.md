@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB's boot menu entry that runs everything from memory is now
+  called "Bunny Linux live USB (run from memory)", so it fits the screen;
+  before, its long name was cut off on laptops. The Guide's install page
+  lists every menu entry and when to pick it. Building the USB image now
+  checks the menu first (titles that fit, every entry finds the USB), and
+  the image's automatic check starts the run-from-memory entry too.
 - The start check now also runs after waking from sleep, where elogind is
   set up (any desktop): a switch adds a small script that elogind runs
   after waking, and the log marks that block "after waking from sleep".
