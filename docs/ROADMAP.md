@@ -93,7 +93,7 @@ the cycle after the release.
    half-applied generation. Same rule: fix when small, otherwise a new
    fix here.
 
-8. [ ] **"Run from memory" shows a blank screen while it copies** (seen on
+8. [~] **"Run from memory" shows a blank screen while it copies** (`daily/ram-copy-progress`; seen on
    the G16 from a Ventoy stick, December 18). The entry starts with
    `quiet`, so nothing shows while the whole image is copied into memory,
    which takes a long time and looks exactly like a freeze: people would

@@ -194,10 +194,17 @@ for candidate in "/boot/vmlinuz-$kver" "/lib/modules/$kver/vmlinuz" "/usr/src/li
 done
 [ -n "$kernel" ] || { echo "Couldn't find the kernel for $kver." >&2; exit 1; }
 cp "$kernel" /boot/vmlinuz-live
+# bunny-ram-progress (tools/iso/dracut-ram-progress, put in place by
+# build-iso.sh): the "Copying Bunny Linux into memory... 40%" line for the
+# run-from-memory entry, which otherwise shows a blank screen while it copies.
 dracut --force --no-hostonly --kver "$kver" \
-    --add "dmsquash-live" --omit "plymouth" \
+    --add "dmsquash-live bunny-ram-progress" --omit "plymouth" \
     --add-drivers "squashfs overlay loop iso9660 sr_mod usb_storage uas nvme virtio_blk virtio_scsi" \
     /boot/initramfs-live.img
+if command -v lsinitrd >/dev/null 2>&1; then
+    lsinitrd /boot/initramfs-live.img 2>/dev/null | grep -q 'sbin/bunny-ram-progress' \
+        || { echo "The startup image doesn't have the run-from-memory progress line (dracut module bunny-ram-progress)." >&2; exit 1; }
+fi
 rm -f /boot/vmlinuz-"$kver" /boot/initramfs-"$kver".img /boot/System.map-"$kver" /boot/config-"$kver"
 
 # Making it smaller (removing what the USB doesn't need) is
