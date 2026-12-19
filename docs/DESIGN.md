@@ -1977,6 +1977,22 @@ testing and decisions.
   plan's "not in your config" leave them out. Chosen over a cron job (it
   must run once per start, after the services) and over checking in the
   startup image (too early: the services haven't run yet).
+  **After waking from sleep (December 18, 2026):** where `/etc/elogind`
+  exists, the same switch writes `/etc/elogind/system-sleep/bunny-boot-check`
+  (0755; removed with the service). elogind runs it with `post` after
+  waking; it starts `bunny boot-check --quiet --after-sleep` 15 seconds later
+  in the background (waking never waits; drivers have had time to fail),
+  and that block's header ends "· after waking from sleep". The notes also
+  keep when the check ran, the start it saw (`/proc/sys/kernel/random/boot_id`)
+  and the sleep count by then (`/sys/power/suspend_stats/success`), both
+  readable by any user, so `bunny status` shows a **Start check** line:
+  checked (when, problems, after waking or not), not checked since waking,
+  this start not checked, not run yet, or notes it can't read. A check by
+  hand after a sleep counts as after waking. Chosen over reading "PM:
+  suspend exit" from the kernel's log (root only) and over the hook alone
+  (no elogind on a server, and a hook that never fires would look like
+  "fine"). Hibernation isn't in the sleep count, so status can't tell it
+  apart; the hook still runs.
 - **Naming the USB images (December 12, 2026):** an image is named after
   Bunny Linux's own version, not the bunny tool's, and says the same in its
   `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take

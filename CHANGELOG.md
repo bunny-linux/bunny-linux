@@ -16,6 +16,12 @@ a minor version can change how things work).
   lists every menu entry and when to pick it. Building the USB image now
   checks the menu first (titles that fit, every entry finds the USB), and
   the image's automatic check starts the run-from-memory entry too.
+- The start check now also runs after waking from sleep, where elogind is
+  set up (any desktop): a switch adds a small script that elogind runs
+  after waking, and the log marks that block "after waking from sleep".
+  `bunny status` has a new **Start check** line that tells "checked, fine"
+  from "not checked": when it last ran, whether that was after waking, and
+  how to check now when this start or this wake-up wasn't checked.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go

@@ -68,7 +68,7 @@ the cycle after the release.
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
-4. [ ] **The start check after waking from sleep** (from the testing
+4. [~] **The start check after waking from sleep** (`daily/check-after-sleep`; from the testing
    debate, December 16, "Taken, for the fixes-only week"): run it again
    after a resume, and let `bunny status` tell "checked, fine" from "not
    checked".
