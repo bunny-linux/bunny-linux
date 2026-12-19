@@ -333,6 +333,7 @@ mod tests {
             last: crate::notes::Kind::Rollback,
             at: "20261119-075900".into(),
             to: Some(generation.into()),
+            update: false,
         }
     }
 
@@ -347,6 +348,7 @@ mod tests {
                 last: crate::notes::Kind::Switch,
                 at: "20261119-090000".into(),
                 to: None,
+                update: false,
             },
         )
         .unwrap();

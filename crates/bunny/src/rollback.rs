@@ -467,6 +467,7 @@ pub fn rollback(
             kind: Kind::Rollback,
             summary: String::new(),
             to: Some(generation.to_string()),
+            update: false,
         },
     )?;
     notes::write_state(
@@ -475,6 +476,7 @@ pub fn rollback(
             last: Kind::Rollback,
             at: stamp.to_string(),
             to: Some(generation.to_string()),
+            update: false,
         },
     )?;
     Ok(Outcome {

@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After `bunny update`, `bunny status` says the last change was "an
+  update", not "a switch", and `bunny rollback list` says "before an
+  update" and "Running now: your system after the update at …". Updates
+  from before this change keep reading as a switch.
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page

@@ -59,7 +59,7 @@ G16, reports and the nightly runs); anything that adds a feature waits for
 the cycle after the release.
 
 1. [ ] **The runner can test `main`** (described just below; first).
-2. [ ] **"Last change" names an update as an update.** After `bunny
+2. [~] **"Last change" names an update as an update.** After `bunny
    update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the
