@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The project's Mastodon account, <https://mastodon.social/@bunnylinux>, is
+  linked from the website's home page, so Mastodon can show its website as
+  verified. Nothing changes on the page itself.
 - The website and the Guide have their own address: <https://bunnylinux.org>.
   bunny and the live USB now point there; the old
   `bunny-linux.github.io` links forward to it.
