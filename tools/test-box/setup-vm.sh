@@ -117,6 +117,6 @@ if [ "$restart" = yes ]; then
   sudo rc-service $service restart  (or doas)"
 fi
 rm -rf "$from"
-say "✓ Done. Open PRs are tested here every night at 10:37 PM (Toronto, in"
+say "✓ Done. Open PRs are tested here every night at 12:30 AM (Toronto, in"
 say "  winter). To try it now: the repository's Actions tab → \"PR tests in the"
 say "  VM\" → Run workflow."

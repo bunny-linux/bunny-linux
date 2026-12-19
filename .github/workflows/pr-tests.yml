@@ -15,9 +15,11 @@ name: PR tests in the VM
 
 on:
   schedule:
-    # Every night at 3:37 UTC: 10:37 PM in Toronto in winter, 11:37 PM in
-    # summer, before the night's work sessions, so they see the results.
-    - cron: "37 3 * * *"
+    # Every night at 5:30 UTC: 12:30 AM in Toronto in winter, 1:30 AM in
+    # summer, so the desktop is free for the evening (the maintainer,
+    # December 18). The night's work sessions start at 0:13 AM, so the
+    # first one sees the previous night's results.
+    - cron: "30 5 * * *"
     # And again at 8:37 UTC (3:37 AM in Toronto in winter): the PRs the
     # first night sessions opened are tested before the morning review.
     - cron: "37 8 * * *"
