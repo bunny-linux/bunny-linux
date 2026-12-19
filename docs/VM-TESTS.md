@@ -173,6 +173,34 @@ Rules:
 - One test per PR, in the PR. The smoke test (`tests/vm/smoke.sh`) runs for
   every PR as well; add to it only what every build must do.
 
+### A build that a service runs (bunny as a package)
+
+Some tests need the system itself to run the PR's build: the start-check
+service and elogind's sleep script run `/usr/bin/bunny` first, and only
+`/usr/local/bin/bunny` when there's none. The test VM is plain Gentoo with
+no bunny package, so `doas install -m 755 "$HOME/bunny" /usr/local/bin/bunny`
+works there. On a system where bunny comes from its package (any Bunny
+Linux install, the G16 included) it doesn't:
+
+- `/usr/bin/bunny` exists, so the service and the sleep script keep running
+  the packaged bunny, not the build being tested;
+- and a switch removes `/usr/local/bin/bunny` (the installer's old copy,
+  replaced by the package), so the build disappears after the first switch.
+
+On such a system, keep the packaged one aside and put the build in its
+place, then put it back afterwards:
+
+```sh
+doas cp /usr/bin/bunny /usr/bin/bunny.packaged
+doas install -m 755 ./bunny /usr/bin/bunny
+# … test …
+doas mv /usr/bin/bunny.packaged /usr/bin/bunny
+```
+
+A reinstall of the package (`doas emerge -1 app-admin/bunny-bin`, or
+`app-admin/bunny` if you compile) also puts the packaged one back. A test that installs a build should say which one ran: `look` at
+whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
+
 ### A test of the failure case (the risky parts)
 
 A PR that changes a hotspot (`tools/root-paths.list`, explained in
