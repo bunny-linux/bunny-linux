@@ -19,10 +19,11 @@ name: VM tests of main
 
 on:
   schedule:
-    # Every night at 4:37 UTC (11:37 PM in Toronto in winter): an hour
-    # after the first PR test run, which is usually done by then. The
-    # runner takes one job at a time, so if it isn't, this waits for it.
-    - cron: "37 4 * * *"
+    # Every night at 5:40 UTC (12:40 AM in Toronto in winter), right after
+    # the first PR test run (5:30 UTC): the desktop is free from 12:30 AM
+    # (the maintainer, December 18). The runner takes one job at a time, so
+    # this waits until that run is done.
+    - cron: "40 5 * * *"
   workflow_dispatch:
     inputs:
       tests:

@@ -143,9 +143,9 @@ instead of being skipped quietly. The report is the same
 **On the test machine:** `.github/workflows/main-tests.yml` ("VM tests of
 main") does the same:
 
-- **When:** every night at 4:37 UTC (11:37 PM in Toronto in winter), an hour
-  after the first PR run (the runner takes one job at a time, so it waits if
-  that one isn't done), and by hand: Actions tab → "VM tests of main" → Run
+- **When:** every night at 5:40 UTC (12:40 AM in Toronto in winter), right
+  after the first PR run (the runner takes one job at a time, so it waits
+  until that one is done), and by hand: Actions tab → "VM tests of main" → Run
   workflow, optionally with test names (`limine flatpak-apps`).
 - **How long:** all of them take about three and a half hours with three
   lanes: eleven real installs of 20–40 minutes each, and about fifty quick
