@@ -118,6 +118,20 @@ the cycle after the release.
    `docs/VM-TESTS.md` and use `/usr/bin/bunny` (keeping the packaged one
    aside) for tests on real machines.
 
+10. [~] **Secure Boot, attacked on purpose** (the maintainer, December 19:
+    test it to find gaps, not only to see it work; `daily/secure-boot-attacks`,
+    a VM test only). With Secure Boot on: every kernel and undo copy really
+    signed (`sbctl verify`, the signature's maths); a kernel with one byte
+    changed after signing must not start (the boot menu tries it first,
+    then falls back); and two known gaps checked rather than assumed: an
+    option added to the boot menu, and a module with its signature cut off
+    (what NVIDIA's unsigned driver would meet). Known gaps are LOOK lines,
+    real holes are FAILs. Once item 1 lands, this test joins the set run
+    against `main` every night, with the other boot and undo tests. Left
+    for later: a kernel installed by plain `emerge` stays unsigned until the
+    next `bunny apply`, and `bunny status` doesn't warn about a kernel the
+    firmware won't start.
+
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
 
