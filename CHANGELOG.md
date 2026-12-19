@@ -37,6 +37,13 @@ a minor version can change how things work).
   `bunny status` has a new **Start check** line that tells "checked, fine"
   from "not checked": when it last ran, whether that was after waking, and
   how to check now when this start or this wake-up wasn't checked.
+- `bunny status` fits an 80-column window, the plain console included. The
+  Updates, Security, Flatpak, restart and "not a package" lines used to run
+  past the edge; now their sentences wrap, and each command (`doas bunny
+  update`, `glsa-check --dump 202512-14`, `bunny add --flatpak …`, `doas
+  reboot`) is on a line of its own, whole, so it can be copied. A very long
+  command goes on over a second line ending in ` \`, which still pastes as
+  one command.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go

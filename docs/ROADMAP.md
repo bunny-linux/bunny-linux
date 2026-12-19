@@ -66,7 +66,7 @@ the cycle after the release.
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the
    kind keep reading as "a switch".
-3. [ ] **Status lines wider than 80 columns**: the item "`bunny status`
+3. [~] **Status lines wider than 80 columns** (`daily/status-fits-80`): the item "`bunny status`
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
@@ -2205,7 +2205,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       further down that it loaded firmware, and "-c99" and "-101" count as
       one family of files. Same photo: Secure Boot's note ran past the
       window's edge (now wrapped).
-- [ ] **`bunny status` lines wider than the window** (December 17, found
+- [~] **`bunny status` lines wider than the window** (`daily/status-fits-80`; December 17, found
       by a VM test): some lines still pass 80 columns ("⚠ Updates  package
       list from 31 days ago; there may be security fixes waiting", the
       security line that ends in `glsa-check --dump <number>`, the Flatpak

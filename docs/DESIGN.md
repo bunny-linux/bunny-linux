@@ -441,6 +441,14 @@ isolated = false       # compile inside a clean container
   and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
   output, commands to copy) are never wrapped, so a command to copy goes on
   a line of its own.
+- `bunny status` follows the same rule line by line (December 18): a
+  sentence wraps under its label, and every command to copy is on a line of
+  its own, two columns in from the text above it (`status::command_lines`).
+  A command still wider than the window goes on over more lines, breaking
+  only between words (never inside quotes), each line but the last ending
+  in ` \`, so it pastes as one command. Restart reminders that share a
+  command show it once. A unit test renders every line `status` can show
+  at once, with long names, and checks each fits 80 columns.
 - Auto-fix levels:
 
 ```toml
