@@ -5,7 +5,12 @@ bunny status
 ```
 
 It changes nothing and doesn't need your password. Each line is one thing
-bunny keeps an eye on:
+bunny keeps an eye on. Everything fits an 80-column window (the plain
+console included): a long sentence wraps under itself, and a command you
+might run is on a line of its own, so you can copy it whole. A command too
+long for one line goes on over the next, each line but the last ending in
+` \`; paste all of its lines together and the shell reads them as one
+command.
 
 | Line | ✓ means | If it's ⚠ or ✗ |
 |---|---|---|
@@ -14,8 +19,8 @@ bunny keeps an eye on:
 | **Last change** | (just information) | If it says to restart (after a rollback, or to use a new kernel or NVIDIA driver), run `doas reboot` (or `sudo reboot`). |
 | **Undo** | Generations are being saved. | Your disk isn't set up for undo; see [The disk layout](../reference/disk-layout.md). |
 | **Kernel** | (only shown after an undo from the boot menu, or when there's a problem) `/boot`'s kernel was put back to match the version you went back to. A `·` line saying "not checked, because /boot can only be read as root" means you ran it as yourself on an encrypted install: run `sudo bunny status` (or with doas) to check the kernel too. | The undo from the boot menu couldn't put `/boot`'s kernel back (the line says why): bunny tries again at the next start, or run `sudo bunny finish-undo` (shown on a line of its own). Or `/boot` starts a kernel this system has no drivers for: hold Esc while starting and pick the older kernel under "Advanced options". |
-| **Updates** | The package list (Gentoo's list of packages and versions) is less than a week old. It counts from when Gentoo made the list, so right after installing it can already say "from 18 hours ago". | Run [`bunny update`](update.md). |
-| **Security** | No Gentoo security advisory affects your packages. | Run [`bunny update`](update.md) to get the fixes. `glsa-check --dump <number>` shows an advisory in full. |
+| **Updates** | The package list (Gentoo's list of packages and versions) is less than a week old. It counts from when Gentoo made the list, so right after installing it can already say "from 18 hours ago". | It's older than a week ("there may be security fixes waiting"): run [`doas bunny update`](update.md) (or with sudo), shown on a line of its own. |
+| **Security** | No Gentoo security advisory affects your packages. | The line lists up to five advisories (number and title). Run [`doas bunny update`](update.md) (or with sudo) to get the fixes; the line after it, `glsa-check --dump <number>` with the first advisory's number filled in, shows that advisory in full. |
 | **Repositories** | Only shown when Portage has a repository your config doesn't list (added with `eselect repository` or by hand). | It works, but won't come to your next computer: `bunny repo add <name>` records it. |
 | **Flatpak** | Only shown when a system-wide Flatpak app isn't in your config's `[flatpak] apps` (installed from the COSMIC Store, `flatpak install`, or a file). It's information, not a problem: bunny never removes it. | Apps from Flathub get one command that keeps them all, `bunny add --flatpak <IDs>`, on a line of its own. Apps from a file or a developer's own repository can't be kept in the config yet, and the line says why. See [Apps you installed yourself](flatpak.md#apps-you-installed-yourself). |
 | **Last start** | Every system service OpenRC started when the computer started is running. | A service failed while the computer started and still isn't running. The line names it, and the line under it says what to do: for most, `doas rc-service <name> start` shows why; for `consolefont`, `doas bunny switch` (see ["consolefont failed to start"](when-things-go-wrong.md#consolefont-failed-to-start-at-boot)). Once it's running (started by hand, or at the next start), the line goes. A `·` **Your services** line (`user.you`) is harmless: your per-user services need elogind; it says how to turn them off. |
@@ -37,8 +42,9 @@ turn it off with `sudo rc-update del <name>`.
 
 If you see **"bunny: not a package, so it doesn't get updates"**, this
 system's bunny is the copy the 0.1 alpha installer put in `/usr/local/bin`.
-`sudo bunny add app-admin/bunny-bin` installs the package and removes the
-copy (see [Getting bunny](../start/getting-bunny.md#update-bunny-itself)).
+`sudo bunny add app-admin/bunny-bin` (shown on a line of its own) installs
+the package and removes the copy (see [Getting
+bunny](../start/getting-bunny.md#update-bunny-itself)).
 
 **Crash, Hardware and Firmware need root.** The kernel's messages and the
 crashes it kept are root's only, so as your user `bunny status` says, under

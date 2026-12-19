@@ -48,13 +48,17 @@ pub fn remove(root: &Path, backup: &Path) -> Result<Option<String>> {
     )))
 }
 
+/// The fix `bunny status` shows under its note, on a line of its own.
+pub const FIX_COMMAND: &str = "bunny add app-admin/bunny-bin";
+
 /// For `bunny status`: the copy is the only bunny, so updates never reach it.
+/// The command to fix it ([`FIX_COMMAND`]) goes on the line after.
 pub fn status_note(root: &Path) -> Option<String> {
     (present(root) && crate::portage::bunny_itself(root).is_none()).then(|| {
         format!(
             "bunny isn't a package on this system (it's the installer's copy in /{COPY}), so \
-             `bunny update` doesn't update it. To fix it: bunny add app-admin/bunny-bin \
-             (or app-admin/bunny to compile it); the switch then removes the old copy."
+             `bunny update` doesn't update it. The switch this starts installs the package \
+             and removes the old copy (or add app-admin/bunny instead, to compile it):"
         )
     })
 }
@@ -86,7 +90,8 @@ mod tests {
         assert!(goes(fresh.path(), &["app-admin/bunny".into()]));
         assert!(status_note(fresh.path())
             .unwrap()
-            .contains("bunny add app-admin/bunny-bin"));
+            .ends_with("(or add app-admin/bunny instead, to compile it):"));
+        assert_eq!(FIX_COMMAND, "bunny add app-admin/bunny-bin");
         let packaged = root_with(true, Some("bunny-bin"));
         assert!(goes(packaged.path(), &[]));
         assert!(status_note(packaged.path()).is_none());

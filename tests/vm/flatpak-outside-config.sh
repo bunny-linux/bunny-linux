@@ -63,7 +63,12 @@ section "bunny status says where each came from"
 b status bunny.toml
 expect "a Flatpak line" "· Flatpak       3 apps not in your config (installed outside bunny)"
 expect "the Flathub app" "From flathub: $app"
-expect "one command keeps it" "To keep it in your config: bunny add --flatpak $app"
+expect "one command keeps it" "To keep it in your config:"
+if printf '%s\n' "$out" | sed 's/^ *//' | grep -qxF "bunny add --flatpak $app"; then
+    pass "the command is on a line of its own"
+else
+    fail "the command is on a line of its own" "$(printf '%s' "$out" | grep -A2 'To keep it in')"
+fi
 expect "the bundle is explained" "org.bunnytest.Bundled was installed from a file."
 expect "it won't update" "It won't update"
 expect "the folder repository is explained" "org.bunnytest.Hello comes from a folder on this computer"
