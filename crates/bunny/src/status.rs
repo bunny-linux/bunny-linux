@@ -2231,6 +2231,7 @@ mod tests {
             last: notes::Kind::Rollback,
             at: "20261117-100000".into(),
             to: Some("bunny-20261117-091500".into()),
+            update: false,
         });
         s.last_to_number = Some(14);
         s.reboot_pending = true;
