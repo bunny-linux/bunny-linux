@@ -61,7 +61,7 @@ the cycle after the release.
 1. [x] **The runner can test `main`** (#476, merged December 19; nightly at 12:40 AM Toronto, after the first PR run):
    `tools/test-prs.sh --main [tests]` and the "VM tests of main" workflow,
    nightly and by hand, results on the issue "Automated VM tests of main".
-2. [ ] **"Last change" names an update as an update.** After `bunny
+2. [x] **"Last change" names an update as an update** (#477, merged December 19). After `bunny
    update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the

@@ -1153,6 +1153,9 @@ impl Status {
 impl notes::State {
     fn kind_label(&self, to_number: Option<usize>) -> String {
         match self.last {
+            // `bunny update` is a switch that also brings everything up to
+            // date; older notes don't say, and read as a switch.
+            notes::Kind::Switch if self.update => "an update".to_string(),
             notes::Kind::Switch => "a switch".to_string(),
             notes::Kind::Rollback => match to_number {
                 Some(n) => format!("rolled back to generation {n}"),
@@ -1218,6 +1221,7 @@ mod tests {
                 last: notes::Kind::Switch,
                 at: "20261117-091500".into(),
                 to: None,
+                update: false,
             }),
             last_to_number: None,
             reboot_pending: false,
@@ -1723,6 +1727,21 @@ mod tests {
     }
 
     #[test]
+    fn an_update_is_named_as_an_update() {
+        // Seen on a laptop, December 17: after `bunny update`, the last
+        // change read "a switch".
+        let mut s = good();
+        s.last.as_mut().unwrap().update = true;
+        let local = rollback::local_time("bunny-20261117-091500").unwrap();
+        let text = s.render();
+        assert!(
+            text.contains(&format!("Last change   an update, {local} (1 day ago)")),
+            "{text}"
+        );
+        assert!(!text.contains("a switch"), "{text}");
+    }
+
+    #[test]
     fn a_healthy_system_says_so() {
         let s = good();
         assert!(s.all_good());
@@ -1782,6 +1801,7 @@ mod tests {
             last: notes::Kind::Rollback,
             at: "20261117-100000".into(),
             to: Some("bunny-20261117-091500".into()),
+            update: false,
         });
         s.last_to_number = Some(1);
         s.reboot_pending = true;
@@ -2117,6 +2137,7 @@ mod tests {
             last,
             at: "20261118-080000".into(),
             to: Some("bunny-20261117-091500".into()),
+            update: false,
         };
         notes::write_state(r, &state(notes::Kind::Rollback)).unwrap();
         let config = r.join("bunny.toml");

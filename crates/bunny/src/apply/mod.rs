@@ -474,6 +474,7 @@ pub fn switch(
             last: Kind::Switch,
             at: opts.stamp.clone(),
             to: None,
+            update: opts.update_all,
         },
     )?;
     Ok(outcome)
@@ -529,6 +530,7 @@ fn take_snapshot(
                 kind: Kind::Switch,
                 summary: plan.summary(),
                 to: None,
+                update: opts.update_all,
             },
         )?;
     } else {

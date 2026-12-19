@@ -320,6 +320,11 @@ isolated = false       # compile inside a clean container
   target), and `/.snapshots/bunny-state.toml` remembers the last action, so
   `bunny generations` can say what each one is and which one is running.
   `/.snapshots` is its own subvolume, so notes survive rollbacks.
+  A switch made by `bunny update` carries `update = true` in both files
+  (December 18), so status and the list say "an update". It's a field
+  next to `kind = "switch"`, not a kind of its own: notes from before it
+  read as a switch, and an older bunny (after rolling back to one) skips
+  the field instead of refusing the whole note.
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` leftovers, never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.

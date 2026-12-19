@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- After `bunny update`, `bunny status` says the last change was "an
+  update", not "a switch", and `bunny rollback list` says "before an
+  update" and "Running now: your system after the update at …". Updates
+  from before this change keep reading as a switch.
 - The project's Mastodon account, <https://mastodon.social/@bunnylinux>, is
   linked from the website's home page, so Mastodon can show its website as
   verified. Nothing changes on the page itself.
