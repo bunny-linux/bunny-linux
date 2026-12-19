@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website and the Guide have their own address: <https://bunnylinux.org>.
+  bunny and the live USB now point there; the old
+  `bunny-linux.github.io` links forward to it.
 - The website, the Guide and the README show the real bunny logo, and the
   browser tab shows it as the favicon.
 - Bunny Linux has its real logo: a hand-drawn bunny by Nataliia Fedorova.
