@@ -51,7 +51,7 @@ undo_cycles() {
         i=$((i + 1))
         echo
         echo "== Cycle $i"
-        said=$("$vm" exec "printf 'y\ny\ny\n' | ~/bunny add --config ~/bunny.toml app-misc/tree 2>&1; echo \"exit \$?\"" 2>&1)
+        said=$("$vm" exec "printf 'y\ny\ny\n' | ~/bunny add --config ~/bunny.toml app-text/tree 2>&1; echo \"exit \$?\"" 2>&1)
         if printf '%s\n' "$said" | tail -n 1 | grep -qx 'exit 0' && "$vm" exec 'command -v tree' >/dev/null 2>&1; then
             echo "PASS  cycle $i: bunny add installs tree"
         else
