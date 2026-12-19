@@ -68,7 +68,7 @@ the cycle after the release.
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
-4. [~] **The start check after waking from sleep** (`daily/check-after-sleep`; from the testing
+4. [x] **The start check after waking from sleep** (#479, merged December 18 after two real sleeps on the G16: both logged "after waking from sleep") (`daily/check-after-sleep`; from the testing
    debate, December 16, "Taken, for the fixes-only week"): run it again
    after a resume, and let `bunny status` tell "checked, fine" from "not
    checked".
@@ -104,6 +104,19 @@ the cycle after the release.
    `root-path` label, the checklist, and a VM test that the entry still
    boots and shows the line, with a `# failure case:` line (the copy is
    refused or fails: a plain message, not a blank screen).
+
+9. [ ] **"This start wasn't checked" when an older bunny did check it**
+   (seen on the G16 testing #479, December 18). Right after a new bunny
+   replaces an old one, the check's notes are still in the old format (no
+   start ID), and `bunny status` says "the bunny-boot-check service didn't
+   run at its end", although it did. Say what is true instead, for example
+   "checked by an older bunny; `doas bunny boot-check` refreshes it", with
+   a unit test for old-format notes. In the same PR: PR test steps that put
+   a build in `/usr/local/bin/bunny` don't work on a system where bunny
+   comes from its package (the switch removes that copy, and the service
+   and the sleep hook run `/usr/bin/bunny` first); say so in
+   `docs/VM-TESTS.md` and use `/usr/bin/bunny` (keeping the packaged one
+   aside) for tests on real machines.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
