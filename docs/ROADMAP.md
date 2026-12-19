@@ -1874,6 +1874,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       plus a system-wide fastfetch setting that uses it; later, offer the
       logo to fastfetch itself. It replaces a file from Gentoo's baselayout,
       so it's the first entry in OVERRIDES.md. Needs the logo (design work).
+      **The real logo arrived (December 19):** `branding/logo` (full
+      illustration, solid and outline icons, with and without whiskers).
+      Still to do: swap it in for the placeholder (fastfetch, the boot
+      screen, the installer, the site).
 - [x] **Downloading a repository prints emaint's raw output** (git clone
       lines, "Performing Global Updates", every `profiles/updates` file,
       "Action: sync … returned code = 0"). Show one line per repository

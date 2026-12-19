@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Bunny Linux has its real logo: a hand-drawn bunny by Nataliia Fedorova.
+  The files are in `branding/logo`, and the Guide's Credits page names her.
+  The system still shows the placeholder logo until it's swapped in.
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page
