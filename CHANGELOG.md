@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website, the Guide and the README show the real bunny logo, and the
+  browser tab shows it as the favicon.
 - Bunny Linux has its real logo: a hand-drawn bunny by Nataliia Fedorova.
   The files are in `branding/logo`, and the Guide's Credits page names her.
   The system still shows the placeholder logo until it's swapped in.
