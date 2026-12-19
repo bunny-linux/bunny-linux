@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status` says when a switch or update didn't finish: stopped with
+  Ctrl+C, stopped by an error, or cut off (bunny closed, the computer went
+  off). It shows what it was doing and both ways on, each command on its own
+  line: run the same command again to finish it, or `bunny rollback` to go
+  back to just before it. Before, status only said the config wasn't applied
+  yet, and "Last change" quietly kept naming the switch before.
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page

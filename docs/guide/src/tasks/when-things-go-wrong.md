@@ -46,6 +46,24 @@ It's safe to stop bunny at any point:
     • Undo the whole attempt: `bunny rollback`, then restart. …
     • Finish it later: `bunny switch` picks up where this stopped.
   ```
+
+  Until you do one of the two, `bunny status` reminds you, with the same
+  two ways on:
+
+  ```
+  ⚠ Unfinished    a switch was stopped with Ctrl+C
+                  Started Dec 18, 5:20 AM (3 minutes ago).
+                  It was doing: + firefox
+                  Some of its changes are in, some aren't. To finish it:
+                    bunny switch
+                  Or undo it (back to just before it), then restart:
+                    bunny rollback
+  ```
+
+  The same line shows if a switch or update stopped any other way part-way
+  (emerge failed, or bunny was closed or the computer went off). Your
+  `bunny.toml` and `bunny.lock` are left as they were; `bunny.lock` is
+  only brought up to date once a switch finishes.
 - **During `bunny install`** (on the live USB), bunny stops what's running
   in the new system, unmounts it and locks the disk again, so the same
   `bunny install` command can be run again from the beginning. See
