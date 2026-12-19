@@ -145,7 +145,7 @@ live session, in the maintainer's browser, on [Duck.ai](https://duck.ai)
 with Web Search turned on (it can open public pages):
 
 1. **The docs:** give the links to the Guide pages that changed (the
-   published ones, `https://bunny-linux.github.io/bunny-linux/guide/…`).
+   published ones, `https://bunnylinux.org/guide/…`).
 2. **The code:** give GitHub links to the changed files
    (`https://github.com/bunny-linux/bunny-linux/blob/main/…`; it can't open
    `raw.githubusercontent.com` links) and ask for real bugs and wrong
