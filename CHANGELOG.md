@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website has a Help page, <https://bunnylinux.org/help.html>: where to
+  look in the Guide, where to ask a question (the Fluxer help forum), where
+  to report a bug (GitHub issues) and how to report a security problem
+  privately, plus what to include when asking. The top menu's "Community"
+  link is now "Help"; the Fluxer invite is on that page and on the home page.
 - The project's social accounts, Mastodon
   (<https://mastodon.social/@bunnylinux>) and Bluesky
   (<https://bsky.app/profile/bunnylinux.bsky.social>), are now linked from
