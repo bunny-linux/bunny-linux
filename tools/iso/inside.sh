@@ -202,8 +202,16 @@ dracut --force --no-hostonly --kver "$kver" \
     --add-drivers "squashfs overlay loop iso9660 sr_mod usb_storage uas nvme virtio_blk virtio_scsi" \
     /boot/initramfs-live.img
 if command -v lsinitrd >/dev/null 2>&1; then
-    lsinitrd /boot/initramfs-live.img 2>/dev/null | grep -q 'sbin/bunny-ram-progress' \
-        || { echo "The startup image doesn't have the run-from-memory progress line (dracut module bunny-ram-progress)." >&2; exit 1; }
+    # Where the watcher lands depends on the stage3's layout: /sbin is a
+    # link to usr/bin on a merged-usr system, so look for the name and the
+    # hook that starts it, not one path.
+    contents="$(lsinitrd /boot/initramfs-live.img 2>/dev/null)"
+    if ! printf '%s\n' "$contents" | grep -q 'bin/bunny-ram-progress$' \
+        || ! printf '%s\n' "$contents" | grep -q 'pre-udev/40-start-ram-progress.sh$'; then
+        echo "The startup image doesn't have the run-from-memory progress line (dracut module bunny-ram-progress). What it has with that name:" >&2
+        printf '%s\n' "$contents" | grep -i 'ram-progress' >&2 || echo "  (nothing)" >&2
+        exit 1
+    fi
 fi
 rm -f /boot/vmlinuz-"$kver" /boot/initramfs-"$kver".img /boot/System.map-"$kver" /boot/config-"$kver"
 
