@@ -235,6 +235,14 @@ if [ -z "$root" ] || ! doas mount -o subvol=@ "$root" /mnt/installed; then
 fi
 # The user the page's answers made: the first ordinary account.
 entry=$(doas awk -F: '$3 >= 1000 && $3 < 60000 { print; exit }' /mnt/installed/etc/passwd)
+# The page is checked against the build being tested, like every other VM
+# test: the installed system's own bunny comes from its package (the last
+# release), which can be behind. This build goes in /usr/local/bin, which
+# comes first on the PATH; the packaged one stays where it is, and what it
+# says is shown too (a LOOK: what someone installing today sees).
+doas install -m 755 "$BUNNY" /mnt/installed/usr/local/bin/bunny \
+    && pass "this build is on the installed system (/usr/local/bin/bunny)" \
+    || fail "this build is on the installed system (/usr/local/bin/bunny)"
 doas umount /mnt/installed
 user=$(printf '%s' "$entry" | cut -d: -f1)
 ids=$(printf '%s' "$entry" | cut -d: -f3,4)
@@ -259,6 +267,12 @@ fi
     # printf, not echo: dash's echo would turn the \n into a line break.
     printf '%s\n' 'ok() { echo "PASS  $1"; }'
     printf '%s\n' 'no() { echo "FAIL  $1"; [ -n "${2:-}" ] && printf "%s\n" "$2" | tail -n 15 | sed "s/^/      | /"; }'
+    # Which bunny the page's commands reach.
+    cat <<'WHICH'
+which=$(sh -lc 'command -v bunny' </dev/null 2>/dev/null)
+[ "$which" = /usr/local/bin/bunny ] && ok "the page's commands reach the build being tested ($which, $("$which" --version 2>&1))" \
+    || no "the page's commands reach the build being tested" "bunny on a login shell's PATH is ${which:-nothing}"
+WHICH
     while IFS="$tab" read -r id line note; do
         [ "$id" = "--" ] && continue
         [ "$(kind "$note")" = new-system ] || continue
@@ -273,6 +287,13 @@ fi
         printf '%s\n' "echo $(q "LOOK  line $line: what \`$shown\` printed:")"
         printf '%s\n' "printf '%s\\n' \"\$out\" | head -n 25 | sed 's/^/      | /'"
     done <"$work/list"
+    # What the packaged bunny (the last release) says on the same system.
+    cat <<'PACKAGED'
+if [ -x /usr/bin/bunny ]; then
+    echo "LOOK  the packaged bunny ($(/usr/bin/bunny --version 2>&1), what someone installing today gets until the next release) says:"
+    /usr/bin/bunny status </dev/null 2>&1 | head -n 12 | sed 's/^/      | /'
+fi
+PACKAGED
 } >"$HOME/boot-check.sh"
 sh -n "$HOME/boot-check.sh" && pass "the new-system checks are ready for the runner" \
     || fail "the new-system checks are ready for the runner" "$(sh -n "$HOME/boot-check.sh" 2>&1)"
