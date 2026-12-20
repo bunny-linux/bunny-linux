@@ -504,6 +504,12 @@ pub fn configure(
         let to = mnt.join("usr/local/bin/bunny");
         std::fs::create_dir_all(to.parent().unwrap_or(mnt))?;
         std::fs::copy(&exe, &to).context("Couldn't copy bunny into the new system")?;
+        // The VM tests' marker goes along, so the new system keeps this
+        // bunny (crate::bunny_copy::TEST_BUILD).
+        if crate::bunny_copy::test_build(Path::new("/")) {
+            std::fs::write(mnt.join(crate::bunny_copy::TEST_BUILD), "")
+                .context("Couldn't mark the new system as a test build")?;
+        }
     }
     Ok(())
 }
