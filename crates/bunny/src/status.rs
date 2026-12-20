@@ -647,7 +647,7 @@ impl Status {
                 &unfinished.headline(running),
             );
             more(&mut out, &format!("Started {}.", self.when(&unfinished.at)));
-            for words in unfinished.explain(running) {
+            for words in unfinished.explain(running, crate::security::admin()) {
                 if words.starts_with("  ") {
                     more(&mut out, &words);
                 } else {
@@ -1389,11 +1389,17 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("\n                  bunny switch\n"),
+            text.contains(&format!(
+                "\n                  {} bunny switch\n",
+                crate::security::admin()
+            )),
             "{text}"
         );
         assert!(
-            text.contains("\n                  bunny rollback\n"),
+            text.contains(&format!(
+                "\n                  {} bunny rollback\n",
+                crate::security::admin()
+            )),
             "{text}"
         );
         // The last change that finished is still named as such.

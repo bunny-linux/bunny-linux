@@ -55,9 +55,9 @@ It's safe to stop bunny at any point:
                   Started Dec 18, 5:20 AM (3 minutes ago).
                   It was doing: + firefox
                   Some of its changes are in, some aren't. To finish it:
-                    bunny switch
+                    sudo bunny switch
                   Or undo it (back to just before it), then restart:
-                    bunny rollback
+                    sudo bunny rollback
   ```
 
   The same line shows if a switch or update stopped any other way part-way

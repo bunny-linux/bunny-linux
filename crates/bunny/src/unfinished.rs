@@ -164,7 +164,9 @@ impl Unfinished {
 
     /// The lines under the headline: what it was doing, what that leaves,
     /// and the two ways on. Commands get lines of their own, to copy.
-    pub fn explain(&self, running: bool) -> Vec<String> {
+    /// `admin` is the admin command ("sudo" or "doas") put before the
+    /// commands, which need root.
+    pub fn explain(&self, running: bool, admin: &str) -> Vec<String> {
         let mut lines = Vec::new();
         if !self.summary.is_empty() {
             lines.push(format!("It was doing: {}", self.summary));
@@ -177,10 +179,10 @@ impl Unfinished {
             lines.push("bunny itself was stopped (closed, killed, or power lost).".into());
         }
         lines.push("Some of its changes are in, some aren't. To finish it:".into());
-        lines.push(format!("  {}", self.what.command()));
+        lines.push(format!("  {admin} {}", self.what.command()));
         if self.generation.is_some() {
             lines.push("Or undo it (back to just before it), then restart:".into());
-            lines.push("  bunny rollback".into());
+            lines.push(format!("  {admin} bunny rollback"));
         }
         lines
     }
@@ -256,38 +258,43 @@ mod tests {
         let mut n = note();
         n.stopped = Some(Why::CtrlC);
         assert_eq!(n.headline(false), "a switch was stopped with Ctrl+C");
-        let lines = n.explain(false);
+        let lines = n.explain(false, "doas");
         assert_eq!(
             lines,
             [
                 "It was doing: + tmux",
                 "Some of its changes are in, some aren't. To finish it:",
-                "  bunny switch",
+                "  doas bunny switch",
                 "Or undo it (back to just before it), then restart:",
-                "  bunny rollback",
+                "  doas bunny rollback",
             ]
         );
 
         n.stopped = Some(Why::Error);
         n.what = What::Update;
         assert_eq!(n.headline(false), "an update stopped part-way");
-        assert!(n.explain(false).contains(&"  bunny update".to_string()));
+        assert!(n
+            .explain(false, "doas")
+            .contains(&"  doas bunny update".to_string()));
 
         // Killed: bunny couldn't say why, so status says what it can.
         n.stopped = None;
         assert_eq!(n.headline(false), "an update didn't finish");
-        assert!(n.explain(false)[1].starts_with("bunny itself was stopped"));
+        assert!(n.explain(false, "doas")[1].starts_with("bunny itself was stopped"));
 
         // No snapshot: no rollback to offer.
         n.generation = None;
-        assert!(!n.explain(false).iter().any(|l| l.contains("rollback")));
+        assert!(!n
+            .explain(false, "doas")
+            .iter()
+            .any(|l| l.contains("rollback")));
     }
 
     #[test]
     fn a_switch_still_running_says_to_wait() {
         let n = note();
         assert_eq!(n.headline(true), "a switch is running right now");
-        let lines = n.explain(true);
+        let lines = n.explain(true, "doas");
         assert!(lines.iter().any(|l| l.contains("Wait for it to finish")));
         assert!(!lines.iter().any(|l| l.contains("bunny switch")));
     }
@@ -300,7 +307,7 @@ mod tests {
             for running in [false, true] {
                 // The status label column takes 16.
                 assert!(16 + n.headline(running).chars().count() <= 80);
-                for line in n.explain(running) {
+                for line in n.explain(running, "doas") {
                     assert!(16 + line.chars().count() <= 80, "too wide: {line}");
                 }
             }
