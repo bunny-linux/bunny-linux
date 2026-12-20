@@ -926,6 +926,10 @@ go into 0.2:
 7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
    (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
    and `[build] sources`. Builds on `bunny serve` part 1.
+   **Reconsider before starting** (December 20, a strategy review):
+   Gentoo already serves prebuilt packages; a cache of our own means
+   signing, freshness and uptime become Bunny's job. Decide whether it's
+   worth it after 0.2, with numbers on how often installs compile.
 8. [ ] **Binky, part 1: bunny writes its status file** (the maintainer,
    December 15: "I'll feel comfortable once we get Binky on Bunny").
    `/run/bunny/status` exactly as Binky's `docs/STATUS-FORMAT.md` says
@@ -963,6 +967,25 @@ go into 0.2:
    "COSMIC's apps on Bunny" (what works, that they compile, how they look),
    and the Store's Flatpaks showing in `bunny status`. Later, Binky writes
    COSMIC's theme files so they match. VM test on a Mango or Hyprland VM.
+14. [ ] **Prebuilt or compiled, per package** (the maintainer, December 20:
+   "make it an option for per package binary or compiled"). Today
+   `[build] features` turns prebuilt packages on or off for the whole
+   system. Add it to `[pkg."<category/name>"]`: `prebuilt = true` (fetch
+   it ready-made when Gentoo has one) or `prebuilt = false` (always
+   compile it, like `-march=native` builds of a game engine). Plain-words
+   preview in `bunny plan` ("firefox: prebuilt", "mesa: compiled for this
+   CPU"), `bunny status` notes a package that was meant to be prebuilt but
+   got compiled (no prebuilt for its USE flags), and the Guide's "How
+   programs are built" page gets a recipe. Check first which emerge options
+   do it (`--usepkg-exclude` for "compile these"; whether Portage can take
+   only some packages prebuilt when the rest are compiled). Unit tests for
+   the options bunny passes; a VM test that one package comes prebuilt
+   and another compiles.
+15. [ ] **Say the existing-Gentoo route out loud** (December 20): bunny
+   already installs onto a running Gentoo ("Already on Gentoo? Getting
+   bunny", "Moving an existing install"). Put it on the website's front
+   page and the Guide's welcome page as a second way in: "Already on
+   Gentoo? Try bunny without reinstalling."
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
