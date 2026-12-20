@@ -117,7 +117,12 @@ fn switch_with(
     }
 
     if real_system && plan.needs_room() {
-        if let Some(message) = crate::space::stop_check(root, "switch", &crate::words::again()) {
+        if let Some(message) = crate::space::stop_check(
+            root,
+            "switch",
+            crate::words::again().trim_matches('`'),
+            crate::security::admin(),
+        ) {
             eprintln!("\n{}", crate::progress::say(&message));
             return Ok(Switched::NotApplied(ExitCode::FAILURE));
         }
@@ -823,7 +828,9 @@ pub(crate) fn update_cmd(
         return Ok(super::your_input());
     }
     if real_system {
-        if let Some(message) = crate::space::stop_check(root, "update", "`bunny update`") {
+        if let Some(message) =
+            crate::space::stop_check(root, "update", "bunny update", crate::security::admin())
+        {
             eprintln!("\n{}", crate::progress::say(&message));
             return Ok(ExitCode::FAILURE);
         }

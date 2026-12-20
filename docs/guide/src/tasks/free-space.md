@@ -47,9 +47,9 @@ With less than 1 GB free (on `/`, or on `/var/tmp` where Portage builds),
 ✗ The disk is full: only 180 MB free on /. Nothing was changed.
   A switch that runs out of room halfway can leave programs half-installed,
   so bunny stops before it starts.
-  Free some space, then run `bunny switch` again:
-  `bunny clean --keep 3` removes all but the newest 3 generations, which
-  usually frees the most. More ways in the Guide: Free up space.
+  Free some space, then run `sudo bunny switch` again:
+  `sudo bunny clean --keep 3` removes all but the newest 3 generations,
+  which usually frees the most. More ways in the Guide: Free up space.
 ```
 
 No snapshot is taken, emerge doesn't start, and your config and
