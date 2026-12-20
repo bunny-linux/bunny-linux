@@ -156,7 +156,7 @@ The `gh attestation verify` line checks the file's **signature**: that it was
 built by Bunny Linux's own release workflow, not only that it downloaded
 whole. It should print `✓ Verification succeeded!`; if it doesn't, don't
 install it. It needs GitHub's `gh` tool (`dev-util/github-cli`), and works for
-releases from 0.2 on. [Install Bunny Linux](installing.md#1-download-the-usb-image)
+releases from 0.2 on. [Make the install USB drive](making-the-usb.md#3-check-it-really-comes-from-bunny-linux-recommended)
 explains it in more detail.
 
 Next: [Your first five minutes](first-five-minutes.md).
