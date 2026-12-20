@@ -225,10 +225,13 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     Start here and Everyday tasks open without saying who the page is for,
     what comes before and after. One line each; start with the most-read
     (Install a program, Check that everything is in order, Update, Undo).
-25. [ ] **Install Bunny Linux is too long (550 lines) and does too many
+25. [~] **Install Bunny Linux is too long (550 lines) and does too many
     jobs.** Keep one short main path; move making the USB, installing over
     SSH, writing a config first and troubleshooting to pages of their own,
-    each linked with what skipping it costs.
+    each linked with what skipping it costs. PR: `daily/guide-install-split`
+    (the main path in seven steps, 378 lines; "Make the install USB drive",
+    "Install from another computer (SSH)", "Write your config before
+    installing" and "If the install goes wrong" under it).
 26. [ ] **Check that everything is in order: lead with the job.** Run this,
     here's a healthy result, a ⚠ or ✗ line means go to its link. The
     line-by-line reference moves to Going further.
@@ -262,6 +265,18 @@ the checklist and the `root-path` label.
     it looks gone). Fix: a failed listing stops before anything changes, in
     plain words. Also: a failed `umount` of the temporary mount is said, not
     ignored. Failure case: a unit test with a runner whose listing fails.
+
+30. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+    true for `bunny install --new-config`** (found writing item 25's
+    "Write your config before installing", December 20). Answering `n` with
+    a mistake still in the file stops with "The config still has problems"
+    and leaves the mistake in `bunny.toml`; with an early `--edit` the
+    install stops. Only the late edit (`--config` with `--edit`, inside the
+    new system) really keeps the starter settings. Either put the starter
+    text back (and say so) or ask "Stop here? The file keeps your changes
+    and its mistake", per caller. A unit test for each; then update that
+    page's "If you see this" box and `tests/vm/guide-install-split.sh`'s
+    LOOK line.
 
 Checked and not taken: names (a generation must be a folder in
 `/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),

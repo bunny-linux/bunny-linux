@@ -31,7 +31,7 @@ VM=fresh tools/bunny-vm.sh run ~/Downloads/bunny-linux-*-x86_64.iso
 ```
 
 (`ISO=… tools/bunny-vm.sh run` does the same.) Then follow
-[Install Bunny Linux](../start/installing.md) from step 4. Afterwards, start
+[Install Bunny Linux](../start/installing.md) from step 3 (Get online). Afterwards, start
 it without the ISO: `VM=fresh tools/bunny-vm.sh run`.
 
 The rest of this page sets up a plain Gentoo in the VM instead, for trying

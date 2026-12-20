@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "Install Bunny Linux" page is now one short main path, in
+  seven steps. Making the USB drive, installing from another computer over
+  SSH, writing your config before installing, and what to do when the
+  install goes wrong each have a page of their own under it, linked with
+  what skipping each one costs.
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to
