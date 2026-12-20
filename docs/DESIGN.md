@@ -353,6 +353,14 @@ isolated = false       # compile inside a clean container
   is ≥90% full or has <5 GB free (`statvfs` on `/`), pointing to
   `bunny clean --keep 3` and the Guide. `bunny apply` is another name for
   `bunny switch` (NixOS users look for it; the wording stays "switch" for now).
+- **A full disk stops a switch before it starts** (the fixes-only week,
+  December 18): with under 1 GB free on `/` or `/var/tmp` (Portage's build
+  folder), `bunny apply` and `bunny update` stop before the question, with no
+  snapshot and nothing changed, and say what to free (`space::stop_check`). A
+  plan that only takes things away (`Plan::needs_room` is false) still goes
+  ahead, since that frees room. If the disk fills up during emerge anyway,
+  `bunny explain` recognises "No space left on device" and points to the
+  snapshot and to freeing room.
 - **Undo from the boot menu (current behaviour, opt-in with `[boot]
   undo_entry = true`):** a dracut module (`90bunny-rollback`, pre-mount hook)
   does the same swap in the initramfs when the kernel command line has

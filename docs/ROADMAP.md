@@ -92,7 +92,7 @@ the cycle after the release.
    switch had stopped (only "not applied yet", with "Last change" still
    naming the switch before); it now shows an **Unfinished** line with
    both ways on.
-7. [ ] **Unhappy path: a full disk during `bunny apply`** (same item of
+7. [x] **Unhappy path: a full disk during `bunny apply`** (#482, merged December 19) (same item of
    #321). A VM test that fills the disk to a few MB before an apply,
    then checks bunny stops before changing anything (or rolls back), says
    in plain words that the disk is full and what to free, and leaves no
