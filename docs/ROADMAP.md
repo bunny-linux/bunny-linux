@@ -206,7 +206,7 @@ it finds becomes its own fix here.
     ("Services (you)"). A unit test with the full set of labels.
 
 **The Guide, reviewed by two other AIs** (its three new rules are in
-CLAUDE.md, "Three more rules"; night sessions: take 24 to 32 before 13 to
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 33 before 13 to
 21, the maintainer's call on December 20, so the Guide is in shape for the
 release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
@@ -330,6 +330,20 @@ after 28 and 29.
     (after-alpha item 16) with every combination tested. Says what each
     piece costs if you leave it out (no D-Bus: no portals, so no screen
     sharing or Flatpak file pickers; no NetworkManager; no Bluetooth).
+
+**From the G16, December 20** (the #488 check on real hardware):
+
+33. [ ] **`bunny wifi` says "Connected" before you're online.** It prints
+    `✓ Connected to <network>.` as soon as it joins, before the computer
+    has an address and a DNS server, so a lookup right after can fail
+    ("Temporary failure in name resolution"; a ping to an address worked
+    seconds later). Fix: after joining, wait (up to about 20 seconds,
+    with a line saying so) until a name resolves, then say "✓ Connected
+    to <network>, and online."; if it doesn't, say what works and what
+    doesn't in plain words ("joined the network, but no address yet:
+    try `bunny wifi` again, or check the router"). Unit tests with a fake
+    runner; the Guide's Wi-Fi steps show the new line. A fix, so it fits
+    the fixes-only week.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
