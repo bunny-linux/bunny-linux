@@ -221,20 +221,23 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     go back to are lost; /home isn't touched; a generation isn't a backup
     of your files. And the page's missing first line (rule: where you are),
     and "As your user" / "With doas" beside each command.
-24. [~] **The "where you are" line on every page.** (`daily/guide-where-you-are`: all 38 pages in Start here, Desktops and Everyday tasks, one format, and `tools/guide-where-you-are.sh` checks it in the Guide's check.) About 30 pages in
+24. [x] **The "where you are" line on every page.** (`daily/guide-where-you-are`: all 38 pages in Start here, Desktops and Everyday tasks, one format, and `tools/guide-where-you-are.sh` checks it in the Guide's check.) About 30 pages in
     Start here and Everyday tasks open without saying who the page is for,
     what comes before and after. One line each; start with the most-read
     (Install a program, Check that everything is in order, Update, Undo).
-25. [~] **Install Bunny Linux is too long (550 lines) and does too many
+25. [x] **Install Bunny Linux is too long (550 lines) and does too many
     jobs.** Keep one short main path; move making the USB, installing over
     SSH, writing a config first and troubleshooting to pages of their own,
     each linked with what skipping it costs. PR: `daily/guide-install-split`
     (the main path in seven steps, 378 lines; "Make the install USB drive",
     "Install from another computer (SSH)", "Write your config before
     installing" and "If the install goes wrong" under it).
-26. [ ] **Check that everything is in order: lead with the job.** Run this,
+26. [x] **Check that everything is in order: lead with the job.** Run this,
     here's a healthy result, a ⚠ or ✗ line means go to its link. The
-    line-by-line reference moves to Going further.
+    line-by-line reference moves to Going further. PR:
+    `daily/guide-status-job` (the new page "bunny status, line by line"; a
+    unit test keeps the page's healthy screen identical to what bunny
+    prints).
 27. [ ] **Table of contents.** Merge "What to do first" and "Your first five
     minutes"; move "Helping test" out of the beginner path; move "Reading
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and

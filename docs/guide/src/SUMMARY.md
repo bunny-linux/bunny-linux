@@ -58,6 +58,7 @@
 - [What bunny promises (and what it doesn't)](reference/promises.md)
 - [bunny.toml, every setting](reference/config.md)
 - [Every command](reference/commands.md)
+- [bunny status, line by line](reference/status.md)
 - [The lockfile and version pins](reference/lock-and-pins.md)
 - [Generations and rollback, in detail](reference/generations.md)
 - [What bunny changes on your system](reference/what-bunny-changes.md)

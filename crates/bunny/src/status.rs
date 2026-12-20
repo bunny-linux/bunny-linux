@@ -1441,6 +1441,69 @@ mod tests {
         }
     }
 
+    /// The Guide's "Check that everything is in order" shows a healthy
+    /// screen first (roadmap fix 26). It must be exactly what bunny prints
+    /// for a healthy system, checked as your user, so the page can't drift
+    /// from the code: change one, and this test says to change the other.
+    #[test]
+    fn guide_healthy_example_is_what_bunny_prints() {
+        const PAGE: &str = include_str!("../../../docs/guide/src/tasks/status.md");
+        let mut s = good();
+        s.last_start = Some(crate::last_start::LastStart {
+            boot_log: crate::boot_log::BootLog {
+                needs_root: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        s.start_check = Some(crate::boot_check::Coverage::Checked {
+            when: Some(NOW - 3 * 3_600),
+            problems: 0,
+            after_sleep: false,
+        });
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(false),
+            own_keys: None,
+        });
+        assert!(s.all_good());
+
+        // The first ```text block after the page's marker comment.
+        let after = PAGE
+            .split_once("guide_healthy_example_is_what_bunny_prints")
+            .expect("the page names this test above its example")
+            .1;
+        let block = after
+            .split_once("```text\n")
+            .and_then(|(_, rest)| rest.split_once("```"))
+            .expect("a ```text block after the marker")
+            .0;
+        // Dates print in the computer's time zone; the page shows them in
+        // UTC. Compare everything but the date and time ("Nov 17, 9:15 AM").
+        fn without_times(text: &str) -> String {
+            let mut out = String::new();
+            let mut rest = text;
+            while let Some(start) = rest.find("Nov ") {
+                let end = ["AM", "PM"]
+                    .iter()
+                    .filter_map(|m| rest[start..].find(m))
+                    .min()
+                    .expect("a time after the date");
+                out.push_str(&rest[..start]);
+                out.push_str("<date>");
+                rest = &rest[start + end + 2..];
+            }
+            out.push_str(rest);
+            out
+        }
+        assert_eq!(
+            without_times(block),
+            without_times(&s.render()),
+            "the Guide's healthy example (docs/guide/src/tasks/status.md) \
+             differs from what bunny prints: update the page"
+        );
+    }
+
     /// The fixes-only week: "checked, fine" and "not checked" read
     /// differently, and a check that found problems says where to read them.
     #[test]
