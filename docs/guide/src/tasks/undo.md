@@ -64,7 +64,8 @@ Undo is for the system, not your documents.
 > lost too: an edit to a file in `/etc`, a program installed with `emerge`
 > instead of bunny, a file you put in `/usr/local`. Your files in `/home` are
 > safe. A generation isn't a backup: it lives on the same disk, so a dead
-> disk takes it with it. Keep copies of your files elsewhere.
+> disk takes it with it. Keep copies of your files elsewhere: [Back up your
+> files and your config](backup.md).
 
 ## Changed your mind?
 

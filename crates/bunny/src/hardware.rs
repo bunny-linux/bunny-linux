@@ -656,7 +656,7 @@ impl Suggestion {
                 "NVIDIA: add the driver too, x11-drivers/nvidia-drivers (`packages` in the\n\
                  same file). Newer cards use the open kernel module: under\n\
                  [pkg.\"x11-drivers/nvidia-drivers\"], use = [\"kernel-open\"]. The Guide's\n\
-                 \"Graphics cards and CPU features\" page has the whole example.\n",
+                 \"Set up your graphics card\" page has the whole recipe.\n",
             );
             if has("intel") || has("amdgpu") {
                 out.push_str(
@@ -1016,6 +1016,14 @@ mod tests {
         );
         assert!(text.contains("x11-drivers/nvidia-drivers"), "{text}");
         assert!(text.contains("keep both"), "{text}");
+        // The Guide page it names is one the Guide really has (pages get
+        // renamed and split; this caught "Graphics cards and CPU features").
+        let guide = include_str!("../../../docs/guide/src/SUMMARY.md");
+        assert!(
+            text.contains("\"Set up your graphics card\" page"),
+            "{text}"
+        );
+        assert!(guide.contains("[Set up your graphics card]("), "{guide}");
         // The pasted block is valid bunny.toml.
         let block: String = text
             .split("[hardware]")

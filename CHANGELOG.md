@@ -10,6 +10,18 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's table of contents is easier to follow. "What to do first" and
+  "Your first five minutes" are one page now: people coming from an existing
+  Gentoo start with its first section (hand your system to bunny), then
+  carry on with everyone else (old links still land there). "Reading
+  Gentoo's docs the Bunny way" moved into Start here, and "Helping test"
+  into Going further. "Graphics cards and CPU features" is two pages:
+  "Graphics drivers and processor updates, in detail" (a task) and "Build
+  programs for your processor (CPU features)" (build tuning). A new page,
+  "Back up your files and your config", says why generations aren't
+  backups and walks through copying `/home` and `/etc/bunny` to a USB
+  drive and putting them back. `bunny hardware` now names the Guide page
+  that really has the NVIDIA recipe ("Set up your graphics card").
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to

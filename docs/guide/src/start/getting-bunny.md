@@ -157,4 +157,5 @@ install it. It needs GitHub's `gh` tool (`dev-util/github-cli`), and works for
 releases from 0.2 on. [Install Bunny Linux](installing.md#1-download-the-usb-image)
 explains it in more detail.
 
-Next: [Your first five minutes](first-five-minutes.md).
+Next: [What to do first](after-installing.md#on-a-gentoo-you-already-had-hand-your-system-to-bunny),
+starting with handing your system to bunny (about five minutes).

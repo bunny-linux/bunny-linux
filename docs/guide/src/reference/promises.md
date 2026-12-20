@@ -55,7 +55,8 @@ What **neither** file pins:
   any other, but your computer's own BIOS/UEFI, its devices and which drivers
   they need are not. That's what host files are for.
 - **Your files in `/home`**: documents, dotfiles, browser profiles. Keep them
-  in their own backup or git repository.
+  in their own backup or git repository ([Back up your files and your
+  config](../tasks/backup.md)).
 - **Passwords and keys**: user passwords, SSH keys, Wi-Fi passwords, the disk
   encryption password. Never put them in `bunny.toml`; it's meant to be
   shared and kept in git.

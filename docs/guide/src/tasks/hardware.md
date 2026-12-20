@@ -1,19 +1,23 @@
-# Graphics cards and CPU features
+# Graphics drivers and processor updates, in detail
 
-Gentoo builds programs for the hardware you say you have. Two settings
-matter most:
+*For anyone who has set up their graphics card and wants the detail: two
+cards in one laptop, NVIDIA's driver, video decoding, and the processor's
+own updates. Before this: [Set up your graphics card](graphics-card.md).
+After this: [Check that everything is in order](status.md).*
 
-- **Graphics cards** (Gentoo calls them `VIDEO_CARDS`): which graphics
-  drivers Mesa and friends are built with: `intel`, `nvidia`, `amdgpu`,
-  `radeonsi`…
-- **CPU features** (`CPU_FLAGS_X86`): which instructions your processor has
-  (`aes`, `avx2`…), so codecs and crypto libraries can use them.
-
-Both go in a `[hardware]` section. They differ from one computer to the
-next, so put it in **this computer's host file**,
+Gentoo builds graphics drivers for the cards you say you have (Gentoo calls
+them `VIDEO_CARDS`: `intel`, `nvidia`, `amdgpu`, `radeonsi`…). You say it
+with `video_cards` in a `[hardware]` section. It differs from one computer
+to the next, so put it in **this computer's host file**,
 `/etc/bunny/hosts/<this computer's name>.toml` (the one `bunny install`
 wrote; see [Host files](../reference/config.md#host-files)). A shared
 `bunny.toml` can have one too; the host file's wins.
+
+[Set up your graphics card](graphics-card.md) has one short recipe per kind
+of card; this page is the detail underneath. The processor's instructions
+(`cpu_flags`, in the same `[hardware]` section) are build tuning, not a
+driver: they have their own page,
+[Build programs for your processor](cpu-features.md).
 
 ## 1. Ask bunny what this computer has
 
@@ -22,8 +26,8 @@ bunny hardware
 ```
 
 It changes nothing. It looks at the graphics chips (with `lspci`, or
-`/sys/class/drm` when lspci isn't installed) and the processor (with
-`cpuid2cpuflags`), and prints a block to paste. On a laptop with Intel and
+`/sys/class/drm` when lspci isn't installed) and the processor, and prints a
+block to paste. On a laptop with Intel and
 NVIDIA graphics it looks like this:
 
 ```
@@ -41,46 +45,35 @@ cpu_flags = ["aes", "avx", "avx2", "f16c", "fma3", "mmx", "mmxext", "pclmul", "p
 makeopts = "-j8 -l8"   # 16 threads, 16 GB: about 2 GB per compile job
 ```
 
-The `[build]` part is how many programs compile at once, worked out from
-the processor's threads and the memory (Gentoo's advice: about 2 GB per
-job). Without it, Gentoo compiles one job per thread whatever the memory,
-which can freeze a computer with little memory while a big program builds.
-[How programs are built](compiling.md) explains it.
-
-If it says `cpuid2cpuflags isn't installed`, install it and ask again:
-
-```sh
-bunny add app-portage/cpuid2cpuflags
-```
-
-```sh
-bunny hardware
-```
+Only `video_cards` is about drivers. The other two lines are build tuning:
+`cpu_flags` (which instructions the processor has) is
+[Build programs for your processor](cpu-features.md), and the `[build]`
+part (how many programs compile at once) is
+[How programs are built](compiling.md). Paste them too if you want them, or
+leave them out: the drivers work the same either way. (If it says
+`cpuid2cpuflags isn't installed`, that only affects `cpu_flags`.)
 
 **On the live USB** (before installing), `bunny hardware` says to paste into
 *the config you'll install from*, the file `bunny install --new-config`
 made, instead of a host file, and ends with the install's dry run
-(`bunny install --dry-run --config <that file>`). The USB has
-`cpuid2cpuflags`, so the CPU features are there too.
+(`bunny install --dry-run --config <that file>`).
 
 ## 2. Paste it into the host file
 
 ```sh
-sudo nano /etc/bunny/hosts/laptop.toml
+doas nano /etc/bunny/hosts/$(hostname).toml
 ```
 
-(Use your computer's name, which `bunny hardware` prints, and `doas` instead
-of `sudo` if that's what your system uses.)
+(`$(hostname)` fills in your computer's name, the one `bunny hardware`
+prints. Use `sudo` instead of `doas` if that's what your system uses.)
 
 **Two graphics chips?** Keep both. On a laptop the built-in one (Intel or
 AMD) drives the screen and saves power; the NVIDIA one is used for games and
 heavy work.
 
-**CPU features are a trade-off.** They're USE flags, so packages that use
-them no longer match Gentoo's prebuilt packages and are compiled on your
-computer instead of downloaded. Leave `cpu_flags` out if you'd rather keep
-downloading. Graphics cards can mean compiling too, for the packages that
-use them (Mesa, mostly).
+**Graphics cards can mean compiling.** The packages that use them (Mesa,
+mostly) may no longer match Gentoo's prebuilt packages, and are compiled on
+your computer instead of downloaded.
 
 ## 3. Check and switch
 
@@ -102,6 +95,10 @@ bunny switch
 ```
 
 `bunny status` counts it among the changes not applied yet until you do.
+After the switch, **restart once** so the new driver is the one in use.
+Then check it worked: `bunny status` should end with `Everything is in
+order.`, and [Set up your graphics card](graphics-card.md#check-it-works)
+shows how to see which driver is in use.
 
 ## Example: an NVIDIA laptop
 
@@ -119,7 +116,6 @@ use = ["kernel-open"]
 
 [hardware]
 video_cards = ["intel", "nvidia"]
-cpu_flags = ["aes", "avx", "avx2"]   # paste the full list from `bunny hardware`
 ```
 
 - **`kernel-open`** builds NVIDIA's open-source kernel module. At the time of
@@ -254,12 +250,11 @@ installs unless you chose free software only. Check it the same way
 
 ## Already set up the Gentoo way?
 
-If you followed Gentoo's guides, you may have lines like these in
+If you followed Gentoo's guides, you may have a line like this in
 `/etc/portage/package.use/`:
 
 ```
 */* VIDEO_CARDS: -* nvidia
-*/* CPU_FLAGS_X86: aes avx avx2 …
 ```
 
 `bunny import` turns them into a `[hardware]` section. Settings in
@@ -269,16 +264,30 @@ instead: bunny leaves those lines in make.conf alone.
 On a switch with `[hardware]`, bunny writes the lines itself (in its own
 file, `zz-bunny`) and your old file is moved to the backup. A line that sets
 something `[hardware]` doesn't (say `[hardware]` has only `video_cards`, and
-you have a CPU features line) is kept word for word in `00-bunny-kept`.
+you have a CPU features line) is kept word for word in `00-bunny-kept`. The
+CPU features line works the same way: see
+[Build programs for your processor](cpu-features.md#already-set-up-the-gentoo-way).
 
 ## What bunny writes
 
+In `/etc/portage/package.use/zz-bunny`:
+
 ```
 */* VIDEO_CARDS: -* intel nvidia
-*/* CPU_FLAGS_X86: aes avx avx2
 ```
 
 `video_cards` is the whole list (`-*` turns off Gentoo's defaults first, as
-Gentoo's NVIDIA guide does). `cpu_flags` adds to Gentoo's defaults, the way
-`cpuid2cpuflags` output does. The exact rules are in
+Gentoo's NVIDIA guide does). The exact rules are in
 [`[hardware]`](../reference/config.md#hardware).
+
+## What it can't do
+
+- **Pick the driver for you.** `bunny hardware` suggests `video_cards`; you
+  paste it. Choosing a whole desktop with its drivers in one line is
+  planned.
+- **NVIDIA's video decoding driver** is a testing version in Gentoo, so
+  bunny doesn't add it by itself (see [Video decoding](#video-decoding)).
+- **Startup images bunny doesn't build** and **the BIOS's own updates**: see
+  the microcode section's limits above.
+
+*Last checked with bunny 0.2.0.*
