@@ -1,7 +1,9 @@
 # Getting bunny
 
-> This page is for adding bunny to a Gentoo system you already have. To
-> install Bunny Linux from scratch, see [Install Bunny Linux](installing.md).
+*For anyone adding bunny to a Gentoo system they already have (to install
+Bunny Linux from scratch, go to [Install Bunny Linux](installing.md)
+instead). Before this: [The big idea](the-big-idea.md). After this: [What to do
+first](after-installing.md#on-a-gentoo-you-already-had-hand-your-system-to-bunny).*
 
 ## What you need
 
@@ -23,8 +25,9 @@
 > [bunny-linux/bunny-linux](https://github.com/bunny-linux/bunny-linux) (it
 > was bunnyos-dev/bunnyos). Old GitHub links, including the overlay's git
 > address, redirect to the new place. This Guide moved too, to
-> <https://bunny-linux.github.io/bunny-linux/guide/>; its old address doesn't
-> redirect, so update your bookmark. If you added the overlay with the old
+> <https://bunnylinux.org/guide/> (December 19, 2026). Its
+> `bunny-linux.github.io` address forwards there; the one before that
+> (under bunnyos-dev) doesn't, so update your bookmark. If you added the overlay with the old
 > address, the next `bunny switch` updates it for you (the plan shows it
 > first).
 
@@ -153,7 +156,8 @@ The `gh attestation verify` line checks the file's **signature**: that it was
 built by Bunny Linux's own release workflow, not only that it downloaded
 whole. It should print `✓ Verification succeeded!`; if it doesn't, don't
 install it. It needs GitHub's `gh` tool (`dev-util/github-cli`), and works for
-releases from 0.2 on. [Install Bunny Linux](installing.md#1-download-the-usb-image)
+releases from 0.2 on. [Make the install USB drive](making-the-usb.md#3-check-it-really-comes-from-bunny-linux-recommended)
 explains it in more detail.
 
-Next: [Your first five minutes](first-five-minutes.md).
+Next: [What to do first](after-installing.md#on-a-gentoo-you-already-had-hand-your-system-to-bunny),
+starting with handing your system to bunny (about five minutes).

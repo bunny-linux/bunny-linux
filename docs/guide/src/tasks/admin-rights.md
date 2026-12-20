@@ -1,5 +1,9 @@
 # Admin rights: sudo or doas
 
+*For anyone who'd rather type `doas` than `sudo`, or wants to know the
+difference. Before this: [What to do first](../start/after-installing.md).
+After this: nothing; this page stands on its own.*
+
 Changing the system (installing programs, `bunny switch`) needs admin
 rights. You get them for one command at a time by putting `sudo` (or
 `doas`) in front of it. Both do the same job; the difference is taste:

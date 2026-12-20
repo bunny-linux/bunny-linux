@@ -30,6 +30,10 @@ pub struct Note {
     /// For a rollback: the generation it went back to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
+    /// For a switch: it was a `bunny update` (everything brought up to
+    /// date), not only the config applied. See [`State::update`].
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub update: bool,
 }
 
 /// The last thing bunny did.
@@ -41,6 +45,18 @@ pub struct State {
     /// For a rollback: the generation now running (as a copy).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
+    /// For a switch: it was a `bunny update`, so `bunny status` says "an
+    /// update". A field next to `last = "switch"` rather than a kind of its
+    /// own, on purpose: notes written before it read as a switch, and an
+    /// older bunny (after rolling back to a version from before this) skips
+    /// the field and still reads the note, where a new kind would make it
+    /// drop the whole note.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub update: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 fn snapshots(root: &Path) -> PathBuf {
@@ -200,6 +216,7 @@ mod tests {
             kind: Kind::Switch,
             summary: "+ tmux".into(),
             to: None,
+            update: false,
         };
         write_note(dir.path(), "bunny-a", &note).unwrap();
         assert_eq!(read_note(dir.path(), "bunny-a"), Some(note));
@@ -208,9 +225,57 @@ mod tests {
             last: Kind::Rollback,
             at: "x".into(),
             to: Some("bunny-a".into()),
+            update: false,
         };
         write_state(dir.path(), &state).unwrap();
         assert_eq!(read_state(dir.path()), Some(state));
+    }
+
+    #[test]
+    fn an_update_is_recorded_and_older_notes_still_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let snaps = dir.path().join(".snapshots");
+        std::fs::create_dir(&snaps).unwrap();
+        let state = State {
+            last: Kind::Switch,
+            at: "x".into(),
+            to: None,
+            update: true,
+        };
+        write_state(dir.path(), &state).unwrap();
+        let text = std::fs::read_to_string(snaps.join(STATE_FILE)).unwrap();
+        assert!(text.contains("last = \"switch\""), "{text}");
+        assert!(text.contains("update = true"), "{text}");
+        assert_eq!(read_state(dir.path()), Some(state.clone()));
+
+        // A plain switch doesn't write the field at all.
+        let plain = State {
+            update: false,
+            ..read_state(dir.path()).unwrap()
+        };
+        write_state(dir.path(), &plain).unwrap();
+        let text = std::fs::read_to_string(snaps.join(STATE_FILE)).unwrap();
+        assert!(!text.contains("update"), "{text}");
+
+        // Notes written before the field existed read as a switch.
+        std::fs::write(
+            snaps.join("bunny-old.toml"),
+            "kind = \"switch\"\nsummary = \"+ tmux\"\n",
+        )
+        .unwrap();
+        assert!(!read_note(dir.path(), "bunny-old").unwrap().update);
+
+        // An older bunny (the shape before this field) still reads a note
+        // written by this one: unknown fields are skipped, not refused.
+        #[derive(Deserialize)]
+        #[allow(dead_code)]
+        struct OlderState {
+            last: Kind,
+            at: String,
+            to: Option<String>,
+        }
+        let new = toml::to_string(&state).unwrap();
+        assert!(toml::from_str::<OlderState>(&new).is_ok());
     }
 
     #[test]
@@ -220,6 +285,7 @@ mod tests {
             kind: Kind::Switch,
             summary: String::new(),
             to: None,
+            update: false,
         };
         write_note(dir.path(), "bunny-a", &note).unwrap();
         assert_eq!(read_note(dir.path(), "bunny-a"), None);

@@ -90,7 +90,7 @@ Delete them whenever you like.
 
 ## Problems at start-up
 
-The [start check](../tasks/status.md#every-start-is-checked) runs after
+The [start check](status.md#every-start-is-checked) runs after
 every start. In developer mode, when it finds something that wasn't there
 at the start before (a service that didn't start, microcode that didn't
 load), it also leaves a recording, `<time>-boot-check`, in the recordings

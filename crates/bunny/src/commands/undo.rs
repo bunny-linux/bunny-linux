@@ -48,7 +48,8 @@ pub(crate) fn generations(root: &Path) -> anyhow::Result<ExitCode> {
 
     match &state {
         Some(s) if s.last == notes::Kind::Switch => println!(
-            "\nRunning now: your system after the switch at {}.",
+            "\nRunning now: your system after the {} at {}.",
+            if s.update { "update" } else { "switch" },
             rollback::Generation {
                 name: format!("bunny-{}", s.at)
             }
@@ -90,6 +91,12 @@ fn what_came_after(
             Some(to) => format!("before rolling back to {}", number(to)),
             None => "before a rollback".to_string(),
         },
+        // An update that also applied config changes: "before an update
+        // and adding mpv".
+        Some(n) if n.update && !n.summary.is_empty() => {
+            format!("before an update and {}", notes::before_words(&n.summary))
+        }
+        Some(n) if n.update => "before an update".to_string(),
         Some(n) if !n.summary.is_empty() => format!("before {}", notes::before_words(&n.summary)),
         Some(_) => "before a switch".to_string(),
         None if pre_rollback => "before a rollback".to_string(),
@@ -509,6 +516,7 @@ mod tests {
             kind: notes::Kind::Switch,
             summary: summary.into(),
             to: None,
+            update: false,
         };
         let number = |_: &str| "#3".to_string();
         assert_eq!(
@@ -527,11 +535,31 @@ mod tests {
             kind: notes::Kind::Rollback,
             summary: String::new(),
             to: Some("bunny-x".into()),
+            update: false,
         };
         assert_eq!(
             what_came_after(Some(rollback), false, &number),
             "before rolling back to #3"
         );
         assert_eq!(what_came_after(None, true, &number), "before a rollback");
+    }
+
+    #[test]
+    fn an_update_is_named_as_an_update() {
+        let update = |summary: &str| notes::Note {
+            kind: notes::Kind::Switch,
+            summary: summary.into(),
+            to: None,
+            update: true,
+        };
+        let number = |_: &str| "#3".to_string();
+        assert_eq!(
+            what_came_after(Some(update("")), false, &number),
+            "before an update"
+        );
+        assert_eq!(
+            what_came_after(Some(update("+ mpv")), false, &number),
+            "before an update and adding mpv"
+        );
     }
 }

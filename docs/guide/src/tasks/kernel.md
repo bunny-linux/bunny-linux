@@ -1,5 +1,9 @@
 # The kernel
 
+*For anyone who wants to know which kernel they have, or to change it.
+Before this: [What to do first](../start/after-installing.md). After this:
+[Update your system](update.md), which keeps it up to date.*
+
 The **kernel** is the core of Linux: the part that talks to your hardware.
 On Gentoo you can compile your own, tuned to the last detail. Bunny Linux
 starts you somewhere easier.
@@ -25,10 +29,12 @@ You don't do anything special. `bunny update` updates the kernel along with
 everything else, builds the small start-up image it needs, and adds it to
 the boot menu. The new kernel is used from the **next restart**. bunny
 reminds you at the end of the update, and `bunny status` says it too until
-you restart:
+you restart, under **Last change**:
 
 ```
-⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is 6.18.67-gentoo-dist): doas reboot
+                ⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one
+                  is 6.18.67-gentoo-dist):
+                    doas reboot
 ```
 
 The same goes for the NVIDIA driver: after it updates, the old one stays

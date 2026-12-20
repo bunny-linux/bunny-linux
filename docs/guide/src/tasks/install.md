@@ -1,5 +1,10 @@
 # Install a program
 
+*For anyone with Bunny Linux (or bunny on Gentoo) who wants a new program.
+Before this: [Check that everything is in order](status.md). After this:
+[Remove a program](remove.md), or [Undo a change](undo.md) if you change
+your mind.*
+
 In short, three commands:
 
 ```sh

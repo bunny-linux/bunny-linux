@@ -67,6 +67,10 @@ The [desktop pages](desktops/plasma.md) set up other people's work:
 [Sway](https://swaywm.org) and
 [Quickshell](https://quickshell.org).
 
+[Back up your files and your config](tasks/backup.md) copies them with
+[rsync](https://rsync.samba.org), by Andrew Tridgell, Paul Mackerras and
+Wayne Davison.
+
 ## The `bunny` tool
 
 `bunny` is written in [Rust](https://www.rust-lang.org) and uses these
@@ -96,8 +100,13 @@ why it was made this way, and how the maintainer would like that to
 change).
 
 Outside reviews of the design came from other AIs: ChatGPT and Gemini, and
-debates on [Duck.ai](https://duck.ai). Bunny's logo and art will be made by
-a human artist.
+debates on [Duck.ai](https://duck.ai).
+
+## The logo
+
+The bunny logo, a Netherland Dwarf rabbit mid-hop, was hand-drawn by
+**Nataliia Fedorova** in December 2026. The files are in the repository's
+`branding/logo` folder.
 
 ## You
 

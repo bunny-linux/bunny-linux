@@ -1,74 +1,128 @@
 # Check that everything is in order
 
+*For anyone who wants to know whether their system is in good shape: after
+any change, or whenever something feels off. Before this: [What to do
+first](../start/after-installing.md). After this: whatever page a ⚠ or ✗
+line points to, or [Install a program](install.md) when it's all ✓.*
+
+One command checks your whole system and tells you what to do about
+anything that's wrong. It changes nothing and doesn't need your password.
+
+**On your Bunny system, as your user:**
+
 ```sh
 bunny status
 ```
 
-It changes nothing and doesn't need your password. Each line is one thing
-bunny keeps an eye on:
+**What you should see:** a column of lines, each starting with a mark, and
+last of all **"Everything is in order."** If that's your last line, you're
+done: nothing needs you.
 
-| Line | ✓ means | If it's ⚠ or ✗ |
+## A healthy result
+
+This is a healthy system, checked as your user. Your numbers, dates and
+times will differ:
+
+<!-- The block below is checked by a unit test in crates/bunny/src/status.rs
+     (guide_healthy_example_is_what_bunny_prints): change both together. -->
+
+```text
+✓ Config        the system matches your config
+✓ Versions      all 812 packages match bunny.lock
+· Last change   a switch, Nov 17, 9:15 AM (1 day ago)
+✓ Undo          1 generation saved, newest Nov 17, 9:15 AM
+                `bunny rollback list` shows them.
+✓ Updates       package list from 2 days ago
+✓ Security      no Gentoo security advisories affect this system
+✓ Last start    every system service started
+                `doas bunny status` also checks for crashes and firmware.
+✓ Start check   checked 3 hours ago: nothing wrong
+· Secure Boot   off
+                To turn it on: `secure_boot = true` under [boot] in the host
+                file, `bunny apply`, then `bunny secure-boot enroll` (the
+                Guide's "Secure Boot" page).
+
+Everything is in order.
+```
+
+The marks:
+
+- **✓** fine.
+- **·** information only. Nothing to do: "Secure Boot off" is not a
+  problem, it just says how to turn it on if you want it.
+- **⚠** needs a look.
+- **✗** something's broken.
+
+Your screen may have a few lines more or fewer: some only appear on some
+systems (**Security** needs gentoolkit, **Start check** needs the start
+check, which a switch sets up), and many only when there's something to say.
+[bunny status, line by line](../reference/status.md) lists them all.
+
+## A line marked ⚠ or ✗: what to do
+
+When something needs you, the last line reads **"Things marked ⚠ or ✗ need
+a look; the line under each says what to do."**
+
+1. **Read the lines under it.** They say what happened and what to do, and
+   any command to run is on a line of its own, so you can copy it whole. A
+   command that ends in ` \` goes on over the next line: copy all its
+   lines together.
+2. **Run the command it gives** (in the same terminal, as your user; it says
+   `doas` when it needs your password).
+3. **Want to know more first?** Find the line's name below: each links to
+   what it means, every message it can show, and the page with the fix.
+4. **Check it worked:** run `bunny status` again. That line is ✓ now, or
+   gone, and the last line reads "Everything is in order."
+
+| Line | What it watches | More |
 |---|---|---|
-| **Config** | The system matches `bunny.toml`. | Something isn't applied yet, or was installed outside bunny (say, with `emerge` directly). The line counts the changes it lists ("3 changes not applied yet: + tree, tidier boot menu, console font"; a long list ends "and 4 more"). Run `bunny diff` to see them all. |
-| **Versions** | Installed versions match `bunny.lock`. | `bunny switch` puts them back; `bunny lock` accepts them as they are. If it says packages are "not in bunny.lock yet" (installed outside bunny), `bunny switch` records them. |
-| **Last change** | (just information) | If it says to restart (after a rollback, or to use a new kernel or NVIDIA driver), run `doas reboot` (or `sudo reboot`). |
-| **Undo** | Generations are being saved. | Your disk isn't set up for undo; see [The disk layout](../reference/disk-layout.md). |
-| **Kernel** | (only shown after an undo from the boot menu, or when there's a problem) `/boot`'s kernel was put back to match the version you went back to. A `·` line saying "not checked, because /boot can only be read as root" means you ran it as yourself on an encrypted install: run `sudo bunny status` (or with doas) to check the kernel too. | The undo from the boot menu couldn't put `/boot`'s kernel back (the line says why): bunny tries again at the next start, or run `sudo bunny finish-undo` (shown on a line of its own). Or `/boot` starts a kernel this system has no drivers for: hold Esc while starting and pick the older kernel under "Advanced options". |
-| **Updates** | The package list (Gentoo's list of packages and versions) is less than a week old. It counts from when Gentoo made the list, so right after installing it can already say "from 18 hours ago". | Run [`bunny update`](update.md). |
-| **Security** | No Gentoo security advisory affects your packages. | Run [`bunny update`](update.md) to get the fixes. `glsa-check --dump <number>` shows an advisory in full. |
-| **Repositories** | Only shown when Portage has a repository your config doesn't list (added with `eselect repository` or by hand). | It works, but won't come to your next computer: `bunny repo add <name>` records it. |
-| **Flatpak** | Only shown when a system-wide Flatpak app isn't in your config's `[flatpak] apps` (installed from the COSMIC Store, `flatpak install`, or a file). It's information, not a problem: bunny never removes it. | Apps from Flathub get one command that keeps them all, `bunny add --flatpak <IDs>`, on a line of its own. Apps from a file or a developer's own repository can't be kept in the config yet, and the line says why. See [Apps you installed yourself](flatpak.md#apps-you-installed-yourself). |
-| **Last start** | Every system service OpenRC started when the computer started is running. | A service failed while the computer started and still isn't running. The line names it, and the line under it says what to do: for most, `doas rc-service <name> start` shows why; for `consolefont`, `doas bunny switch` (see ["consolefont failed to start"](when-things-go-wrong.md#consolefont-failed-to-start-at-boot)). Once it's running (started by hand, or at the next start), the line goes. A `·` **Your services** line (`user.you`) is harmless: your per-user services need elogind; it says how to turn them off. |
-| **Microcode** | (only shown when there's a problem) | On an Intel computer: the processor runs older microcode than the one installed, so it didn't load at start. `doas bunny switch` rebuilds the startup image with it; then restart. See [Your processor's updates](hardware.md#your-processors-updates-microcode). |
-| **Crash** | (only shown when there's a problem; needs root) | Linux crashed in an earlier start (a kernel panic or an "oops") and the firmware kept its last messages. The line says when, and the lines under it what the kernel said, what it usually means, and two commands that keep a copy in `/var/log/pstore` and clear it from the firmware's small storage (then the line goes). A panic that says "Not all CPUs entered broadcast exception handler" is the processor's own error: see ["KERNEL PANIC! … Not all CPUs entered broadcast exception handler"](when-things-go-wrong.md#kernel-panic--not-all-cpus-entered-broadcast-exception-handler). |
-| **Hardware** | (only shown when there's a problem; needs root) | The processor reported an error (a "machine check") at this start, usually left over from a crash just before it. `doas dmesg \| grep -i 'hardware error'` shows it. The newest microcode and a BIOS update from the computer's maker fix many. |
-| **Firmware** | (only shown when there's a problem; needs root) | A driver asked for a firmware file that isn't installed, so its device (Wi-Fi, Bluetooth, sound, graphics) may not work or may lack features. The line names the file and the driver, and says which package has it (`doas bunny add sys-kernel/linux-firmware`, or `sys-firmware/sof-firmware` for sound) or, if that package is already installed, to update and restart. `regulatory.db` is Wi-Fi's country rules (which channels and power your country allows), from `net-wireless/wireless-regdb`; Linux asks for it at every start, so it's only shown on a computer with Wi-Fi, where without it Wi-Fi keeps to the strictest rules. A `·` **Firmware** line means the file is installed but was asked for before the disk was ready (from the startup image): usually harmless. A driver that asks for its newest firmware first and then loads an older version that is installed (Intel's Wi-Fi does at every start: "Direct firmware load for iwlwifi-…-c99.ucode failed", then "loaded firmware version 101…") isn't shown: nothing is wrong. |
-| **Start check** | (only shown where the [start check](#every-start-is-checked) is on) It ran at the end of this start, and again after the computer last woke from sleep, and found nothing wrong: "checked 5 minutes ago, after waking from sleep: nothing wrong". It runs as root, so this line also covers the crashes and firmware that your user can't read. | ⚠ "found 2 problems": `tail -n 20 /var/log/bunny/boot-check.log` shows them, each with what to do. A `·` line means **not checked**, which isn't the same as fine: "not checked since waking from sleep" (it runs about 15 seconds after waking; without elogind it doesn't run after waking at all), "this start wasn't checked" (the service didn't run at the end of this start), or "not run yet" (just turned on: it runs from the next start). `doas bunny boot-check` checks now, on a line of its own. |
-| **Secure Boot** | Information only: whether the firmware has Secure Boot on. It's off on Bunny Linux today. | Nothing to do; [Secure Boot](secure-boot.md) says where it stands. |
+| **Config** | The system matches your `bunny.toml` | [Config](../reference/status.md#config) |
+| **Versions** | Installed versions match `bunny.lock` | [Versions](../reference/status.md#versions) |
+| **Last change** | What bunny did last, and a restart it needs | [Last change](../reference/status.md#last-change) |
+| **Unfinished** | A switch or update that stopped part-way | [Unfinished](../reference/status.md#unfinished) |
+| **Undo** | Generations are being saved | [Undo](../reference/status.md#undo) |
+| **Kernel** | `/boot`'s kernel after an undo from the boot menu | [Kernel](../reference/status.md#kernel) |
+| **Updates** | The package list is less than a week old | [Updates](../reference/status.md#updates) |
+| **Security** | Gentoo's security advisories | [Security](../reference/status.md#security) |
+| **Last start** | Every service started when the computer did | [Last start](../reference/status.md#last-start) |
+| **Microcode** | Your processor's updates loaded | [Microcode](../reference/status.md#microcode) |
+| **Crash** | Linux crashed in an earlier start | [Crash](../reference/status.md#crash) |
+| **Hardware** | The processor reported an error | [Hardware](../reference/status.md#hardware) |
+| **Firmware** | A driver is missing a firmware file | [Firmware](../reference/status.md#firmware) |
+| **Start check** | The check that runs after every start | [Start check](../reference/status.md#start-check) |
+| **bunny** | bunny itself gets updates | [bunny: not a package](../reference/status.md#bunny-not-a-package) |
+| **Repositories** | Repositories added outside bunny | [Repositories](../reference/status.md#repositories) |
+| **Flatpak** | Flatpak apps installed outside your config | [Flatpak](../reference/status.md#flatpak) |
+| **Secure Boot** | Whether Secure Boot is on | [Secure Boot](../reference/status.md#secure-boot) |
+| **⚠ The disk is 92% full** | The disk has room (shown after the last line) | [Free up space](free-space.md) |
 
-The **Security** line needs `glsa-check`, from Gentoo's gentoolkit. If it isn't
-installed, status says so; `bunny add app-portage/gentoolkit` turns it on.
-Advisories arrive with the package list, so it's only as current as your last
-`bunny update`.
+> **If you see this:** "Everything is in order." followed by "⚠ The disk is
+> 92% full". The system is fine; the disk is nearly full. Old generations
+> usually take the most room: `bunny clean --keep 3` removes all but the
+> newest 3. More ways: [Free up space](free-space.md).
 
-If you see **"Also starting at boot, not in your config"**, a service was
-turned on outside bunny. Add it to `services` in `bunny.toml` to keep it, or
-turn it off with `sudo rc-update del <name>`.
+## Check the parts that need root
 
-If you see **"bunny: not a package, so it doesn't get updates"**, this
-system's bunny is the copy the 0.1 alpha installer put in `/usr/local/bin`.
-`sudo bunny add app-admin/bunny-bin` installs the package and removes the
-copy (see [Getting bunny](../start/getting-bunny.md#update-bunny-itself)).
+Three lines (**Crash**, **Hardware** and **Firmware**) read things only root
+can: the kernel's messages and the crashes it kept. As your user, the line
+under **Last start** says so. On an encrypted install, **Kernel** needs root
+too (it says "not checked" as your user). To check them too:
 
-**Crash, Hardware and Firmware need root.** The kernel's messages and the
-crashes it kept are root's only, so as your user `bunny status` says, under
-**Last start**, that `doas bunny status` checks these too:
+**On your Bunny system, as your user (it asks for your password):**
 
 ```sh
 doas bunny status
 ```
 
-**What these lines can't see:**
+**What you should see:** the same screen. A crash, a hardware error or a
+missing firmware file adds its own ⚠ line; none of them means none was
+found. If the start check is on, its ✓ line already covers these: it ran as
+root at the end of the start.
 
-- A crash the firmware didn't keep. Linux leaves its last messages with
-  the firmware (EFI) or in memory that survives a restart only when it
-  can; a sudden power loss or a frozen screen leaves nothing. To check your
-  own computer, after a crash: `doas ls /sys/fs/pstore` (empty means
-  nothing was kept).
-- Firmware messages from long ago, on a computer that's been running for
-  weeks: bunny reads the kernel's messages now and the copy OpenRC saved
-  at start (`/var/log/dmesg`); the oldest may have scrolled out of the
-  first.
-- A firmware file a driver asks for quietly (some, like Wi-Fi's, try newer
-  versions first and say nothing if an older one loads: that isn't a
-  problem, and bunny doesn't count it either).
-- A service that started and then stopped by itself. That still needs
-  its log in `/var/log`.
-
-## Every start is checked
+## See what went wrong at the last start
 
 bunny checks each start by itself and writes down what went wrong, so you
-don't have to catch a message as it scrolls past. To read it:
+don't have to catch a message as it scrolls past.
 
 **On your Bunny system, as your user:**
 
@@ -76,130 +130,39 @@ don't have to catch a message as it scrolls past. To read it:
 tail -n 20 /var/log/bunny/boot-check.log
 ```
 
-You should see one block per start, the newest last. A good start looks
-like this:
+**What you should see:** one block per start, the newest last. A good start
+looks like this:
 
 ```text
 == 2026-12-17 09:20 UTC · kernel 6.12.58-gentoo-dist
 ✓ Nothing went wrong: every system service started.
 ```
 
-and one with a problem says what happened, whether it's new, and the
-command that fixes it, on a line of its own:
-
-```text
-== 2026-12-17 09:20 UTC · kernel 6.12.58-gentoo-dist
-⚠ consolefont didn't start, and is not running. (new)
-    The console font loads before the graphics driver is ready on some laptops. This makes it wait for the driver (then restart):
-      doas bunny switch
-```
-
-The same check, right now (it adds a block to the log too):
+A start with a problem says what happened, whether it's new, and the command
+that fixes it, on a line of its own. To check right now (it adds a block to
+the log too):
 
 ```sh
 doas bunny boot-check
 ```
 
-**How it works.** A small service, `bunny-boot-check`, starts last, after
-every other service OpenRC starts with the computer. It runs `bunny
-boot-check`, which reads the same things as the **Last start** and
-**Microcode** lines above, writes a block to `/var/log/bunny/boot-check.log`
-(the last 60 starts are kept), and remembers what it found in
-`/var/lib/bunny/boot-check.toml`, which is how it knows "new" from "also at
-the start before". It takes a fraction of a second and never stops the
-computer from starting: if bunny isn't there or can't write the log, you see
-one line at start-up and the computer carries on.
-
-### After waking from sleep
-
-Waking from sleep can go wrong in ways a fresh start doesn't (a Wi-Fi card
-that doesn't come back, a driver that asks for firmware again). OpenRC
-doesn't start its services again after waking, so the service above can't
-see it. **When elogind is set up** (any Bunny desktop has it), a switch also
-puts a small script in `/etc/elogind/system-sleep/bunny-boot-check`.
-elogind runs it after waking, and about 15 seconds later it runs the same
-check again, in the background so waking never waits for it. Its block in
-the log is marked:
-
-```text
-== 2026-12-17 23:41 UTC · kernel 6.12.58-gentoo-dist · after waking from sleep
-✓ Nothing went wrong: every system service started.
-```
-
-Problems the check at the start already found are marked "also at the start
-before"; anything new since then is "new".
-
-`bunny status` tells "checked, fine" from "not checked": its **Start check**
-line says when the check last ran and whether that was after waking, or
-says plainly that this start, or this wake-up, wasn't checked. It knows
-because the check notes which start it saw (the kernel's random ID for each
-start, `/proc/sys/kernel/random/boot_id`) and how many times the computer
-had slept by then (`/sys/power/suspend_stats/success`); both can be read as
-your user, so no `doas` is needed for this line.
-
-> **Check your own system:** `ls -l /etc/elogind/system-sleep/` shows
-> `bunny-boot-check` (with `x` in its permissions) when it's set up. Not
-> there, and `/etc/elogind` exists? Run `doas bunny switch`. To try it:
-> put the computer to sleep, wake it, wait 20 seconds, then `bunny status`
-> shows "checked just now, after waking from sleep".
-
-**What it can't do after waking:**
-
-- Without elogind (a system with no desktop), nothing runs after waking:
-  `bunny status` says "not checked since waking from sleep", and `doas
-  bunny boot-check` checks by hand (that block is marked "after waking"
-  too).
-- Hibernation isn't counted by the kernel's sleep count, so after waking
-  from hibernation `bunny status` can't tell whether it was checked; the
-  script still runs, and the log has the block.
-- A problem that starts more than about 15 seconds after waking (a device
-  that drops out a minute later) isn't seen until the next check.
-
-**In [developer mode](../reference/developer-mode.md),** a start with
-something new is also kept as a recording for `bunny report`; with `report =
-"auto"`, it's sent by itself once the network is up. See [Problems at
-start-up](../reference/developer-mode.md#problems-at-start-up).
-
-**Turning it off.** It's on unless you say otherwise. To turn it off, add
-this to `/etc/bunny/bunny.toml`:
-
-```toml
-[boot]
-check = false
-```
-
-then `doas bunny switch`. The plan shows "Checking each start: turned off";
-the service and the sleep script go, and the log stays. Skipping it costs you nothing at start
-up; you just lose the written record (`bunny status` still reads the last
-start when you run it).
-
-> **Check your own system:** `rc-update show default | grep bunny-boot-check`
-> shows `bunny-boot-check | default` when it's on. Nothing there? Run `doas
-> bunny switch`: the plan adds it (shown as "Checking each start").
-
-**What it can't see yet:** the same things as **Last start** above (a crash
-in the previous start, firmware that didn't load, a service that stopped by
-itself later), and anything after it runs: a service started by hand later,
-or a problem in your desktop after you log in. It checks the start it runs
-in, so a start that never got as far as OpenRC's services (stuck in the boot
-menu or at the disk password) leaves no block; the boot menu's undo entries
-are for that (see [Undo a change](undo.md#if-the-system-doesnt-start-at-all)).
-
-## In scripts and scheduled checks
-
-```sh
-bunny status --check
-```
-
-Prints the same screen, then exits with code 1 if anything is marked ⚠ or ✗
-(0 when everything is in order), so a script or a scheduled job can tell
-something needs a look.
+No log at all (`No such file or directory`)? The start check isn't set up:
+`doas bunny switch` adds it. How it works, the check after waking from sleep,
+and how to turn it off: [Every start is
+checked](../reference/status.md#every-start-is-checked).
 
 ## See exactly what's different
+
+When **Config** or **Versions** is ⚠, this shows each difference, with both
+ways to fix it.
+
+**On your Bunny system, as your user:**
 
 ```sh
 bunny diff
 ```
+
+**What you should see** (your packages will differ):
 
 ```
 Comparing /etc/bunny/bunny.toml with this system.
@@ -225,11 +188,6 @@ To keep the system as it is instead:
     bunny lock
 ```
 
-If Bunny Linux's own package repository is still set up with its old
-address (from before it moved to `bunny-linux` on GitHub), `diff` lists it
-under **Repositories** as "bunny's old address"; the next `bunny switch`
-updates it.
-
 **config only** means it's in `bunny.toml` but not on the system;
 **system only** means the opposite. For each difference you get both ways to
 fix it, and you choose:
@@ -241,3 +199,26 @@ fix it, and you choose:
 
 For USE flags, only the flags that differ are shown, as "wayland on" or
 "telemetry off".
+
+If Bunny Linux's own package repository is still set up with its old
+address (from before it moved to `bunny-linux` on GitHub), `diff` lists it
+under **Repositories** as "bunny's old address"; the next `bunny switch`
+updates it.
+
+**Check it worked:** after `bunny switch` or `bunny lock`, run `bunny
+status`: **Config** and **Versions** are ✓.
+
+## What it can't do
+
+- **It doesn't fix anything itself.** It says what to run; you run it.
+- **It doesn't see everything.** A crash the firmware didn't keep (a sudden
+  power loss), a service that started and then stopped by itself, and
+  anything in your desktop or apps after you log in. The full list, with a
+  command to check your own computer: [What these lines can't
+  see](../reference/status.md#what-these-lines-cant-see).
+- **It's a snapshot.** It reads the system when you run it; a scheduled job
+  can run `bunny status --check`, which exits with 1 when anything needs a
+  look (see [In scripts and scheduled
+  checks](../reference/status.md#in-scripts-and-scheduled-checks)).
+
+*Last checked with bunny 0.2.0.*

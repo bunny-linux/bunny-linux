@@ -1,5 +1,9 @@
 # Finding and using USE flags
 
+*For anyone who wants a program built with a feature switched on or off.
+Before this: [Install a program](install.md). After this: [How programs are
+built](compiling.md), for the settings that apply to every program.*
+
 Most Gentoo packages can be built with features switched on or off. Each
 switch is a **USE flag**: `wayland` (support Wayland), `pulseaudio` (play
 sound through PulseAudio or PipeWire), `telemetry` (send usage data to the

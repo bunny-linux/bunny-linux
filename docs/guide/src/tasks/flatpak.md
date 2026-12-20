@@ -1,10 +1,11 @@
 # Install desktop apps with Flatpak
 
-*For: anyone with a desktop who wants big apps (Steam, Discord, OBS, VLC…)
-ready-made from Flathub. Before this: a working desktop (see
-[Desktops](../desktops/plasma.md)). After this: the app is in your launcher,
-listed in `bunny.toml`, so it comes back after an undo and on another
-computer.*
+*For anyone with a desktop who wants big apps (Steam, Discord, OBS, VLC…)
+ready-made from Flathub. Before this: a working desktop: [KDE
+Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md). After this:
+the app is in your launcher, listed in `bunny.toml`, so it comes back after
+an undo and on another computer.*
 
 **What you'll have at the end:** the apps you list under `[flatpak]` in
 `bunny.toml` are installed for every user on the computer, `bunny plan`
@@ -198,7 +199,8 @@ If any system-wide app isn't in your `[flatpak] apps`, you'll see a
 ```text
 · Flatpak       2 apps not in your config (installed outside bunny)
                 From flathub: org.gnome.Calculator
-                To keep it in your config: bunny add --flatpak org.gnome.Calculator
+                To keep it in your config:
+                  bunny add --flatpak org.gnome.Calculator
                 org.example.Tool was installed from a file. It won't update
                 unless its maker set up a repository, and installing from your
                 config won't bring it back. Keep the file, or ask the maker
@@ -210,7 +212,9 @@ app came from (the *remote* Flatpak installed it from) and tells three kinds
 apart:
 
 - **From Flathub** (or whichever remote your config installs apps from):
-  the line under it is one command that keeps them all. Copy it whole:
+  the line under it is one command that keeps them all. Copy it whole
+  (with several apps it can go on over more lines, each but the last
+  ending in ` \`: copy all of them, and the shell reads one command):
 
   ```sh
   bunny add --flatpak org.gnome.Calculator

@@ -86,6 +86,10 @@ pub struct Status {
     /// What went wrong at the last start (failed services, microcode that
     /// didn't load); `None` off a running OpenRC system.
     pub last_start: Option<crate::last_start::LastStart>,
+    /// A switch or update that started changing the system and didn't
+    /// finish ([`crate::unfinished`]), and whether it's still running.
+    pub unfinished: Option<crate::unfinished::Unfinished>,
+    pub unfinished_running: bool,
     /// Whether the start check ran at this start and since the computer
     /// last woke from sleep; `None` where it isn't set up.
     pub start_check: Option<crate::boot_check::Coverage>,
@@ -259,6 +263,11 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
             Vec::new()
         },
         last_start: crate::last_start::check(root),
+        // A rollback waiting for a restart replaces the half-changed system
+        // (and its note) at the next start.
+        unfinished: crate::unfinished::read(root).filter(|_| !reboot_pending),
+        // Only the real system's lock says whether bunny is running.
+        unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
         start_check: crate::boot_check::coverage(root),
         now,
     }
@@ -302,11 +311,15 @@ impl Status {
             && matches!(self.lock_state, LockState::Matches(_))
             && self.generations.is_some()
             && !self.reboot_pending
+            && (self.unfinished.is_none() || self.unfinished_running)
             && self.restart.is_empty()
             && self.last_start.as_ref().is_none_or(|l| l.is_empty())
             && !matches!(
                 self.start_check,
-                Some(crate::boot_check::Coverage::Checked { problems, .. }) if problems > 0
+                Some(
+                    crate::boot_check::Coverage::Checked { problems, .. }
+                        | crate::boot_check::Coverage::OlderBunny { problems, .. }
+                ) if problems > 0
             )
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
@@ -490,26 +503,24 @@ impl Status {
                 crate::progress::wrap(text, UNDER, UNDER, crate::progress::MESSAGE_WIDTH)
             );
         };
+        // A command to copy, on a line of its own (see `command_lines`).
+        let command = |out: &mut String, text: &str| out.push_str(&command_lines(text));
+        let admin = crate::security::admin();
 
         // Your config
         let config = self.config.display();
         match &self.config_state {
             ConfigState::Missing => {
-                line(&mut out, "✗", "Config", &format!("there's no {config}"));
-                more(
-                    &mut out,
-                    &format!(
-                        "Create one from this system: {} bunny import -o {config}",
-                        crate::security::admin()
-                    ),
-                );
+                line_wrapped(&mut out, "✗", "Config", &format!("there's no {config}"));
+                more(&mut out, "Create one from this system:");
+                command(&mut out, &format!("{admin} bunny import -o {config}"));
             }
             ConfigState::Unreadable => {
-                line(&mut out, "✗", "Config", &format!("{config} can't be read"));
+                line_wrapped(&mut out, "✗", "Config", &format!("{config} can't be read"));
                 more(&mut out, "Run `bunny check` to see why.");
             }
             ConfigState::Problems(n) => {
-                line(
+                line_wrapped(
                     &mut out,
                     "✗",
                     "Config",
@@ -532,7 +543,7 @@ impl Status {
                 );
             }
             ConfigState::Differs { count, summary } => {
-                line(
+                line_wrapped(
                     &mut out,
                     "⚠",
                     "Config",
@@ -549,7 +560,7 @@ impl Status {
         }
 
         if !self.extra_services.is_empty() {
-            more(
+            more_wrapped(
                 &mut out,
                 &format!(
                     "Also starting at boot, not in your config: {}",
@@ -572,7 +583,7 @@ impl Status {
                 );
             }
             LockState::Unreadable => {
-                line(
+                line_wrapped(
                     &mut out,
                     "✗",
                     "Versions",
@@ -626,17 +637,63 @@ impl Status {
                 line(&mut out, "·", "Last change", &format!("{what}, {when}"));
             }
         }
-        if self.reboot_pending {
-            more(
+        // A switch or update that stopped part-way (roadmap: Ctrl+C in the
+        // middle of `bunny apply`): what it was doing and both ways on.
+        if let Some(unfinished) = &self.unfinished {
+            let running = self.unfinished_running;
+            line(
                 &mut out,
-                &format!(
-                    "⚠ Restart to finish the rollback: {} reboot",
-                    crate::security::admin()
-                ),
+                if running { "·" } else { "⚠" },
+                "Unfinished",
+                &unfinished.headline(running),
             );
+            more(&mut out, &format!("Started {}.", self.when(&unfinished.at)));
+            for words in unfinished.explain(running, admin) {
+                if words.starts_with("  ") {
+                    more(&mut out, &words);
+                } else {
+                    more_wrapped(&mut out, &words);
+                }
+            }
         }
-        for words in crate::restart::words(&self.restart) {
-            more(&mut out, &format!("⚠ {words}"));
+        // Reminders that wrap under their ⚠, the command on a line of its
+        // own: "Restart to use the new kernel (…; this one is …)" is wider
+        // than the window with any kernel's name. Reminders in a row with
+        // the same command (a rollback and a new kernel both need a
+        // restart) show it once, after the last of them.
+        let mut reminders: Vec<String> = Vec::new();
+        if self.reboot_pending {
+            reminders.push(format!("Restart to finish the rollback: {admin} reboot"));
+        }
+        reminders.extend(crate::restart::words(&self.restart));
+        let split: Vec<(&str, Option<&str>)> = reminders
+            .iter()
+            .map(|words| match words.rsplit_once(": ") {
+                Some((text, to_run)) => (text, Some(to_run)),
+                None => (words.as_str(), None),
+            })
+            .collect();
+        for (i, (text, to_run)) in split.iter().enumerate() {
+            let same_next = split.get(i + 1).is_some_and(|(_, next)| next == to_run);
+            let text = match to_run {
+                Some(_) if !same_next => format!("{text}:"),
+                Some(_) => format!("{text}."),
+                None => text.to_string(),
+            };
+            let _ = writeln!(
+                out,
+                "{}",
+                crate::progress::wrap(
+                    &text,
+                    &format!("{UNDER}⚠ "),
+                    &format!("{UNDER}  "),
+                    crate::progress::MESSAGE_WIDTH
+                )
+            );
+            if let (Some(to_run), false) = (to_run, same_next) {
+                // Two in from the sentence, as everywhere else.
+                out.push_str(&command_lines_at(to_run, UNDER.len() + 4));
+            }
         }
 
         // Undo
@@ -696,10 +753,7 @@ impl Status {
             );
             // The command on a line of its own, whole.
             more(&mut out, "bunny tries again at the next start, or run:");
-            more(
-                &mut out,
-                &format!("{} bunny finish-undo", crate::security::admin()),
-            );
+            more(&mut out, &format!("{admin} bunny finish-undo"));
         } else if let Some(record) = &self.boot_undo {
             let after = record.kernels_after.join(", ");
             if record.kernels_before == record.kernels_after {
@@ -743,7 +797,6 @@ impl Status {
             }
         }
         if self.kernels_unchecked && self.boot_undo_waiting.is_none() {
-            let admin = crate::security::admin();
             if kernel_line {
                 // Under the Kernel line that's already there.
                 more(
@@ -768,7 +821,7 @@ impl Status {
             }
         }
         if !self.kernels_without_drivers.is_empty() && self.boot_undo_waiting.is_none() {
-            line(
+            line_wrapped(
                 &mut out,
                 "⚠",
                 "Kernel",
@@ -779,11 +832,8 @@ impl Status {
             );
             more_wrapped(
                 &mut out,
-                "If the computer starts without network or graphics, hold Esc while starting",
-            );
-            more(
-                &mut out,
-                "and pick another kernel under \"Advanced options\".",
+                "If the computer starts without network or graphics, hold Esc while starting \
+                 and pick another kernel under \"Advanced options\".",
             );
         }
 
@@ -796,18 +846,26 @@ impl Status {
                     "Updates",
                     "the Gentoo package tree was never synced",
                 );
-                more(&mut out, "Run `bunny update`.");
+                more(&mut out, "To get it:");
+                command(&mut out, &format!("{admin} bunny update"));
             }
             Some(t) => {
                 let ago = ago(self.now - t);
                 if self.tree_stale() {
+                    // The age on the line, the sentence under it, and the
+                    // command on a line of its own (all of it once passed
+                    // 80 columns).
                     line(
                         &mut out,
                         "⚠",
                         "Updates",
-                        &format!("package list from {ago}; there may be security fixes waiting"),
+                        &format!("package list from {ago}"),
                     );
-                    more(&mut out, "Run `bunny update`.");
+                    more_wrapped(
+                        &mut out,
+                        "There may be security fixes waiting. To get them:",
+                    );
+                    command(&mut out, &format!("{admin} bunny update"));
                 } else {
                     line(
                         &mut out,
@@ -846,15 +904,36 @@ impl Status {
                 );
                 const SHOWN: usize = 5;
                 for a in found.iter().take(SHOWN) {
-                    more(&mut out, &format!("  {}  {}", a.id, a.title));
+                    // A long title wraps under itself, after the number.
+                    let first = format!("{UNDER}  {}  ", a.id);
+                    let rest = " ".repeat(first.chars().count());
+                    let _ = writeln!(
+                        out,
+                        "{}",
+                        crate::progress::wrap(
+                            &a.title,
+                            &first,
+                            &rest,
+                            crate::progress::MESSAGE_WIDTH
+                        )
+                    );
                 }
                 if found.len() > SHOWN {
                     more(&mut out, &format!("  … and {} more", found.len() - SHOWN));
                 }
-                more(
-                    &mut out,
-                    "Run `bunny update` to get the fixes. Details: glsa-check --dump <number>",
-                );
+                more(&mut out, "To get the fixes:");
+                command(&mut out, &format!("{admin} bunny update"));
+                if let Some(first) = found.first() {
+                    more(
+                        &mut out,
+                        if found.len() == 1 {
+                            "To read the advisory in full:"
+                        } else {
+                            "To read one in full (here, the first):"
+                        },
+                    );
+                    command(&mut out, &format!("glsa-check --dump {}", first.id));
+                }
             }
             Some(crate::glsa::Check::NotInstalled) => {
                 line(
@@ -863,13 +942,11 @@ impl Status {
                     "Security",
                     "not checked: glsa-check isn't installed",
                 );
-                more(
-                    &mut out,
-                    "To turn this on: bunny add app-portage/gentoolkit",
-                );
+                more(&mut out, "To turn this on:");
+                command(&mut out, "bunny add app-portage/gentoolkit");
             }
             Some(crate::glsa::Check::Failed(why)) => {
-                line(
+                line_wrapped(
                     &mut out,
                     "·",
                     "Security",
@@ -895,9 +972,9 @@ impl Status {
                     ),
                 );
                 for service in start.failed.iter().take(3) {
-                    let (why, command) = crate::last_start::advice(service);
+                    let (why, to_run) = crate::last_start::advice(service);
                     more_wrapped(&mut out, &format!("{service}: {why}"));
-                    more(&mut out, &format!("  {command}"));
+                    command(&mut out, &to_run);
                 }
                 if start.failed.len() > 3 {
                     more(&mut out, "rc-status --all lists them all.");
@@ -919,9 +996,9 @@ impl Status {
                         start.user_services.join(", ")
                     ),
                 );
-                let (why, command) = crate::last_start::advice(&start.user_services[0]);
+                let (why, to_run) = crate::last_start::advice(&start.user_services[0]);
                 more_wrapped(&mut out, &why);
-                more(&mut out, &format!("  {command}"));
+                command(&mut out, &to_run);
             }
             if let Some(m) = &start.microcode {
                 line_wrapped(
@@ -1016,6 +1093,45 @@ impl Status {
                     more(&mut out, "To check now:");
                     more(&mut out, "  doas bunny boot-check");
                 }
+                Coverage::OlderBunny {
+                    when: at,
+                    this_start,
+                    problems,
+                } => {
+                    let found = match problems {
+                        0 => "nothing wrong".to_string(),
+                        n => format!("found {n} problem{}", plural(*n)),
+                    };
+                    let mark = if *problems == 0 { "·" } else { "⚠" };
+                    if *this_start {
+                        line_wrapped(
+                            &mut out,
+                            mark,
+                            "Start check",
+                            &format!("checked {} by an older bunny: {found}", when(at)),
+                        );
+                        if *problems > 0 {
+                            more(&mut out, "To read what it found and what to do:");
+                            more(&mut out, "  tail -n 20 /var/log/bunny/boot-check.log");
+                        }
+                        more(
+                            &mut out,
+                            "Its notes are in an older format. To refresh them:",
+                        );
+                    } else {
+                        line_wrapped(
+                            &mut out,
+                            mark,
+                            "Start check",
+                            &format!(
+                                "an older bunny's notes ({found}), which don't say \
+                                 which start they're from"
+                            ),
+                        );
+                        more(&mut out, "To check this start now:");
+                    }
+                    more(&mut out, "  doas bunny boot-check");
+                }
                 Coverage::CantRead => {
                     line_wrapped(
                         &mut out,
@@ -1036,13 +1152,17 @@ impl Status {
                 "bunny",
                 "not a package, so it doesn't get updates",
             );
-            more(&mut out, note);
+            more_wrapped(&mut out, note);
+            command(
+                &mut out,
+                &format!("{admin} {}", crate::bunny_copy::FIX_COMMAND),
+            );
         }
 
         // Repositories added outside bunny (information: they work, but
         // don't come along to another computer)
         if !self.outside_repositories.is_empty() {
-            line(
+            line_wrapped(
                 &mut out,
                 "·",
                 "Repositories",
@@ -1069,9 +1189,9 @@ impl Status {
                     }
                 ),
             );
-            more(
+            command(
                 &mut out,
-                &format!("  bunny repo add {}", self.outside_repositories[0]),
+                &format!("bunny repo add {}", self.outside_repositories[0]),
             );
         }
 
@@ -1099,13 +1219,19 @@ impl Status {
                     &mut out,
                     &format!("From {}: {}", self.flatpak_source, keepable.join(", ")),
                 );
+                // The command on a line of its own; with many apps it
+                // goes on over more lines, each ending in ` \`, so it
+                // still pastes as one.
                 more(
                     &mut out,
                     &format!(
-                        "To keep {} in your config: bunny add --flatpak {}",
+                        "To keep {} in your config:",
                         if keepable.len() == 1 { "it" } else { "them" },
-                        keepable.join(" ")
                     ),
+                );
+                command(
+                    &mut out,
+                    &format!("bunny add --flatpak {}", keepable.join(" ")),
                 );
             }
             for outside in &self.outside_flatpaks {
@@ -1153,6 +1279,9 @@ impl Status {
 impl notes::State {
     fn kind_label(&self, to_number: Option<usize>) -> String {
         match self.last {
+            // `bunny update` is a switch that also brings everything up to
+            // date; older notes don't say, and read as a switch.
+            notes::Kind::Switch if self.update => "an update".to_string(),
             notes::Kind::Switch => "a switch".to_string(),
             notes::Kind::Rollback => match to_number {
                 Some(n) => format!("rolled back to generation {n}"),
@@ -1160,6 +1289,73 @@ impl notes::State {
             },
         }
     }
+}
+
+/// A command to copy, on lines of its own, two columns in from the text
+/// above it. When it's wider than the window, it goes on over more lines
+/// (never inside quotes), each but the last ending in ` \`: the shell
+/// reads them as one command, so it still pastes whole. A single word
+/// wider than a line is left whole.
+pub(crate) fn command_lines(command: &str) -> String {
+    command_lines_at(command, 18)
+}
+
+/// [`command_lines`], starting `indent` columns in (lines that go on, two
+/// more).
+fn command_lines_at(command: &str, indent: usize) -> String {
+    let first = " ".repeat(indent);
+    let rest = " ".repeat(indent + 2);
+    // Words, keeping a quoted part ('hardware error') in one piece.
+    let mut words: Vec<String> = Vec::new();
+    let mut word = String::new();
+    let mut quote: Option<char> = None;
+    for c in command.chars() {
+        match (quote, c) {
+            (None, ' ') => {
+                if !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+            }
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                word.push(c);
+            }
+            (Some(q), c) if c == q => {
+                quote = None;
+                word.push(c);
+            }
+            _ => word.push(c),
+        }
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    // Room for " \" at the end of a line that goes on.
+    let width = crate::progress::MESSAGE_WIDTH - 2;
+    let mut lines: Vec<String> = Vec::new();
+    let mut line = first;
+    let mut empty = true;
+    for (i, w) in words.iter().enumerate() {
+        let last = i + 1 == words.len();
+        let room = if last {
+            crate::progress::MESSAGE_WIDTH
+        } else {
+            width
+        };
+        if !empty && line.chars().count() + 1 + w.chars().count() > room {
+            lines.push(std::mem::replace(&mut line, rest.clone()));
+            empty = true;
+        }
+        if !empty {
+            line.push(' ');
+        }
+        line.push_str(w);
+        empty = false;
+    }
+    lines.push(line);
+    let mut out = lines.join(" \\\n");
+    out.push('\n');
+    out
 }
 
 fn plural(n: usize) -> &'static str {
@@ -1218,6 +1414,7 @@ mod tests {
                 last: notes::Kind::Switch,
                 at: "20261117-091500".into(),
                 to: None,
+                update: false,
             }),
             last_to_number: None,
             reboot_pending: false,
@@ -1237,9 +1434,74 @@ mod tests {
             bunny_unpackaged: None,
             restart: vec![],
             last_start: None,
+            unfinished: None,
+            unfinished_running: false,
             start_check: None,
             now: NOW,
         }
+    }
+
+    /// The Guide's "Check that everything is in order" shows a healthy
+    /// screen first (roadmap fix 26). It must be exactly what bunny prints
+    /// for a healthy system, checked as your user, so the page can't drift
+    /// from the code: change one, and this test says to change the other.
+    #[test]
+    fn guide_healthy_example_is_what_bunny_prints() {
+        const PAGE: &str = include_str!("../../../docs/guide/src/tasks/status.md");
+        let mut s = good();
+        s.last_start = Some(crate::last_start::LastStart {
+            boot_log: crate::boot_log::BootLog {
+                needs_root: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        s.start_check = Some(crate::boot_check::Coverage::Checked {
+            when: Some(NOW - 3 * 3_600),
+            problems: 0,
+            after_sleep: false,
+        });
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(false),
+            own_keys: None,
+        });
+        assert!(s.all_good());
+
+        // The first ```text block after the page's marker comment.
+        let after = PAGE
+            .split_once("guide_healthy_example_is_what_bunny_prints")
+            .expect("the page names this test above its example")
+            .1;
+        let block = after
+            .split_once("```text\n")
+            .and_then(|(_, rest)| rest.split_once("```"))
+            .expect("a ```text block after the marker")
+            .0;
+        // Dates print in the computer's time zone; the page shows them in
+        // UTC. Compare everything but the date and time ("Nov 17, 9:15 AM").
+        fn without_times(text: &str) -> String {
+            let mut out = String::new();
+            let mut rest = text;
+            while let Some(start) = rest.find("Nov ") {
+                let end = ["AM", "PM"]
+                    .iter()
+                    .filter_map(|m| rest[start..].find(m))
+                    .min()
+                    .expect("a time after the date");
+                out.push_str(&rest[..start]);
+                out.push_str("<date>");
+                rest = &rest[start + end + 2..];
+            }
+            out.push_str(rest);
+            out
+        }
+        assert_eq!(
+            without_times(block),
+            without_times(&s.render()),
+            "the Guide's healthy example (docs/guide/src/tasks/status.md) \
+             differs from what bunny prints: update the page"
+        );
     }
 
     /// The fixes-only week: "checked, fine" and "not checked" read
@@ -1306,6 +1568,39 @@ mod tests {
         assert!(s
             .render()
             .contains("not run yet: it runs at the end of each start"));
+        // Notes from an older bunny (the G16, December 18): not "didn't run".
+        s.start_check = Some(Coverage::OlderBunny {
+            when: Some(NOW - 600),
+            this_start: true,
+            problems: 0,
+        });
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains(
+                "· Start check   checked 10 minutes ago by an older bunny: nothing wrong\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("didn't run"), "{text}");
+        assert!(
+            text.contains("in an older format. To refresh them:"),
+            "{text}"
+        );
+        assert!(text.contains("\n                  doas bunny boot-check\n"));
+        s.start_check = Some(Coverage::OlderBunny {
+            when: None,
+            this_start: false,
+            problems: 2,
+        });
+        assert!(!s.all_good(), "what it found still counts");
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Start check   an older bunny's notes (found 2 problems)"),
+            "{text}"
+        );
+        assert!(text.contains("To check this start now:"), "{text}");
+        assert!(!text.contains("didn't run"), "{text}");
         s.start_check = Some(Coverage::CantRead);
         let text = s.render();
         assert!(text.contains("can't be read as your user"), "{text}");
@@ -1318,6 +1613,16 @@ mod tests {
                 hook: false,
             },
             Coverage::NotThisStart { ever: true },
+            Coverage::OlderBunny {
+                when: Some(NOW - 90_000),
+                this_start: true,
+                problems: 12,
+            },
+            Coverage::OlderBunny {
+                when: None,
+                this_start: false,
+                problems: 12,
+            },
             Coverage::Checked {
                 when: Some(NOW - 7_200),
                 problems: 12,
@@ -1334,6 +1639,94 @@ mod tests {
     /// The G16 on December 16: consolefont failed at every start, and the
     /// processor ran the firmware's microcode. Both now show, with what to
     /// do; a clean start says so in one line.
+    /// Ctrl+C in the middle of a switch (the fixes-only week, item 6):
+    /// status says it didn't finish, how it stopped, and both ways on.
+    #[test]
+    fn a_switch_stopped_with_ctrl_c_says_so_and_both_ways_on() {
+        let mut s = good();
+        assert!(!s.render().contains("Unfinished"));
+        s.unfinished = Some(crate::unfinished::Unfinished {
+            what: crate::unfinished::What::Switch,
+            at: "20261117-101500".into(),
+            summary: "+ tmux".into(),
+            generation: Some("bunny-20261117-101500".into()),
+            stopped: Some(crate::unfinished::Why::CtrlC),
+        });
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Unfinished    a switch was stopped with Ctrl+C\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("                It was doing: + tmux\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "\n                  {} bunny switch\n",
+                crate::security::admin()
+            )),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "\n                  {} bunny rollback\n",
+                crate::security::admin()
+            )),
+            "{text}"
+        );
+        // The last change that finished is still named as such.
+        assert!(text.contains("Last change   a switch"), "{text}");
+        assert!(text.contains("need a look"), "{text}");
+        for l in text.lines() {
+            assert!(l.chars().count() <= 80, "too wide: {l}");
+        }
+    }
+
+    #[test]
+    fn a_switch_still_running_is_not_a_problem() {
+        let mut s = good();
+        s.unfinished = Some(crate::unfinished::Unfinished {
+            what: crate::unfinished::What::Update,
+            at: "20261117-101500".into(),
+            summary: String::new(),
+            generation: None,
+            stopped: None,
+        });
+        s.unfinished_running = true;
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("· Unfinished    an update is running right now\n"),
+            "{text}"
+        );
+        assert!(text.contains("Wait for it to finish"), "{text}");
+    }
+
+    #[test]
+    fn gather_reads_the_unfinished_note() {
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join("bunny.toml");
+        let s = gather(&config, root.path(), NOW);
+        assert_eq!(s.unfinished, None);
+        crate::unfinished::start(
+            root.path(),
+            &crate::unfinished::Unfinished {
+                what: crate::unfinished::What::Switch,
+                at: "20261117-101500".into(),
+                summary: "+ tmux".into(),
+                generation: None,
+                stopped: None,
+            },
+        )
+        .unwrap();
+        let s = gather(&config, root.path(), NOW);
+        assert_eq!(s.unfinished.unwrap().summary, "+ tmux");
+        // A test root never asks the real system's lock.
+        assert!(!s.unfinished_running);
+    }
+
     #[test]
     fn says_what_went_wrong_at_the_last_start() {
         let mut s = good();
@@ -1559,10 +1952,24 @@ mod tests {
             newest: "6.18.68-gentoo-dist".into(),
         }];
         let text = s.render();
+        // Wider than the window on one line: the sentence wraps under its
+        // ⚠, and the command has a line of its own.
         assert!(
-            text.contains("⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is 6.18.67-gentoo-dist)"),
+            text.contains(
+                "                ⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one\n"
+            ),
             "{text}"
         );
+        assert!(
+            flat(&text).contains(
+                "⚠ Restart to use the new kernel (6.18.68-gentoo-dist; this one is \
+                 6.18.67-gentoo-dist):"
+            ),
+            "{text}"
+        );
+        let command = format!("{} reboot", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        fits(&text);
         assert!(!s.all_good());
     }
 
@@ -1637,11 +2044,12 @@ mod tests {
             text.contains("From flathub: org.gnome.Calculator, com.github.tchx84.Flatseal"),
             "{text}"
         );
-        // One command keeps them all.
+        // One command keeps them all, on lines of its own: too wide for
+        // one line, it goes on after a ` \`, so it still pastes whole.
         assert!(
             text.contains(
-                "To keep them in your config: bunny add --flatpak org.gnome.Calculator \
-                 com.github.tchx84.Flatseal\n"
+                "To keep them in your config:\n                  bunny add --flatpak \
+                 org.gnome.Calculator \\\n                    com.github.tchx84.Flatseal\n"
             ),
             "{text}"
         );
@@ -1650,13 +2058,7 @@ mod tests {
             flat.contains("org.test.Bundled was installed from a file. It won't update unless"),
             "{text}"
         );
-        // Wrapped to the console, except the command (to copy it whole).
-        assert!(
-            text.lines()
-                .filter(|l| !l.contains("bunny add --flatpak"))
-                .all(|l| l.chars().count() <= 80),
-            "{text}"
-        );
+        fits(&text);
         // Information, not a problem.
         assert!(s.all_good());
         assert!(text.contains("Everything is in order."));
@@ -1723,6 +2125,21 @@ mod tests {
     }
 
     #[test]
+    fn an_update_is_named_as_an_update() {
+        // Seen on a laptop, December 17: after `bunny update`, the last
+        // change read "a switch".
+        let mut s = good();
+        s.last.as_mut().unwrap().update = true;
+        let local = rollback::local_time("bunny-20261117-091500").unwrap();
+        let text = s.render();
+        assert!(
+            text.contains(&format!("Last change   an update, {local} (1 day ago)")),
+            "{text}"
+        );
+        assert!(!text.contains("a switch"), "{text}");
+    }
+
+    #[test]
     fn a_healthy_system_says_so() {
         let s = good();
         assert!(s.all_good());
@@ -1770,8 +2187,17 @@ mod tests {
         let mut s = good();
         s.tree_synced = Some(NOW - 12 * 86_400);
         let text = s.render();
-        assert!(text.contains("package list from 12 days ago; there may be security fixes waiting"));
-        assert!(text.contains("Run `bunny update`."));
+        assert!(
+            text.contains("⚠ Updates       package list from 12 days ago\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("There may be security fixes waiting. To get them:\n"),
+            "{text}"
+        );
+        let command = format!("{} bunny update", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
+        fits(&text);
         assert!(!s.all_good());
     }
 
@@ -1782,15 +2208,18 @@ mod tests {
             last: notes::Kind::Rollback,
             at: "20261117-100000".into(),
             to: Some("bunny-20261117-091500".into()),
+            update: false,
         });
         s.last_to_number = Some(1);
         s.reboot_pending = true;
         let text = s.render();
         assert!(text.contains("rolled back to generation 1"));
-        assert!(text.contains(&format!(
-            "Restart to finish the rollback: {} reboot",
-            crate::security::admin()
-        )));
+        assert!(
+            text.contains("                ⚠ Restart to finish the rollback:\n"),
+            "{text}"
+        );
+        let command = format!("{} reboot", crate::security::admin());
+        assert!(text.lines().any(|l| l.trim() == command), "{text}");
     }
 
     #[test]
@@ -1850,7 +2279,14 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("202501-03  OpenSSL: Multiple vulnerabilities"));
-        assert!(text.contains("Run `bunny update` to get the fixes."));
+        assert!(text.contains("To get the fixes:\n"), "{text}");
+        assert!(text.contains("To read the advisory in full:\n"), "{text}");
+        assert!(
+            text.lines()
+                .any(|l| l.trim() == "glsa-check --dump 202501-03"),
+            "{text}"
+        );
+        fits(&text);
     }
 
     #[test]
@@ -1962,6 +2398,17 @@ mod tests {
         assert!(text.contains("(it had 6.12.60-gentoo-dist"), "{text}");
     }
 
+    /// Every line of `text` fits an 80-column console.
+    fn fits(text: &str) {
+        for l in text.lines() {
+            assert!(
+                l.chars().count() <= 80,
+                "{} columns: {l}\n{text}",
+                l.chars().count()
+            );
+        }
+    }
+
     /// `text` with every run of spaces and line breaks made one space, to
     /// look for a sentence wherever it was wrapped.
     fn flat(text: &str) -> String {
@@ -1972,15 +2419,6 @@ mod tests {
     /// command to finish an undo stays whole on its own line.
     #[test]
     fn the_kernel_lines_fit_80_columns() {
-        let fits = |text: &str| {
-            for l in text.lines() {
-                assert!(
-                    l.chars().count() <= 80,
-                    "{} columns: {l}\n{text}",
-                    l.chars().count()
-                );
-            }
-        };
         let record = |before: &[&str], after: &[&str]| crate::finish_undo::Record {
             to: "bunny-20261117-091500".into(),
             at: "20261118-080000".into(),
@@ -2023,6 +2461,233 @@ mod tests {
         s.boot_undo = None;
         s.boot_undo_waiting = Some("bunny-20261117-091500".into());
         fits(&s.render());
+    }
+
+    /// Roadmap, fixes-only week 3: every line of `bunny status` fits an
+    /// 80-column console, with everything it can say showing at once and
+    /// long, real-looking names (December 17, a VM test found the Updates,
+    /// Security and Flatpak lines past the edge). Commands stay whole on
+    /// lines of their own, so they can be copied.
+    #[test]
+    fn every_status_line_fits_80_columns() {
+        use crate::boot_log::{BootLog, Crash, Firmware};
+        use crate::flatpak::{Origin, Outside};
+        let copy = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(copy.path().join("usr/local/bin")).unwrap();
+        std::fs::write(copy.path().join(crate::bunny_copy::COPY), "old").unwrap();
+        let advisory = |id: &str, title: &str| crate::glsa::Advisory {
+            id: id.into(),
+            title: title.into(),
+            packages: vec![],
+        };
+        let mut s = good();
+        s.config_state = ConfigState::Differs {
+            count: 7,
+            summary: "+ app-misc/tree, + media-video/obs-studio, tidier boot menu, console \
+                      font, and 3 more"
+                .into(),
+        };
+        s.extra_services = vec![
+            "bluetooth".into(),
+            "cups".into(),
+            "power-profiles-daemon".into(),
+            "tailscale".into(),
+        ];
+        s.lock_state = LockState::Differs(12);
+        s.last = Some(notes::State {
+            last: notes::Kind::Rollback,
+            at: "20261117-100000".into(),
+            to: Some("bunny-20261117-091500".into()),
+            update: false,
+        });
+        s.last_to_number = Some(14);
+        s.reboot_pending = true;
+        s.restart = vec![
+            crate::restart::Reason::Kernel {
+                running: "6.18.67-gentoo-dist-bin".into(),
+                newest: "6.18.68-gentoo-dist-bin".into(),
+            },
+            crate::restart::Reason::Nvidia {
+                loaded: "580.105.08".into(),
+                installed: "580.119.02".into(),
+            },
+        ];
+        s.kernels_without_drivers = vec!["6.18.68-gentoo-dist-bin".into()];
+        s.tree_synced = Some(NOW - 31 * 86_400);
+        s.security = Some(crate::glsa::Check::Done(vec![
+            advisory(
+                "202512-14",
+                "Mozilla Firefox, Mozilla Thunderbird: Multiple Vulnerabilities",
+            ),
+            advisory("202512-02", "OpenSSL: Multiple vulnerabilities"),
+            advisory(
+                "202511-30",
+                "GStreamer, GStreamer Plugins: Multiple Vulnerabilities",
+            ),
+            advisory("202511-11", "glibc: Multiple Vulnerabilities"),
+            advisory("202510-07", "WebKitGTK+: Multiple Vulnerabilities"),
+            advisory("202510-01", "curl: Multiple Vulnerabilities"),
+        ]));
+        s.last_start = Some(crate::last_start::LastStart {
+            failed: vec![
+                "consolefont".into(),
+                "NetworkManager".into(),
+                "bluetooth".into(),
+                "tailscale".into(),
+            ],
+            user_services: vec!["user.you".into()],
+            microcode: Some(crate::last_start::Microcode {
+                running: 0x4119,
+                installed: 0x4128,
+            }),
+            boot_log: BootLog {
+                crashes: vec![Crash {
+                    kind: "panic",
+                    when: Some(NOW - 2 * 3_600),
+                    reason: Some(
+                        "Kernel panic - not syncing: Timeout: Not all CPUs entered \
+                         broadcast exception handler"
+                            .into(),
+                    ),
+                }],
+                machine_check: true,
+                firmware: vec![Firmware {
+                    driver: "bluetooth".into(),
+                    file: "intel/ibt-0040-0041.sfi".into(),
+                    installed: false,
+                    package: "sys-kernel/linux-firmware",
+                    have_package: true,
+                }],
+                needs_root: true,
+            },
+        });
+        s.bunny_unpackaged = crate::bunny_copy::status_note(copy.path());
+        s.outside_repositories = vec!["hyproverlay".into(), "steam-overlay".into()];
+        s.outside_flatpaks = [
+            "org.gnome.Calculator",
+            "com.github.tchx84.Flatseal",
+            "io.github.flattool.Warehouse",
+            "com.valvesoftware.Steam",
+        ]
+        .iter()
+        .map(|app| Outside {
+            app: app.to_string(),
+            origin: Origin::Source,
+        })
+        .collect();
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(false),
+            setup_mode: Some(true),
+            own_keys: None,
+        });
+        let text = s.render();
+        fits(&text);
+        let admin = crate::security::admin();
+        // Each command whole, on a line of its own.
+        for command in [
+            format!("{admin} bunny update"),
+            "glsa-check --dump 202512-14".to_string(),
+            format!("{admin} bunny add app-admin/bunny-bin"),
+            "bunny repo add hyproverlay".to_string(),
+            format!("{admin} reboot"),
+        ] {
+            assert!(
+                text.lines().any(|l| l.trim() == command),
+                "{command}\n{text}"
+            );
+        }
+        // The Flatpak command goes on over lines ending in ` \`.
+        let flatpak: Vec<&str> = text
+            .lines()
+            .skip_while(|l| !l.contains("bunny add --flatpak"))
+            .take_while(|l| l.ends_with(" \\") || l.contains("com.valvesoftware.Steam"))
+            .collect();
+        assert!(flatpak.len() >= 2, "{text}");
+        // One restart command for the three reminders.
+        let reboot = format!("{admin} reboot");
+        assert_eq!(
+            text.lines().filter(|l| l.trim() == reboot).count(),
+            1,
+            "{text}"
+        );
+        assert!(
+            flatpak
+                .last()
+                .unwrap()
+                .trim_end()
+                .ends_with("com.valvesoftware.Steam"),
+            "{text}"
+        );
+        // Nothing lost in the wrapping.
+        let flat = flat(&text);
+        for words in [
+            "Also starting at boot, not in your config: bluetooth, cups, \
+             power-profiles-daemon, tailscale",
+            "Mozilla Firefox, Mozilla Thunderbird: Multiple Vulnerabilities",
+            "There may be security fixes waiting.",
+            "⚠ Restart to finish the rollback. ⚠ Restart to use the new kernel",
+            "Restart to use the new NVIDIA driver (580.119.02; 580.105.08 is still loaded):",
+            "hold Esc while starting and pick another kernel under \"Advanced options\".",
+            "The switch this starts installs the package and removes the old copy",
+        ] {
+            assert!(flat.contains(words), "{words}\n{text}");
+        }
+
+        // And the other forms of the first lines.
+        for (config, lock) in [
+            (ConfigState::Missing, LockState::Missing),
+            (ConfigState::Problems(3), LockState::Unreadable),
+            (ConfigState::Unreadable, LockState::NewPackages(40)),
+        ] {
+            s.config_state = config;
+            s.lock_state = lock;
+            s.tree_synced = None;
+            s.security = Some(crate::glsa::Check::NotInstalled);
+            s.generations = None;
+            fits(&s.render());
+        }
+        s.config = "/etc/bunny/bunny.toml".into();
+        s.config_state = ConfigState::Missing;
+        let text = s.render();
+        assert!(
+            text.lines()
+                .any(|l| l.trim() == format!("{admin} bunny import -o /etc/bunny/bunny.toml")),
+            "{text}"
+        );
+    }
+
+    /// A command too wide for the window goes on over more lines, each
+    /// ending in ` \`, never inside quotes; a short one stays as it is.
+    #[test]
+    fn commands_go_on_over_lines_that_paste_as_one() {
+        assert_eq!(
+            command_lines("doas bunny update"),
+            "                  doas bunny update\n"
+        );
+        let long = "bunny add --flatpak org.gnome.Calculator com.github.tchx84.Flatseal \
+                    io.github.flattool.Warehouse";
+        let lines = command_lines(long);
+        assert_eq!(
+            lines,
+            "                  bunny add --flatpak org.gnome.Calculator \\\n\
+             \x20                   com.github.tchx84.Flatseal io.github.flattool.Warehouse\n"
+        );
+        fits(&lines);
+        // What the shell reads: the same command.
+        let joined = lines.replace(" \\\n", " ");
+        assert_eq!(
+            joined.split_whitespace().collect::<Vec<_>>().join(" "),
+            long
+        );
+        // A quoted part stays together.
+        let quoted = command_lines(
+            "doas sh -c 'mv /sys/fs/pstore/dmesg-* /var/log/pstore/ && echo the crash records \
+             were moved'",
+        );
+        assert!(
+            quoted.contains("'mv /sys/fs/pstore/dmesg-* /var/log/pstore/ && echo the crash"),
+            "{quoted}"
+        );
     }
 
     #[test]
@@ -2117,6 +2782,7 @@ mod tests {
             last,
             at: "20261118-080000".into(),
             to: Some("bunny-20261117-091500".into()),
+            update: false,
         };
         notes::write_state(r, &state(notes::Kind::Rollback)).unwrap();
         let config = r.join("bunny.toml");

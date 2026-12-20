@@ -58,13 +58,15 @@ Small, one PR each. New ones are added here as they're found (from the
 G16, reports and the nightly runs); anything that adds a feature waits for
 the cycle after the release.
 
-1. [ ] **The runner can test `main`** (described just below; first).
-2. [ ] **"Last change" names an update as an update.** After `bunny
+1. [x] **The runner can test `main`** (#476, merged December 19; nightly at 12:40 AM Toronto, after the first PR run):
+   `tools/test-prs.sh --main [tests]` and the "VM tests of main" workflow,
+   nightly and by hand, results on the issue "Automated VM tests of main".
+2. [x] **"Last change" names an update as an update** (#477, merged December 19). After `bunny
    update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the
    kind keep reading as "a switch".
-3. [ ] **Status lines wider than 80 columns**: the item "`bunny status`
+3. [x] **Status lines wider than 80 columns** (#478, merged December 19) (`daily/status-fits-80`): the item "`bunny status`
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
@@ -79,14 +81,18 @@ the cycle after the release.
    live USB page. Boot menus are a hotspot: the `root-path` label, the
    checklist, and a VM test that the menu still boots, with a
    `# failure case:` line (the other entry still boots too).
-6. [ ] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
+6. [~] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
    Trust: "tests for the unhappy paths"). A VM test that starts an apply
    with a small change, interrupts it partway, then checks: the system
    is still on the old generation, `bunny status` says what happened in
    plain words, the next `bunny apply` finishes cleanly, and nothing is
    left half-written (`/etc/bunny`, the lock). If it finds a bug, fix it
    in the same PR when small; otherwise write it here as a new fix.
-7. [ ] **Unhappy path: a full disk during `bunny apply`** (same item of
+   PR: `daily/apply-ctrl-c`. Found and fixed: `bunny status` didn't say a
+   switch had stopped (only "not applied yet", with "Last change" still
+   naming the switch before); it now shows an **Unfinished** line with
+   both ways on.
+7. [x] **Unhappy path: a full disk during `bunny apply`** (#482, merged December 19) (same item of
    #321). A VM test that fills the disk to a few MB before an apply,
    then checks bunny stops before changing anything (or rolls back), says
    in plain words that the disk is full and what to free, and leaves no
@@ -105,7 +111,7 @@ the cycle after the release.
    boots and shows the line, with a `# failure case:` line (the copy is
    refused or fails: a plain message, not a blank screen).
 
-9. [ ] **"This start wasn't checked" when an older bunny did check it**
+9. [x] **"This start wasn't checked" when an older bunny did check it** (#489, merged December 19)
    (seen on the G16 testing #479, December 18). Right after a new bunny
    replaces an old one, the check's notes are still in the old format (no
    start ID), and `bunny status` says "the bunny-boot-check service didn't
@@ -117,6 +123,213 @@ the cycle after the release.
    and the sleep hook run `/usr/bin/bunny` first); say so in
    `docs/VM-TESTS.md` and use `/usr/bin/bunny` (keeping the packaged one
    aside) for tests on real machines.
+
+10. [x] **Secure Boot, attacked on purpose** (#490, merged December 19: a changed kernel was refused, and so was a module with its signature cut off; the two known gaps showed as expected) (the maintainer, December 19:
+    test it to find gaps, not only to see it work; `daily/secure-boot-attacks`,
+    a VM test only). With Secure Boot on: every kernel and undo copy really
+    signed (`sbctl verify`, the signature's maths); a kernel with one byte
+    changed after signing must not start (the boot menu tries it first,
+    then falls back); and two known gaps checked rather than assumed: an
+    option added to the boot menu, and a module with its signature cut off
+    (what NVIDIA's unsigned driver would meet). Known gaps are LOOK lines,
+    real holes are FAILs. Once item 1 lands, this test joins the set run
+    against `main` every night, with the other boot and undo tests. Left
+    for later: a kernel installed by plain `emerge` stays unsigned until the
+    next `bunny apply`, and `bunny status` doesn't warn about a kernel the
+    firmware won't start.
+
+**More tests for the rest of the week** (the maintainer, December 19: "make
+0.2 as stable as possible"; tests and fixes only, so they belong in the
+fixes-only week). Night sessions take them in order once 2 to 9 have PRs.
+Each is a VM test that joins the nightly `main` run once merged; a problem
+it finds becomes its own fix here.
+
+11. [ ] **Updating from the last release.** Everyone on 0.1 alpha meets
+    0.2 by updating, not by installing fresh. A real install with the
+    released bunny (`v0.2.0`, from the release downloads), then the
+    installed system updated to this build's bunny and switched: it
+    starts, `bunny status` is clean, undo still goes back to before the
+    update. `# failure case:` the update stopped half-way (Ctrl+C), then
+    run again.
+12. [ ] **The Guide's install page, run as written.** The commands in the
+    manual-install pages' code blocks, taken from the Markdown in order
+    and run in a fresh VM (questions answered as the page says). A page
+    that has drifted from what bunny does fails here, not on a newcomer's
+    computer. Only the "On the live USB" and "On your new system" blocks;
+    the page marks any it can't run in a VM.
+13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
+    files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
+    encryption; a few changed USE flags and one package compiled from
+    source; Flatpak apps. One real install each night, rotating by the
+    day of the year, so the nightly run stays about the same length.
+14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+    (from 10): with Secure Boot on, a kernel in /boot not signed with your
+    key (installed by plain `emerge`, or a signing that failed) gets a ⚠
+    line saying it won't start and the command that signs it. A fix, with
+    a unit test and a VM test (copy an unsigned kernel in, status warns).
+15. [ ] **Power cut in the middle of a switch.** The VM killed (not shut
+    down) while `bunny apply` is installing, then started: it starts, status
+    says the switch didn't finish, and the same command finishes it.
+    `# failure case:` killed while the boot menu is being written (a
+    hotspot: the menu must still start the system).
+16. [~] **Daytime tests** (the maintainer, December 19: "my PC is almost
+    always not doing anything"; `daily/daytime-tests`). One round an hour
+    through the day, stepping aside whenever the desktop is in use, results
+    on the issue "Daytime tests". The first two rounds: the same config
+    installed twice must give the same system (`same-config-twice`), and
+    add, undo, restart, again and again (`undo-cycles`).
+17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+    in a VM, `bunny add` random packages with random USE flag changes, one
+    at a time, and keep every failure's output. The point is bunny's
+    messages, not Gentoo's broken builds: each failure must say in plain
+    words what happened and what to do (a ✗ line and a next step, never
+    only emerge's output). Each round writes what it tried and what bunny
+    said; a message that fails the check is a LOOK line with the output.
+18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
+    `cargo fuzz` target for reading a config (and a host file), run an
+    hour a day by a scheduled workflow; a crash is saved as a test case
+    and opens an issue. Any panic is a bug: a broken config gets a
+    message naming the file and line.
+19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+    VM killed at a random second during `bunny apply`, then started; it
+    must start, and the same command must finish the switch. Each round
+    tries a few different moments and notes when each cut came.
+20. [ ] **Sorting the daytime results** (a scheduled session in the
+    evening, not a PR): reads the day's comment on "Daytime tests", reruns
+    anything that looks flaky, and puts what's real on this list as a fix.
+    It doesn't open fix PRs (the night sessions do).
+
+21. [ ] **`bunny status`: a long label pushes its text out of line**
+    (seen reviewing #478, December 19): "Your services" is wider than the
+    other labels, so its text starts a column later than every other row.
+    Give the label column the width of the longest label, or shorten it
+    ("Services (you)"). A unit test with the full set of labels.
+
+**The Guide, reviewed by two other AIs** (its three new rules are in
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 32 before 13 to
+21, the maintainer's call on December 20, so the Guide is in shape for the
+release) (December 20, GPT-6 Luna read the
+live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
+only what held up is here. Guide changes are fine in the fixes-only week.
+
+22. [x] **"Every change can be undone" promises too much** (December 20) (Guide's front
+    page; the website's "Undo anything"). A rollback covers the system, not
+    your files in /home, not hand edits made after that generation, not a
+    dead disk. Say "changes bunny makes can be undone" and link the limits.
+23. [x] **Undo a change: what a rollback throws away.** (December 20) A warning box: hand
+    edits to /etc (or anywhere on the system) made after the generation you
+    go back to are lost; /home isn't touched; a generation isn't a backup
+    of your files. And the page's missing first line (rule: where you are),
+    and "As your user" / "With doas" beside each command.
+24. [x] **The "where you are" line on every page.** (`daily/guide-where-you-are`: all 38 pages in Start here, Desktops and Everyday tasks, one format, and `tools/guide-where-you-are.sh` checks it in the Guide's check.) About 30 pages in
+    Start here and Everyday tasks open without saying who the page is for,
+    what comes before and after. One line each; start with the most-read
+    (Install a program, Check that everything is in order, Update, Undo).
+25. [x] **Install Bunny Linux is too long (550 lines) and does too many
+    jobs.** Keep one short main path; move making the USB, installing over
+    SSH, writing a config first and troubleshooting to pages of their own,
+    each linked with what skipping it costs. PR: `daily/guide-install-split`
+    (the main path in seven steps, 378 lines; "Make the install USB drive",
+    "Install from another computer (SSH)", "Write your config before
+    installing" and "If the install goes wrong" under it).
+26. [x] **Check that everything is in order: lead with the job.** Run this,
+    here's a healthy result, a ⚠ or ✗ line means go to its link. The
+    line-by-line reference moves to Going further. PR:
+    `daily/guide-status-job` (the new page "bunny status, line by line"; a
+    unit test keeps the page's healthy screen identical to what bunny
+    prints).
+27. [~] **Table of contents.** (`daily/guide-contents`) Merge "What to do first" and "Your first five
+    minutes"; move "Helping test" out of the beginner path; move "Reading
+    Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
+    CPU features" (drivers are a task, CPU flags are build tuning); add "Back
+    up your files and your config" (generations aren't backups).
+
+**Rollback, reviewed by another AI** (December 20, GPT-6 Luna read
+`rollback.rs`; each finding checked against the code). Night sessions take
+these right after 24 to 27. Both are hotspots: a `# failure case:` VM test,
+the checklist and the `root-path` label.
+
+28. [ ] **Never a moment with no `@`.** `bunny rollback` and the boot menu's
+    undo (`boot/bunny-rollback.sh`) swap with two renames: `@` to
+    `@replaced-<time>`, then `@restoring-<time>` to `@`. A power cut whose
+    btrfs commit lands between them leaves no `@`, and the system won't
+    start (fixable from a live USB, but nobody should have to). Fix: swap
+    in one step with `renameat2(RENAME_EXCHANGE)` (`mv --exchange` in the
+    startup image), then rename the old one to `@replaced-<time>`; and the
+    boot script, on every start, finishes a half-done swap when it finds no
+    `@` but a matching `@restoring-`/`@replaced-` pair. Run `btrfs
+    filesystem sync` before saying "restart". Failure case: a VM test that
+    stops after the first step (a fake `mv` that fails, then a reboot) and
+    checks the system still starts.
+29. [ ] **A failed look for nested subvolumes stops the rollback.**
+    `nested_subvolumes` turns a failed `btrfs subvolume list` into "none",
+    so a rollback goes ahead and the restored system has empty folders where
+    `/var/lib/docker` or `/srv` were (the data is safe in `@replaced-`, but
+    it looks gone). Fix: a failed listing stops before anything changes, in
+    plain words. Also: a failed `umount` of the temporary mount is said, not
+    ignored. Failure case: a unit test with a runner whose listing fails.
+
+30. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+    true for `bunny install --new-config`** (found writing item 25's
+    "Write your config before installing", December 20). Answering `n` with
+    a mistake still in the file stops with "The config still has problems"
+    and leaves the mistake in `bunny.toml`; with an early `--edit` the
+    install stops. Only the late edit (`--config` with `--edit`, inside the
+    new system) really keeps the starter settings. Either put the starter
+    text back (and say so) or ask "Stop here? The file keeps your changes
+    and its mistake", per caller. A unit test for each; then update that
+    page's "If you see this" box and `tests/vm/guide-install-split.sh`'s
+    LOOK line.
+
+Checked and not taken: names (a generation must be a folder in
+`/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
+two rollbacks at once (`/run/bunny.lock` stops the second), and encrypted
+disks (`/dev/mapper/...` mounts fine; the encrypted VM tests cover it).
+
+**The Guide's shape, and Gentoo's choices** (the maintainer, December 20,
+after reading the Guide PRs; checked against the Gentoo Handbook's install
+chapters). Guide only, so they fit this week; night sessions take them
+after 28 and 29.
+
+30. [ ] **Group the table of contents by job.** Everyday tasks is one flat
+    list of about 29 pages. Group it in `SUMMARY.md` (mdBook folds them):
+    *Your desktop* (a section of its own: How your desktop starts, the
+    desktops, Make apps look right); Everyday tasks as *Software*,
+    *Keeping it healthy* (status, update, undo, back up, free up space,
+    when something goes wrong), *Hardware*, *System and security*,
+    *Gentoo's way of building* (how programs are built, USE flags, CPU
+    features) and *More than one computer*; Going further as *Reference*
+    and *Moving and testing*. No page changes, only where it sits; the
+    "where you are" lines follow the new order.
+31. [ ] **"Choices Bunny makes for you, and how to change them"** (a new
+    page near the top of Everyday tasks). One table per install step, in
+    the Handbook's order: what Gentoo lets you choose, what Bunny picks,
+    and whether you can change it: ✓ (with its page), by hand (with a
+    recipe), or not yet (said plainly, with a command to see what you
+    have). From the Handbook review: the disk (btrfs only; GPT and UEFI
+    only; LVM and RAID not yet), swap and zram, the stage (OpenRC only;
+    multilib), profile, make.conf, mirrors, prebuilt packages, licences,
+    time zone, **the locale** (the installer always writes `en_US.UTF-8`;
+    nothing in bunny.toml changes it yet: say so, with the by-hand fix),
+    firmware and microcode, the kernel (distribution kernel; your own
+    configured kernel by hand), the startup image (dracut; ugrd planned),
+    the boot menu (GRUB or Limine; systemd-boot and EFI stub not yet),
+    the network (dhcpcd, NetworkManager, iwd; netifrc and a fixed IP
+    address by hand), the logger (sysklogd; syslog-ng or metalog by hand),
+    cron (cronie; dcron, fcron, bcron by hand), time sync (chrony), file
+    indexing, shell completion, remote login (sshd), admin rights (sudo
+    or doas), **how the desktop starts** (item 32), power management on
+    laptops (none set up yet), sound (PipeWire; ALSA only by hand), and
+    what isn't possible: systemd, musl, a BusyBox userland, mdev or eudev.
+32. [ ] **"How your desktop starts"** (the fork overview, first page under
+    *Your desktop*): what a seat is (who gets the screen and keyboard),
+    the session bus (D-Bus), where `XDG_RUNTIME_DIR` comes from, and how
+    you log in (a TTY, greetd, SDDM, auto-login). Says what bunny does
+    today (`[desktop] wayland = true`: elogind and D-Bus), which desktops
+    need elogind (KDE Plasma), and that the other routes are coming
+    (after-alpha item 16) with every combination tested. Says what each
+    piece costs if you leave it out (no D-Bus: no portals, so no screen
+    sharing or Flatpak file pickers; no NetworkManager; no Bluetooth).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -776,6 +989,10 @@ go into 0.2:
 7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
    (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
    and `[build] sources`. Builds on `bunny serve` part 1.
+   **Reconsider before starting** (December 20, a strategy review):
+   Gentoo already serves prebuilt packages; a cache of our own means
+   signing, freshness and uptime become Bunny's job. Decide whether it's
+   worth it after 0.2, with numbers on how often installs compile.
 8. [ ] **Binky, part 1: bunny writes its status file** (the maintainer,
    December 15: "I'll feel comfortable once we get Binky on Bunny").
    `/run/bunny/status` exactly as Binky's `docs/STATUS-FORMAT.md` says
@@ -813,6 +1030,54 @@ go into 0.2:
    "COSMIC's apps on Bunny" (what works, that they compile, how they look),
    and the Store's Flatpaks showing in `bunny status`. Later, Binky writes
    COSMIC's theme files so they match. VM test on a Mango or Hyprland VM.
+14. [ ] **Prebuilt or compiled, per package** (the maintainer, December 20:
+   "make it an option for per package binary or compiled"). Today
+   `[build] features` turns prebuilt packages on or off for the whole
+   system. Add it to `[pkg."<category/name>"]`: `prebuilt = true` (fetch
+   it ready-made when Gentoo has one) or `prebuilt = false` (always
+   compile it, like `-march=native` builds of a game engine). Plain-words
+   preview in `bunny plan` ("firefox: prebuilt", "mesa: compiled for this
+   CPU"), `bunny status` notes a package that was meant to be prebuilt but
+   got compiled (no prebuilt for its USE flags), and the Guide's "How
+   programs are built" page gets a recipe. Check first which emerge options
+   do it (`--usepkg-exclude` for "compile these"; whether Portage can take
+   only some packages prebuilt when the rest are compiled). Unit tests for
+   the options bunny passes; a VM test that one package comes prebuilt
+   and another compiles.
+15. [ ] **Say the existing-Gentoo route out loud** (December 20): bunny
+   already installs onto a running Gentoo ("Already on Gentoo? Getting
+   bunny", "Moving an existing install"). Put it on the website's front
+   page and the Guide's welcome page as a second way in: "Already on
+   Gentoo? Try bunny without reinstalling."
+16. [ ] **How your desktop starts: every route, every combination tested**
+   (the maintainer, December 20: "I don't want only one extra option, I
+   believe we should test these combinations and provide them"; Bunny's
+   flexibility rule from December 15). Today `[desktop] wayland = true`
+   always means elogind and D-Bus. Make each piece a choice in
+   `[desktop]`, with today's as the default:
+   - **seat:** `"elogind"` or `"seatd"` (the seatd service, the `seat` and
+     `video` groups, `sys-auth/seatd` with `server`);
+   - **runtime folder** (`XDG_RUNTIME_DIR`) without elogind: OpenRC's own
+     user sessions (pam_openrc), or another way if that doesn't hold up
+     (pam_rundir and turnstile aren't in Gentoo's repository: check GURU);
+   - **D-Bus:** on (the system bus, and a session bus for the desktop) or
+     off, with what stops working said in the plan;
+   - **login:** a TTY with the desktop started from your shell, greetd
+     (with tuigreet), SDDM (Plasma), and auto-login for each.
+   A test matrix in the VM: each desktop (Hyprland, Mango, Sway, Plasma)
+   with each seat and login that can work, started for real (the
+   compositor runs and a Wayland client connects), suspend asked through
+   the right tool; combinations that can't work (Plasma without elogind)
+   are refused by `bunny check` in plain words, and the Guide lists them.
+   One Guide page per route under "How your desktop starts", each with
+   its own full recipe.
+17. [ ] **The Handbook's other choices in bunny.toml** (from the same
+   review; each one a recipe first, a setting once it's tested):
+   `[system] locale` (and the installer asks; today it's always
+   `en_US.UTF-8`), the logger, cron and time-sync alternatives, power
+   management for laptops (power-profiles-daemon or TLP), a fixed IP
+   address, file indexing (plocate), Portage's distcc and ccache, your
+   own kernel configuration, and the Guide pages that go with them.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
@@ -1874,6 +2139,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       plus a system-wide fastfetch setting that uses it; later, offer the
       logo to fastfetch itself. It replaces a file from Gentoo's baselayout,
       so it's the first entry in OVERRIDES.md. Needs the logo (design work).
+      **The real logo arrived (December 19):** `branding/logo` (full
+      illustration, solid and outline icons, with and without whiskers).
+      Still to do: swap it in for the placeholder (fastfetch, the boot
+      screen, the installer, the site).
 - [x] **Downloading a repository prints emaint's raw output** (git clone
       lines, "Performing Global Updates", every `profiles/updates` file,
       "Action: sync … returned code = 0"). Show one line per repository
@@ -2124,7 +2393,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       further down that it loaded firmware, and "-c99" and "-101" count as
       one family of files. Same photo: Secure Boot's note ran past the
       window's edge (now wrapped).
-- [ ] **`bunny status` lines wider than the window** (December 17, found
+- [~] **`bunny status` lines wider than the window** (`daily/status-fits-80`; December 17, found
       by a VM test): some lines still pass 80 columns ("⚠ Updates  package
       list from 31 days ago; there may be security fixes waiting", the
       security line that ends in `glsa-check --dump <number>`, the Flatpak

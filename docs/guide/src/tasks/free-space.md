@@ -1,5 +1,9 @@
 # Free up space
 
+*For anyone whose disk is filling up. Before this: [Undo a change](undo.md),
+which explains the generations that use the space. After this: [Check that
+everything is in order](status.md).*
+
 Every generation keeps the files that changed since, so over time they use
 disk space.
 
@@ -37,6 +41,43 @@ every switch end with a warning:
 ```
 
 `bunny status --check` exits 1 while that warning shows.
+
+## When the disk is full
+
+With less than 1 GB free (on `/`, or on `/var/tmp` where Portage builds),
+`bunny apply` and `bunny update` stop before they change anything:
+
+```
+✗ The disk is full: only 180 MB free on /. Nothing was changed.
+  A switch that runs out of room halfway can leave programs half-installed,
+  so bunny stops before it starts.
+  Free some space, then run `sudo bunny switch` again:
+  `sudo bunny clean --keep 3` removes all but the newest 3 generations,
+  which usually frees the most. More ways in the Guide: Free up space.
+```
+
+No snapshot is taken, emerge doesn't start, and your config and
+`bunny.lock` stay as they were. Free some room (below), then run the same
+command again.
+
+A change that only **takes things away** (removing packages or a
+repository) still goes ahead on a full disk, since that's one way to free
+it.
+
+> **If you see this:** `The disk filled up while emerge was working.`
+>
+> The disk ran out of room in the middle of a switch or an update (it had
+> more than 1 GB when it started, but a big package needed more). Packages
+> emerge had already finished stay installed; the one it was on wasn't.
+> bunny took a snapshot first, so `bunny rollback` takes you back to how
+> it was. Or free some space and run the same command again: it picks up
+> where it stopped.
+
+Check how much room you have:
+
+```sh
+df -h / /var/tmp
+```
 
 ## Remove them yourself
 

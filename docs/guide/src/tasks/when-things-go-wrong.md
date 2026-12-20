@@ -1,5 +1,9 @@
 # When something goes wrong
 
+*For anyone who saw a ✗ line, an error, or a computer that won't start.
+Before this: whatever you were doing. After this: [Check that everything is
+in order](status.md), all ✓.*
+
 First: don't worry. bunny saves your system before every change, so almost
 nothing here can leave you stuck. This page goes through what you might
 see, from the most common to the rarest, and what to do about each.
@@ -46,10 +50,28 @@ It's safe to stop bunny at any point:
     • Undo the whole attempt: `bunny rollback`, then restart. …
     • Finish it later: `bunny switch` picks up where this stopped.
   ```
+
+  Until you do one of the two, `bunny status` reminds you, with the same
+  two ways on:
+
+  ```
+  ⚠ Unfinished    a switch was stopped with Ctrl+C
+                  Started Dec 18, 5:20 AM (3 minutes ago).
+                  It was doing: + firefox
+                  Some of its changes are in, some aren't. To finish it:
+                    sudo bunny switch
+                  Or undo it (back to just before it), then restart:
+                    sudo bunny rollback
+  ```
+
+  The same line shows if a switch or update stopped any other way part-way
+  (emerge failed, or bunny was closed or the computer went off). Your
+  `bunny.toml` and `bunny.lock` are left as they were; `bunny.lock` is
+  only brought up to date once a switch finishes.
 - **During `bunny install`** (on the live USB), bunny stops what's running
   in the new system, unmounts it and locks the disk again, so the same
   `bunny install` command can be run again from the beginning. See
-  [Install](../start/installing.md#6-install).
+  [If the install goes wrong](../start/install-problems.md#while-it-installs).
 
 ## If the disk is full
 

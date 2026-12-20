@@ -17,7 +17,12 @@ refuse "status doesn't ask for a restart" "Restart to use the new kernel"
 section "The same version installed again"
 doas touch "/boot/vmlinuz-$fake"
 b status
-expect "status asks for a restart" "Restart to use the new kernel ($fake; this one is $running)"
+# Wrapped to fit 80 columns (status-fits-80): compare the words.
+if printf '%s' "$out" | tr -s ' \n' '  ' | grep -qF "Restart to use the new kernel ($fake; this one is $running)"; then
+    pass "status asks for a restart"
+else
+    fail "status asks for a restart" "$(printf '%s' "$out" | grep -A2 'Restart to use')"
+fi
 
 doas rm -f "/boot/vmlinuz-$fake"
 doas rm -rf "/lib/modules/$fake"

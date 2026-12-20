@@ -8,7 +8,8 @@ cheap: they share all the data that hasn't changed since.
 
 Next to each one, bunny keeps a small note (`/.snapshots/bunny-….toml`)
 saying what came right after it: a switch (with a summary like
-`+ tmux, start cronie`) or a rollback (and which generation it went to).
+`+ tmux, start cronie`; a switch made by `bunny update` also has
+`update = true`) or a rollback (and which generation it went to).
 `/.snapshots/bunny-state.toml` remembers the last thing bunny did, which is how
 `rollback list` knows what you're running.
 

@@ -38,6 +38,43 @@ pub fn warning(total: u64, free: u64) -> Option<String> {
     ))
 }
 
+/// Below this much free room a switch or an update doesn't start: running out
+/// halfway can leave programs half-installed.
+pub const STOP_FREE_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// Why a switch or an update shouldn't start (`what`: "switch" or "update"),
+/// or nothing when there's room. `free` is the free room on `place`;
+/// `again` is the command to run once there's room (without backticks), and
+/// `admin` the admin command ("sudo" or "doas") both commands start with.
+pub fn stop(free: u64, place: &str, what: &str, again: &str, admin: &str) -> Option<String> {
+    if free >= STOP_FREE_BYTES {
+        return None;
+    }
+    let an = if what.starts_with('u') { "An" } else { "A" };
+    Some(format!(
+        "✗ The disk is full: only {} free on {place}. Nothing was changed.\n  \
+         {an} {what} that runs out of room halfway can leave programs half-installed,\n  \
+         so bunny stops before it starts.\n  \
+         Free some space, then run `{admin} {again}` again:\n  \
+         `{admin} bunny clean --keep 3` removes all but the newest 3 generations,\n  \
+         which usually frees the most. More ways in the Guide: Free up space.",
+        size(free)
+    ))
+}
+
+/// [`stop`] for the system at `root`: the disk with the least room of the
+/// system itself and the folder Portage builds in (`/var/tmp`).
+pub fn stop_check(root: &Path, what: &str, again: &str, admin: &str) -> Option<String> {
+    let (free, place) = [("", "/"), ("var/tmp", "/var/tmp")]
+        .into_iter()
+        .filter_map(|(sub, shown)| {
+            let path = root.join(sub);
+            usage(&path).map(|(_, free)| (free, shown))
+        })
+        .min_by_key(|(free, _)| *free)?;
+    stop(free, place, what, again, admin)
+}
+
 /// The warning for the disk holding `path`, if it's nearly full.
 pub fn check(path: &Path) -> Option<String> {
     let (total, free) = usage(path)?;
@@ -77,6 +114,44 @@ mod tests {
         let w = warning(16 * GB, 4 * GB).unwrap();
         assert!(w.contains("75% full (4.0 GB free)"), "{w}");
         assert!(warning(16 * GB, GB / 2).unwrap().contains("512 MB free"));
+    }
+
+    #[test]
+    fn under_1_gb_free_stops_a_switch() {
+        let m = stop(40 * 1024 * 1024, "/", "switch", "bunny apply", "doas").unwrap();
+        assert!(
+            m.starts_with("✗ The disk is full: only 40 MB free on /. Nothing was changed."),
+            "{m}"
+        );
+        assert!(m.contains("A switch that runs out of room halfway"), "{m}");
+        assert!(m.contains("then run `doas bunny apply` again"), "{m}");
+        assert!(m.contains("`doas bunny clean --keep 3`"), "{m}");
+        assert!(m.contains("bunny clean --keep 3"), "{m}");
+        let m = stop(GB / 2, "/var/tmp", "update", "bunny update", "doas").unwrap();
+        assert!(m.contains("512 MB free on /var/tmp"), "{m}");
+        assert!(m.contains("An update that runs out"), "{m}");
+        assert_eq!(stop(GB, "/", "switch", "x", "doas"), None);
+        assert_eq!(stop(200 * GB, "/", "switch", "x", "doas"), None);
+    }
+
+    #[test]
+    fn every_stop_line_fits_80_columns() {
+        let m = stop(0, "/var/tmp", "update", "bunny update", "doas").unwrap();
+        for line in m.lines() {
+            assert!(line.chars().count() <= 80, "{line}");
+        }
+    }
+
+    #[test]
+    fn a_real_disk_with_room_doesnt_stop() {
+        // The test machine has more than 1 GB free; a missing root has no disk.
+        if usage(Path::new("/")).is_some_and(|(_, free)| free >= STOP_FREE_BYTES) {
+            assert_eq!(stop_check(Path::new("/"), "switch", "x", "doas"), None);
+        }
+        assert_eq!(
+            stop_check(Path::new("/no/such/root"), "switch", "x", "doas"),
+            None
+        );
     }
 
     #[test]

@@ -1,5 +1,9 @@
 # Start a program at boot (services)
 
+*For anyone who wants a background program (an SSH server, a firewall,
+printing) started at boot. Before this: [Install a program](install.md).
+After this: [Turn on the firewall](firewall.md).*
+
 Some programs run quietly in the background the whole time the computer is
 on: the SSH server, the firewall, NetworkManager, a print service. Linux
 calls these **services**. On Bunny Linux, **OpenRC** starts them (it's the

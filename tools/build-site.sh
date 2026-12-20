@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 rm -rf _site
 mkdir -p _site/fonts
-cp site/*.html site/*.css _site/
+cp site/*.html site/*.css site/*.svg site/*.png _site/
 cp docs/guide/theme/fonts/*.woff2 docs/guide/theme/fonts/OFL-Geist.txt _site/fonts/
 mdbook build docs/guide -d "$PWD/_site/guide"
 
