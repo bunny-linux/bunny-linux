@@ -205,6 +205,36 @@ it finds becomes its own fix here.
     Give the label column the width of the longest label, or shorten it
     ("Services (you)"). A unit test with the full set of labels.
 
+**The Guide, reviewed by two other AIs** (December 20, GPT-6 Luna read the
+live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
+only what held up is here. Guide changes are fine in the fixes-only week.
+
+22. [ ] **"Every change can be undone" promises too much** (Guide's front
+    page; the website's "Undo anything"). A rollback covers the system, not
+    your files in /home, not hand edits made after that generation, not a
+    dead disk. Say "changes bunny makes can be undone" and link the limits.
+23. [ ] **Undo a change: what a rollback throws away.** A warning box: hand
+    edits to /etc (or anywhere on the system) made after the generation you
+    go back to are lost; /home isn't touched; a generation isn't a backup
+    of your files. And the page's missing first line (rule: where you are),
+    and "As your user" / "With doas" beside each command.
+24. [ ] **The "where you are" line on every page.** About 30 pages in
+    Start here and Everyday tasks open without saying who the page is for,
+    what comes before and after. One line each; start with the most-read
+    (Install a program, Check that everything is in order, Update, Undo).
+25. [ ] **Install Bunny Linux is too long (550 lines) and does too many
+    jobs.** Keep one short main path; move making the USB, installing over
+    SSH, writing a config first and troubleshooting to pages of their own,
+    each linked with what skipping it costs.
+26. [ ] **Check that everything is in order: lead with the job.** Run this,
+    here's a healthy result, a ⚠ or ✗ line means go to its link. The
+    line-by-line reference moves to Going further.
+27. [ ] **Table of contents.** Merge "What to do first" and "Your first five
+    minutes"; move "Helping test" out of the beginner path; move "Reading
+    Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
+    CPU features" (drivers are a task, CPU flags are build tuning); add "Back
+    up your files and your config" (generations aren't backups).
+
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
 
