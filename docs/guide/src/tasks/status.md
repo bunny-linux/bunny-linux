@@ -1,5 +1,10 @@
 # Check that everything is in order
 
+*For anyone who wants to know whether their system is in good shape: after
+any change, or whenever something feels off. Before this: [What to do
+first](../start/after-installing.md). After this: whatever page a ⚠ or ✗
+line points to, or [Install a program](install.md) when it's all ✓.*
+
 ```sh
 bunny status
 ```

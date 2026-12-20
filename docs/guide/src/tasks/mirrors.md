@@ -1,10 +1,9 @@
 # Pick faster download servers (mirrors)
 
-For you if Bunny Linux is installed and downloads are slow (an update
-that crawls, a download that stops halfway), or you'd simply like to use a
-server in your own country. Before this:
-[Update your system](update.md). After it: nothing; this page stands on its
-own.
+*For anyone with Bunny Linux installed whose downloads are slow (an update
+that crawls, a download that stops halfway), or who would rather use a
+server in their own country. Before this: [Update your system](update.md).
+After this: nothing; this page stands on its own.*
 
 **What you'll have at the end:** source code and ready-made packages
 coming from a server you chose, Gentoo's own address kept as the spare,

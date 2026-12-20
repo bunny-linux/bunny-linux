@@ -1,5 +1,11 @@
 # Make apps look right on a Wayland desktop
 
+*For anyone on a tiling desktop (Hyprland, Mango or Sway) whose apps look
+bright white or can't open a file picker. Before this: your desktop's page
+([Hyprland](../desktops/hyprland.md), [Mango](../desktops/mango.md) or
+[Sway](../desktops/sway.md)). After this: [Install desktop apps with
+Flatpak](flatpak.md).*
+
 On a tiling desktop (Hyprland, Mango, Sway) nothing sets a theme for you, so
 apps start bright white, with odd fonts, and some can't open a file picker.
 This page fixes that. (KDE Plasma does all of it by itself: it has its own

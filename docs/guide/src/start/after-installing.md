@@ -1,5 +1,10 @@
 # What to do first
 
+*For anyone who has just installed Bunny Linux and logged in to a terminal.
+Before this: [Install Bunny Linux](installing.md). After this: a desktop:
+[KDE Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md).*
+
 You've [installed Bunny Linux](installing.md) and logged in to a terminal.
 Three things are worth doing first: learn how a change works, keep your
 config safe in git, and add a desktop.

@@ -1,5 +1,10 @@
 # Secure Boot
 
+*For anyone who wants their computer to start only a bootloader and kernel
+signed with their own keys. Before this: [Install Bunny
+Linux](../start/installing.md). After this: [Check that everything is in
+order](status.md).*
+
 Secure Boot is a firmware setting: the computer only starts programs signed
 with a key it trusts. It stops a tampered bootloader or kernel from
 starting.

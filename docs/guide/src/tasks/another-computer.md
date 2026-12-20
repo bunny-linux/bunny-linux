@@ -1,5 +1,10 @@
 # Set up the same system on another computer
 
+*For anyone with a second computer who wants the same system on it. Before
+this: a config you're happy with, kept in git ([What to do
+first](../start/after-installing.md#keep-your-config-in-git)). After this:
+[Check that everything is in order](status.md) on the new computer.*
+
 Your system is two files:
 
 - `/etc/bunny/bunny.toml`: what you want

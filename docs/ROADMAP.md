@@ -221,7 +221,7 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     go back to are lost; /home isn't touched; a generation isn't a backup
     of your files. And the page's missing first line (rule: where you are),
     and "As your user" / "With doas" beside each command.
-24. [ ] **The "where you are" line on every page.** About 30 pages in
+24. [~] **The "where you are" line on every page.** (`daily/guide-where-you-are`: all 38 pages in Start here, Desktops and Everyday tasks, one format, and `tools/guide-where-you-are.sh` checks it in the Guide's check.) About 30 pages in
     Start here and Everyday tasks open without saying who the page is for,
     what comes before and after. One line each; start with the most-read
     (Install a program, Check that everything is in order, Update, Undo).
