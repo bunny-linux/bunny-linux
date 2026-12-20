@@ -180,6 +180,15 @@ doas rsync -aH --info=progress2 /mnt/backup/home/ /home/
 doas umount /mnt/backup
 ```
 
+**Why the same user name:** rsync gives each file back to its owner by
+name, and the folder keeps its old name. With the same user name, your
+files land in your home folder and are yours again. With a different
+name, they land in `/home/<old name>` instead of your new home, and their
+owner is whichever account has the old one's number (rsync falls back to
+the number when a name doesn't exist), which may not be you. Use the same
+name, or fix it afterwards with `doas chown -R <new name>: /home/<old name>`
+and move the files over.
+
 Check it worked: `ls ~` shows your folders again. Log out and back in so
 programs pick up your settings.
 
