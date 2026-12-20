@@ -103,7 +103,10 @@ doas mkfs.ext4 -L backup /dev/<your drive's partition>
 It asks to confirm only if the drive already has something on it (type `y`
 and Enter) and ends with `Writing superblocks and filesystem accounting
 information: done`. Run `lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS` again:
-the partition now says `ext4` and `backup`.
+the partition now says `ext4` and `backup`. (Still empty? Your user's
+`lsblk` reads them from what the system noted when the drive appeared; run
+it as `doas lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS` to have it read
+the drive itself.)
 
 ## 3. Copy your files and config to the drive
 

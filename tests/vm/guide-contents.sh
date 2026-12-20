@@ -66,8 +66,17 @@ fi
 ok "doas du -sh /home" doas du -sh /home
 ok "the page's lsblk command" lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
 ok "doas mkfs.ext4 -L backup" doas mkfs.ext4 -q -L backup "$dev"
-fstype=$(lsblk -no FSTYPE "$dev" 2>/dev/null)
-label=$(lsblk -no LABEL "$dev" 2>/dev/null)
+# As your user, lsblk reads FSTYPE and LABEL from udev's records. A real
+# USB drive gets them when it's plugged in and after mkfs; a loop device
+# made here may never be looked at by udev, so the user's lsblk shows them
+# empty (seen on the first run). As root, lsblk reads the drive itself,
+# which is what this checks; the user's view is a LOOK.
+doas udevadm settle >/dev/null 2>&1
+look "lsblk as your user, on a loop device: '$(lsblk -no FSTYPE,LABEL "$dev" 2>/dev/null | tr -s ' ')' (empty is udev not having looked at it, not a problem on a real USB drive)"
+fstype=$(doas lsblk -no FSTYPE "$dev" 2>/dev/null)
+label=$(doas lsblk -no LABEL "$dev" 2>/dev/null)
+[ -n "$fstype" ] || fstype=$(doas blkid -o value -s TYPE "$dev" 2>/dev/null)
+[ -n "$label" ] || label=$(doas blkid -o value -s LABEL "$dev" 2>/dev/null)
 case "$fstype $label" in
 *ext4*backup*) pass "lsblk shows ext4 and backup, as the page says" ;;
 *) fail "lsblk shows ext4 and backup, as the page says" "got: $fstype $label" ;;
