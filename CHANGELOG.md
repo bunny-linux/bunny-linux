@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "Install Bunny Linux" page says where each step runs ("On
+  the computer you use now", "On the live USB", "On your new system"), and
+  its commands are now run as written in a VM test every night, so the page
+  can't quietly drift from what `bunny install` asks and prints.
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to

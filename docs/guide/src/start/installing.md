@@ -1,5 +1,11 @@
 # Install Bunny Linux
 
+<!-- For editors: every sh block on this page has a "vm-test" note like
+this one, saying where it runs. tests/vm/guide-install-run.sh runs the
+live-usb and new-system blocks in a fresh VM, in order, with the answers
+given here (docs/VM-TESTS.md, "A Guide page, run as written"). A new sh
+block needs a note too, or that test fails. -->
+
 This page takes you from a blank computer to a working Bunny Linux: a
 terminal, your account, encryption, and undo. A desktop is the
 [next step](after-installing.md).
@@ -26,6 +32,8 @@ terminal, your account, encryption, and undo. A desktop is the
 
 ## 1. Download the USB image
 
+**On the computer you use now** (any system with a web browser):
+
 Get **Bunny Linux 0.1 alpha** from the
 [Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest):
 `bunny-linux-0.1-alpha-x86_64.iso`. It's an alpha: try it in a VM or on a
@@ -40,6 +48,7 @@ Releases are named after Bunny Linux's version
 (`cat /etc/os-release`).
 Check that the download is complete:
 
+<!-- vm-test: not-run | why: on the computer you use now, not the live USB -->
 ```sh
 sha256sum -c bunny-linux-*.iso.sha256
 ```
@@ -55,6 +64,7 @@ Bunny Linux's own build from a given commit. That record is called an
 (on Gentoo: `doas emerge --ask dev-util/github-cli`; on other distributions
 it's usually the `gh` or `github-cli` package):
 
+<!-- vm-test: not-run | why: on the computer you use now; it needs a GitHub sign-in -->
 ```sh
 gh attestation verify bunny-linux-*.iso --repo bunny-linux/bunny-linux
 ```
@@ -72,9 +82,10 @@ checksum exists. `gh` asks you to sign in to GitHub the first time
 
 ## 2. Write it to the USB drive
 
-**On Linux:** find the USB drive's name with `lsblk` (it's the one the size of
+**On the computer you use now.** On Linux: find the USB drive's name with `lsblk` (it's the one the size of
 your USB drive, like `sdb`). Then, with your USB drive's name instead of `sdX`:
 
+<!-- vm-test: not-run | why: on the computer you use now; it erases a USB drive -->
 ```sh
 doas dd if=bunny-linux-<version>-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
@@ -160,10 +171,11 @@ again.
 
 ## 4. Get online
 
-**Cable:** plug it in. It connects by itself in a few seconds.
+**On the live USB.** Cable: plug it in. It connects by itself in a few seconds.
 
 **Wi-Fi:**
 
+<!-- vm-test: not-run | why: the test VM is online by cable and has no Wi-Fi -->
 ```sh
 bunny wifi
 ```
@@ -217,6 +229,7 @@ connect "Network name"` still works.)
 
 Check:
 
+<!-- vm-test: not-run | why: welcome is only on the live USB image; the test VM is plain Gentoo -->
 ```sh
 welcome
 ```
@@ -233,20 +246,24 @@ paste there: commands from this Guide, or a config you keep on that computer.
 none, and SSH won't log in without one), let root log in with it, and start
 the SSH server:
 
+<!-- vm-test: not-run | why: an optional step that asks for a password; SSH has its own test (guide-ssh-install) -->
 ```sh
 passwd
 ```
 
+<!-- vm-test: not-run | why: optional; it would change the test VM's own SSH server -->
 ```sh
 echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
 ```
 
+<!-- vm-test: not-run | why: optional; the test VM's SSH server is already running -->
 ```sh
 rc-service sshd start
 ```
 
 You should see `* Starting sshd ... [ ok ]`. Then find its address:
 
+<!-- vm-test: not-run | why: optional; the test VM has no wlan0 -->
 ```sh
 ip -br addr show wlan0
 ```
@@ -256,6 +273,7 @@ number before the `/`, like `192.168.1.42`.
 
 **On the other computer:**
 
+<!-- vm-test: not-run | why: on the other computer -->
 ```sh
 ssh root@192.168.1.42
 ```
@@ -270,6 +288,7 @@ terminal.
 > new key each time). You just started SSH yourself, so the new key is
 > right. Forget the old one, then connect again:
 >
+> <!-- vm-test: not-run | why: on the other computer, only when it warns -->
 > ```sh
 > ssh-keygen -R 192.168.1.42
 > ```
@@ -283,6 +302,7 @@ terminal.
 > Alacritty, WezTerm, Ghostty…), use a name every system knows, for this
 > session:
 >
+> <!-- vm-test: not-run | why: only with a terminal the USB doesn't know -->
 > ```sh
 > export TERM=xterm-256color
 > ```
@@ -298,6 +318,7 @@ already, so nothing needs copying.
 **To keep a copy of your config** on the other computer (the USB forgets
 everything when it restarts), from a second terminal there:
 
+<!-- vm-test: not-run | why: on the other computer -->
 ```sh
 scp root@192.168.1.42:bunny.toml ~/
 ```
@@ -307,6 +328,9 @@ nothing on it is saved.
 
 ## 5. See what will happen (optional)
 
+**On the live USB:**
+
+<!-- vm-test: live-usb | answers: Enter, you, laptop, Enter, Enter, Enter, Enter | expect: ==> Partitioning | expect: Dry run finished. Nothing was changed. -->
 ```sh
 bunny install --dry-run
 ```
@@ -330,6 +354,9 @@ To see the exact commands and files instead, add `--verbose`:
 
 ## 6. Install
 
+**On the live USB:**
+
+<!-- vm-test: live-usb | answers: n, n, Enter, <disk>, you, laptop, Enter, Enter, Enter, Enter, <password>, <password> | adds: --ssh | expect: ✓ Bunny Linux is installed on | why: n and n (no encryption) because the runner can't type the disk's password when the installed system starts; --ssh so the runner can log in to it -->
 ```sh
 bunny install
 ```
@@ -443,7 +470,8 @@ stopped install, and the USB itself is unchanged.
 > or wait a minute and run the commands the message lists, then
 > `bunny install` again:
 >
-> ```
+> <!-- vm-test: not-run | why: only after an install that didn't stop cleanly -->
+> ```sh
 > umount --recursive /mnt/bunny
 > cryptsetup close bunny-root
 > ```
@@ -476,9 +504,11 @@ changed system. How it works, and what each refusal means:
 ### Or: write your config first
 
 If you'd rather see and change everything before the install starts, like
-NixOS's `configuration.nix`, write the config first. Nothing is erased:
+NixOS's `configuration.nix`, write the config first. **On the live USB**
+(nothing is erased):
 
-```
+<!-- vm-test: not-run | why: the other way to install; tests/vm/config-first-install.sh covers it -->
+```sh
 bunny install --new-config bunny.toml
 ```
 
@@ -487,13 +517,15 @@ installed and how programs are installed, writes `bunny.toml`, and opens it
 in nano (`--editor vim` for vim). Change what you like, save and close:
 bunny checks it. Then see what the install will do:
 
-```
+<!-- vm-test: not-run | why: the other way to install -->
+```sh
 bunny install --dry-run --config bunny.toml
 ```
 
 and install from it:
 
-```
+<!-- vm-test: not-run | why: the other way to install -->
+```sh
 bunny install --config bunny.toml
 ```
 
@@ -520,6 +552,9 @@ them are in [bunny install, in detail](../reference/install.md)):
 
 ## 7. Restart
 
+**On the live USB:**
+
+<!-- vm-test: restart -->
 ```sh
 reboot
 ```
@@ -532,6 +567,9 @@ Take out the USB drive when the screen goes dark. Then:
 
 ## 8. Check that everything's in order
 
+**On your new system, as your user:**
+
+<!-- vm-test: new-system | expect: ✓ Config | expect: ✓ Versions -->
 ```sh
 bunny status
 ```
@@ -545,6 +583,7 @@ bunny status
 Your system is described by `/etc/bunny/bunny.toml`, and it's already
 applied. Have a look:
 
+<!-- vm-test: new-system | expect: [system] -->
 ```sh
 less /etc/bunny/bunny.toml
 ```

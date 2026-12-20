@@ -396,6 +396,16 @@ test_one() {
     "$vm" put "$bin" "$here/tests/vm/lib.sh" "$here/tests/vm/smoke.sh" >/dev/null \
         || { result="couldn't copy files into the VM"; return 0; }
     [ -n "$own_test" ] && "$vm" put "$own_test" >/dev/null
+    # Files from the same commit that the test names on a "# needs: file
+    # <path>" line (a Guide page whose commands it runs, say) go into the
+    # VM's home folder under their own name. Paths inside the repository only.
+    if [ -n "$own_test" ]; then
+        sed -n 's/^# needs: file //p' "$own_test" | while read -r path; do
+            case "$path" in /*|*..*|"") continue ;; esac
+            extra="$lane_dir/$(basename "$path")"
+            git -C "$here" show "$ref:$path" >"$extra" 2>/dev/null && "$vm" put "$extra" >/dev/null </dev/null
+        done
+    fi
     say "  → smoke test"
     run_test smoke
     if [ -n "$own_test" ]; then

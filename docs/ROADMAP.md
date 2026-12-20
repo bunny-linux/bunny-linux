@@ -151,12 +151,17 @@ it finds becomes its own fix here.
     starts, `bunny status` is clean, undo still goes back to before the
     update. `# failure case:` the update stopped half-way (Ctrl+C), then
     run again.
-12. [ ] **The Guide's install page, run as written.** The commands in the
+12. [~] **The Guide's install page, run as written.** The commands in the
     manual-install pages' code blocks, taken from the Markdown in order
     and run in a fresh VM (questions answered as the page says). A page
     that has drifted from what bunny does fails here, not on a newcomer's
     computer. Only the "On the live USB" and "On your new system" blocks;
     the page marks any it can't run in a VM.
+    PR: `daily/guide-install-run` (`tests/vm/guide-install-run.sh`; each
+    `sh` block on the page carries a `vm-test` note saying where it runs).
+    Left for later: the page's main path is encrypted, but the runner can't
+    type a disk password at start, so the test answers "no encryption";
+    the other Start here pages.
 13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
     files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
     encryption; a few changed USE flags and one package compiled from
