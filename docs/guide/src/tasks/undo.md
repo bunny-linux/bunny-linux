@@ -173,4 +173,4 @@ If the boot menu doesn't show up when you start the computer, hold **Shift**
 How it works and what it changes: [Generations and rollback, in
 detail](../reference/generations.md#undo-from-the-boot-menu).
 
-*Last checked with bunny version.workspace = true.*
+*Last checked with bunny 0.2.0.*
