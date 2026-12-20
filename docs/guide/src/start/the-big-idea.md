@@ -1,5 +1,10 @@
 # The big idea: one file describes your computer
 
+*For anyone who wants the one idea behind bunny before installing. Before
+this: [What Bunny Linux is](what-is-bunny-linux.md). After this: [Install
+Bunny Linux](installing.md), or, on a Gentoo system you already have,
+[Getting bunny](getting-bunny.md).*
+
 On most Linux systems, your setup is the result of everything you've ever
 typed: every install, every removal, every edited file. Nobody could write it
 down, so nobody can repeat it.

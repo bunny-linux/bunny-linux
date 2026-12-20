@@ -1,5 +1,9 @@
 # Turn on the firewall
 
+*For anyone who wants to stop other computers connecting to theirs. Before
+this: [Start a program at boot](services.md). After this: [Check that
+everything is in order](status.md).*
+
 A **firewall** decides which connections from other computers are let in.
 With it on, programs on your computer can still reach the internet as
 usual, but nobody on your network can connect *to* your computer unless

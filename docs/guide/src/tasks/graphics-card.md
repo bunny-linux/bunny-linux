@@ -1,5 +1,11 @@
 # Set up your graphics card
 
+*For anyone with Bunny Linux installed who wants desktops, games and video
+to use the graphics card. Before this: [What to do
+first](../start/after-installing.md). After this: a desktop: [KDE
+Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md).*
+
 A fresh Bunny Linux install shows a picture on almost any computer, using
 whatever the kernel has built in. To get smooth desktops, games and video
 that plays on the graphics card instead of the processor, you tell bunny

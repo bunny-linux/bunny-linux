@@ -1,9 +1,9 @@
 # Move the network to NetworkManager
 
-For you if your Bunny Linux system is installed and starts, and you want
+*For anyone whose Bunny Linux system is installed and starts, and who wants
 the network run by NetworkManager (a desktop's Wi-Fi menu, `nmcli`). Before
-this: [After installing](../start/after-installing.md). After it: your
-desktop's network menu works.
+this: [What to do first](../start/after-installing.md). After this: your
+desktop's network menu works.*
 
 **What you'll have at the end:** NetworkManager starting at boot and
 handling wired and Wi-Fi together, your Wi-Fi network remembered, and

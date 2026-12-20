@@ -1,7 +1,9 @@
 # Getting bunny
 
-> This page is for adding bunny to a Gentoo system you already have. To
-> install Bunny Linux from scratch, see [Install Bunny Linux](installing.md).
+*For anyone adding bunny to a Gentoo system they already have (to install
+Bunny Linux from scratch, go to [Install Bunny Linux](installing.md)
+instead). Before this: [The big idea](the-big-idea.md). After this: [Your
+first five minutes](first-five-minutes.md).*
 
 ## What you need
 

@@ -1,5 +1,11 @@
 # KDE Plasma
 
+*For anyone with Bunny Linux installed who wants a full, familiar desktop
+that works with the mouse. Before this: [What to do
+first](../start/after-installing.md#add-a-desktop) and [Set up your graphics
+card](../tasks/graphics-card.md). After this: [Install desktop apps with
+Flatpak](../tasks/flatpak.md).*
+
 > **Written from the documentation, not yet tested on a real Bunny install.**
 > The package names and the OpenRC steps come from Gentoo's own KDE and SDDM
 > pages. If a step doesn't do what this page says,

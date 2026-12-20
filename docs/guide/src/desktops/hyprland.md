@@ -1,5 +1,11 @@
 # Hyprland
 
+*For anyone with Bunny Linux installed who wants a tiling Wayland desktop
+with animations. Before this: [What to do
+first](../start/after-installing.md#add-a-desktop) and [Set up your graphics
+card](../tasks/graphics-card.md). After this: [Make apps look right on a
+Wayland desktop](../tasks/gtk-apps.md).*
+
 > **Tested on a real Bunny install** (a laptop with Intel and NVIDIA
 > graphics, December 13, 2026), with the fixes found there in this page. If
 > a step doesn't do what this page says, [send a report](../start/helping-test.md).

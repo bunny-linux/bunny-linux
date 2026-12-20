@@ -1,5 +1,9 @@
 # Install Bunny Linux
 
+*For anyone putting Bunny Linux on a computer from the live USB. Before
+this: [The big idea](the-big-idea.md). After this: [What to do
+first](after-installing.md).*
+
 This page takes you from a blank computer to a working Bunny Linux: a
 terminal, your account, encryption, and undo. A desktop is the
 [next step](after-installing.md).
