@@ -16,7 +16,7 @@ renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
 redirects old repository and git links, so existing installs keep syncing;
 `bunny switch` also rewrites the bunny overlay's old sync address in
 `repos.conf` to the new one. The Guide moved to
-<https://bunny-linux.github.io/bunny-linux/guide/> and its old address does not
+<https://bunnylinux.org/guide/> and its old address does not
 redirect.
 
 ## The idea
@@ -320,6 +320,11 @@ isolated = false       # compile inside a clean container
   target), and `/.snapshots/bunny-state.toml` remembers the last action, so
   `bunny generations` can say what each one is and which one is running.
   `/.snapshots` is its own subvolume, so notes survive rollbacks.
+  A switch made by `bunny update` carries `update = true` in both files
+  (December 18), so status and the list say "an update". It's a field
+  next to `kind = "switch"`, not a kind of its own: notes from before it
+  read as a switch, and an older bunny (after rolling back to one) skips
+  the field instead of refusing the whole note.
 - **A switch that didn't finish** (decided December 18, the fixes-only
   week): right after its snapshot, a switch or update writes
   `/var/lib/bunny/unfinished.toml` (what, when, the plan's summary, the
@@ -452,6 +457,14 @@ isolated = false       # compile inside a clean container
   and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
   output, commands to copy) are never wrapped, so a command to copy goes on
   a line of its own.
+- `bunny status` follows the same rule line by line (December 18): a
+  sentence wraps under its label, and every command to copy is on a line of
+  its own, two columns in from the text above it (`status::command_lines`).
+  A command still wider than the window goes on over more lines, breaking
+  only between words (never inside quotes), each line but the last ending
+  in ` \`, so it pastes as one command. Restart reminders that share a
+  command show it once. A unit test renders every line `status` can show
+  at once, with long names, and checks each fits 80 columns.
 - Auto-fix levels:
 
 ```toml
