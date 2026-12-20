@@ -66,10 +66,23 @@ went back to, and so does this computer's host file (`hosts/<computer
 name>.toml`). If you'd just run `bunny add htop` and then undid it, htop is gone
 from the system **and** from `bunny.toml`, so `bunny status` is all ✓ right away.
 
-This works for a config in `/etc` (the default, `/etc/bunny/bunny.toml`). A
-config kept somewhere else, like your home folder, isn't touched. Run `bunny
-diff` afterwards to see where it and the restored system differ, with the edits
-that would make them match.
+This works for a config in `/etc` (the default, `/etc/bunny/bunny.toml`), and
+its `bunny.lock` goes back with it. A config kept somewhere else, like your
+home folder, isn't touched, **and neither is the `bunny.lock` next to it**.
+Run `bunny diff` afterwards to see where they and the restored system differ,
+with the edits that would make them match.
+
+> **If you see this:** after a rollback with a config in your home folder,
+> `bunny diff` lists packages as "locked, not installed" (or locked at a
+> different version). The lock still describes the system from before the
+> undo. Accept the system you rolled back to as it is:
+>
+> ```sh
+> bunny lock ~/bunny.toml
+> ```
+>
+> Or, if you kept copies of `bunny.toml` and `bunny.lock` from before the
+> change, put both back.
 
 It also only works for generations saved after the switch that turned this on
 (bunny keeps a copy of each config it applies, starting from that switch).
