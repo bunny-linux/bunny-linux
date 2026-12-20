@@ -1,5 +1,10 @@
 # Keep your own system files in the config
 
+*For anyone who needs a small file in `/etc` (a NetworkManager setting, a
+login screen's config) and wants it kept with the config. Before this: [What
+to do first](../start/after-installing.md). After this: [Check that
+everything is in order](status.md).*
+
 Sometimes the right fix is a small file in `/etc`: a NetworkManager
 setting, a login screen's config, a rule for a program. On plain Gentoo
 you'd write it by hand on each computer and forget it exists. On Bunny

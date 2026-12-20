@@ -8,5 +8,5 @@
 section "bunny is unchanged"
 b --version
 expect "bunny --version runs" "bunny"
-look "Read the new section: Install Bunny Linux, step 4, \"Optional: carry on from another computer (SSH)\""
+look "Read the section's page: Install from another computer (SSH), under Install Bunny Linux"
 finish

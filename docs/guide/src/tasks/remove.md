@@ -1,5 +1,9 @@
 # Remove a program
 
+*For anyone who wants a program gone. Before this: [Install a
+program](install.md). After this: [Free up space](free-space.md), if you
+want the disk space back now rather than later.*
+
 ```sh
 bunny remove mpv
 ```

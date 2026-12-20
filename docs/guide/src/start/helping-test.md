@@ -1,5 +1,10 @@
 # Helping test: send what confused you
 
+*For anyone running Bunny Linux who'd like to help make it better. Before
+this: [Install Bunny Linux](installing.md). After this: [What to do
+first](after-installing.md). It's optional: skipping it changes nothing on
+your computer, but the developers won't see where you got stuck.*
+
 Bunny Linux is young, and the best way to make it better is to hear where
 it's confusing. **Developer mode** records every bunny command exactly as you
 saw it, and sends recordings with problems to the developers by itself, so

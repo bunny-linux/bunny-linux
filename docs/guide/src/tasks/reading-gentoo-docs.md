@@ -1,5 +1,9 @@
 # Reading Gentoo's docs the Bunny way
 
+*For anyone following a Gentoo wiki page on Bunny Linux. Before this:
+[Install a program](install.md) and [Finding and using USE
+flags](use-flags.md). After this: back to the wiki page you were reading.*
+
 Gentoo's wiki is one of the best Linux resources there is, and almost
 everything in it works on Bunny Linux. The commands just look a little
 different, because on Bunny your settings live in `bunny.toml` instead of

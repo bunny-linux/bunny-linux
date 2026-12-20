@@ -1,5 +1,11 @@
 # Mango
 
+*For anyone with Bunny Linux installed who wants a small, fast tiling
+Wayland desktop. Before this: [What to do
+first](../start/after-installing.md#add-a-desktop) and [Set up your graphics
+card](../tasks/graphics-card.md). After this: [Make apps look right on a
+Wayland desktop](../tasks/gtk-apps.md).*
+
 > **Tested** in the VM and on real hardware (November 2026).
 
 [Mango](https://mangowm.github.io) is a small, fast Wayland desktop, set up

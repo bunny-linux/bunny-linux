@@ -1,5 +1,10 @@
 # Software that isn't in Gentoo
 
+*For anyone who needs a program with no Gentoo package: a download, an
+AppImage, an SDK. Before this: [Install a program](install.md) (look in
+Gentoo first) and [Install desktop apps with Flatpak](flatpak.md). After
+this: [Check that everything is in order](status.md).*
+
 Sooner or later you'll want a program that has no Gentoo package: a game
 launcher a company ships as a download, an AppImage from a project's
 website, an SDK, a tool that only has instructions for Ubuntu or Arch.

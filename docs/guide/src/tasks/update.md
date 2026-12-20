@@ -1,5 +1,10 @@
 # Update your system
 
+*For anyone with Bunny Linux running who wants the latest versions. Before
+this: [Check that everything is in order](status.md). After this: [Check
+that everything is in order](status.md) again, or [Undo a change](undo.md)
+if something broke.*
+
 Updating is one command, and you can run it whenever you like. Once a week
 is a good habit. Everything is saved first, so if an update breaks
 something, you can go back.

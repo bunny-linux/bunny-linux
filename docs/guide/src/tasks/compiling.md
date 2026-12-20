@@ -1,5 +1,10 @@
 # How programs are built: make.conf, CPU and USE flags
 
+*For anyone who wants to choose how programs are compiled: the CPU they're
+tuned for, how many jobs at once, options for every program. Before this:
+[Finding and using USE flags](use-flags.md). After this: [Check that
+everything is in order](status.md).*
+
 On Gentoo, and so on Bunny Linux, a lot of programs can be **compiled** on
 your own computer from their source code, with the options you choose. That's
 where Gentoo's speed and flexibility come from. On plain Gentoo those
