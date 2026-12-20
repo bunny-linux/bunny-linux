@@ -158,13 +158,34 @@ fn ctrl_c_during_emerge_keeps_the_snapshot_and_says_what_the_guide_says() {
         "{:?}",
         status.config_state
     );
-    let generations = status.generations.expect("/.snapshots is there");
+    let generations = status.generations.as_ref().expect("/.snapshots is there");
     assert!(
         generations
             .iter()
             .any(|g| g.name == format!("bunny-{STAMP}")),
         "{generations:?}"
     );
+    // …and says the switch was stopped with Ctrl+C, with both ways on.
+    let unfinished = status
+        .unfinished
+        .clone()
+        .expect("the stopped switch is noted");
+    assert_eq!(unfinished.stopped, Some(crate::unfinished::Why::CtrlC));
+    assert_eq!(unfinished.what, crate::unfinished::What::Switch);
+    assert_eq!(unfinished.at, STAMP);
+    assert_eq!(
+        unfinished.generation.as_deref(),
+        Some(format!("bunny-{STAMP}").as_str())
+    );
+    let shown = status.render();
+    assert!(
+        shown.contains("⚠ Unfinished    a switch was stopped with Ctrl+C"),
+        "{shown}"
+    );
+    // The note is the system's, not the snapshot's: rolling back to the
+    // snapshot (taken before the note) takes it away.
+    assert!(!snapshot(r).join(crate::unfinished::FILE).exists());
+    no_half_written_files(&r.join("var/lib/bunny"));
 }
 
 #[test]
@@ -203,6 +224,8 @@ fn after_a_ctrl_c_the_same_switch_finishes_the_job() {
     let state = crate::notes::read_state(r).expect("the finished switch is recorded");
     assert_eq!(state.last, crate::notes::Kind::Switch);
     assert_eq!(state.at, "20261116-130000");
+    // Finished: the note about the stopped one is gone.
+    assert_eq!(crate::unfinished::read(r), None);
     // Both snapshots are there: before the stopped one, and before this one.
     assert!(snapshot(r).is_dir());
     assert!(r.join(".snapshots/bunny-20261116-130000").is_dir());
@@ -236,9 +259,52 @@ fn emerge_killed_without_ctrl_c_is_reported_as_stopped_not_done() {
     );
     assert!(text.contains("emerge's full output is in"), "{text}");
     assert!(!changed_nothing(&err));
+    // Not Ctrl+C: a switch that stopped part-way.
+    let unfinished = crate::unfinished::read(r).expect("the stopped switch is noted");
+    assert_eq!(unfinished.stopped, Some(crate::unfinished::Why::Error));
     assert!(snapshot(r).is_dir());
     assert_eq!(crate::notes::read_state(r), None);
     assert!(after_the_install(&runner.commands).is_empty());
+}
+
+/// A switch that changes nothing (you say no at emerge's list) leaves the
+/// note of an earlier stopped switch as it was: that one still isn't done.
+#[test]
+fn a_switch_that_changes_nothing_keeps_the_earlier_note() {
+    let root = fake_system();
+    let r = root.path();
+    let earlier = crate::unfinished::Unfinished {
+        what: crate::unfinished::What::Switch,
+        at: "20261116-110000".into(),
+        summary: "+ go".into(),
+        generation: Some("bunny-20261116-110000".into()),
+        stopped: Some(crate::unfinished::Why::CtrlC),
+    };
+    crate::unfinished::start(r, &earlier).unwrap();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Stopping::default();
+    // No to emerge's list (it has more than the plan).
+    let err = switch(&config, r, &plan, &mut runner, &quiet(false, false)).unwrap_err();
+    assert!(err.is::<Cancelled>(), "{err:#}");
+    assert_eq!(crate::unfinished::read(r), Some(earlier));
+}
+
+/// A switch that finishes leaves no note (and never left one in its
+/// snapshot).
+#[test]
+fn a_finished_switch_leaves_no_note() {
+    let root = fake_system();
+    let r = root.path();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Stopping {
+        install_output: INSTALL.into(),
+        ..Default::default()
+    };
+    switch(&config, r, &plan, &mut runner, &quiet(true, true)).unwrap();
+    assert_eq!(crate::unfinished::read(r), None);
+    assert!(!snapshot(r).join(crate::unfinished::FILE).exists());
 }
 
 // 2 and 3. A write that fails: a full disk, a read-only disk.

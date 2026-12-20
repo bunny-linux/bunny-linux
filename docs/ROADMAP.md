@@ -81,13 +81,17 @@ the cycle after the release.
    live USB page. Boot menus are a hotspot: the `root-path` label, the
    checklist, and a VM test that the menu still boots, with a
    `# failure case:` line (the other entry still boots too).
-6. [ ] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
+6. [~] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
    Trust: "tests for the unhappy paths"). A VM test that starts an apply
    with a small change, interrupts it partway, then checks: the system
    is still on the old generation, `bunny status` says what happened in
    plain words, the next `bunny apply` finishes cleanly, and nothing is
    left half-written (`/etc/bunny`, the lock). If it finds a bug, fix it
    in the same PR when small; otherwise write it here as a new fix.
+   PR: `daily/apply-ctrl-c`. Found and fixed: `bunny status` didn't say a
+   switch had stopped (only "not applied yet", with "Last change" still
+   naming the switch before); it now shows an **Unfinished** line with
+   both ways on.
 7. [ ] **Unhappy path: a full disk during `bunny apply`** (same item of
    #321). A VM test that fills the disk to a few MB before an apply,
    then checks bunny stops before changing anything (or rolls back), says

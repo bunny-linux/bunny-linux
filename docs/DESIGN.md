@@ -325,6 +325,22 @@ isolated = false       # compile inside a clean container
   next to `kind = "switch"`, not a kind of its own: notes from before it
   read as a switch, and an older bunny (after rolling back to one) skips
   the field instead of refusing the whole note.
+- **A switch that didn't finish** (decided December 18, the fixes-only
+  week): right after its snapshot, a switch or update writes
+  `/var/lib/bunny/unfinished.toml` (what, when, the plan's summary, the
+  snapshot) and removes it as its very last step. If it stops part-way, the
+  note stays, marked with how it stopped when bunny saw it (`ctrl-c`, or
+  `error` for emerge or another step failing); no mark means bunny itself was
+  stopped (killed, closed, the power). A switch that changes nothing, or puts
+  everything back, leaves an earlier note as it was. The note is in the
+  system, not `/.snapshots`, on purpose: it's written after the snapshot, so
+  rolling back to it takes the note away, and a later snapshot of a
+  half-changed system keeps it. `bunny status` shows it as **Unfinished**
+  (`⚠`, or `·` "is running right now" while another bunny holds
+  `/run/bunny.lock`), with what it was doing and both ways on: the same
+  command again, or `bunny rollback`. Hidden while a rollback waits for a
+  restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
+  (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` leftovers, never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.
@@ -679,6 +695,8 @@ commands are only printed.
   - **Versions:** installed versions vs `bunny.lock`.
   - **Last change:** from `bunny-state.toml`, and whether a rollback is
     waiting for a restart.
+  - **Unfinished:** a switch or update that stopped part-way (see "A switch
+    that didn't finish").
   - **Undo:** whether `/.snapshots` exists, and how many generations.
   - **Security:** Gentoo security advisories affecting the system, from
     `glsa-check --nocolor --list affected` (gentoolkit), lines like

@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny status` says when a switch or update didn't finish: stopped with
+  Ctrl+C, stopped by an error, or cut off (bunny closed, the computer went
+  off). It shows what it was doing and both ways on, each command on its own
+  line: run the same command again to finish it, or `bunny rollback` to go
+  back to just before it. Before, status only said the config wasn't applied
+  yet, and "Last change" quietly kept naming the switch before.
 - The project's Bluesky account now uses the handle `@bunnylinux.org`, so
   the links to it in the README, the Guide and the website footers point at
   <https://bsky.app/profile/bunnylinux.org>.
