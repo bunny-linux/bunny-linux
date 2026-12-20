@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "Check that everything is in order" now leads with the job:
+  run `bunny status`, here's what a healthy screen looks like, and what to do
+  with a ⚠ or ✗ line (each line's name links to what it means). Every line
+  and message it can show moved to a new page under Going further, "bunny
+  status, line by line", which also says what the Secure Boot line shows
+  now that Secure Boot can be turned on.
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to

@@ -229,9 +229,12 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     jobs.** Keep one short main path; move making the USB, installing over
     SSH, writing a config first and troubleshooting to pages of their own,
     each linked with what skipping it costs.
-26. [ ] **Check that everything is in order: lead with the job.** Run this,
+26. [~] **Check that everything is in order: lead with the job.** Run this,
     here's a healthy result, a ⚠ or ✗ line means go to its link. The
-    line-by-line reference moves to Going further.
+    line-by-line reference moves to Going further. PR:
+    `daily/guide-status-job` (the new page "bunny status, line by line"; a
+    unit test keeps the page's healthy screen identical to what bunny
+    prints).
 27. [ ] **Table of contents.** Merge "What to do first" and "Your first five
     minutes"; move "Helping test" out of the beginner path; move "Reading
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
