@@ -111,7 +111,7 @@ the cycle after the release.
    boots and shows the line, with a `# failure case:` line (the copy is
    refused or fails: a plain message, not a blank screen).
 
-9. [ ] **"This start wasn't checked" when an older bunny did check it**
+9. [x] **"This start wasn't checked" when an older bunny did check it** (#489, merged December 19)
    (seen on the G16 testing #479, December 18). Right after a new bunny
    replaces an old one, the check's notes are still in the old format (no
    start ID), and `bunny status` says "the bunny-boot-check service didn't

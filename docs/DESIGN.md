@@ -2032,6 +2032,13 @@ testing and decisions.
   (no elogind on a server, and a hook that never fires would look like
   "fine"). Hibernation isn't in the sleep count, so status can't tell it
   apart; the hook still runs.
+  **Notes from an older bunny (December 19, 2026):** notes written before
+  this (no start ID) are compared by their time with when this start began
+  (`btime` in `/proc/stat`): written after, it's "checked at this start by
+  an older bunny" (with what it found, and `doas bunny boot-check` to
+  refresh them); before, "this start wasn't checked"; no time to compare,
+  "an older bunny's notes, which don't say which start". Never "the service
+  didn't run" just because a new bunny replaced the old one.
 - **Naming the USB images (December 12, 2026):** an image is named after
   Bunny Linux's own version, not the bunny tool's, and says the same in its
   `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take

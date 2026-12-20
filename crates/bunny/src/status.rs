@@ -316,7 +316,10 @@ impl Status {
             && self.last_start.as_ref().is_none_or(|l| l.is_empty())
             && !matches!(
                 self.start_check,
-                Some(crate::boot_check::Coverage::Checked { problems, .. }) if problems > 0
+                Some(
+                    crate::boot_check::Coverage::Checked { problems, .. }
+                        | crate::boot_check::Coverage::OlderBunny { problems, .. }
+                ) if problems > 0
             )
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
@@ -1090,6 +1093,45 @@ impl Status {
                     more(&mut out, "To check now:");
                     more(&mut out, "  doas bunny boot-check");
                 }
+                Coverage::OlderBunny {
+                    when: at,
+                    this_start,
+                    problems,
+                } => {
+                    let found = match problems {
+                        0 => "nothing wrong".to_string(),
+                        n => format!("found {n} problem{}", plural(*n)),
+                    };
+                    let mark = if *problems == 0 { "·" } else { "⚠" };
+                    if *this_start {
+                        line_wrapped(
+                            &mut out,
+                            mark,
+                            "Start check",
+                            &format!("checked {} by an older bunny: {found}", when(at)),
+                        );
+                        if *problems > 0 {
+                            more(&mut out, "To read what it found and what to do:");
+                            more(&mut out, "  tail -n 20 /var/log/bunny/boot-check.log");
+                        }
+                        more(
+                            &mut out,
+                            "Its notes are in an older format. To refresh them:",
+                        );
+                    } else {
+                        line_wrapped(
+                            &mut out,
+                            mark,
+                            "Start check",
+                            &format!(
+                                "an older bunny's notes ({found}), which don't say \
+                                 which start they're from"
+                            ),
+                        );
+                        more(&mut out, "To check this start now:");
+                    }
+                    more(&mut out, "  doas bunny boot-check");
+                }
                 Coverage::CantRead => {
                     line_wrapped(
                         &mut out,
@@ -1463,6 +1505,39 @@ mod tests {
         assert!(s
             .render()
             .contains("not run yet: it runs at the end of each start"));
+        // Notes from an older bunny (the G16, December 18): not "didn't run".
+        s.start_check = Some(Coverage::OlderBunny {
+            when: Some(NOW - 600),
+            this_start: true,
+            problems: 0,
+        });
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains(
+                "· Start check   checked 10 minutes ago by an older bunny: nothing wrong\n"
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("didn't run"), "{text}");
+        assert!(
+            text.contains("in an older format. To refresh them:"),
+            "{text}"
+        );
+        assert!(text.contains("\n                  doas bunny boot-check\n"));
+        s.start_check = Some(Coverage::OlderBunny {
+            when: None,
+            this_start: false,
+            problems: 2,
+        });
+        assert!(!s.all_good(), "what it found still counts");
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Start check   an older bunny's notes (found 2 problems)"),
+            "{text}"
+        );
+        assert!(text.contains("To check this start now:"), "{text}");
+        assert!(!text.contains("didn't run"), "{text}");
         s.start_check = Some(Coverage::CantRead);
         let text = s.render();
         assert!(text.contains("can't be read as your user"), "{text}");
@@ -1475,6 +1550,16 @@ mod tests {
                 hook: false,
             },
             Coverage::NotThisStart { ever: true },
+            Coverage::OlderBunny {
+                when: Some(NOW - 90_000),
+                this_start: true,
+                problems: 12,
+            },
+            Coverage::OlderBunny {
+                when: None,
+                this_start: false,
+                problems: 12,
+            },
             Coverage::Checked {
                 when: Some(NOW - 7_200),
                 problems: 12,

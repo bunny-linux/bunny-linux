@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Right after a new bunny replaces an older one, `bunny status` no longer
+  says the start check "didn't run" when the older bunny did run it: it
+  says "checked … by an older bunny", with `doas bunny boot-check` to
+  refresh its notes. Notes from an earlier start still say "this start
+  wasn't checked".
 - `bunny status` says when a switch or update didn't finish: stopped with
   Ctrl+C, stopped by an error, or cut off (bunny closed, the computer went
   off). It shows what it was doing and both ways on, each command on its own
