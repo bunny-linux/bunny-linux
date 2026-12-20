@@ -206,7 +206,7 @@ it finds becomes its own fix here.
     ("Services (you)"). A unit test with the full set of labels.
 
 **The Guide, reviewed by two other AIs** (its three new rules are in
-CLAUDE.md, "Three more rules"; night sessions: take 24 to 27 before 13 to
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 29 before 13 to
 21, the maintainer's call on December 20, so the Guide is in shape for the
 release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
@@ -237,6 +237,36 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
     CPU features" (drivers are a task, CPU flags are build tuning); add "Back
     up your files and your config" (generations aren't backups).
+
+**Rollback, reviewed by another AI** (December 20, GPT-6 Luna read
+`rollback.rs`; each finding checked against the code). Night sessions take
+these right after 24 to 27. Both are hotspots: a `# failure case:` VM test,
+the checklist and the `root-path` label.
+
+28. [ ] **Never a moment with no `@`.** `bunny rollback` and the boot menu's
+    undo (`boot/bunny-rollback.sh`) swap with two renames: `@` to
+    `@replaced-<time>`, then `@restoring-<time>` to `@`. A power cut whose
+    btrfs commit lands between them leaves no `@`, and the system won't
+    start (fixable from a live USB, but nobody should have to). Fix: swap
+    in one step with `renameat2(RENAME_EXCHANGE)` (`mv --exchange` in the
+    startup image), then rename the old one to `@replaced-<time>`; and the
+    boot script, on every start, finishes a half-done swap when it finds no
+    `@` but a matching `@restoring-`/`@replaced-` pair. Run `btrfs
+    filesystem sync` before saying "restart". Failure case: a VM test that
+    stops after the first step (a fake `mv` that fails, then a reboot) and
+    checks the system still starts.
+29. [ ] **A failed look for nested subvolumes stops the rollback.**
+    `nested_subvolumes` turns a failed `btrfs subvolume list` into "none",
+    so a rollback goes ahead and the restored system has empty folders where
+    `/var/lib/docker` or `/srv` were (the data is safe in `@replaced-`, but
+    it looks gone). Fix: a failed listing stops before anything changes, in
+    plain words. Also: a failed `umount` of the temporary mount is said, not
+    ignored. Failure case: a unit test with a runner whose listing fails.
+
+Checked and not taken: names (a generation must be a folder in
+`/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
+two rollbacks at once (`/run/bunny.lock` stops the second), and encrypted
+disks (`/dev/mapper/...` mounts fine; the encrypted VM tests cover it).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
