@@ -42,7 +42,7 @@ undo_cycles() {
     "$vm" run >"$work/vm.log" 2>&1 &
     "$vm" wait-ssh 300 >/dev/null || { echo "FAIL  the test VM starts"; return; }
     "$vm" put "$bin" >/dev/null || { echo "FAIL  bunny is copied into the VM"; return; }
-    "$vm" exec 'chmod +x ~/bunny && ~/bunny import -o ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.toml ~/bunny.toml.before' ||
+    "$vm" exec 'chmod +x ~/bunny && ~/bunny import -o ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.toml ~/bunny.toml.before && { [ ! -f ~/bunny.lock ] || cp ~/bunny.lock ~/bunny.lock.before; }' ||
         { echo "FAIL  bunny import writes a config"; return; }
     start=$(date +%s)
     first_free=$("$vm" exec "df --output=avail -m / | tail -n 1" 2>/dev/null | tr -d ' ')
@@ -74,9 +74,9 @@ undo_cycles() {
             printf '%s\n' "$said" | tail -n 12 | sed 's/^/      | /'
             return
         fi
-        # The config in the home folder isn't rolled back (only /etc/bunny
-        # is), so it goes back by hand, as the Guide says.
-        "$vm" exec 'cp ~/bunny.toml.before ~/bunny.toml; doas reboot' >/dev/null 2>&1
+        # The config and its lock in the home folder aren't rolled back (only
+        # /etc/bunny is), so they go back by hand, as the Guide says.
+        "$vm" exec 'cp ~/bunny.toml.before ~/bunny.toml; [ ! -f ~/bunny.lock.before ] || cp ~/bunny.lock.before ~/bunny.lock; doas reboot' >/dev/null 2>&1
         sleep 20
         if "$vm" wait-ssh 300 >/dev/null; then
             echo "PASS  cycle $i: it starts again after the undo"
