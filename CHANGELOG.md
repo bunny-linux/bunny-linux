@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The "checked by an older bunny" line now really shows after bunny itself
+  is updated: the older bunny's notes don't keep a time, so the notes
+  file's own time is used. A notes file that can't be read as notes now
+  says "this start wasn't checked" instead of "nothing wrong".
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to

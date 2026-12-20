@@ -286,8 +286,8 @@ doas mv /usr/bin/bunny.packaged /usr/bin/bunny
 ```
 
 A reinstall of the package (`doas emerge -1 app-admin/bunny-bin`, or
-`app-admin/bunny` if you compile) also puts the packaged one back. A test that installs a build should say which one ran: `look` at
-whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
+`app-admin/bunny` if you compile) also puts the packaged one back. A test
+that installs a build should say which one ran: `look` at whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
 
 ### A test of the failure case (the risky parts)
 

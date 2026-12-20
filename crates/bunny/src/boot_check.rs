@@ -351,10 +351,17 @@ pub fn coverage(root: &Path) -> Option<Coverage> {
         }
         Err(_) => return Some(Coverage::CantRead),
     };
-    let state: State = toml::from_str(&text).unwrap_or_default();
+    // Notes that don't parse (cut short, or edited by hand) say nothing
+    // about this start: never "nothing wrong".
+    let Ok(state) = toml::from_str::<State>(&text) else {
+        return Some(Coverage::NotThisStart { ever: true });
+    };
     let (boot_id, sleeps) = this_start(root);
     let when = crate::status::parse_stamp(&state.when);
     if state.boot_id.is_empty() {
+        // The bunny before #479 wrote only `seen`: the file's own time is
+        // when it was written.
+        let when = when.or_else(|| written(&root.join(STATE)));
         return Some(older_notes(root, &state, when, sleeps));
     }
     Some(if state.boot_id != boot_id {
@@ -373,12 +380,13 @@ pub fn coverage(root: &Path) -> Option<Coverage> {
     })
 }
 
-/// Notes in the format from before #479 (no start ID): an older bunny
-/// wrote them. Seen on the G16 on December 18: right after a new bunny
+/// Notes in the format from before #479 (only `seen`, no start ID): an
+/// older bunny wrote them. Seen on the G16 on December 18: right after a new bunny
 /// replaced the old one, status said the service "didn't run", although it
 /// had. Its time tells whether it ran at this start: after this start
-/// began, it did; before, it was an earlier start. Older notes had no
-/// sleep count, and an older bunny never checked after waking.
+/// began, it did; before, it was an earlier start. Their time is the
+/// file's own (older notes didn't keep one). Older notes had no sleep
+/// count, and an older bunny never checked after waking.
 fn older_notes(root: &Path, state: &State, when: Option<i64>, sleeps: u64) -> Coverage {
     match (when, started(root)) {
         (Some(at), Some(began)) if at < began => Coverage::NotThisStart { ever: true },
@@ -397,6 +405,16 @@ fn older_notes(root: &Path, state: &State, when: Option<i64>, sleeps: u64) -> Co
             problems: state.seen.len(),
         },
     }
+}
+
+/// When a file was last written (seconds since 1970).
+fn written(path: &Path) -> Option<i64> {
+    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+    let secs = modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    i64::try_from(secs).ok()
 }
 
 /// When this start began (seconds since 1970), from the kernel's `btime`.
@@ -1180,17 +1198,32 @@ mod tests {
         let hook = check(&cfg, r, "20261217-120000", true).unwrap().unwrap();
         assert!(hook.block.contains("· after waking from sleep\n"));
 
-        // Notes from before this change with no time at all: an older
-        // bunny wrote them, and nothing says which start.
+        // Notes from before this change, and no /proc/stat to compare
+        // their time with: an older bunny's, start unknown.
         std::fs::write(r.join(STATE), "seen = []\n").unwrap();
-        assert_eq!(
-            coverage(r),
-            Some(Coverage::OlderBunny {
-                when: None,
-                this_start: false,
-                problems: 0
-            })
+        assert!(
+            matches!(
+                coverage(r),
+                Some(Coverage::OlderBunny {
+                    when: Some(_),
+                    this_start: false,
+                    problems: 0
+                })
+            ),
+            "{:?}",
+            coverage(r)
         );
+        // Notes that don't parse are never "nothing wrong".
+        for broken in ["", "seen = [\"service:iwd\"", "seen = 3\n"] {
+            std::fs::write(r.join(STATE), broken).unwrap();
+            let got = coverage(r);
+            if broken.is_empty() {
+                // An empty file is valid TOML: old notes with nothing seen.
+                assert!(matches!(got, Some(Coverage::OlderBunny { .. })), "{got:?}");
+            } else {
+                assert_eq!(got, Some(Coverage::NotThisStart { ever: true }), "{broken}");
+            }
+        }
         // Notes that can't be read.
         std::fs::remove_file(r.join(STATE)).unwrap();
         std::fs::create_dir(r.join(STATE)).unwrap();
@@ -1220,11 +1253,19 @@ mod tests {
         std::fs::write(r.join("etc/init.d").join(SERVICE), SCRIPT).unwrap();
         this_boot(r, "cccc", 0);
         began(r, "20261218-080000");
-        // What the bunny before #479 wrote: what it saw, and when.
-        let old = "seen = [\"service:iwd\"]\nwhen = \"20261218-080130\"\n";
+        // What the bunny before #479 wrote: only what it saw. When, is
+        // the file's own time.
         std::fs::create_dir_all(r.join("var/lib/bunny")).unwrap();
-        std::fs::write(r.join(STATE), old).unwrap();
+        std::fs::write(r.join(STATE), "seen = [\"service:iwd\"]\n").unwrap();
         let at = crate::status::parse_stamp("20261218-080130");
+        let modified = std::time::UNIX_EPOCH
+            + std::time::Duration::from_secs(u64::try_from(at.unwrap()).unwrap());
+        std::fs::File::options()
+            .write(true)
+            .open(r.join(STATE))
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
         assert_eq!(
             coverage(r),
             Some(Coverage::OlderBunny {
