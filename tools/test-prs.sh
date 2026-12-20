@@ -8,6 +8,13 @@
 #   tools/test-prs.sh             every open daily PR that has a test
 #   tools/test-prs.sh 335 337     just these PRs
 #   tools/test-prs.sh main        the main branch (the smoke test only)
+#   tools/test-prs.sh --main      every test in tests/vm against main, each
+#                                 in a fresh VM (the merged PRs' tests, on
+#                                 the combined build)
+#   tools/test-prs.sh --main limine flatpak-apps
+#                                 just these tests against main
+#   tools/test-prs.sh --main --list
+#                                 only say which tests --main would run
 #
 # For each PR: builds its bunny, restores the VM to a fresh install, copies
 # bunny and the tests in, runs tests/vm/smoke.sh and the PR's own
@@ -29,6 +36,9 @@
 #   JOBS=3            test 3 PRs side by side, each in its own VM (a fresh
 #                     layer over one copy of clean-install-auto, with its
 #                     own SSH port); MEM and CPUS are then per VM
+# With --main, BUNNY_BUILDS has one build, dir/bunny-main/, used for every
+# test, and each test's results are named main-<test> (main-limine.md, …).
+# .github/workflows/main-tests.yml runs it that way.
 # Only PRs from branches in bunny-linux/bunny-linux are tested, never from
 # forks.
 
@@ -46,9 +56,61 @@ snapshot="clean-install-auto"
 # No window, unless HEADLESS=0 (for --setup, when the VM's boot menu waits
 # for a key).
 export HEADLESS="${HEADLESS:-1}"
+# The commit of main a --main run tests (prepare sets it).
+main_sha=""
 
 say() { printf '%s\n' "$*"; }
 die() { say "✗ $*"; exit 1; }
+
+# A --main run's tests are named main-<test>; PRs are numbers.
+is_main_test() { case "$1" in main-?*) return 0 ;; *) return 1 ;; esac; }
+
+# The tests --main runs when none are named: every tests/vm/*.sh in this
+# checkout but the helpers, the smoke test (which runs with each anyway) and
+# the daytime tests (# schedule: daytime).
+# Real installs (# needs: spare-disk) first: they take 20–40 minutes, so
+# starting them first spreads them over the lanes and the run ends sooner.
+main_tests() {
+    for f in "$here"/tests/vm/*.sh; do
+        name=$(basename "$f" .sh)
+        case "$name" in lib|smoke) continue ;; esac
+        # Daytime tests (an hour or more each) run only when named: the
+        # daytime runs name them (tools/test-box/daytime.sh).
+        grep -q '^# schedule: daytime' "$f" && continue
+        if grep -q '^# needs: spare-disk' "$f"; then echo "0 $name"; else echo "1 $name"; fi
+    done | sort | cut -d' ' -f2
+}
+
+# Which tests --main runs: the ones named after it (a name or a path, like
+# limine or tests/vm/limine.sh), or all of them.
+main_list() {
+    if [ $# -gt 0 ]; then
+        for t in "$@"; do t=$(basename "$t" .sh); echo "$t"; done
+    else
+        main_tests
+    fi
+}
+
+# Help needs nothing installed: the comment at the top of this file.
+case "${1:-}" in
+    -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit ;;
+esac
+
+if [ "${1:-}" = --main ]; then
+    shift
+    list_only=0
+    if [ "${1:-}" = --list ]; then list_only=1; shift; fi
+    main_names=$(main_list "$@")
+    [ -n "$main_names" ] || die "There are no tests in $here/tests/vm to run."
+    if [ "$list_only" = 1 ]; then
+        say "--main would run these against main, each in a fresh VM:"
+        printf '%s\n' "$main_names" | sed 's/^/  /'
+        exit 0
+    fi
+    # One word per test: main-<test>.
+    # shellcheck disable=SC2046 # one word per test name
+    set -- $(printf '%s\n' "$main_names" | sed 's/^/main-/')
+fi
 
 needs="git curl python3 qemu-img ssh"
 [ -n "$builds" ] || needs="$needs cargo"
@@ -145,6 +207,13 @@ prepare() {
     rm -f "$work/pr-$pr.info" "$work/pr-$pr.err" "$results/$pr.sha"
     if [ "$pr" = main ]; then
         info=$(printf 'main\tmain branch\t')
+    elif is_main_test "$pr"; then
+        # Every test of a --main run tests the same commit of main: the one
+        # that was built, or the one the first test fetched.
+        if [ -z "$main_sha" ] && [ -n "$builds" ] && [ -f "$builds/bunny-main/info" ]; then
+            main_sha=$(head -n 1 "$builds/bunny-main/info" | cut -f3)
+        fi
+        info=$(printf 'main\tmain: %s\t%s' "${pr#main-}" "$main_sha")
     elif [ -n "$builds" ] && [ -f "$builds/bunny-$pr/info" ]; then
         info=$(head -n 1 "$builds/bunny-$pr/info")
     elif ! info=$(pr_info "$pr"); then
@@ -167,6 +236,7 @@ prepare() {
         return 0
     fi
     git -C "$here" rev-parse "refs/bunny-test/$pr" >"$results/$pr.sha"
+    is_main_test "$pr" && [ -z "$main_sha" ] && main_sha=$(cat "$results/$pr.sha")
     printf '%s\n' "$info" >"$work/pr-$pr.info"
 }
 
@@ -267,30 +337,48 @@ test_one() {
     title=$(printf '%s' "$info" | cut -f2)
     ref="refs/bunny-test/$pr"
     name=${branch#daily/}
+    build_name="$pr"
+    if is_main_test "$pr"; then
+        name=${pr#main-}
+        build_name=main
+    fi
     out_file="$results/$pr.txt"
     : >"$out_file"
     say ""
-    say "── #$pr $title ($branch)"
+    if is_main_test "$pr"; then say "── $title"; else say "── #$pr $title ($branch)"; fi
 
     # The PR's own test, straight from its commit.
     own_test="$lane_dir/$name.sh"
     git -C "$here" show "$ref:tests/vm/$name.sh" >"$own_test" 2>/dev/null || { rm -f "$own_test"; own_test=""; }
+    if is_main_test "$pr" && [ -z "$own_test" ]; then
+        say "  ✗ main has no tests/vm/$name.sh"
+        result="✗ not run: main has no tests/vm/$name.sh (check the name: tools/test-prs.sh --main --list)"
+        return 0
+    fi
 
     if [ -n "$builds" ]; then
-        bin="$builds/bunny-$pr/bunny"
+        bin="$builds/bunny-$build_name/bunny"
         if [ ! -f "$bin" ]; then
-            say "  ✗ it didn't build (see the workflow's build step for #$pr)"
-            result="✗ didn't build (the workflow's build step for #$pr says why)"; return 0
+            say "  ✗ it didn't build (see the workflow's build step for $build_name)"
+            result="✗ didn't build (the workflow's build step for $build_name says why)"; return 0
         fi
         chmod +x "$bin"
     else
         bin="$lane_target/release/bunny"
-        say "  → building bunny"
-        rm -rf "$lane_dir/src" && mkdir -p "$lane_dir/src"
-        if ! { git -C "$here" archive "$ref" | tar -x -C "$lane_dir/src"; } \
-            || ! (cd "$lane_dir/src" && CARGO_TARGET_DIR="$lane_target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
-            say "  ✗ it didn't build (see $out_file)"
-            result="✗ didn't build"; return 0
+        commit=$(git -C "$here" rev-parse "$ref")
+        # A --main run builds main once per lane, not once per test.
+        if [ "$(cat "$lane_dir/built" 2>/dev/null)" = "$commit" ] && [ -x "$bin" ]; then
+            say "  → bunny is already built from $(printf '%s' "$commit" | cut -c1-7)"
+        else
+            say "  → building bunny"
+            rm -f "$lane_dir/built"
+            rm -rf "$lane_dir/src" && mkdir -p "$lane_dir/src"
+            if ! { git -C "$here" archive "$ref" | tar -x -C "$lane_dir/src"; } \
+                || ! (cd "$lane_dir/src" && CARGO_TARGET_DIR="$lane_target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
+                say "  ✗ it didn't build (see $out_file)"
+                result="✗ didn't build"; return 0
+            fi
+            printf '%s\n' "$commit" >"$lane_dir/built"
         fi
     fi
     say "  → fresh VM"
@@ -338,7 +426,6 @@ test_one() {
 
 case "${1:-}" in
     --setup) setup; exit ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit ;;
 esac
 
 has_snapshot "$snapshot" || die "Run tools/test-prs.sh --setup first (once)."
@@ -364,8 +451,9 @@ run_one() {
     title=""
     out_file=/dev/null
     test_one "$1"
+    if is_main_test "$1"; then heading="$title"; else heading="#$1 $title"; fi
     {
-        echo "## #$1 $title"
+        echo "## $heading"
         echo
         echo "$result"
         echo
@@ -400,7 +488,7 @@ else
             exec >"$results/lane-$lane.log" 2>&1
             for pr in $lane_prs; do
                 run_one "$pr"
-                printf '  #%s %s: %s\n' "$pr" "$title" "$result" >&3
+                printf '  %s: %s\n' "$heading" "$result" >&3
             done
             "$vm" stop >/dev/null 2>&1
             rm -rf "$VM_DIR"

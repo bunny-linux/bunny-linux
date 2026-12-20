@@ -16,7 +16,7 @@ renamed; `bunny-overlay` and `bunny-reports` kept their names). GitHub
 redirects old repository and git links, so existing installs keep syncing;
 `bunny switch` also rewrites the bunny overlay's old sync address in
 `repos.conf` to the new one. The Guide moved to
-<https://bunny-linux.github.io/bunny-linux/guide/> and its old address does not
+<https://bunnylinux.org/guide/> and its old address does not
 redirect.
 
 ## The idea
@@ -320,6 +320,27 @@ isolated = false       # compile inside a clean container
   target), and `/.snapshots/bunny-state.toml` remembers the last action, so
   `bunny generations` can say what each one is and which one is running.
   `/.snapshots` is its own subvolume, so notes survive rollbacks.
+  A switch made by `bunny update` carries `update = true` in both files
+  (December 18), so status and the list say "an update". It's a field
+  next to `kind = "switch"`, not a kind of its own: notes from before it
+  read as a switch, and an older bunny (after rolling back to one) skips
+  the field instead of refusing the whole note.
+- **A switch that didn't finish** (decided December 18, the fixes-only
+  week): right after its snapshot, a switch or update writes
+  `/var/lib/bunny/unfinished.toml` (what, when, the plan's summary, the
+  snapshot) and removes it as its very last step. If it stops part-way, the
+  note stays, marked with how it stopped when bunny saw it (`ctrl-c`, or
+  `error` for emerge or another step failing); no mark means bunny itself was
+  stopped (killed, closed, the power). A switch that changes nothing, or puts
+  everything back, leaves an earlier note as it was. The note is in the
+  system, not `/.snapshots`, on purpose: it's written after the snapshot, so
+  rolling back to it takes the note away, and a later snapshot of a
+  half-changed system keeps it. `bunny status` shows it as **Unfinished**
+  (`⚠`, or `·` "is running right now" while another bunny holds
+  `/run/bunny.lock`), with what it was doing and both ways on: the same
+  command again, or `bunny rollback`. Hidden while a rollback waits for a
+  restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
+  (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` leftovers, never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.
@@ -332,6 +353,14 @@ isolated = false       # compile inside a clean container
   is ≥90% full or has <5 GB free (`statvfs` on `/`), pointing to
   `bunny clean --keep 3` and the Guide. `bunny apply` is another name for
   `bunny switch` (NixOS users look for it; the wording stays "switch" for now).
+- **A full disk stops a switch before it starts** (the fixes-only week,
+  December 18): with under 1 GB free on `/` or `/var/tmp` (Portage's build
+  folder), `bunny apply` and `bunny update` stop before the question, with no
+  snapshot and nothing changed, and say what to free (`space::stop_check`). A
+  plan that only takes things away (`Plan::needs_room` is false) still goes
+  ahead, since that frees room. If the disk fills up during emerge anyway,
+  `bunny explain` recognises "No space left on device" and points to the
+  snapshot and to freeing room.
 - **Undo from the boot menu (current behaviour, opt-in with `[boot]
   undo_entry = true`):** a dracut module (`90bunny-rollback`, pre-mount hook)
   does the same swap in the initramfs when the kernel command line has
@@ -436,6 +465,14 @@ isolated = false       # compile inside a clean container
   and mark (`✓`, `⚠`, `Note:`). Lines indented four spaces or more (quoted
   output, commands to copy) are never wrapped, so a command to copy goes on
   a line of its own.
+- `bunny status` follows the same rule line by line (December 18): a
+  sentence wraps under its label, and every command to copy is on a line of
+  its own, two columns in from the text above it (`status::command_lines`).
+  A command still wider than the window goes on over more lines, breaking
+  only between words (never inside quotes), each line but the last ending
+  in ` \`, so it pastes as one command. Restart reminders that share a
+  command show it once. A unit test renders every line `status` can show
+  at once, with long names, and checks each fits 80 columns.
 - Auto-fix levels:
 
 ```toml
@@ -666,6 +703,8 @@ commands are only printed.
   - **Versions:** installed versions vs `bunny.lock`.
   - **Last change:** from `bunny-state.toml`, and whether a rollback is
     waiting for a restart.
+  - **Unfinished:** a switch or update that stopped part-way (see "A switch
+    that didn't finish").
   - **Undo:** whether `/.snapshots` exists, and how many generations.
   - **Security:** Gentoo security advisories affecting the system, from
     `glsa-check --nocolor --list affected` (gentoolkit), lines like

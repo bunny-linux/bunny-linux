@@ -123,7 +123,12 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   maintainer in one sitting. A runner labelled `bunny-vm` also runs them every
   night (and when started by hand), and leaves the result on the PR as a
   comment starting "Automated VM test". A FAIL there gets fixed before new
-  work.
+  work. Every night it also runs all the tests against `main` and adds the
+  result to the issue "Automated VM tests of main" (label `main-test`); a
+  FAIL there also gets fixed first, as a fix of its own. In the day, the
+  daytime tests add their results to the issue "Daytime tests" (label
+  `daytime-test`): a FAIL there that repeats or is confirmed becomes an
+  item on the roadmap's fixes list; the daytime runs don't open PRs.
 - Every PR description ends with **"How to test in the VM"**: exact commands,
   one per line, using `tools/bunny-vm.sh restore clean-install`, `put`, `ssh`,
   and saying what the output should look like. Commands that ask questions go

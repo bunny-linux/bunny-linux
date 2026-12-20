@@ -26,6 +26,11 @@ one, like `bunny-20261117-091500`, is the moment in UTC.
 
 Each one says what came **right after** it. So "before adding mpv" is
 your system as it was just before mpv was added.
+A generation saved by `bunny update` says "before an update" (or "before
+an update and adding mpv" when the update also applied a change to your
+config), and "Running now" says "after the update at …". Generations
+saved by an older bunny (0.2.0 and earlier) say "before a switch" for an
+update too: it didn't record the difference.
 
 ## Go back
 

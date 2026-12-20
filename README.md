@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/logo/web/bunny-full-white-640.png">
+    <img src="branding/logo/web/bunny-full-black-640.png" alt="The Bunny Linux logo: a hand-drawn rabbit mid-hop, eyes closed and smiling" width="260">
+  </picture>
+</p>
+
 # Bunny Linux
 
 A Gentoo-based operating system with NixOS-style reproducibility and a
@@ -11,14 +18,16 @@ polished, quiet experience from power button to desktop.
 
 **Community:** come say hi on the
 **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**. Help,
-questions, sharing setups, and working on Bunny together.
+questions, sharing setups, and working on Bunny together. News and progress
+are on [Mastodon](https://mastodon.social/@bunnylinux) and
+[Bluesky](https://bsky.app/profile/bunnylinux.org).
 
 > **Status: 0.1 alpha** (December 13, 2026), with bunny 0.2.0. It installs
 > from its own USB (in the terminal; a graphical installer comes back
 > later) and runs day to day on the maintainer's laptop. It's young: try it
 > in a VM or on a spare computer first. Download it from the
 > [Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest),
-> and see the [Guide](https://bunny-linux.github.io/bunny-linux/guide/start/installing.html)
+> and see the [Guide](https://bunnylinux.org/guide/start/installing.html)
 > to install it.
 
 ## Why I'm making Bunny Linux
@@ -54,8 +63,9 @@ how it was made.
 
 Here's how I think about it. Bunny is a skeleton that holds together work
 made by people, starting with Gentoo, which doesn't accept AI-written
-contributions. The skeleton is the part AI built. Bunny's art won't be:
-starting with the logo, it will be made by a human artist, not generated.
+contributions. The skeleton is the part AI built. Bunny's art isn't:
+the logo was hand-drawn by an artist, Nataliia Fedorova, not generated, and
+the rest of Bunny's art will be made by people too.
 
 I don't want vibe coding to stay Bunny's identity. You're welcome to use AI
 in what you contribute; I'm not against it. But I'd love experienced people
@@ -99,7 +109,7 @@ full to-do list in the [roadmap](docs/ROADMAP.md).
 - **[Changelog](CHANGELOG.md)** and **[how releases work](docs/RELEASING.md)**.
 - **[Security](SECURITY.md)**: how to report a security problem privately,
   and which versions get fixes.
-- **[The Bunny Linux Guide](https://bunny-linux.github.io/bunny-linux/guide/)**: how to use
+- **[The Bunny Linux Guide](https://bunnylinux.org/guide/)**: how to use
   bunny, from first steps to every setting. Source in `docs/guide/`.
 
 - [Design](docs/DESIGN.md): what Bunny Linux is, every decision so far, and the
@@ -137,7 +147,7 @@ tools/bunny-vm.sh run path/to/gentoo-install.iso
 ```
 
 The VM has UEFI, Secure Boot (in Setup Mode), a TPM 2.0 chip and 3D graphics.
-The Guide's [Testing in a virtual machine](https://bunny-linux.github.io/bunny-linux/guide/reference/testing-in-a-vm.html)
+The Guide's [Testing in a virtual machine](https://bunnylinux.org/guide/reference/testing-in-a-vm.html)
 page has the whole setup: installing Gentoo in it, snapshots, trying the
 live USB, and testing a build of bunny.
 
@@ -153,7 +163,7 @@ working.
 Bunny Linux is a thin layer over other people's work: Gentoo (Portage, its
 packages, the Handbook and wiki), the idea of NixOS, OpenRC, the boot tools,
 the desktops it sets up, and the libraries `bunny` is built from. The
-Guide's [Credits](https://bunny-linux.github.io/bunny-linux/guide/credits.html)
+Guide's [Credits](https://bunnylinux.org/guide/credits.html)
 page names them all.
 
 ## Licence

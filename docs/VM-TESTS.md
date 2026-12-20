@@ -15,6 +15,7 @@ reads).
 tools/test-prs.sh --setup     # once: asks the VM user's password 3 times
 tools/test-prs.sh             # every open daily PR
 tools/test-prs.sh 337 338     # just these
+tools/test-prs.sh --main      # every test against main (see "Testing main")
 ```
 
 `--setup` makes a snapshot `clean-install-auto` of the fresh VM where the
@@ -119,6 +120,93 @@ itself, as yourself after adding yourself to the kvm group: install it
 (`tools/bunny-vm.sh run <Bunny Linux image>`, at the test machine's screen),
 `tools/bunny-vm.sh snap clean-install`, `tools/test-prs.sh --setup`, and
 `tools/test-box/send-vm.sh localhost`, which hands it to the runner.
+
+## Testing main
+
+Each PR's test runs on that PR's branch. Once several PRs are merged, their
+tests also need to pass on the combined build, `main`:
+
+```sh
+tools/test-prs.sh --main                       # every test in tests/vm
+tools/test-prs.sh --main limine flatpak-apps   # just these
+tools/test-prs.sh --main --list                # only say which it would run
+```
+
+It builds `main` once (once per lane with `JOBS`), and runs each test in
+its own fresh VM after the smoke test, exactly as for a PR. The tests come
+from that commit of `main`; the list comes from your checkout's
+`tests/vm` (all of them but `lib.sh` and `smoke.sh`, real installs first so
+they spread over the lanes). A name main doesn't have says so in the report
+instead of being skipped quietly. The report is the same
+`~/bunny-test-report.md`, one heading per test (`## main: limine`).
+
+**On the test machine:** `.github/workflows/main-tests.yml` ("VM tests of
+main") does the same:
+
+- **When:** every night at 5:40 UTC (12:40 AM in Toronto in winter), right
+  after the first PR run (the runner takes one job at a time, so it waits
+  until that one is done), and by hand: Actions tab → "VM tests of main" → Run
+  workflow, optionally with test names (`limine flatpak-apps`).
+- **How long:** all of them take about three and a half hours with three
+  lanes: eleven real installs of 20–40 minutes each, and about fifty quick
+  tests of a few minutes.
+- **Results:** a new comment on the issue "Automated VM tests of main"
+  (label `main-test`; the first run opens it): what failed first, each with
+  the end of what it printed, then the things to look at, then every
+  test's result. The whole report is also the run's summary, and its files
+  are kept for 14 days (`main-test-results`).
+- **Turning the nightly run off:** set the repository variable
+  `MAIN_TESTS_NIGHTLY` to `off` (Settings → Secrets and variables → Actions
+  → Variables). Running it by hand still works. Delete the variable to turn
+  it back on.
+- **Safety:** the same as for PRs: never on pushes or `pull_request` events,
+  bunny built on GitHub's machines and only run inside the VM, a read-only
+  token on the test machine.
+
+A FAIL there gets fixed before new work, like a FAIL on a PR.
+
+## Daytime tests
+
+The test machine is idle most of the day, so it runs tests too long for the
+night then (`.github/workflows/daytime-tests.yml`, the maintainer, December
+19): one round an hour from 9:23 AM to 6:23 PM Toronto time, each stepping
+aside the moment the computer is in use.
+
+- **The rounds take turns:**
+  - `same-config-twice` installs the same `bunny.toml` twice and compares
+    the two systems: packages, USE flags, what bunny writes, services,
+    users.
+  - `undo-cycles` adds a small package, undoes it and restarts, again and
+    again for 50 minutes.
+
+  `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
+  line `# schedule: daytime` is a daytime test: the nightly run of `main`
+  leaves it out unless it's named, and the workflow's `KINDS` list says
+  which ones take turns.
+- **It steps aside** (`tools/test-box/may-run.sh`) when a game is running
+  (Steam, Wine, gamescope), when a heavy program is open (Blender, OBS,
+  Kdenlive, Krita, GIMP), or, before a round starts, when the computer is
+  already busy (like a compile). During a round it checks every minute and
+  stops its VMs at once. To pause it by hand for the next 8 hours:
+
+  ```sh
+  touch /var/tmp/bunny-tests-pause
+  ```
+
+  To let it run again before then:
+
+  ```sh
+  rm /var/tmp/bunny-tests-pause
+  ```
+- **Privacy:** the reason it stepped aside never leaves the computer. The
+  logs and the issue only say "in use". The run times on the public Actions
+  page still show when rounds ran.
+- **Results:** one issue, "Daytime tests" (label `daytime-test`), one
+  comment a day that grows with each round. A FAIL that repeats, or that a
+  session confirms, becomes a fix on the roadmap.
+- **Off switch:** the repository variable `DAYTIME_TESTS` set to `off`.
+  Running it by hand still works (Actions → "Daytime tests" → Run workflow,
+  optionally with a kind).
 
 ## Writing one
 

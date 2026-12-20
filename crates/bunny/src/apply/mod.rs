@@ -187,7 +187,42 @@ pub(super) fn cmd(parts: &[&str]) -> Vec<String> {
 /// The steps run in order, each only once the one before worked. The
 /// snapshot comes before anything that changes the system, so there's always
 /// a way back.
+///
+/// From the snapshot to the end, a note says a switch is under way
+/// ([`crate::unfinished`]): it goes when the switch finishes, and stays (with
+/// how it stopped) when it stops part-way, so `bunny status` can say so.
 pub fn switch(
+    config: &Config,
+    root: &Path,
+    plan: &Plan,
+    runner: &mut dyn Runner,
+    opts: &Options,
+) -> Result<Outcome> {
+    use crate::unfinished;
+    let earlier = unfinished::read(root);
+    let mut result = switch_steps(config, root, plan, runner, opts);
+    let noted = match &result {
+        Ok(_) => unfinished::finished(root),
+        Err(e) if changed_nothing(e) => unfinished::put_back(root, earlier.as_ref()),
+        Err(_) => unfinished::stopped(
+            root,
+            if crate::interrupt::happened() {
+                unfinished::Why::CtrlC
+            } else {
+                unfinished::Why::Error
+            },
+        ),
+    };
+    if let (Err(e), Ok(outcome)) = (noted, &mut result) {
+        // The switch worked; only its note couldn't go.
+        outcome.notes.push(format!(
+            "{e:#}. `bunny status` will say this switch didn't finish until it's removed."
+        ));
+    }
+    result
+}
+
+fn switch_steps(
     config: &Config,
     root: &Path,
     plan: &Plan,
@@ -210,6 +245,27 @@ pub fn switch(
     }
     // 1. Snapshot first, so there's always a way back.
     take_snapshot(root, plan, runner, opts, &mut outcome).map_err(nothing_changed)?;
+    //    From here on the system changes: the note saying a switch is under
+    //    way. After the snapshot, so rolling back to it takes the note away.
+    let note = crate::unfinished::Unfinished {
+        what: if opts.update_all {
+            crate::unfinished::What::Update
+        } else {
+            crate::unfinished::What::Switch
+        },
+        at: opts.stamp.clone(),
+        summary: plan.summary(),
+        generation: outcome
+            .snapshot
+            .as_ref()
+            .and_then(|s| s.file_name())
+            .map(|n| n.to_string_lossy().into_owned()),
+        stopped: None,
+    };
+    if let Err(err) = crate::unfinished::start(root, &note) {
+        let _ = drop_snapshot(runner, &mut outcome);
+        return Err(nothing_changed(err));
+    }
     std::fs::create_dir_all(&outcome.backup_dir)
         .with_context(|| format!("Couldn't create {}", outcome.backup_dir.display()))?;
     // 1b. Repositories, so packages from new ones can be checked and installed.
@@ -474,6 +530,7 @@ pub fn switch(
             last: Kind::Switch,
             at: opts.stamp.clone(),
             to: None,
+            update: opts.update_all,
         },
     )?;
     Ok(outcome)
@@ -529,6 +586,7 @@ fn take_snapshot(
                 kind: Kind::Switch,
                 summary: plan.summary(),
                 to: None,
+                update: opts.update_all,
             },
         )?;
     } else {

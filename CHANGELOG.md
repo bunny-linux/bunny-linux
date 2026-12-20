@@ -15,6 +15,40 @@ a minor version can change how things work).
   says "checked … by an older bunny", with `doas bunny boot-check` to
   refresh its notes. Notes from an earlier start still say "this start
   wasn't checked".
+- `bunny status` says when a switch or update didn't finish: stopped with
+  Ctrl+C, stopped by an error, or cut off (bunny closed, the computer went
+  off). It shows what it was doing and both ways on, each command on its own
+  line: run the same command again to finish it, or `bunny rollback` to go
+  back to just before it. Before, status only said the config wasn't applied
+  yet, and "Last change" quietly kept naming the switch before.
+- The project's Bluesky account now uses the handle `@bunnylinux.org`, so
+  the links to it in the README, the Guide and the website footers point at
+  <https://bsky.app/profile/bunnylinux.org>.
+- The website has a Help page, <https://bunnylinux.org/help.html>: where to
+  look in the Guide, where to ask a question (the Fluxer help forum), where
+  to report a bug (GitHub issues) and how to report a security problem
+  privately, plus what to include when asking. The top menu's "Community"
+  link is now "Help"; the Fluxer invite is on that page and on the home page.
+- The project's social accounts, Mastodon
+  (<https://mastodon.social/@bunnylinux>) and Bluesky
+  (<https://bsky.app/profile/bunnylinux.bsky.social>), are now linked from
+  the README, the Guide's front page and the footer of the website's home
+  and download pages.
+- After `bunny update`, `bunny status` says the last change was "an
+  update", not "a switch", and `bunny rollback list` says "before an
+  update" and "Running now: your system after the update at …". Updates
+  from before this change keep reading as a switch.
+- The project's Mastodon account, <https://mastodon.social/@bunnylinux>, is
+  linked from the website's home page, so Mastodon can show its website as
+  verified. Nothing changes on the page itself.
+- The website and the Guide have their own address: <https://bunnylinux.org>.
+  bunny and the live USB now point there; the old
+  `bunny-linux.github.io` links forward to it.
+- The website, the Guide and the README show the real bunny logo, and the
+  browser tab shows it as the favicon.
+- Bunny Linux has its real logo: a hand-drawn bunny by Nataliia Fedorova.
+  The files are in `branding/logo`, and the Guide's Credits page names her.
+  The system still shows the placeholder logo until it's swapped in.
 - The live USB's boot menu entry that runs everything from memory is now
   called "Bunny Linux live USB (run from memory)", so it fits the screen;
   before, its long name was cut off on laptops. The Guide's install page
@@ -27,6 +61,18 @@ a minor version can change how things work).
   `bunny status` has a new **Start check** line that tells "checked, fine"
   from "not checked": when it last ran, whether that was after waking, and
   how to check now when this start or this wake-up wasn't checked.
+- A full disk no longer breaks a switch halfway: with less than 1 GB free,
+  `bunny apply` and `bunny update` stop before changing anything, say the
+  disk is full and what to free. A change that only removes things still
+  goes ahead. And if the disk fills up during a switch anyway, `bunny
+  explain` (and the switch's own summary) now says so in plain words.
+- `bunny status` fits an 80-column window, the plain console included. The
+  Updates, Security, Flatpak, restart and "not a package" lines used to run
+  past the edge; now their sentences wrap, and each command (`doas bunny
+  update`, `glsa-check --dump 202512-14`, `bunny add --flatpak …`, `doas
+  reboot`) is on a line of its own, whole, so it can be copied. A very long
+  command goes on over a second line ending in ` \`, which still pastes as
+  one command.
 - New Guide page: "Pick faster download servers (mirrors)". How to find a
   server near you on Gentoo's list and use it for source code, ready-made
   packages and the package list, how to check each one, and how to go

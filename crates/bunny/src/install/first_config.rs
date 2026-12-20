@@ -290,7 +290,7 @@ pub fn edit_with(
         crate::progress::say(&format!(
             "\n==> Your config is ready to edit. When you save and close {editor}, bunny \
          checks it. The Guide has examples: \
-         https://bunny-linux.github.io/bunny-linux/guide/"
+         https://bunnylinux.org/guide/"
         ))
     );
     loop {
