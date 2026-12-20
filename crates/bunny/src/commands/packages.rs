@@ -207,7 +207,7 @@ pub(crate) fn resolve_all(
                     crate::progress::say(
                         "  If it's in another repository (GURU, hyproverlay, …), add that \
                          repository to your config first: see \"Add a repository\" in the Guide, \
-                         https://bunny-linux.github.io/bunny-linux/guide/tasks/repositories.html"
+                         https://bunnylinux.org/guide/tasks/repositories.html"
                     )
                 );
                 if !pending.is_empty() {

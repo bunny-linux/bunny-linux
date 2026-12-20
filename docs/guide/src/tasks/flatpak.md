@@ -198,7 +198,8 @@ If any system-wide app isn't in your `[flatpak] apps`, you'll see a
 ```text
 · Flatpak       2 apps not in your config (installed outside bunny)
                 From flathub: org.gnome.Calculator
-                To keep it in your config: bunny add --flatpak org.gnome.Calculator
+                To keep it in your config:
+                  bunny add --flatpak org.gnome.Calculator
                 org.example.Tool was installed from a file. It won't update
                 unless its maker set up a repository, and installing from your
                 config won't bring it back. Keep the file, or ask the maker
@@ -210,7 +211,9 @@ app came from (the *remote* Flatpak installed it from) and tells three kinds
 apart:
 
 - **From Flathub** (or whichever remote your config installs apps from):
-  the line under it is one command that keeps them all. Copy it whole:
+  the line under it is one command that keeps them all. Copy it whole
+  (with several apps it can go on over more lines, each but the last
+  ending in ` \`: copy all of them, and the shell reads one command):
 
   ```sh
   bunny add --flatpak org.gnome.Calculator

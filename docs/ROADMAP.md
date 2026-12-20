@@ -58,13 +58,15 @@ Small, one PR each. New ones are added here as they're found (from the
 G16, reports and the nightly runs); anything that adds a feature waits for
 the cycle after the release.
 
-1. [ ] **The runner can test `main`** (described just below; first).
-2. [ ] **"Last change" names an update as an update.** After `bunny
+1. [x] **The runner can test `main`** (#476, merged December 19; nightly at 12:40 AM Toronto, after the first PR run):
+   `tools/test-prs.sh --main [tests]` and the "VM tests of main" workflow,
+   nightly and by hand, results on the issue "Automated VM tests of main".
+2. [x] **"Last change" names an update as an update** (#477, merged December 19). After `bunny
    update`, `bunny status` says "a switch, Dec 17, 12:46 PM" (seen on the
    G16, December 17): the notes only know a switch and a rollback. Record
    an update as its own kind and print "an update". Old notes without the
    kind keep reading as "a switch".
-3. [ ] **Status lines wider than 80 columns**: the item "`bunny status`
+3. [x] **Status lines wider than 80 columns** (#478, merged December 19) (`daily/status-fits-80`): the item "`bunny status`
    lines wider than the window" further down (the Updates, security and
    Flatpak lines; a sentence that wraps, the command on its own line, and
    a test that every status line fits).
@@ -79,14 +81,18 @@ the cycle after the release.
    live USB page. Boot menus are a hotspot: the `root-path` label, the
    checklist, and a VM test that the menu still boots, with a
    `# failure case:` line (the other entry still boots too).
-6. [ ] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
+6. [~] **Unhappy path: Ctrl+C in the middle of `bunny apply`** (#321,
    Trust: "tests for the unhappy paths"). A VM test that starts an apply
    with a small change, interrupts it partway, then checks: the system
    is still on the old generation, `bunny status` says what happened in
    plain words, the next `bunny apply` finishes cleanly, and nothing is
    left half-written (`/etc/bunny`, the lock). If it finds a bug, fix it
    in the same PR when small; otherwise write it here as a new fix.
-7. [~] **Unhappy path: a full disk during `bunny apply`** (same item of
+   PR: `daily/apply-ctrl-c`. Found and fixed: `bunny status` didn't say a
+   switch had stopped (only "not applied yet", with "Last change" still
+   naming the switch before); it now shows an **Unfinished** line with
+   both ways on.
+7. [x] **Unhappy path: a full disk during `bunny apply`** (#482, merged December 19) (same item of
    #321). A VM test that fills the disk to a few MB before an apply,
    then checks bunny stops before changing anything (or rolls back), says
    in plain words that the disk is full and what to free, and leaves no
@@ -117,6 +123,87 @@ the cycle after the release.
    and the sleep hook run `/usr/bin/bunny` first); say so in
    `docs/VM-TESTS.md` and use `/usr/bin/bunny` (keeping the packaged one
    aside) for tests on real machines.
+
+10. [x] **Secure Boot, attacked on purpose** (#490, merged December 19: a changed kernel was refused, and so was a module with its signature cut off; the two known gaps showed as expected) (the maintainer, December 19:
+    test it to find gaps, not only to see it work; `daily/secure-boot-attacks`,
+    a VM test only). With Secure Boot on: every kernel and undo copy really
+    signed (`sbctl verify`, the signature's maths); a kernel with one byte
+    changed after signing must not start (the boot menu tries it first,
+    then falls back); and two known gaps checked rather than assumed: an
+    option added to the boot menu, and a module with its signature cut off
+    (what NVIDIA's unsigned driver would meet). Known gaps are LOOK lines,
+    real holes are FAILs. Once item 1 lands, this test joins the set run
+    against `main` every night, with the other boot and undo tests. Left
+    for later: a kernel installed by plain `emerge` stays unsigned until the
+    next `bunny apply`, and `bunny status` doesn't warn about a kernel the
+    firmware won't start.
+
+**More tests for the rest of the week** (the maintainer, December 19: "make
+0.2 as stable as possible"; tests and fixes only, so they belong in the
+fixes-only week). Night sessions take them in order once 2 to 9 have PRs.
+Each is a VM test that joins the nightly `main` run once merged; a problem
+it finds becomes its own fix here.
+
+11. [ ] **Updating from the last release.** Everyone on 0.1 alpha meets
+    0.2 by updating, not by installing fresh. A real install with the
+    released bunny (`v0.2.0`, from the release downloads), then the
+    installed system updated to this build's bunny and switched: it
+    starts, `bunny status` is clean, undo still goes back to before the
+    update. `# failure case:` the update stopped half-way (Ctrl+C), then
+    run again.
+12. [ ] **The Guide's install page, run as written.** The commands in the
+    manual-install pages' code blocks, taken from the Markdown in order
+    and run in a fresh VM (questions answered as the page says). A page
+    that has drifted from what bunny does fails here, not on a newcomer's
+    computer. Only the "On the live USB" and "On your new system" blocks;
+    the page marks any it can't run in a VM.
+13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
+    files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
+    encryption; a few changed USE flags and one package compiled from
+    source; Flatpak apps. One real install each night, rotating by the
+    day of the year, so the nightly run stays about the same length.
+14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+    (from 10): with Secure Boot on, a kernel in /boot not signed with your
+    key (installed by plain `emerge`, or a signing that failed) gets a ⚠
+    line saying it won't start and the command that signs it. A fix, with
+    a unit test and a VM test (copy an unsigned kernel in, status warns).
+15. [ ] **Power cut in the middle of a switch.** The VM killed (not shut
+    down) while `bunny apply` is installing, then started: it starts, status
+    says the switch didn't finish, and the same command finishes it.
+    `# failure case:` killed while the boot menu is being written (a
+    hotspot: the menu must still start the system).
+16. [~] **Daytime tests** (the maintainer, December 19: "my PC is almost
+    always not doing anything"; `daily/daytime-tests`). One round an hour
+    through the day, stepping aside whenever the desktop is in use, results
+    on the issue "Daytime tests". The first two rounds: the same config
+    installed twice must give the same system (`same-config-twice`), and
+    add, undo, restart, again and again (`undo-cycles`).
+17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+    in a VM, `bunny add` random packages with random USE flag changes, one
+    at a time, and keep every failure's output. The point is bunny's
+    messages, not Gentoo's broken builds: each failure must say in plain
+    words what happened and what to do (a ✗ line and a next step, never
+    only emerge's output). Each round writes what it tried and what bunny
+    said; a message that fails the check is a LOOK line with the output.
+18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
+    `cargo fuzz` target for reading a config (and a host file), run an
+    hour a day by a scheduled workflow; a crash is saved as a test case
+    and opens an issue. Any panic is a bug: a broken config gets a
+    message naming the file and line.
+19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+    VM killed at a random second during `bunny apply`, then started; it
+    must start, and the same command must finish the switch. Each round
+    tries a few different moments and notes when each cut came.
+20. [ ] **Sorting the daytime results** (a scheduled session in the
+    evening, not a PR): reads the day's comment on "Daytime tests", reruns
+    anything that looks flaky, and puts what's real on this list as a fix.
+    It doesn't open fix PRs (the night sessions do).
+
+21. [ ] **`bunny status`: a long label pushes its text out of line**
+    (seen reviewing #478, December 19): "Your services" is wider than the
+    other labels, so its text starts a column later than every other row.
+    Give the label column the width of the longest label, or shorten it
+    ("Services (you)"). A unit test with the full set of labels.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1874,6 +1961,10 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       plus a system-wide fastfetch setting that uses it; later, offer the
       logo to fastfetch itself. It replaces a file from Gentoo's baselayout,
       so it's the first entry in OVERRIDES.md. Needs the logo (design work).
+      **The real logo arrived (December 19):** `branding/logo` (full
+      illustration, solid and outline icons, with and without whiskers).
+      Still to do: swap it in for the placeholder (fastfetch, the boot
+      screen, the installer, the site).
 - [x] **Downloading a repository prints emaint's raw output** (git clone
       lines, "Performing Global Updates", every `profiles/updates` file,
       "Action: sync … returned code = 0"). Show one line per repository
@@ -2124,7 +2215,7 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       further down that it loaded firmware, and "-c99" and "-101" count as
       one family of files. Same photo: Secure Boot's note ran past the
       window's edge (now wrapped).
-- [ ] **`bunny status` lines wider than the window** (December 17, found
+- [~] **`bunny status` lines wider than the window** (`daily/status-fits-80`; December 17, found
       by a VM test): some lines still pass 80 columns ("⚠ Updates  package
       list from 31 days ago; there may be security fixes waiting", the
       security line that ends in `glsa-check --dump <number>`, the Flatpak

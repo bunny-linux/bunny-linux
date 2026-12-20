@@ -96,8 +96,13 @@ why it was made this way, and how the maintainer would like that to
 change).
 
 Outside reviews of the design came from other AIs: ChatGPT and Gemini, and
-debates on [Duck.ai](https://duck.ai). Bunny's logo and art will be made by
-a human artist.
+debates on [Duck.ai](https://duck.ai).
+
+## The logo
+
+The bunny logo, a Netherland Dwarf rabbit mid-hop, was hand-drawn by
+**Nataliia Fedorova** in December 2026. The files are in the repository's
+`branding/logo` folder.
 
 ## You
 

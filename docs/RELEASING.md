@@ -46,6 +46,10 @@ alpha (bunny 0.2.1)".
      (week 2) is done. For a bigger version (0.2, 0.3…), also the
      maintainer's newcomer read-through and a review by a separate agent
      that hasn't seen the code.
+   - **The VM tests of main pass** on the build being released: the
+     latest comment on the issue "Automated VM tests of main" is for that
+     commit and has no FAIL. If main moved since, run it by hand (Actions →
+     "VM tests of main" → Run workflow) and wait for its comment.
    - **The real-hardware walk is done** (see "On real hardware before a
      release" below), on the build being released.
 2. Open a PR titled "Release v0.2.0" and merge it once the checks pass.
@@ -141,7 +145,7 @@ live session, in the maintainer's browser, on [Duck.ai](https://duck.ai)
 with Web Search turned on (it can open public pages):
 
 1. **The docs:** give the links to the Guide pages that changed (the
-   published ones, `https://bunny-linux.github.io/bunny-linux/guide/…`).
+   published ones, `https://bunnylinux.org/guide/…`).
 2. **The code:** give GitHub links to the changed files
    (`https://github.com/bunny-linux/bunny-linux/blob/main/…`; it can't open
    `raw.githubusercontent.com` links) and ask for real bugs and wrong
