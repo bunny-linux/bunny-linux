@@ -1,5 +1,10 @@
 # Graphics cards and CPU features
 
+*For anyone who wants to choose which graphics drivers and CPU features
+programs are built for. Before this: [Set up your graphics
+card](graphics-card.md). After this: [How programs are
+built](compiling.md).*
+
 Gentoo builds programs for the hardware you say you have. Two settings
 matter most:
 

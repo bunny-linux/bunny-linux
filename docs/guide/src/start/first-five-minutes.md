@@ -1,5 +1,9 @@
 # Your first five minutes
 
+*For anyone with bunny on a Gentoo system they already had. Before this:
+[Getting bunny](getting-bunny.md). After this: [Check that everything is in
+order](../tasks/status.md), then [Install a program](../tasks/install.md).*
+
 You already have a working Gentoo system. These steps turn it into one that
 bunny manages, **without changing anything** until the last step.
 

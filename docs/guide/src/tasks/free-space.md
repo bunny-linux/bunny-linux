@@ -1,5 +1,9 @@
 # Free up space
 
+*For anyone whose disk is filling up. Before this: [Undo a change](undo.md),
+which explains the generations that use the space. After this: [Check that
+everything is in order](status.md).*
+
 Every generation keeps the files that changed since, so over time they use
 disk space.
 

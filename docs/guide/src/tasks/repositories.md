@@ -1,5 +1,10 @@
 # Add a repository (GURU, hyproverlay and others)
 
+*For anyone whose program lives outside Gentoo's own package tree (Mango in
+GURU, Hyprland in hyproverlay). Before this: [Install a
+program](install.md). After this: back to [Install a program](install.md) to
+add it.*
+
 Most programs come from Gentoo's own package tree, but some live somewhere
 else: Mango in **GURU**, Hyprland in **hyproverlay**. This page shows how to
 add one of those places to your system, how to check it worked, and how to

@@ -1,5 +1,11 @@
 # Sway
 
+*For anyone with Bunny Linux installed who wants a keyboard-driven tiling
+desktop that works like i3. Before this: [What to do
+first](../start/after-installing.md#add-a-desktop) and [Set up your graphics
+card](../tasks/graphics-card.md). After this: [Make apps look right on a
+Wayland desktop](../tasks/gtk-apps.md).*
+
 > **Tested** in the VM (November 2026): installing it, starting it, a
 > terminal. The launcher (Super+D) is written from Sway's documentation.
 

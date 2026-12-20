@@ -1,5 +1,10 @@
 # Sound
 
+*For anyone with a desktop who wants sound. Before this: a desktop: [KDE
+Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md). After this:
+[Check that everything is in order](status.md).*
+
 > **Not tested on Bunny Linux yet.** This follows Gentoo's own instructions
 > for PipeWire on OpenRC. It hasn't been tried on a fresh Bunny install yet,
 > so if a step doesn't match what you see, tell us (on Fluxer or in an

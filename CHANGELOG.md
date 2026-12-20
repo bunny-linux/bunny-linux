@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "Install Bunny Linux" page is now one short main path, in
+  seven steps. Making the USB drive, installing from another computer over
+  SSH, writing your config before installing, and what to do when the
+  install goes wrong each have a page of their own under it, linked with
+  what skipping each one costs.
 - The Guide's "Check that everything is in order" now leads with the job:
   run `bunny status`, here's what a healthy screen looks like, and what to do
   with a ⚠ or ✗ line (each line's name links to what it means). Every line
