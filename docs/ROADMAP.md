@@ -205,15 +205,18 @@ it finds becomes its own fix here.
     Give the label column the width of the longest label, or shorten it
     ("Services (you)"). A unit test with the full set of labels.
 
-**The Guide, reviewed by two other AIs** (December 20, GPT-6 Luna read the
+**The Guide, reviewed by two other AIs** (its three new rules are in
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 27 before 13 to
+21, the maintainer's call on December 20, so the Guide is in shape for the
+release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
 only what held up is here. Guide changes are fine in the fixes-only week.
 
-22. [ ] **"Every change can be undone" promises too much** (Guide's front
+22. [x] **"Every change can be undone" promises too much** (December 20) (Guide's front
     page; the website's "Undo anything"). A rollback covers the system, not
     your files in /home, not hand edits made after that generation, not a
     dead disk. Say "changes bunny makes can be undone" and link the limits.
-23. [ ] **Undo a change: what a rollback throws away.** A warning box: hand
+23. [x] **Undo a change: what a rollback throws away.** (December 20) A warning box: hand
     edits to /etc (or anywhere on the system) made after the generation you
     go back to are lost; /home isn't touched; a generation isn't a backup
     of your files. And the page's missing first line (rule: where you are),

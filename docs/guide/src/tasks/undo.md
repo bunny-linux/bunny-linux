@@ -1,9 +1,16 @@
 # Undo a change
 
+*For anyone who changed their system with bunny and wants it back the way it
+was. Before this: [Install a program](install.md) or [Update your
+system](update.md). After this: [Check that everything is in
+order](status.md).*
+
 Every `bunny switch`, `add`, `remove` and `update` saves your system first.
 These saved versions are called **generations**.
 
 ## See them
+
+As your user:
 
 ```sh
 bunny rollback list
@@ -34,6 +41,8 @@ update too: it didn't record the difference.
 
 ## Go back
 
+As your user (bunny asks for your password when it needs admin rights):
+
 ```sh
 bunny rollback 2
 ```
@@ -49,6 +58,13 @@ programs, settings, kernel.
 
 **What's not touched:** your files in `/home`, logs, and download caches.
 Undo is for the system, not your documents.
+
+> **Warning:** a rollback puts the **whole system** back, not only what bunny
+> changed. Anything you changed by hand after that generation was saved is
+> lost too: an edit to a file in `/etc`, a program installed with `emerge`
+> instead of bunny, a file you put in `/usr/local`. Your files in `/home` are
+> safe. A generation isn't a backup: it lives on the same disk, so a dead
+> disk takes it with it. Keep copies of your files elsewhere.
 
 ## Changed your mind?
 
@@ -156,3 +172,5 @@ If the boot menu doesn't show up when you start the computer, hold **Shift**
 
 How it works and what it changes: [Generations and rollback, in
 detail](../reference/generations.md#undo-from-the-boot-menu).
+
+*Last checked with bunny version.workspace = true.*
