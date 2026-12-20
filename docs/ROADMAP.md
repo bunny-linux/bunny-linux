@@ -206,7 +206,7 @@ it finds becomes its own fix here.
     ("Services (you)"). A unit test with the full set of labels.
 
 **The Guide, reviewed by two other AIs** (its three new rules are in
-CLAUDE.md, "Three more rules"; night sessions: take 24 to 29 before 13 to
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 32 before 13 to
 21, the maintainer's call on December 20, so the Guide is in shape for the
 release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
@@ -285,6 +285,51 @@ Checked and not taken: names (a generation must be a folder in
 `/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
 two rollbacks at once (`/run/bunny.lock` stops the second), and encrypted
 disks (`/dev/mapper/...` mounts fine; the encrypted VM tests cover it).
+
+**The Guide's shape, and Gentoo's choices** (the maintainer, December 20,
+after reading the Guide PRs; checked against the Gentoo Handbook's install
+chapters). Guide only, so they fit this week; night sessions take them
+after 28 and 29.
+
+30. [ ] **Group the table of contents by job.** Everyday tasks is one flat
+    list of about 29 pages. Group it in `SUMMARY.md` (mdBook folds them):
+    *Your desktop* (a section of its own: How your desktop starts, the
+    desktops, Make apps look right); Everyday tasks as *Software*,
+    *Keeping it healthy* (status, update, undo, back up, free up space,
+    when something goes wrong), *Hardware*, *System and security*,
+    *Gentoo's way of building* (how programs are built, USE flags, CPU
+    features) and *More than one computer*; Going further as *Reference*
+    and *Moving and testing*. No page changes, only where it sits; the
+    "where you are" lines follow the new order.
+31. [ ] **"Choices Bunny makes for you, and how to change them"** (a new
+    page near the top of Everyday tasks). One table per install step, in
+    the Handbook's order: what Gentoo lets you choose, what Bunny picks,
+    and whether you can change it: ✓ (with its page), by hand (with a
+    recipe), or not yet (said plainly, with a command to see what you
+    have). From the Handbook review: the disk (btrfs only; GPT and UEFI
+    only; LVM and RAID not yet), swap and zram, the stage (OpenRC only;
+    multilib), profile, make.conf, mirrors, prebuilt packages, licences,
+    time zone, **the locale** (the installer always writes `en_US.UTF-8`;
+    nothing in bunny.toml changes it yet: say so, with the by-hand fix),
+    firmware and microcode, the kernel (distribution kernel; your own
+    configured kernel by hand), the startup image (dracut; ugrd planned),
+    the boot menu (GRUB or Limine; systemd-boot and EFI stub not yet),
+    the network (dhcpcd, NetworkManager, iwd; netifrc and a fixed IP
+    address by hand), the logger (sysklogd; syslog-ng or metalog by hand),
+    cron (cronie; dcron, fcron, bcron by hand), time sync (chrony), file
+    indexing, shell completion, remote login (sshd), admin rights (sudo
+    or doas), **how the desktop starts** (item 32), power management on
+    laptops (none set up yet), sound (PipeWire; ALSA only by hand), and
+    what isn't possible: systemd, musl, a BusyBox userland, mdev or eudev.
+32. [ ] **"How your desktop starts"** (the fork overview, first page under
+    *Your desktop*): what a seat is (who gets the screen and keyboard),
+    the session bus (D-Bus), where `XDG_RUNTIME_DIR` comes from, and how
+    you log in (a TTY, greetd, SDDM, auto-login). Says what bunny does
+    today (`[desktop] wayland = true`: elogind and D-Bus), which desktops
+    need elogind (KDE Plasma), and that the other routes are coming
+    (after-alpha item 16) with every combination tested. Says what each
+    piece costs if you leave it out (no D-Bus: no portals, so no screen
+    sharing or Flatpak file pickers; no NetworkManager; no Bluetooth).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1004,6 +1049,35 @@ go into 0.2:
    bunny", "Moving an existing install"). Put it on the website's front
    page and the Guide's welcome page as a second way in: "Already on
    Gentoo? Try bunny without reinstalling."
+16. [ ] **How your desktop starts: every route, every combination tested**
+   (the maintainer, December 20: "I don't want only one extra option, I
+   believe we should test these combinations and provide them"; Bunny's
+   flexibility rule from December 15). Today `[desktop] wayland = true`
+   always means elogind and D-Bus. Make each piece a choice in
+   `[desktop]`, with today's as the default:
+   - **seat:** `"elogind"` or `"seatd"` (the seatd service, the `seat` and
+     `video` groups, `sys-auth/seatd` with `server`);
+   - **runtime folder** (`XDG_RUNTIME_DIR`) without elogind: OpenRC's own
+     user sessions (pam_openrc), or another way if that doesn't hold up
+     (pam_rundir and turnstile aren't in Gentoo's repository: check GURU);
+   - **D-Bus:** on (the system bus, and a session bus for the desktop) or
+     off, with what stops working said in the plan;
+   - **login:** a TTY with the desktop started from your shell, greetd
+     (with tuigreet), SDDM (Plasma), and auto-login for each.
+   A test matrix in the VM: each desktop (Hyprland, Mango, Sway, Plasma)
+   with each seat and login that can work, started for real (the
+   compositor runs and a Wayland client connects), suspend asked through
+   the right tool; combinations that can't work (Plasma without elogind)
+   are refused by `bunny check` in plain words, and the Guide lists them.
+   One Guide page per route under "How your desktop starts", each with
+   its own full recipe.
+17. [ ] **The Handbook's other choices in bunny.toml** (from the same
+   review; each one a recipe first, a setting once it's tested):
+   `[system] locale` (and the installer asks; today it's always
+   `en_US.UTF-8`), the logger, cron and time-sync alternatives, power
+   management for laptops (power-profiles-daemon or TLP), a fixed IP
+   address, file indexing (plocate), Portage's distcc and ccache, your
+   own kernel configuration, and the Guide pages that go with them.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
