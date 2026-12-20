@@ -238,7 +238,7 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     `daily/guide-status-job` (the new page "bunny status, line by line"; a
     unit test keeps the page's healthy screen identical to what bunny
     prints).
-27. [ ] **Table of contents.** Merge "What to do first" and "Your first five
+27. [~] **Table of contents.** (`daily/guide-contents`) Merge "What to do first" and "Your first five
     minutes"; move "Helping test" out of the beginner path; move "Reading
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
     CPU features" (drivers are a task, CPU flags are build tuning); add "Back

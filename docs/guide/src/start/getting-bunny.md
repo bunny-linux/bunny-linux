@@ -2,8 +2,8 @@
 
 *For anyone adding bunny to a Gentoo system they already have (to install
 Bunny Linux from scratch, go to [Install Bunny Linux](installing.md)
-instead). Before this: [The big idea](the-big-idea.md). After this: [Your
-first five minutes](first-five-minutes.md).*
+instead). Before this: [The big idea](the-big-idea.md). After this: [What to do
+first](after-installing.md#on-a-gentoo-you-already-had-hand-your-system-to-bunny).*
 
 ## What you need
 
@@ -159,4 +159,5 @@ install it. It needs GitHub's `gh` tool (`dev-util/github-cli`), and works for
 releases from 0.2 on. [Make the install USB drive](making-the-usb.md#3-check-it-really-comes-from-bunny-linux-recommended)
 explains it in more detail.
 
-Next: [Your first five minutes](first-five-minutes.md).
+Next: [What to do first](after-installing.md#on-a-gentoo-you-already-had-hand-your-system-to-bunny),
+starting with handing your system to bunny (about five minutes).

@@ -67,6 +67,10 @@ The [desktop pages](desktops/plasma.md) set up other people's work:
 [Sway](https://swaywm.org) and
 [Quickshell](https://quickshell.org).
 
+[Back up your files and your config](tasks/backup.md) copies them with
+[rsync](https://rsync.samba.org), by Andrew Tridgell, Paul Mackerras and
+Wayne Davison.
+
 ## The `bunny` tool
 
 `bunny` is written in [Rust](https://www.rust-lang.org) and uses these

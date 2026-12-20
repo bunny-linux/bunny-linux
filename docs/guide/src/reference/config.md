@@ -384,8 +384,9 @@ program's `[pkg]` entry.
 
 This computer's graphics cards and CPU features: Gentoo's `VIDEO_CARDS` and
 `CPU_FLAGS_X86`. Usually in the [host file](#host-files); `bunny hardware`
-suggests both. A task-by-task walk-through is in
-[Graphics cards and CPU features](../tasks/hardware.md).
+suggests both. Walk-throughs: [Graphics drivers and processor
+updates](../tasks/hardware.md) for `video_cards`, and [Build programs for
+your processor](../tasks/cpu-features.md) for `cpu_flags`.
 
 ```toml
 [hardware]
