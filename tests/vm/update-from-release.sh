@@ -208,7 +208,9 @@ inside bunny status
 refuse "bunny status no longer says Unfinished" "Unfinished"
 # Inside the new system (not started yet) the start's own lines can't be
 # right; the ✗ check that counts is on the started system, below.
-x=$(printf '%s\n' "$out" | grep '✗')
+# Status lines start with their mark; the footer ("Things marked ⚠ or ✗
+# need a look") isn't one.
+x=$(printf '%s\n' "$out" | grep '^✗')
 [ -z "$x" ] || look "bunny status inside the not-yet-started system has ✗ lines: $x"
 if doas test -x "$m$where" && [ "$(doas sha256sum "$m$where" | cut -d' ' -f1)" = "$build_sum" ]; then
     pass "this build is still $where after the switch"
@@ -227,9 +229,13 @@ if [ -n "$back_to" ]; then
 else
     fail "the update's switch saved a generation to go back to" "snapshots: $(printf '%s\n' "$new_snaps" | tr '\n' ' ')"
 fi
-doas grep -q "Undo the last change" "$m/boot/grub/grub.cfg" 2>/dev/null &&
-    pass "the boot menu still has \"Undo the last change\"" ||
-    look "No \"Undo the last change\" in /boot/grub/grub.cfg (is this install's boot menu GRUB?)"
+# bunny's entries are in /boot/grub/bunny.cfg, which GRUB reads when the
+# menu is shown.
+if doas grep -q "Undo the last change" "$m/boot/grub/bunny.cfg" 2>/dev/null; then
+    pass "the boot menu has \"Undo the last change\" ($(doas grep -o "Undo the last change[^']*" "$m/boot/grub/bunny.cfg" | head -n 1))"
+else
+    fail "the boot menu has \"Undo the last change\"" "not in /boot/grub/bunny.cfg"
+fi
 
 # ---------------------------------------------------------------------------
 section "Ready for the runner to start the updated system"
@@ -263,11 +269,11 @@ sum=$(sha256sum "$w" 2>/dev/null | cut -d' ' -f1)
 out=$(bunny status 2>&1)
 echo "--- bunny status:"; echo "$out" | head -n 30
 case "$out" in *"panicked at"*) no "bunny status: no panic" ;; *) ok "bunny status: no panic" ;; esac
-x=$(echo "$out" | grep '✗')
+x=$(echo "$out" | grep '^✗')
 [ -z "$x" ] && ok "bunny status has no ✗" || no "bunny status has no ✗" "$x"
 echo "$out" | grep -q 'Unfinished' && no "bunny status: no unfinished switch" "$(echo "$out" | grep -A2 Unfinished)" ||
     ok "bunny status: no unfinished switch"
-echo "$out" | grep -q '⚠' && echo "LOOK  bunny status on the updated system has ⚠ lines (above): expected on a 0.1 alpha system is only \"bunny: not a package\""
+echo "$out" | grep '^⚠' | grep -qv '^⚠ bunny ' && echo "LOOK  bunny status on the updated system has ⚠ lines other than \"bunny: not a package\" (expected on a 0.1 alpha system; above)"
 command -v go >/dev/null 2>&1 && ok "Go, from the update's switch, is there" || no "Go, from the update's switch, is there"
 gens=$(bunny generations 2>&1)
 echo "--- bunny generations:"; echo "$gens" | head -n 12
