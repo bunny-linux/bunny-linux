@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The live USB's "run from memory" entry no longer shows a blank screen
+  while it copies itself into memory, which looked like a freeze. It now
+  shows one line with how far it is ("Copying Bunny Linux into memory...
+  40% (360 of 900 MB)"), says plainly when the computer doesn't have
+  enough memory for it and what to pick instead, and says so when the copy
+  stops moving (a slow or failing USB stick). The other entries are
+  unchanged.
 - The Guide's "Install Bunny Linux" page is now one short main path, in
   seven steps. Making the USB drive, installing from another computer over
   SSH, writing your config before installing, and what to do when the

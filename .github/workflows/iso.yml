@@ -59,6 +59,10 @@ jobs:
           # menus (tools/iso/menu-check.sh).
           tools/iso/menu-check.sh --self-test
           tools/iso/menu-check.sh tools/iso/grub.cfg
+          # The run-from-memory progress line: a copy shows how far it is,
+          # too little memory and a copy that stops get plain messages
+          # (tools/iso/ram-progress.sh).
+          tools/iso/ram-progress.sh --self-test
       - name: Build bunny (static, runs on the USB)
         run: cargo build --release --locked --target x86_64-unknown-linux-musl
       - name: Name the ISO
@@ -125,6 +129,13 @@ jobs:
                 kill "$qemu" 2>/dev/null || true
                 exit 1
               fi
+              # The run-from-memory progress line stays out of the other entries.
+              if grep -q "Copying Bunny Linux into memory" boot.log; then
+                echo "✗ An entry without rd.live.ram showed the run-from-memory progress line:"
+                grep -a "Copying Bunny Linux into memory" boot.log | tr '\r' '\n' | tail -3
+                kill "$qemu" 2>/dev/null || true
+                exit 1
+              fi
               if [ "${{ steps.name.outputs.preview }}" = 1 ]; then
                 sudo test -f "$WORK/root/etc/bunny-preview.toml" \
                   || { echo "✗ A preview image without /etc/bunny-preview.toml"; exit 1; }
@@ -169,6 +180,15 @@ jobs:
               if ! grep -qi "to RAM" boot-ram.log; then
                 echo "::warning::The startup image didn't say it copied the image to memory (dracut's \"Copying live image to RAM\"); look at boot-ram.log."
               fi
+              # The screen isn't blank while it copies: the progress line
+              # (tools/iso/ram-progress.sh) showed, and reached "done".
+              if ! grep -aq "Copying Bunny Linux into memory\.\.\. done" boot-ram.log; then
+                echo "✗ The run-from-memory entry started, but didn't show its progress line (\"Copying Bunny Linux into memory... done\"). What it showed:"
+                grep -a "Copying Bunny Linux\|memory" boot-ram.log | tr '\r' '\n' | tail -10
+                kill "$qemu" 2>/dev/null || true
+                exit 1
+              fi
+              echo "✓ It showed the progress line: $(grep -a 'Copying Bunny Linux into memory' boot-ram.log | tr '\r' '\n' | grep -a 'Copying' | tail -1)"
               kill "$qemu" 2>/dev/null || true
               exit 0
             fi

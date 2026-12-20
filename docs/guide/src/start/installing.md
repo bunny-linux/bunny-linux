@@ -96,7 +96,7 @@ The whole menu, and when to pick each entry:
 |---|---|
 | **Install Bunny Linux** | Starts quietly and runs from the USB drive. The one to pick if you're not sure. |
 | **Bunny Linux live USB (show start-up messages)** | The same, but shows every start-up message. Pick it when something doesn't start, to see where it stops. |
-| **Bunny Linux live USB (run from memory)** | Copies the whole image (about 900 MB) into memory first, so you can **pull the USB drive out** once you're at the terminal and use the port for something else. It takes a little longer to start, and those 900 MB stay in use while the live USB runs. |
+| **Bunny Linux live USB (run from memory)** | Copies the whole image (about 900 MB) into memory first, so you can **pull the USB drive out** once you're at the terminal and use the port for something else. It takes a little longer to start (from a few seconds to a few minutes, depending on the USB stick), and shows how far the copy is: `Copying Bunny Linux into memory... 40% (360 of 900 MB)`. Those 900 MB stay in use while the live USB runs, so it needs about 2 GB of memory in all. |
 | **Restart into the computer's firmware settings** | Opens the firmware's setup screen (for Secure Boot, VMD or the boot order) instead of starting Linux. |
 
 Keep the USB drive plugged in until the install is done: Bunny Linux runs from

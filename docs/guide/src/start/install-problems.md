@@ -34,12 +34,21 @@ them); attach the newest one.
 > screen. To check which image you have, look at `bunny-live.txt` on the USB
 > drive, or run `cat /etc/bunny-live` on the live USB.
 
-> **If you see this:** a black screen for a long time after picking
-> **Bunny Linux live USB (run from memory)**. It's copying the whole image
-> (about 900 MB) into memory first, and on a slow USB drive that takes a few
-> minutes; current USB images don't show anything while they copy. Give it
-> five minutes before restarting. If you don't need to pull the USB drive
-> out, pick **Install Bunny Linux** instead: it starts much sooner.
+> **If you see this:** `Not enough memory to run Bunny Linux from memory.`
+> after picking **run from memory**. The copy needs the image (about 900 MB)
+> plus 1 GB to run, and this computer has less. Hold the power button to
+> restart, then pick **Install Bunny Linux**: it runs from the USB, so keep
+> the USB plugged in until the install is done.
+
+> **If you see this:** `The copy hasn't moved for a minute` after picking
+> **run from memory**. The USB stick is reading very slowly or not at all.
+> Wait a little longer (some sticks pause and then go on: the line comes
+> back when it moves), or restart and pick **Install Bunny Linux**. If it
+> happens every time, write the USB again
+> ([Make the install USB drive](making-the-usb.md)), or try another stick.
+> USB images from before the end of December 2026 showed a blank screen
+> here instead of this line: the copy was running, with nothing on the
+> screen, so give those five minutes before restarting.
 
 > **If you see this:** `✗ The USB drive was removed.` Bunny Linux runs from
 > the USB drive (unless you picked **run from memory**), so it can't carry
