@@ -10,10 +10,39 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
-- The Guide's "Install Bunny Linux" page says where each step runs ("On
-  the computer you use now", "On the live USB", "On your new system"), and
-  its commands are now run as written in a VM test every night, so the page
-  can't quietly drift from what `bunny install` asks and prints.
+- The Guide's "Install Bunny Linux" page is now run as written in a VM test
+  every night: its commands, in order, with the answers it gives, so the
+  page can't quietly drift from what `bunny install` asks and prints.
+- The live USB's "run from memory" entry no longer shows a blank screen
+  while it copies itself into memory, which looked like a freeze. It now
+  shows one line with how far it is ("Copying Bunny Linux into memory...
+  40% (360 of 900 MB)"), says plainly when the computer doesn't have
+  enough memory for it and what to pick instead, and says so when the copy
+  stops moving (a slow or failing USB stick). The other entries are
+  unchanged.
+- The Guide's "Install Bunny Linux" page is now one short main path, in
+  seven steps. Making the USB drive, installing from another computer over
+  SSH, writing your config before installing, and what to do when the
+  install goes wrong each have a page of their own under it, linked with
+  what skipping each one costs.
+- The Guide's "Check that everything is in order" now leads with the job:
+  run `bunny status`, here's what a healthy screen looks like, and what to do
+  with a ⚠ or ✗ line (each line's name links to what it means). Every line
+  and message it can show moved to a new page under Going further, "bunny
+  status, line by line", which also says what the Secure Boot line shows
+  now that Secure Boot can be turned on.
+- The Guide's table of contents is easier to follow. "What to do first" and
+  "Your first five minutes" are one page now: people coming from an existing
+  Gentoo start with its first section (hand your system to bunny), then
+  carry on with everyone else (old links still land there). "Reading
+  Gentoo's docs the Bunny way" moved into Start here, and "Helping test"
+  into Going further. "Graphics cards and CPU features" is two pages:
+  "Graphics drivers and processor updates, in detail" (a task) and "Build
+  programs for your processor (CPU features)" (build tuning). A new page,
+  "Back up your files and your config", says why generations aren't
+  backups and walks through copying `/home` and `/etc/bunny` to a USB
+  drive and putting them back. `bunny hardware` now names the Guide page
+  that really has the NVIDIA recipe ("Set up your graphics card").
 - Right after a new bunny replaces an older one, `bunny status` no longer
   says the start check "didn't run" when the older bunny did run it: it
   says "checked … by an older bunny", with `doas bunny boot-check` to

@@ -1,5 +1,9 @@
 # When something goes wrong
 
+*For anyone who saw a ✗ line, an error, or a computer that won't start.
+Before this: whatever you were doing. After this: [Check that everything is
+in order](status.md), all ✓.*
+
 First: don't worry. bunny saves your system before every change, so almost
 nothing here can leave you stuck. This page goes through what you might
 see, from the most common to the rarest, and what to do about each.
@@ -67,7 +71,7 @@ It's safe to stop bunny at any point:
 - **During `bunny install`** (on the live USB), bunny stops what's running
   in the new system, unmounts it and locks the disk again, so the same
   `bunny install` command can be run again from the beginning. See
-  [Install](../start/installing.md#6-install).
+  [If the install goes wrong](../start/install-problems.md#while-it-installs).
 
 ## If the disk is full
 

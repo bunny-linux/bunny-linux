@@ -2,7 +2,7 @@ name: Website and Guide
 
 on:
   pull_request:
-    paths: ["docs/guide/**", "site/**", "tools/build-site.sh"]
+    paths: ["docs/guide/**", "site/**", "tools/build-site.sh", "tools/guide-where-you-are.sh"]
   push:
     branches: [main]
     paths: ["docs/guide/**", "site/**", "tools/build-site.sh", ".github/workflows/guide.yml"]
@@ -26,6 +26,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook
+      - name: Every page says where you are
+        run: tools/guide-where-you-are.sh
       - run: tools/build-site.sh
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

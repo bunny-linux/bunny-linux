@@ -17,6 +17,10 @@ broot() {
     return 0
 }
 
+# This test checks the real swap, so it turns off what keeps the tested
+# bunny on other tests' installs (crate::bunny_copy::TEST_BUILD).
+doas rm -f /etc/bunny-test-build
+
 section "A real install: bunny comes as a package"
 if [ ! -b /dev/vdb ]; then
     look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"

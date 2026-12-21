@@ -99,7 +99,7 @@ the cycle after the release.
    half-applied generation. Same rule: fix when small, otherwise a new
    fix here.
 
-8. [ ] **"Run from memory" shows a blank screen while it copies** (seen on
+8. [x] **"Run from memory" shows a blank screen while it copies** (`daily/ram-copy-progress`; seen on
    the G16 from a Ventoy stick, December 18). The entry starts with
    `quiet`, so nothing shows while the whole image is copied into memory,
    which takes a long time and looks exactly like a freeze: people would
@@ -217,7 +217,7 @@ it finds becomes its own fix here.
     ("Services (you)"). A unit test with the full set of labels.
 
 **The Guide, reviewed by two other AIs** (its three new rules are in
-CLAUDE.md, "Three more rules"; night sessions: take 24 to 29 before 13 to
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 34 before 13 to
 21, the maintainer's call on December 20, so the Guide is in shape for the
 release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
@@ -232,18 +232,24 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     go back to are lost; /home isn't touched; a generation isn't a backup
     of your files. And the page's missing first line (rule: where you are),
     and "As your user" / "With doas" beside each command.
-24. [ ] **The "where you are" line on every page.** About 30 pages in
+24. [x] **The "where you are" line on every page.** (`daily/guide-where-you-are`: all 38 pages in Start here, Desktops and Everyday tasks, one format, and `tools/guide-where-you-are.sh` checks it in the Guide's check.) About 30 pages in
     Start here and Everyday tasks open without saying who the page is for,
     what comes before and after. One line each; start with the most-read
     (Install a program, Check that everything is in order, Update, Undo).
-25. [ ] **Install Bunny Linux is too long (550 lines) and does too many
+25. [x] **Install Bunny Linux is too long (550 lines) and does too many
     jobs.** Keep one short main path; move making the USB, installing over
     SSH, writing a config first and troubleshooting to pages of their own,
-    each linked with what skipping it costs.
-26. [ ] **Check that everything is in order: lead with the job.** Run this,
+    each linked with what skipping it costs. PR: `daily/guide-install-split`
+    (the main path in seven steps, 378 lines; "Make the install USB drive",
+    "Install from another computer (SSH)", "Write your config before
+    installing" and "If the install goes wrong" under it).
+26. [x] **Check that everything is in order: lead with the job.** Run this,
     here's a healthy result, a ⚠ or ✗ line means go to its link. The
-    line-by-line reference moves to Going further.
-27. [ ] **Table of contents.** Merge "What to do first" and "Your first five
+    line-by-line reference moves to Going further. PR:
+    `daily/guide-status-job` (the new page "bunny status, line by line"; a
+    unit test keeps the page's healthy screen identical to what bunny
+    prints).
+27. [x] **Table of contents.** (`daily/guide-contents`) Merge "What to do first" and "Your first five
     minutes"; move "Helping test" out of the beginner path; move "Reading
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
     CPU features" (drivers are a task, CPU flags are build tuning); add "Back
@@ -274,10 +280,81 @@ the checklist and the `root-path` label.
     plain words. Also: a failed `umount` of the temporary mount is said, not
     ignored. Failure case: a unit test with a runner whose listing fails.
 
+34. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+    true for `bunny install --new-config`** (found writing item 25's
+    "Write your config before installing", December 20). Answering `n` with
+    a mistake still in the file stops with "The config still has problems"
+    and leaves the mistake in `bunny.toml`; with an early `--edit` the
+    install stops. Only the late edit (`--config` with `--edit`, inside the
+    new system) really keeps the starter settings. Either put the starter
+    text back (and say so) or ask "Stop here? The file keeps your changes
+    and its mistake", per caller. A unit test for each; then update that
+    page's "If you see this" box and `tests/vm/guide-install-split.sh`'s
+    LOOK line.
+
 Checked and not taken: names (a generation must be a folder in
 `/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
 two rollbacks at once (`/run/bunny.lock` stops the second), and encrypted
 disks (`/dev/mapper/...` mounts fine; the encrypted VM tests cover it).
+
+**The Guide's shape, and Gentoo's choices** (the maintainer, December 20,
+after reading the Guide PRs; checked against the Gentoo Handbook's install
+chapters). Guide only, so they fit this week; night sessions take them
+after 28 and 29.
+
+30. [ ] **Group the table of contents by job.** Everyday tasks is one flat
+    list of about 29 pages. Group it in `SUMMARY.md` (mdBook folds them):
+    *Your desktop* (a section of its own: How your desktop starts, the
+    desktops, Make apps look right); Everyday tasks as *Software*,
+    *Keeping it healthy* (status, update, undo, back up, free up space,
+    when something goes wrong), *Hardware*, *System and security*,
+    *Gentoo's way of building* (how programs are built, USE flags, CPU
+    features) and *More than one computer*; Going further as *Reference*
+    and *Moving and testing*. No page changes, only where it sits; the
+    "where you are" lines follow the new order.
+31. [ ] **"Choices Bunny makes for you, and how to change them"** (a new
+    page near the top of Everyday tasks). One table per install step, in
+    the Handbook's order: what Gentoo lets you choose, what Bunny picks,
+    and whether you can change it: ✓ (with its page), by hand (with a
+    recipe), or not yet (said plainly, with a command to see what you
+    have). From the Handbook review: the disk (btrfs only; GPT and UEFI
+    only; LVM and RAID not yet), swap and zram, the stage (OpenRC only;
+    multilib), profile, make.conf, mirrors, prebuilt packages, licences,
+    time zone, **the locale** (the installer always writes `en_US.UTF-8`;
+    nothing in bunny.toml changes it yet: say so, with the by-hand fix),
+    firmware and microcode, the kernel (distribution kernel; your own
+    configured kernel by hand), the startup image (dracut; ugrd planned),
+    the boot menu (GRUB or Limine; systemd-boot and EFI stub not yet),
+    the network (dhcpcd, NetworkManager, iwd; netifrc and a fixed IP
+    address by hand), the logger (sysklogd; syslog-ng or metalog by hand),
+    cron (cronie; dcron, fcron, bcron by hand), time sync (chrony), file
+    indexing, shell completion, remote login (sshd), admin rights (sudo
+    or doas), **how the desktop starts** (item 32), power management on
+    laptops (none set up yet), sound (PipeWire; ALSA only by hand), and
+    what isn't possible: systemd, musl, a BusyBox userland, mdev or eudev.
+32. [ ] **"How your desktop starts"** (the fork overview, first page under
+    *Your desktop*): what a seat is (who gets the screen and keyboard),
+    the session bus (D-Bus), where `XDG_RUNTIME_DIR` comes from, and how
+    you log in (a TTY, greetd, SDDM, auto-login). Says what bunny does
+    today (`[desktop] wayland = true`: elogind and D-Bus), which desktops
+    need elogind (KDE Plasma), and that the other routes are coming
+    (after-alpha item 16) with every combination tested. Says what each
+    piece costs if you leave it out (no D-Bus: no portals, so no screen
+    sharing or Flatpak file pickers; no NetworkManager; no Bluetooth).
+
+**From the G16, December 20** (the #488 check on real hardware):
+
+33. [ ] **`bunny wifi` says "Connected" before you're online.** It prints
+    `✓ Connected to <network>.` as soon as it joins, before the computer
+    has an address and a DNS server, so a lookup right after can fail
+    ("Temporary failure in name resolution"; a ping to an address worked
+    seconds later). Fix: after joining, wait (up to about 20 seconds,
+    with a line saying so) until a name resolves, then say "✓ Connected
+    to <network>, and online."; if it doesn't, say what works and what
+    doesn't in plain words ("joined the network, but no address yet:
+    try `bunny wifi` again, or check the router"). Unit tests with a fake
+    runner; the Guide's Wi-Fi steps show the new line. A fix, so it fits
+    the fixes-only week.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -937,6 +1014,10 @@ go into 0.2:
 7. [ ] **Fast installs: Bunny's own package cache, part 1:** the recipe hash
    (ebuild + USE + CFLAGS + dependencies) and a design note for the cache
    and `[build] sources`. Builds on `bunny serve` part 1.
+   **Reconsider before starting** (December 20, a strategy review):
+   Gentoo already serves prebuilt packages; a cache of our own means
+   signing, freshness and uptime become Bunny's job. Decide whether it's
+   worth it after 0.2, with numbers on how often installs compile.
 8. [ ] **Binky, part 1: bunny writes its status file** (the maintainer,
    December 15: "I'll feel comfortable once we get Binky on Bunny").
    `/run/bunny/status` exactly as Binky's `docs/STATUS-FORMAT.md` says
@@ -974,6 +1055,54 @@ go into 0.2:
    "COSMIC's apps on Bunny" (what works, that they compile, how they look),
    and the Store's Flatpaks showing in `bunny status`. Later, Binky writes
    COSMIC's theme files so they match. VM test on a Mango or Hyprland VM.
+14. [ ] **Prebuilt or compiled, per package** (the maintainer, December 20:
+   "make it an option for per package binary or compiled"). Today
+   `[build] features` turns prebuilt packages on or off for the whole
+   system. Add it to `[pkg."<category/name>"]`: `prebuilt = true` (fetch
+   it ready-made when Gentoo has one) or `prebuilt = false` (always
+   compile it, like `-march=native` builds of a game engine). Plain-words
+   preview in `bunny plan` ("firefox: prebuilt", "mesa: compiled for this
+   CPU"), `bunny status` notes a package that was meant to be prebuilt but
+   got compiled (no prebuilt for its USE flags), and the Guide's "How
+   programs are built" page gets a recipe. Check first which emerge options
+   do it (`--usepkg-exclude` for "compile these"; whether Portage can take
+   only some packages prebuilt when the rest are compiled). Unit tests for
+   the options bunny passes; a VM test that one package comes prebuilt
+   and another compiles.
+15. [ ] **Say the existing-Gentoo route out loud** (December 20): bunny
+   already installs onto a running Gentoo ("Already on Gentoo? Getting
+   bunny", "Moving an existing install"). Put it on the website's front
+   page and the Guide's welcome page as a second way in: "Already on
+   Gentoo? Try bunny without reinstalling."
+16. [ ] **How your desktop starts: every route, every combination tested**
+   (the maintainer, December 20: "I don't want only one extra option, I
+   believe we should test these combinations and provide them"; Bunny's
+   flexibility rule from December 15). Today `[desktop] wayland = true`
+   always means elogind and D-Bus. Make each piece a choice in
+   `[desktop]`, with today's as the default:
+   - **seat:** `"elogind"` or `"seatd"` (the seatd service, the `seat` and
+     `video` groups, `sys-auth/seatd` with `server`);
+   - **runtime folder** (`XDG_RUNTIME_DIR`) without elogind: OpenRC's own
+     user sessions (pam_openrc), or another way if that doesn't hold up
+     (pam_rundir and turnstile aren't in Gentoo's repository: check GURU);
+   - **D-Bus:** on (the system bus, and a session bus for the desktop) or
+     off, with what stops working said in the plan;
+   - **login:** a TTY with the desktop started from your shell, greetd
+     (with tuigreet), SDDM (Plasma), and auto-login for each.
+   A test matrix in the VM: each desktop (Hyprland, Mango, Sway, Plasma)
+   with each seat and login that can work, started for real (the
+   compositor runs and a Wayland client connects), suspend asked through
+   the right tool; combinations that can't work (Plasma without elogind)
+   are refused by `bunny check` in plain words, and the Guide lists them.
+   One Guide page per route under "How your desktop starts", each with
+   its own full recipe.
+17. [ ] **The Handbook's other choices in bunny.toml** (from the same
+   review; each one a recipe first, a setting once it's tested):
+   `[system] locale` (and the installer asks; today it's always
+   `en_US.UTF-8`), the logger, cron and time-sync alternatives, power
+   management for laptops (power-profiles-daemon or TLP), a fixed IP
+   address, file indexing (plocate), Portage's distcc and ccache, your
+   own kernel configuration, and the Guide pages that go with them.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)

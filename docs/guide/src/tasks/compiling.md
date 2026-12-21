@@ -1,5 +1,10 @@
 # How programs are built: make.conf, CPU and USE flags
 
+*For anyone who wants to choose how programs are compiled: the CPU they're
+tuned for, how many jobs at once, options for every program. Before this:
+[Finding and using USE flags](use-flags.md). After this: [Check that
+everything is in order](status.md).*
+
 On Gentoo, and so on Bunny Linux, a lot of programs can be **compiled** on
 your own computer from their source code, with the options you choose. That's
 where Gentoo's speed and flexibility come from. On plain Gentoo those
@@ -63,7 +68,7 @@ or the memory in GB divided by 2.
 **On a low-end computer,** lean on prebuilt packages: leave `prebuilt`
 alone, don't turn global USE flags on and off for fun (each change
 recompiles things), and leave out `cpu_flags` (see
-[Graphics cards and CPU features](hardware.md)), which make more packages
+[Build programs for your processor](cpu-features.md)), which make more packages
 compile. Firefox or LibreOffice from source can take most of a day on four
 threads.
 
@@ -156,15 +161,15 @@ like Firefox take a long time to compile; that's the trade.)
 
 ## CPU features and graphics cards
 
-There's one more kind of setting that depends on the hardware: which
-processor features programs may use, and which graphics drivers to build.
-bunny can look at your computer and write those for you:
+There are two more settings that depend on the hardware: which processor
+instructions programs may use, and which graphics drivers to build.
+`bunny hardware` looks at your computer and writes both for you. Each has
+its own page:
 
-```sh
-bunny hardware
-```
-
-That's its own page: [Graphics cards and CPU features](hardware.md).
+- **Which instructions your processor has** (`cpu_flags`, build tuning):
+  [Build programs for your processor](cpu-features.md).
+- **Which graphics drivers to build** (`video_cards`):
+  [Set up your graphics card](graphics-card.md).
 
 ## If you see this
 

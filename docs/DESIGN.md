@@ -1886,6 +1886,16 @@ Needs the Baseline image (phases 6 and 7).
   otherwise; `tools/iso/sizes.sh` shows what takes the space on each CI
   run's page.
 - Without a Microsoft-signed shim, Secure Boot must be off to boot the USB.
+- The run-from-memory entry (`rd.live.ram=1`) never shows a blank screen
+  while dracut copies the image into memory: a small dracut module in the
+  USB's startup image (`tools/iso/dracut-ram-progress`, running
+  `tools/iso/ram-progress.sh`) watches the copy's size and writes one line,
+  "Copying Bunny Linux into memory... 40% (360 of 900 MB)", then "done".
+  It only reads sizes (dracut still does the copy), says plainly when the
+  computer has too little memory (the image plus 1 GB, dracut's own sum)
+  or when the copy stops moving for a minute, and prints nothing for the
+  other entries. Plain ASCII only: the startup image has the kernel's font.
+  The ISO workflow starts that entry and fails without the line.
 
 ### Hosting
 

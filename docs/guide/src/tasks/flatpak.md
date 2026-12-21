@@ -1,10 +1,11 @@
 # Install desktop apps with Flatpak
 
-*For: anyone with a desktop who wants big apps (Steam, Discord, OBS, VLC…)
-ready-made from Flathub. Before this: a working desktop (see
-[Desktops](../desktops/plasma.md)). After this: the app is in your launcher,
-listed in `bunny.toml`, so it comes back after an undo and on another
-computer.*
+*For anyone with a desktop who wants big apps (Steam, Discord, OBS, VLC…)
+ready-made from Flathub. Before this: a working desktop: [KDE
+Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md). After this:
+the app is in your launcher, listed in `bunny.toml`, so it comes back after
+an undo and on another computer.*
 
 **What you'll have at the end:** the apps you list under `[flatpak]` in
 `bunny.toml` are installed for every user on the computer, `bunny plan`

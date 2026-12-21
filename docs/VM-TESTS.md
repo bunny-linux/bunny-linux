@@ -233,6 +233,14 @@ expect "it finished" "Done"
 finish
 ```
 
+**Installs keep the bunny being tested.** `tools/test-prs.sh` makes
+`/etc/bunny-test-build` in the test VM before each test. A real install
+carries it onto the new system, and the first switch there installs bunny's
+package but keeps the installer's copy in `/usr/local/bin` (first on the
+`PATH`). So checks on an installed system, and the runner's start of it,
+test this bunny rather than the last release. Only `bunny-package.sh`
+removes the file, because it tests the real swap.
+
 | Helper | What it does |
 |--------|--------------|
 | `b <args>` | Runs `~/bunny <args>`, answers from `$ANSWERS` (cleared after each use; without it bunny gets no input, which it takes as "no"); output in `$out`, exit status in `$code`. |
@@ -320,9 +328,10 @@ above it, invisible on the website:
 - `restart` ends the live USB part. `new-system` blocks become the
   `~/boot-check.sh` checks: the runner starts the installed system and runs
   them there as the account the answers made. They reach the build being
-  tested (the test keeps the packaged one aside as
-  `/usr/bin/bunny.packaged` and puts the build at `/usr/bin/bunny`, as
-  above for packaged systems), like every other VM test; what the packaged
+  tested (test installs keep it in `/usr/local/bin`; the test also keeps
+  the packaged one aside as `/usr/bin/bunny.packaged` and puts the build at
+  `/usr/bin/bunny`, and checks by checksum which one the page reaches),
+  like every other VM test; what the packaged
   bunny (the last release) says is shown as a LOOK line.
 - `not-run` blocks are listed in the report with their reason.
 - A `sh` block with no note, or a note with no block under it, is a FAIL:

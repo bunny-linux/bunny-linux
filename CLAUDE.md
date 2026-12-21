@@ -61,7 +61,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   - **Warnings go in a box** (`> **Warning:**` or "If you see this"), never
     in the middle of a paragraph.
   - **Every page starts with where you are**: one line saying who the page is
-    for, what comes before it and what comes after.
+    for, what comes before it and what comes after: `*For <who>. Before
+    this: <page>. After this: <page>.*` right under the title, in Start
+    here, Desktops and Everyday tasks (`tools/guide-where-you-are.sh`
+    checks it, and so does the Guide's check on every PR).
   - **Say where each command runs**: "On the live USB", "On your new system",
     "As your user". Never leave the reader guessing which machine.
   - **OpenRC-only steps go in their own marked block**, so adding another

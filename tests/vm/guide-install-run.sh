@@ -237,10 +237,11 @@ fi
 entry=$(doas awk -F: '$3 >= 1000 && $3 < 60000 { print; exit }' /mnt/installed/etc/passwd)
 # The page is checked against the build being tested, like every other VM
 # test: the installed system's own bunny comes from its package (the last
-# release), which can be behind. A build in /usr/local/bin would read as
-# the installer's leftover copy ("bunny from its package"), so, as
-# docs/VM-TESTS.md says for packaged systems, the packaged one is kept aside
-# as /usr/bin/bunny.packaged and this build goes in its place. What the
+# release), which can be behind. Test installs keep the build in
+# /usr/local/bin (/etc/bunny-test-build, #520), and as docs/VM-TESTS.md says
+# for packaged systems, the packaged one is also kept aside as
+# /usr/bin/bunny.packaged with this build in its place, so whichever comes
+# first on the PATH is the build. What the
 # packaged one says is shown too (a LOOK: what someone installing today sees).
 if doas test -x /mnt/installed/usr/bin/bunny \
     && doas cp -p /mnt/installed/usr/bin/bunny /mnt/installed/usr/bin/bunny.packaged \
@@ -260,6 +261,10 @@ if doas mount -o subvol=@home "$root" /mnt/installed; then
     doas chown -R "$ids" "/mnt/installed/$user/.ssh"
     doas chmod 700 "/mnt/installed/$user/.ssh"
     doas chmod 600 "/mnt/installed/$user/.ssh/authorized_keys"
+    # Its checksum, for the runner's check of which bunny the page reaches
+    # (the version number alone can't tell a build from the release).
+    sha256sum "$BUNNY" | cut -d' ' -f1 | doas tee "/mnt/installed/$user/tested-sum" >/dev/null
+    doas chown "$ids" "/mnt/installed/$user/tested-sum"
     doas umount /mnt/installed
 else
     fail "the runner can log in to the new system" "couldn't mount @home"
@@ -276,8 +281,12 @@ fi
     # Which bunny the page's commands reach.
     cat <<'WHICH'
 which=$(sh -lc 'command -v bunny' </dev/null 2>/dev/null)
-[ "$which" = /usr/bin/bunny ] && ok "the page's commands reach the build being tested ($which, $("$which" --version 2>&1))" \
-    || no "the page's commands reach the build being tested" "bunny on a login shell's PATH is ${which:-nothing}"
+sum=$(sha256sum "${which:-/nonexistent}" 2>/dev/null | cut -d' ' -f1)
+if [ -n "$sum" ] && [ "$sum" = "$(cat ~/tested-sum 2>/dev/null)" ]; then
+    ok "the page's commands reach the build being tested ($which)"
+else
+    no "the page's commands reach the build being tested" "bunny on a login shell's PATH is ${which:-nothing}, not the build being tested"
+fi
 WHICH
     while IFS="$tab" read -r id line note; do
         [ "$id" = "--" ] && continue
