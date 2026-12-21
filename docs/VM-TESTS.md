@@ -320,8 +320,9 @@ above it, invisible on the website:
 - `restart` ends the live USB part. `new-system` blocks become the
   `~/boot-check.sh` checks: the runner starts the installed system and runs
   them there as the account the answers made. They reach the build being
-  tested (the test puts it in the new system's `/usr/local/bin`, which
-  comes first on the PATH), like every other VM test; what the packaged
+  tested (the test keeps the packaged one aside as
+  `/usr/bin/bunny.packaged` and puts the build at `/usr/bin/bunny`, as
+  above for packaged systems), like every other VM test; what the packaged
   bunny (the last release) says is shown as a LOOK line.
 - `not-run` blocks are listed in the report with their reason.
 - A `sh` block with no note, or a note with no block under it, is a FAIL:

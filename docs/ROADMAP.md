@@ -166,7 +166,8 @@ it finds becomes its own fix here.
     config: bunny-boot-check" in step 8: fixed on `main` since December 17
     (bunny's own services aren't yours), so the next release fixes it for
     new installs. The test now checks the page against the build being
-    tested and shows the packaged one's words as a LOOK.
+    tested (at `/usr/bin/bunny`; one in `/usr/local/bin` reads as the
+    installer's leftover copy) and shows the packaged one's words as a LOOK.
 13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
     files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
     encryption; a few changed USE flags and one package compiled from

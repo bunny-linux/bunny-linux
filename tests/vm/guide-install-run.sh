@@ -237,12 +237,18 @@ fi
 entry=$(doas awk -F: '$3 >= 1000 && $3 < 60000 { print; exit }' /mnt/installed/etc/passwd)
 # The page is checked against the build being tested, like every other VM
 # test: the installed system's own bunny comes from its package (the last
-# release), which can be behind. This build goes in /usr/local/bin, which
-# comes first on the PATH; the packaged one stays where it is, and what it
-# says is shown too (a LOOK: what someone installing today sees).
-doas install -m 755 "$BUNNY" /mnt/installed/usr/local/bin/bunny \
-    && pass "this build is on the installed system (/usr/local/bin/bunny)" \
-    || fail "this build is on the installed system (/usr/local/bin/bunny)"
+# release), which can be behind. A build in /usr/local/bin would read as
+# the installer's leftover copy ("bunny from its package"), so, as
+# docs/VM-TESTS.md says for packaged systems, the packaged one is kept aside
+# as /usr/bin/bunny.packaged and this build goes in its place. What the
+# packaged one says is shown too (a LOOK: what someone installing today sees).
+if doas test -x /mnt/installed/usr/bin/bunny \
+    && doas cp -p /mnt/installed/usr/bin/bunny /mnt/installed/usr/bin/bunny.packaged \
+    && doas install -m 755 "$BUNNY" /mnt/installed/usr/bin/bunny; then
+    pass "this build is on the installed system (/usr/bin/bunny; the packaged one kept as bunny.packaged)"
+else
+    fail "this build is on the installed system (/usr/bin/bunny)" "$(doas ls -l /mnt/installed/usr/bin/bunny 2>&1)"
+fi
 doas umount /mnt/installed
 user=$(printf '%s' "$entry" | cut -d: -f1)
 ids=$(printf '%s' "$entry" | cut -d: -f3,4)
@@ -270,7 +276,7 @@ fi
     # Which bunny the page's commands reach.
     cat <<'WHICH'
 which=$(sh -lc 'command -v bunny' </dev/null 2>/dev/null)
-[ "$which" = /usr/local/bin/bunny ] && ok "the page's commands reach the build being tested ($which, $("$which" --version 2>&1))" \
+[ "$which" = /usr/bin/bunny ] && ok "the page's commands reach the build being tested ($which, $("$which" --version 2>&1))" \
     || no "the page's commands reach the build being tested" "bunny on a login shell's PATH is ${which:-nothing}"
 WHICH
     while IFS="$tab" read -r id line note; do
@@ -289,9 +295,9 @@ WHICH
     done <"$work/list"
     # What the packaged bunny (the last release) says on the same system.
     cat <<'PACKAGED'
-if [ -x /usr/bin/bunny ]; then
-    echo "LOOK  the packaged bunny ($(/usr/bin/bunny --version 2>&1), what someone installing today gets until the next release) says:"
-    /usr/bin/bunny status </dev/null 2>&1 | head -n 12 | sed 's/^/      | /'
+if [ -x /usr/bin/bunny.packaged ]; then
+    echo "LOOK  the packaged bunny ($(/usr/bin/bunny.packaged --version 2>&1), what someone installing today gets until the next release) says:"
+    /usr/bin/bunny.packaged status </dev/null 2>&1 | head -n 12 | sed 's/^/      | /'
 fi
 PACKAGED
 } >"$HOME/boot-check.sh"
