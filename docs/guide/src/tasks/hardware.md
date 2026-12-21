@@ -3,7 +3,8 @@
 *For anyone who has set up their graphics card and wants the detail: two
 cards in one laptop, NVIDIA's driver, video decoding, and the processor's
 own updates. Before this: [Set up your graphics card](graphics-card.md).
-After this: [Check that everything is in order](status.md).*
+After this: [Sound](sound.md), or [Check that everything is in
+order](status.md).*
 
 Gentoo builds graphics drivers for the cards you say you have (Gentoo calls
 them `VIDEO_CARDS`: `intel`, `nvidia`, `amdgpu`, `radeonsi`…). You say it

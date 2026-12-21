@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's list of pages is grouped by job: Your desktop, then Everyday
+  tasks as Software, Keeping it healthy, Hardware, System and security,
+  Gentoo's way of building, and More than one computer. Groups fold, so the
+  list fits on one screen. Every page keeps its address.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...
