@@ -1,0 +1,135 @@
+#!/bin/sh
+# Guide: "Choices Bunny makes for you, and how to change them" (fix 31).
+# bunny is unchanged. This runs what the page tells people to run: its
+# "Check yours" commands, its bunny.toml recipes (in one plan, then cron for
+# real, as the page says, in one switch), and its by-hand recipes for the
+# time zone and the language. The test VM is plain Gentoo, so what Bunny's
+# installer picked (encryption, zram, sysklogd) isn't checked here; the
+# commands and the recipes are.
+# shellcheck disable=SC2154 # $out and $code come from lib.sh
+. "$HOME/lib.sh"
+config
+cp bunny.toml bunny.toml.as-imported
+
+installed() { ls -d /var/db/pkg/"$1"-[0-9]* >/dev/null 2>&1; }
+
+section "bunny is unchanged"
+b --version
+expect "bunny --version runs" "bunny"
+
+# ---------------------------------------------------------------------------
+section "The page's \"Check yours\" commands"
+out=$(eselect profile show 2>&1)
+expect "eselect profile show names Gentoo's amd64 23.0 profile, as the page says" "default/linux/amd64/23.0"
+look "eselect profile show: $(printf '%s' "$out" | tr '\n' ' ')"
+for cmd in "lsblk -f" "swapon --show" "uname -r" "date" "locale"; do
+    # shellcheck disable=SC2086 # the command and its options, split on purpose
+    if out=$($cmd 2>&1); then
+        pass "$cmd runs"
+    else
+        fail "$cmd runs" "it failed: $out"
+    fi
+done
+kernel=$(uname -r)
+case $kernel in
+*-gentoo-dist) pass "the kernel's version ends in -gentoo-dist, as the page says for Gentoo's distribution kernels ($kernel)" ;;
+*) look "this VM's kernel isn't a distribution kernel ($kernel), so the page's -gentoo-dist line can't be checked here" ;;
+esac
+b diff bunny.toml
+refuse "bunny diff: no panic" "panicked at"
+
+# ---------------------------------------------------------------------------
+section "The bunny.toml recipes, in one plan"
+# The logger, cron, time sync, file indexing and Tab completion, written the
+# way the page says.
+for p in app-admin/syslog-ng sys-process/cronie net-misc/chrony sys-apps/plocate app-shells/bash-completion; do
+    sed -i "/^packages = \[/a\\  \"$p\"," bunny.toml
+done
+if grep -q '^services = \[' bunny.toml; then
+    sed -i 's/^services = \[/services = ["syslog-ng", "cronie", "chronyd", /' bunny.toml
+else
+    sed -i '1i services = ["syslog-ng", "cronie", "chronyd"]' bunny.toml
+fi
+b plan bunny.toml
+refuse "no panic" "panicked at"
+for p in app-admin/syslog-ng sys-process/cronie net-misc/chrony sys-apps/plocate app-shells/bash-completion; do
+    if installed "$p"; then
+        pass "$p: already on this VM (the plan has nothing to add)"
+    else
+        expect "the plan installs $p" "$p"
+    fi
+done
+for s in syslog-ng cronie chronyd; do
+    if [ -e "/etc/runlevels/default/$s" ]; then
+        pass "$s: already starting at boot on this VM"
+    else
+        expect "the plan starts $s at boot" "+ $s"
+    fi
+done
+refuse "every service comes with a package in the same switch (no \"aren't installed yet\")" "these services aren't installed yet"
+look "The plan: $(printf '%s' "$out" | tr '\n' '|')"
+
+# ---------------------------------------------------------------------------
+section "Cron, for real (one switch, as the page says)"
+cp bunny.toml.as-imported bunny.toml
+sed -i '/^packages = \[/a\  "sys-process/cronie",' bunny.toml
+if grep -q '^services = \[' bunny.toml; then
+    sed -i 's/^services = \[/services = ["cronie", /' bunny.toml
+else
+    sed -i '1i services = ["cronie"]' bunny.toml
+fi
+ANSWERS='y' b switch bunny.toml
+status_is "bunny switch finishes" 0
+refuse "no panic" "panicked at"
+out=$(doas rc-service cronie status 2>&1)
+expect "rc-service cronie status says started (the page's check)" "started"
+
+# ---------------------------------------------------------------------------
+section "Change the time zone (by hand)"
+zone=America/Toronto
+doas ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime
+echo "$zone" | doas tee /etc/timezone >/dev/null
+out=$(date +%Z)
+case $out in
+EST | EDT) pass "date shows the zone's short name ($out), as the page's check says" ;;
+*) fail "date shows the zone's short name" "date +%Z printed: $out" ;;
+esac
+if [ "$(cat /etc/timezone)" = "$zone" ]; then
+    pass "/etc/timezone has the name"
+else
+    fail "/etc/timezone has the name" "it has: $(cat /etc/timezone)"
+fi
+doas ln -sf /usr/share/zoneinfo/UTC /etc/localtime
+echo UTC | doas tee /etc/timezone >/dev/null
+
+# ---------------------------------------------------------------------------
+section "Change the language (by hand)"
+if grep -q '^fr_CA.UTF-8 UTF-8' /usr/share/i18n/SUPPORTED; then
+    pass "fr_CA.UTF-8 is in /usr/share/i18n/SUPPORTED, where the page sends you"
+else
+    fail "fr_CA.UTF-8 is in /usr/share/i18n/SUPPORTED" "not found"
+fi
+before=$(eselect --brief locale show 2>/dev/null | tr -d ' ')
+echo "fr_CA.UTF-8 UTF-8" | doas tee -a /etc/locale.gen >/dev/null
+if out=$(doas locale-gen 2>&1); then pass "sudo locale-gen builds it"; else fail "locale-gen builds it" "$out"; fi
+out=$(eselect locale list 2>&1)
+expect "eselect locale list shows it as fr_CA.utf8, as the page says" "fr_CA.utf8"
+n=$(printf '%s\n' "$out" | grep 'fr_CA.utf8' | sed -n 's/.*\[\([0-9]*\)\].*/\1/p' | head -n 1)
+if [ -n "$n" ] && doas eselect locale set "$n" >/dev/null 2>&1 && doas env-update >/dev/null 2>&1; then
+    pass "eselect locale set <its number> and env-update run"
+else
+    fail "eselect locale set <its number> and env-update run" "number: '$n'"
+fi
+out=$(sh -lc 'locale | head -n 1' 2>&1)
+expect "a new login's locale | head -n 1 prints LANG= and the locale" "fr_CA.utf8"
+[ -n "$before" ] && doas eselect locale set "$before" >/dev/null 2>&1
+doas env-update >/dev/null 2>&1
+
+# ---------------------------------------------------------------------------
+section "What the VM can't show"
+look "The keyboard recipe (rc-service keymaps restart) and the disk password prompt's layout need a screen and an encrypted install: check by hand"
+look "The fixed IP address recipe would cut the VM's own connection: check by hand"
+look "plocate's daily update needs cron: after a switch with both, /etc/cron.daily should list plocate"
+
+cp bunny.toml.as-imported bunny.toml
+finish

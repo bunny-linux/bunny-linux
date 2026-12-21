@@ -301,8 +301,8 @@ after 28 and 29.
     features) and *More than one computer*; Going further as *Reference*
     and *Moving and testing*. No page changes, only where it sits; the
     "where you are" lines follow the new order.
-31. [ ] **"Choices Bunny makes for you, and how to change them"** (a new
-    page near the top of Everyday tasks). One table per install step, in
+31. [~] **"Choices Bunny makes for you, and how to change them"** (a new
+    page near the top of Everyday tasks; `daily/guide-choices`). One table per install step, in
     the Handbook's order: what Gentoo lets you choose, what Bunny picks,
     and whether you can change it: ✓ (with its page), by hand (with a
     recipe), or not yet (said plainly, with a command to see what you
