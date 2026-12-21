@@ -14,7 +14,7 @@ The first half of a Gentoo package name: `www-client` in
 
 How programs send each other messages. The **system bus** (the `dbus`
 service) is for system services like NetworkManager; each desktop also gets
-a **session bus** for your own apps. See [How your desktop starts](../desktops/how-it-starts.md#d-bus-two-message-buses).
+a **session bus** for your own apps. See [How your desktop starts](desktops/how-it-starts.md#d-bus-two-message-buses).
 
 ## Dependency
 
@@ -36,7 +36,7 @@ Gentoo's recipe for building one version of one package.
 A small service that keeps track of who is logged in at the computer, hands
 the screen and keyboard to their desktop (the **seat**), and makes their
 runtime folder (`XDG_RUNTIME_DIR`). `[desktop] wayland = true` turns it on.
-See [How your desktop starts](../desktops/how-it-starts.md).
+See [How your desktop starts](desktops/how-it-starts.md).
 
 ## emerge
 
@@ -107,7 +107,7 @@ A group of OpenRC services that start together: `sysinit`, `boot`, then
 The screen, keyboard and mouse one person sits in front of (`seat0` on
 almost every computer). A desktop gets them through the seat manager
 (**elogind**), which is why a desktop can't start over SSH.
-See [How your desktop starts](../desktops/how-it-starts.md#the-seat).
+See [How your desktop starts](desktops/how-it-starts.md#the-seat).
 
 ## Slot
 
