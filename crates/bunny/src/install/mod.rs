@@ -95,16 +95,23 @@ pub fn run(
         stop_if_asked()?;
         let mut edited_ok = true;
         if edit {
-            // Problems left after editing: the starter settings already in
-            // the new system still work, so this doesn't stop the install.
-            if let Err(err) = first_config::edit(&config_path, &account.hostname, runner) {
-                println!(
-                    "{}",
-                    crate::progress::say(&format!(
-                        "\n⚠ {err:#}. bunny didn't apply it; fix it after restarting."
-                    ))
-                );
-                edited_ok = false;
+            // Problems left after editing: the config as it was before the
+            // edit is put back (it was checked then), so the install goes on
+            // with it and your edits wait next to it.
+            match first_config::edit(&config_path, &account.hostname, runner) {
+                Ok(first_config::Edited::Good) => {}
+                Ok(first_config::Edited::PutBack(edits)) => {
+                    println!("{}", put_back_note(&config_path, &edits, &choices.mnt));
+                }
+                Err(err) => {
+                    println!(
+                        "{}",
+                        crate::progress::say(&format!(
+                            "\n⚠ {err:#}. bunny didn't apply it; fix it after restarting."
+                        ))
+                    );
+                    edited_ok = false;
+                }
             }
         }
         let switched =
@@ -155,6 +162,29 @@ pub fn run(
 
 /// What's said after Ctrl+C stopped an install: where that leaves the disk,
 /// and what to do next.
+/// After `--edit` inside the new system ended with a mistake left: the
+/// config was put back as before the edit, and the edits wait next to it.
+/// Paths are shown as they'll be in the new system, not under the mount.
+fn put_back_note(
+    config_path: &std::path::Path,
+    edits: &std::path::Path,
+    mnt: &std::path::Path,
+) -> String {
+    let inside = |p: &std::path::Path| match p.strip_prefix(mnt) {
+        Ok(rel) => format!("/{}", rel.display()),
+        Err(_) => p.display().to_string(),
+    };
+    let (config, edits) = (inside(config_path), inside(edits));
+    crate::progress::say(&format!(
+        "\n⚠ Your edits still had a mistake, so bunny put back {config} as it was before \
+         you edited it, and goes on with that.\n  \
+         Your edits are kept in {edits}. After restarting, fix the line named above, \
+         copy it over {config} and apply it:\n    \
+         sudo cp {edits} {config}\n    \
+         sudo bunny switch"
+    ))
+}
+
 fn stopped_message(choices: &Choices, left: Option<&str>) -> String {
     let mut out = String::from(
         "Stopped with Ctrl+C. The install isn't finished, so the new system won't start yet.",
@@ -333,6 +363,26 @@ mod tests {
         }
         fn dry(&self) -> bool {
             self.1
+        }
+    }
+
+    #[test]
+    fn a_put_back_config_names_both_files_inside_the_new_system() {
+        let mnt = std::path::Path::new("/mnt/bunny");
+        let note = put_back_note(
+            &mnt.join("etc/bunny/bunny.toml"),
+            &mnt.join("etc/bunny/bunny.toml.edited"),
+            mnt,
+        );
+        assert!(note.contains("put back /etc/bunny/bunny.toml"), "{note}");
+        assert!(
+            note.contains("sudo cp /etc/bunny/bunny.toml.edited /etc/bunny/bunny.toml"),
+            "{note}"
+        );
+        assert!(note.contains("sudo bunny switch"), "{note}");
+        assert!(!note.contains("/mnt/bunny"), "{note}");
+        for line in note.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line}");
         }
     }
 

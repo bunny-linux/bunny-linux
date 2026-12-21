@@ -24,6 +24,16 @@ a minor version can change how things work).
   if it's missing (with the exact error), which desktop needs what, two
   commands to check your own system, and what isn't possible yet (seatd,
   greetd, auto-login). The glossary gains D-Bus, elogind, PAM and Seat.
+- "Edit it again?", asked when a config you're editing during the install
+  still has a mistake, now says what answering no really does. With
+  `--new-config`, and with `--edit` before the install, no stops there:
+  nothing is installed or erased, the file keeps your changes (mistake
+  included), and bunny says how to check it. With your own `--config` and
+  `--edit`, no puts your config back as it was before the edit, keeps your
+  edits next to it as `bunny.toml.edited`, and the install goes on. It used
+  to promise "the starter settings that work" in all three places. Also,
+  no answer at all (Ctrl+C, or nobody typing) now counts as no instead of
+  opening the editor again and again.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...

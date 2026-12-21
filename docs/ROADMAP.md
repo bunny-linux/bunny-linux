@@ -272,7 +272,7 @@ the checklist and the `root-path` label.
     nothing changed; a failed unmount is a note; a VM test with a fake
     `btrfs` and a fake `umount`).
 
-34. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+34. [~] **"Edit it again? (no keeps the starter settings that work)" isn't
     true for `bunny install --new-config`** (found writing item 25's
     "Write your config before installing", December 20). Answering `n` with
     a mistake still in the file stops with "The config still has problems"
@@ -283,6 +283,11 @@ the checklist and the `root-path` label.
     and its mistake", per caller. A unit test for each; then update that
     page's "If you see this" box and `tests/vm/guide-install-split.sh`'s
     LOOK line.
+    PR: `daily/edit-again`. Per caller: `--new-config` and the early
+    `--edit` stop and keep your edits (the question says so); the late
+    `--edit` puts the config back and saves the edits as
+    `bunny.toml.edited`. Also found: no answer (Ctrl+C, the end of the
+    input) counted as yes and reopened the editor forever; it's now no.
 
 Checked and not taken: names (a generation must be a folder in
 `/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
