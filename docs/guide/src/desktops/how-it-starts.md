@@ -24,6 +24,7 @@ gets from power-on to windows:
 | The seat | Gives your desktop the screen, keyboard and mouse | elogind | `[desktop] wayland = true` |
 | The runtime folder | A private folder for your login, where apps find the desktop | elogind makes `/run/user/<your user number>` | `[desktop] wayland = true` |
 | The system bus | Lets apps talk to system services (the network, Bluetooth) | the `dbus` service | `[desktop] wayland = true` |
+| Wayland support in your programs | Builds programs with their Wayland parts (the global `wayland` USE flag), so they open windows on your desktop | the `wayland` USE flag, for everything | `[desktop] wayland = true` (programs that use it are rebuilt once) |
 | The session bus | Lets your apps talk to each other (notifications, file pickers) | started with your desktop | your desktop's page (its start command or its login screen) |
 | How you log in | Who types the password, and what starts afterwards | the text console (Hyprland, Mango, Sway) or SDDM (KDE Plasma) | your desktop's page |
 
@@ -71,15 +72,16 @@ Then check bunny agrees nothing is left to do:
 bunny status
 ```
 
-**A good result:** every line is a ✓, and there's no "not applied yet"
-line under Config.
+**A good result:** the Config line is a ✓, and there's no "not applied
+yet" line under it.
 
 ## The order things happen
 
 The short version, for when an error on a desktop page doesn't make sense:
 
-1. **The computer starts.** OpenRC starts elogind early, then D-Bus's
-   system bus with your other services.
+1. **The computer starts.** OpenRC starts D-Bus's system bus first, then
+   elogind (elogind works over that bus, so it can't start without it),
+   then your other services.
 2. **You log in**, at the text console or a login screen. Logging in on
    Linux goes through **PAM**, a list of steps every login runs (check the
    password, set up your session). With `wayland = true`, bunny adds
@@ -118,7 +120,8 @@ gives it back when you return.
 
 **When it's missing:** Hyprland, Mango and Sway stop with "libseat: No
 backend was able to open a seat" or "Could not take device". KDE Plasma's
-login screen comes up but logging in goes straight back to it.
+login screen is expected to come up, with logging in going straight back to
+it (expected from how Plasma works; not seen on a real install yet).
 
 ## The runtime folder
 
@@ -156,13 +159,14 @@ two of them, and they're easy to mix up:
   Plasma pages show, or by the login screen. Systems with systemd start one
   at login by themselves; on Bunny Linux you ask for it with the desktop.
 
-**When the system bus is missing:** NetworkManager and Bluetooth don't start
-at all, and elogind can't answer the desktop's questions (it's how libseat
-reaches it).
+**When the system bus is missing:** NetworkManager, Bluetooth and elogind
+don't start at all. Without elogind there's no seat and no runtime folder,
+so no desktop on this page's route starts either. That's why "D-Bus turned
+off" (planned, below) only goes with seatd, never with elogind, and never
+with KDE Plasma.
 
 **When the session bus is missing** (the desktop was started without
-`dbus-run-session`): the desktop itself usually starts, and Sway's page
-starts it that way. But anything that needs the session bus doesn't work:
+`dbus-run-session`): the desktop itself usually starts. But anything that needs the session bus doesn't work:
 screen sharing and file pickers through the portals, notifications, and
 some apps print "Failed to connect to the bus" or refuse to start. Check
 from a terminal inside your desktop:
@@ -196,18 +200,22 @@ Each desktop page gives one full recipe:
 |---|---|---|---|
 | KDE Plasma | elogind, required (Plasma doesn't work without it) | started by SDDM, or `dbus-run-session startplasma-wayland` | SDDM, or the text console |
 | Hyprland | elogind (today's only choice) | `dbus-run-session start-hyprland` | the text console |
-| Mango | elogind (today's only choice) | not in the page's start command yet (`dbus-run-session mango` gives one) | the text console |
-| Sway | elogind (today's only choice) | not in the page's start command yet (`dbus-run-session sway` gives one) | the text console |
+| Mango | elogind (today's only choice) | `dbus-run-session mango` | the text console |
+| Sway | elogind (today's only choice) | `dbus-run-session sway` | the text console |
 
 ## What this can't do yet
 
 - **There's one route today.** `[desktop] wayland = true` always means
   elogind for the seat and the runtime folder, and D-Bus turned on. You
   can't pick another piece from `bunny.toml` yet.
-- **Planned, not possible yet:** seatd instead of elogind (enough for
-  Hyprland, Mango and Sway, not for Plasma), D-Bus turned off (with what
-  stops working said in the plan), greetd as a small login screen for any
-  desktop, and auto-login (straight to the desktop after the disk
+- **By hand today:** greetd, a small login screen for any desktop. "What
+  to do first" has the recipe
+  ([a login screen with greetd](../start/after-installing.md#a-login-screen-optional)); bunny
+  doesn't set it up from `bunny.toml` yet.
+- **Planned, not set up by bunny yet:** seatd instead of elogind (enough
+  for Hyprland, Mango and Sway, not for Plasma), D-Bus turned off (only
+  with seatd: see "When the system bus is missing" above), greetd from
+  `bunny.toml`, and auto-login (straight to the desktop after the disk
   password). Each will get its own page here, with every combination
   tested in a virtual machine first. It's on the
   [roadmap](https://github.com/bunny-linux/bunny-linux/blob/main/docs/ROADMAP.md)
