@@ -60,9 +60,14 @@ look "The plan: $(printf '%s' "$out" | tr '\n' '|')"
 section "Switch it on (one switch, as every desktop page says)"
 elogind_before=0
 at_boot boot elogind && elogind_before=1
-ANSWERS='y' b switch bunny.toml
+# Two answers: the plan ("Apply these changes?"), then emerge's list
+# ("Install these?"). The first run of this test gave only the first, so
+# the switch stopped at emerge's list with "Nothing was changed."
+ANSWERS='y
+y' b switch bunny.toml
 status_is "bunny switch finishes" 0
 refuse "no panic" "panicked at"
+refuse "the switch went through (not stopped at a question)" "Nothing was changed."
 if [ "$elogind_before" = 1 ]; then
     look "elogind already started at boot before the switch, so bunny's \"Restart the computer once\" note isn't expected"
 else
