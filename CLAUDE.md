@@ -61,7 +61,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   - **Warnings go in a box** (`> **Warning:**` or "If you see this"), never
     in the middle of a paragraph.
   - **Every page starts with where you are**: one line saying who the page is
-    for, what comes before it and what comes after.
+    for, what comes before it and what comes after: `*For <who>. Before
+    this: <page>. After this: <page>.*` right under the title, in Start
+    here, Desktops and Everyday tasks (`tools/guide-where-you-are.sh`
+    checks it, and so does the Guide's check on every PR).
   - **Say where each command runs**: "On the live USB", "On your new system",
     "As your user". Never leave the reader guessing which machine.
   - **OpenRC-only steps go in their own marked block**, so adding another
@@ -88,6 +91,17 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
     own system. "Not possible yet" is an answer; guessing for a week isn't.
   - **When upstream docs are out of date, say what's true now**, with the
     version it changed in, and link the upstream page anyway.
+- Three more rules (the maintainer, December 20; from a review of the Guide
+  by two other AIs):
+  - **Every change ends with a check that it worked**: the command, and what
+    a good result looks like (usually `bunny status` all ✓, or the program
+    starting).
+  - **Every page says which bunny it was last checked with**, in its last
+    line: "Last checked with bunny 0.3.0." A page that changes what a
+    command does or prints updates it.
+  - **Placeholders are always marked** as `<your disk>`, `<package>`, never a
+    real-looking value someone could paste as it is, and the text says what
+    to put there.
 - Check it builds: `mdbook build docs/guide`.
 
 ## Code

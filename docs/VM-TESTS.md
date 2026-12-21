@@ -233,6 +233,15 @@ expect "it finished" "Done"
 finish
 ```
 
+**Installs keep the bunny being tested.** `tools/test-prs.sh` makes
+`/etc/bunny-test-build` in the test VM before each test. A real install
+carries it onto the new system, and the first switch there installs bunny's
+package but keeps the installer's copy in `/usr/local/bin` and puts the
+same bunny over the package's `/usr/bin/bunny` (doas and kernel hooks look
+in `/usr/bin` first). So checks on an installed system, and the runner's start of it,
+test this bunny rather than the last release. Only `bunny-package.sh`
+removes the file, because it tests the real swap.
+
 | Helper | What it does |
 |--------|--------------|
 | `b <args>` | Runs `~/bunny <args>`, answers from `$ANSWERS` (cleared after each use; without it bunny gets no input, which it takes as "no"); output in `$out`, exit status in `$code`. |

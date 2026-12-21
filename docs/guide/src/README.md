@@ -39,7 +39,9 @@ bunny rollback 3              # go back to one
 ```
 
 Every command that changes your system shows you what it's going to do and
-asks first. Every change can be undone.
+asks first. Every change bunny makes can be undone: it saves your system
+first. That covers the system, not your own files: see what a rollback keeps
+and throws away in [Undo a change](tasks/undo.md).
 
 ## Stuck, or want to talk?
 

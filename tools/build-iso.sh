@@ -75,6 +75,10 @@ done
 # entry finds the USB (tools/iso/menu-check.sh says what's wrong).
 "$here/iso/menu-check.sh" "$here/iso/grub.cfg" \
     || fail "The USB's boot menu (tools/iso/grub.cfg) has the problems above. Fix them and build again."
+# The run-from-memory progress line (tools/iso/ram-progress.sh) shows the
+# copy, and says so plainly when there's too little memory or it stops.
+sh "$here/iso/ram-progress.sh" --self-test >/dev/null \
+    || fail "The run-from-memory progress line (tools/iso/ram-progress.sh) failed its self-test. Run it with --self-test to see which part."
 [ -z "$installer" ] || [ -x "$installer" ] \
     || fail "INSTALLER=$installer isn't a program you can run. Build it: cargo build --release -p bunny-installer"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
@@ -121,6 +125,13 @@ install -D -m 0755 "$here/iso/usb-watch.sh" "$root/usr/local/sbin/bunny-usb-watc
 install -D -m 0755 "$here/iso/usb-watch.initd" "$root/etc/init.d/bunny-usb-watch"
 install -D -m 0644 "$here/iso/bash_profile" "$root/root/.bash_profile"
 install -D -m 0755 "$here/iso/inside.sh" "$root/root/build-inside.sh"
+# The startup image's progress line for "run from memory" (a dracut module;
+# inside.sh adds it with --add bunny-ram-progress).
+mod="$root/usr/lib/dracut/modules.d/90bunny-ram-progress"
+install -D -m 0755 "$here/iso/dracut-ram-progress/module-setup.sh" "$mod/module-setup.sh"
+install -D -m 0755 "$here/iso/dracut-ram-progress/start-ram-progress.sh" "$mod/start-ram-progress.sh"
+install -D -m 0755 "$here/iso/dracut-ram-progress/stop-ram-progress.sh" "$mod/stop-ram-progress.sh"
+install -D -m 0755 "$here/iso/ram-progress.sh" "$mod/bunny-ram-progress.sh"
 if [ -n "$installer" ]; then
     install -D -m 0755 "$installer" "$root/usr/local/bin/bunny-installer"
 fi

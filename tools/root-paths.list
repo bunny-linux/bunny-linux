@@ -31,6 +31,8 @@ code crates/bunny/src/kernels.rs              # kernel copies on /boot
 code crates/bunny/src/secureboot.rs           # Secure Boot keys and signing
 ci tools/iso/grub.cfg                         # the live USB's boot menu (ISO workflow boots it)
 ci tools/iso/menu-check.sh                    # what checks that menu
+ci tools/iso/ram-progress.sh                  # run from memory's progress line (ISO workflow boots it)
+ci tools/iso/dracut-ram-progress/*           # the startup image's module that runs it
 
 # Rollback
 code crates/bunny/src/rollback.rs             # the subvolume swap

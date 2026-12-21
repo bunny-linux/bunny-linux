@@ -1,5 +1,11 @@
 # Set up your graphics card
 
+*For anyone with Bunny Linux installed who wants desktops, games and video
+to use the graphics card. Before this: [What to do
+first](../start/after-installing.md). After this: a desktop: [KDE
+Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md),
+[Mango](../desktops/mango.md) or [Sway](../desktops/sway.md).*
+
 A fresh Bunny Linux install shows a picture on almost any computer, using
 whatever the kernel has built in. To get smooth desktops, games and video
 that plays on the graphics card instead of the processor, you tell bunny
@@ -262,8 +268,11 @@ says it can't find a driver, restart once and try again.
 > NVIDIA, `lspci -k | grep -A3 -i nvidia` should say
 > `Kernel driver in use: nvidia`.
 
-More detail on `[hardware]`, CPU features and video decoding:
-[Graphics cards and CPU features](hardware.md). Gentoo's own guides go
+More detail on `[hardware]`, two cards, video decoding and the
+processor's own updates: [Graphics drivers and processor
+updates](hardware.md). Building programs for your processor's instructions
+is build tuning, not a driver: [Build programs for your
+processor](cpu-features.md). Gentoo's own guides go
 deeper: [NVIDIA](https://wiki.gentoo.org/wiki/NVIDIA/nvidia-drivers),
 [Intel](https://wiki.gentoo.org/wiki/Intel),
 [AMDGPU](https://wiki.gentoo.org/wiki/AMDGPU).

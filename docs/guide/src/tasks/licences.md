@@ -1,5 +1,10 @@
 # Licences: which software may be installed
 
+*For anyone who wants to choose which software licences are fine on their
+computer, or was told a package's licence isn't accepted. Before this:
+[Install a program](install.md). After this: back to [Install a
+program](install.md).*
+
 Every program in Gentoo says which licence it comes under. Bunny Linux lets
 you decide which licences are fine on your computer, the same way Gentoo
 does: you're asked once when you install, and it's one line in `bunny.toml`

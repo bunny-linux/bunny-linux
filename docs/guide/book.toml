@@ -13,3 +13,7 @@ additional-css = ["theme/bunny.css"]
 additional-js = ["theme/bunny-search.js"]
 hash-files = false
 no-section-label = true
+
+# Pages that moved, so old links and bookmarks still land somewhere.
+[output.html.redirect]
+"/start/first-five-minutes.html" = "after-installing.html#on-a-gentoo-you-already-had-hand-your-system-to-bunny"

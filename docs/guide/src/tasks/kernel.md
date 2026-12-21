@@ -1,5 +1,9 @@
 # The kernel
 
+*For anyone who wants to know which kernel they have, or to change it.
+Before this: [What to do first](../start/after-installing.md). After this:
+[Update your system](update.md), which keeps it up to date.*
+
 The **kernel** is the core of Linux: the part that talks to your hardware.
 On Gentoo you can compile your own, tuned to the last detail. Bunny Linux
 starts you somewhere easier.

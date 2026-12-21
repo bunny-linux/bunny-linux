@@ -1,5 +1,9 @@
 # What Bunny Linux is
 
+*For anyone deciding whether Bunny Linux is for them. Before this:
+nothing; it's the first page. After this: [The big idea: one file describes
+your computer](the-big-idea.md).*
+
 Bunny Linux is Gentoo, with a tool called **bunny** that makes it easier
 and safer to live with. You keep everything people love about Gentoo: the
 control, the speed, compiling things your way. bunny adds the part Gentoo

@@ -1,9 +1,16 @@
 # Undo a change
 
+*For anyone who changed their system with bunny and wants it back the way it
+was. Before this: [Install a program](install.md) or [Update your
+system](update.md). After this: [Check that everything is in
+order](status.md).*
+
 Every `bunny switch`, `add`, `remove` and `update` saves your system first.
 These saved versions are called **generations**.
 
 ## See them
+
+As your user:
 
 ```sh
 bunny rollback list
@@ -34,6 +41,8 @@ update too: it didn't record the difference.
 
 ## Go back
 
+As your user (bunny asks for your password when it needs admin rights):
+
 ```sh
 bunny rollback 2
 ```
@@ -49,6 +58,14 @@ programs, settings, kernel.
 
 **What's not touched:** your files in `/home`, logs, and download caches.
 Undo is for the system, not your documents.
+
+> **Warning:** a rollback puts the **whole system** back, not only what bunny
+> changed. Anything you changed by hand after that generation was saved is
+> lost too: an edit to a file in `/etc`, a program installed with `emerge`
+> instead of bunny, a file you put in `/usr/local`. Your files in `/home` are
+> safe. A generation isn't a backup: it lives on the same disk, so a dead
+> disk takes it with it. Keep copies of your files elsewhere: [Back up your
+> files and your config](backup.md).
 
 ## Changed your mind?
 
@@ -66,10 +83,23 @@ went back to, and so does this computer's host file (`hosts/<computer
 name>.toml`). If you'd just run `bunny add htop` and then undid it, htop is gone
 from the system **and** from `bunny.toml`, so `bunny status` is all ✓ right away.
 
-This works for a config in `/etc` (the default, `/etc/bunny/bunny.toml`). A
-config kept somewhere else, like your home folder, isn't touched. Run `bunny
-diff` afterwards to see where it and the restored system differ, with the edits
-that would make them match.
+This works for a config in `/etc` (the default, `/etc/bunny/bunny.toml`), and
+its `bunny.lock` goes back with it. A config kept somewhere else, like your
+home folder, isn't touched, **and neither is the `bunny.lock` next to it**.
+Run `bunny diff` afterwards to see where they and the restored system differ,
+with the edits that would make them match.
+
+> **If you see this:** after a rollback with a config in your home folder,
+> `bunny diff` lists packages as "locked, not installed" (or locked at a
+> different version). The lock still describes the system from before the
+> undo. Accept the system you rolled back to as it is:
+>
+> ```sh
+> bunny lock ~/bunny.toml
+> ```
+>
+> Or, if you kept copies of `bunny.toml` and `bunny.lock` from before the
+> change, put both back.
 
 It also only works for generations saved after the switch that turned this on
 (bunny keeps a copy of each config it applies, starting from that switch).
@@ -143,3 +173,5 @@ If the boot menu doesn't show up when you start the computer, hold **Shift**
 
 How it works and what it changes: [Generations and rollback, in
 detail](../reference/generations.md#undo-from-the-boot-menu).
+
+*Last checked with bunny 0.2.0.*
