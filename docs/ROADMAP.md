@@ -249,7 +249,7 @@ only what held up is here. Guide changes are fine in the fixes-only week.
 these right after 24 to 27. Both are hotspots: a `# failure case:` VM test,
 the checklist and the `root-path` label.
 
-28. [ ] **Never a moment with no `@`.** `bunny rollback` and the boot menu's
+28. [~] **Never a moment with no `@`.** (`daily/rollback-no-gap`) `bunny rollback` and the boot menu's
     undo (`boot/bunny-rollback.sh`) swap with two renames: `@` to
     `@replaced-<time>`, then `@restoring-<time>` to `@`. A power cut whose
     btrfs commit lands between them leaves no `@`, and the system won't

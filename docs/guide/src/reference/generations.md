@@ -24,8 +24,9 @@ saying what came right after it: a switch (with a summary like
    can be undone)
 3. makes a **writable copy** of generation N, under a temporary name
    (`@restoring-<time>`)
-4. moves the current root subvolume `@` aside to `@replaced-<time>`, and
-   renames the copy to `@`
+4. swaps the copy and the current root subvolume `@` in one step, so the
+   disk is never without an `@` (`mv --exchange`, from coreutils 9.5), then
+   gives the old system its name, `@replaced-<time>`
 5. moves any **nested subvolumes** (subvolumes inside `@`, such as `/srv` on
    some systems) over to the new `@`, so their contents aren't lost
 
@@ -33,10 +34,30 @@ On the next boot, the system starts from the new `@`. `/boot` is inside `@`,
 so the kernel goes back too. (If `/boot` is its own partition, bunny puts the
 kernel back itself; see [below](#when-boot-is-its-own-partition).)
 
-If the copy can't be made, nothing changes. If the rename to `@` fails, the
-old `@` is moved back (and bunny checks that worked; if it didn't, it says
-exactly how to put it back before restarting). Ctrl+C is held off during
-the two renames. The boot-menu undo works the same way.
+If the copy can't be made, nothing changes. Before bunny says "restart", it
+makes sure the swap is written to the disk (`btrfs filesystem sync`), so a
+power cut right after can't lose it. Ctrl+C is held off during the swap.
+The boot-menu undo works the same way.
+
+With an older `mv` (coreutils before 9.5) the swap takes two renames: `@`
+aside to `@replaced-<time>`, then the copy to `@`. If the second one fails,
+the old `@` is moved back (and bunny checks that worked; if it didn't, it
+says exactly how to put it back before restarting). If the power goes
+between the two, the disk has no `@` for a moment; the boot-menu undo's step
+in the startup image (on with `[boot] undo_entry`, as on every Bunny
+install) sees that at the next start and moves the newest
+`@replaced-<time>` back to `@`, so the system starts as it was before the
+rollback, and says so in the start-up messages. To see which way your
+system swaps:
+
+```sh
+mv --help | grep -c -- --exchange
+```
+
+`1` means one step; `0` means two renames.
+
+A copy left behind by a rollback that was cut off (`@restoring-<time>`) is
+removed by `bunny clean`, like `@replaced-<time>`.
 
 While a rollback is waiting for a restart, `switch`, `add`, `remove`,
 `update` and another `rollback` refuse to run: their changes would go into
@@ -169,10 +190,14 @@ With `[boot] undo_entry = true`:
   off leaves the tidied menu as it is.
 - On a normal boot the step does nothing. When the entry is picked, it does
   the same as `bunny rollback` before the system is mounted: saves the current
-  system as `bunny-<time>-before-rollback`, moves it aside to
-  `@replaced-<time>`, and makes a copy of the generation the new `@`. If any
-  step fails, the current system is left (or put back) as it was, and it
-  starts normally.
+  system as `bunny-<time>-before-rollback`, swaps a copy of the generation
+  in as the new `@` (one step, as above), and names the old one
+  `@replaced-<time>`. If any step fails, the current system is left (or put
+  back) as it was, and it starts normally.
+- On every start, before anything else, the step also checks the disk still
+  has an `@`. It only looks (the disk is opened read-only), unless `@` is
+  missing: then it puts the newest `@replaced-<time>` back, as described
+  above.
 - `/boot/grub` is part of the system, so the restored system brings back its
   own, older `bunny.cfg`, whose entry would undo one change further back.
   Both `bunny rollback` and the boot-menu undo remove the undo entry (Earlier
@@ -292,3 +317,5 @@ might not have. bunny makes up for that:
 
 The [VM installer](testing-in-a-vm.md) sets this up. Without `/.snapshots`,
 bunny still works but says each time that the change can't be rolled back.
+
+*Last checked with bunny 0.2.0.*

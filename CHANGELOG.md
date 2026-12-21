@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Undoing a change (`bunny rollback`, or "Undo the last change" in the boot
+  menu) now swaps the old and new system in one step, so a power cut at the
+  wrong moment can't leave a disk that won't start. On a system whose `mv`
+  is older than coreutils 9.5 it still takes two steps, and if the power
+  goes between them, the next start puts your system back as it was by
+  itself. bunny also makes sure the swap is on the disk before it says
+  "restart", and `bunny clean` removes the copy a cut-off undo leaves
+  behind.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...
