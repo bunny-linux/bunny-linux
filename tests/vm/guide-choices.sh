@@ -32,7 +32,7 @@ for cmd in "lsblk -f" "swapon --show" "uname -r" "date" "locale"; do
 done
 kernel=$(uname -r)
 case $kernel in
-*-gentoo-dist) pass "the kernel's version ends in -gentoo-dist, as the page says for Gentoo's distribution kernels ($kernel)" ;;
+*-gentoo-dist*) pass "the kernel's version has -gentoo-dist in it, as the page says for Gentoo's distribution kernels ($kernel)" ;;
 *) look "this VM's kernel isn't a distribution kernel ($kernel), so the page's -gentoo-dist line can't be checked here" ;;
 esac
 b diff bunny.toml
@@ -78,11 +78,22 @@ if grep -q '^services = \[' bunny.toml; then
 else
     sed -i '1i services = ["cronie"]' bunny.toml
 fi
-ANSWERS='y' b switch bunny.toml
+# --yes: the switch may ask more than once (settings emerge wants), and a
+# person answers each; the page's point is that one switch does both.
+b switch --yes bunny.toml
+switched=$out
 status_is "bunny switch finishes" 0
 refuse "no panic" "panicked at"
+refuse "it changed something (not \"Nothing was changed.\")" "Nothing was changed."
+if installed sys-process/cronie; then
+    pass "cronie is installed"
+else
+    fail "cronie is installed" "not in /var/db/pkg"
+    show
+fi
 out=$(doas rc-service cronie status 2>&1)
 expect "rc-service cronie status says started (the page's check)" "started"
+look "The switch: $(printf '%s' "$switched" | tail -n 30 | tr '\n' '|')"
 
 # ---------------------------------------------------------------------------
 section "Change the time zone (by hand)"
@@ -113,15 +124,21 @@ before=$(eselect --brief locale show 2>/dev/null | tr -d ' ')
 echo "fr_CA.UTF-8 UTF-8" | doas tee -a /etc/locale.gen >/dev/null
 if out=$(doas locale-gen 2>&1); then pass "sudo locale-gen builds it"; else fail "locale-gen builds it" "$out"; fi
 out=$(eselect locale list 2>&1)
-expect "eselect locale list shows it as fr_CA.utf8, as the page says" "fr_CA.utf8"
-n=$(printf '%s\n' "$out" | grep 'fr_CA.utf8' | sed -n 's/.*\[\([0-9]*\)\].*/\1/p' | head -n 1)
+# Newer eselect lists it as fr_CA.UTF-8, older as fr_CA.utf8.
+if printf '%s\n' "$out" | grep -qE '\[[0-9]+\] +fr_CA\.(UTF-8|utf8)'; then
+    pass "eselect locale list shows it with a number in brackets, as the page says"
+else
+    fail "eselect locale list shows it with a number in brackets" "no fr_CA line"
+    show
+fi
+n=$(printf '%s\n' "$out" | grep -E 'fr_CA\.(UTF-8|utf8)' | sed -n 's/.*\[\([0-9]*\)\].*/\1/p' | head -n 1)
 if [ -n "$n" ] && doas eselect locale set "$n" >/dev/null 2>&1 && doas env-update >/dev/null 2>&1; then
     pass "eselect locale set <its number> and env-update run"
 else
     fail "eselect locale set <its number> and env-update run" "number: '$n'"
 fi
 out=$(sh -lc 'locale | head -n 1' 2>&1)
-expect "a new login's locale | head -n 1 prints LANG= and the locale" "fr_CA.utf8"
+expect "a new login's locale | head -n 1 prints LANG= and the locale" "LANG=fr_CA"
 [ -n "$before" ] && doas eselect locale set "$before" >/dev/null 2>&1
 doas env-update >/dev/null 2>&1
 

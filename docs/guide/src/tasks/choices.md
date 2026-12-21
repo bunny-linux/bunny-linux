@@ -151,8 +151,8 @@ keyboard layout.
 uname -r; ls /boot
 ```
 
-A kernel version ending in `-gentoo-dist` is Gentoo's distribution kernel
-(either kind); `/boot` holds it and its startup image (`initramfs-…`).
+A kernel version with `-gentoo-dist` in it is Gentoo's distribution kernel
+(`-gentoo-dist-bin` for the ready-made one); `/boot` holds it and its startup image (`initramfs-…`).
 
 ## 8. System tools (Handbook: "Installing system tools")
 
@@ -254,8 +254,8 @@ sudo locale-gen
 eselect locale list
 ```
 
-`locale-gen` builds it (a few seconds). The list shows it with a number and
-a lowercase name, like `fr_CA.utf8`. Choose it by that number, then reload
+`locale-gen` builds it (a few seconds). The list shows it with a number in
+brackets, like `[4]   fr_CA.UTF-8`. Choose it by that number, then reload
 the settings:
 
 ```sh
@@ -271,7 +271,7 @@ Log out and in again for it to apply everywhere.
 locale | head -n 1
 ```
 
-prints `LANG=` and your locale.
+prints `LANG=` and your locale (like `LANG=fr_CA.UTF-8`).
 
 ### Change the keyboard layout
 
