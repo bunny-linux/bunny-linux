@@ -236,8 +236,9 @@ finish
 **Installs keep the bunny being tested.** `tools/test-prs.sh` makes
 `/etc/bunny-test-build` in the test VM before each test. A real install
 carries it onto the new system, and the first switch there installs bunny's
-package but keeps the installer's copy in `/usr/local/bin` (first on the
-`PATH`). So checks on an installed system, and the runner's start of it,
+package but keeps the installer's copy in `/usr/local/bin` and puts the
+same bunny over the package's `/usr/bin/bunny` (doas and kernel hooks look
+in `/usr/bin` first). So checks on an installed system, and the runner's start of it,
 test this bunny rather than the last release. Only `bunny-package.sh`
 removes the file, because it tests the real swap.
 
