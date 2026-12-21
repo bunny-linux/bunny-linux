@@ -99,7 +99,7 @@ the cycle after the release.
    half-applied generation. Same rule: fix when small, otherwise a new
    fix here.
 
-8. [~] **"Run from memory" shows a blank screen while it copies** (`daily/ram-copy-progress`; seen on
+8. [x] **"Run from memory" shows a blank screen while it copies** (`daily/ram-copy-progress`; seen on
    the G16 from a Ventoy stick, December 18). The entry starts with
    `quiet`, so nothing shows while the whole image is copied into memory,
    which takes a long time and looks exactly like a freeze: people would
@@ -206,7 +206,7 @@ it finds becomes its own fix here.
     ("Services (you)"). A unit test with the full set of labels.
 
 **The Guide, reviewed by two other AIs** (its three new rules are in
-CLAUDE.md, "Three more rules"; night sessions: take 24 to 33 before 13 to
+CLAUDE.md, "Three more rules"; night sessions: take 24 to 34 before 13 to
 21, the maintainer's call on December 20, so the Guide is in shape for the
 release) (December 20, GPT-6 Luna read the
 live pages; Gemma 4 saw the rules and a sample). Checked against the Guide;
@@ -238,7 +238,7 @@ only what held up is here. Guide changes are fine in the fixes-only week.
     `daily/guide-status-job` (the new page "bunny status, line by line"; a
     unit test keeps the page's healthy screen identical to what bunny
     prints).
-27. [~] **Table of contents.** (`daily/guide-contents`) Merge "What to do first" and "Your first five
+27. [x] **Table of contents.** (`daily/guide-contents`) Merge "What to do first" and "Your first five
     minutes"; move "Helping test" out of the beginner path; move "Reading
     Gentoo's docs the Bunny way" into Start here; split "Graphics cards and
     CPU features" (drivers are a task, CPU flags are build tuning); add "Back
@@ -269,7 +269,7 @@ the checklist and the `root-path` label.
     plain words. Also: a failed `umount` of the temporary mount is said, not
     ignored. Failure case: a unit test with a runner whose listing fails.
 
-30. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+34. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
     true for `bunny install --new-config`** (found writing item 25's
     "Write your config before installing", December 20). Answering `n` with
     a mistake still in the file stops with "The config still has problems"
