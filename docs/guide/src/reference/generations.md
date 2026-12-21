@@ -88,9 +88,11 @@ file as it is.
 > **If you see this:**
 >
 > ```
-> Couldn't look for separate subvolumes inside @ (`btrfs subvolume list` failed).
->   So nothing was changed: rolling back without them would leave empty folders where they are
->   (like /srv or /var/lib/docker). To see btrfs's own words:
+> Couldn't look inside @ for separate subvolumes
+>   (`btrfs subvolume list` failed).
+>   So nothing was changed: rolling back without them would leave empty
+>   folders where they are (like /srv or /var/lib/docker).
+>   To see btrfs's own words:
 >     doas btrfs subvolume list -o /
 > ```
 >

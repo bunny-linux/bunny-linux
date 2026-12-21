@@ -68,7 +68,7 @@ gens_before=$(before_rollbacks)
 left_before=$(leftovers)
 broot_fake rollback --yes
 failed_with_error "the rollback stops"
-expect "it says what failed" "Couldn't look for separate subvolumes inside @"
+expect "it says what failed" "Couldn't look inside @ for separate subvolumes"
 expect "it says nothing was changed" "So nothing was changed"
 expect "it says why it stopped" "would leave empty"
 expect "it gives the command that shows btrfs's words" "btrfs subvolume list -o /"

@@ -238,7 +238,7 @@ pub fn nested_subvolumes(runner: &mut dyn Runner, top: &Path, subvol: &str) -> R
             Some(out) => parse_subvolume_list(&out),
             None if runner.dry() => Vec::new(),
             None => bail!(
-                "Couldn't look for separate subvolumes inside {parent} \
+                "Couldn't look inside {parent} for separate subvolumes\n  \
                  (`btrfs subvolume list` failed)."
             ),
         };
@@ -319,9 +319,9 @@ pub fn rollback(
         let nested = match nested_subvolumes(runner, &top, ROOT_SUBVOL) {
             Ok(nested) => nested,
             Err(e) => bail!(
-                "{e:#}\n  So nothing was changed: rolling back without them would leave empty \
-                 folders where they are\n  (like /srv or /var/lib/docker). To see btrfs's own \
-                 words:\n    {} btrfs subvolume list -o /",
+                "{e:#}\n  So nothing was changed: rolling back without them would leave empty\n  \
+                 folders where they are (like /srv or /var/lib/docker).\n  \
+                 To see btrfs's own words:\n    {} btrfs subvolume list -o /",
                 crate::security::admin()
             ),
         };
@@ -886,7 +886,7 @@ mod tests {
         let err = nested_subvolumes(&mut runner, Path::new("/top"), "@").unwrap_err();
         assert!(
             err.to_string()
-                .starts_with("Couldn't look for separate subvolumes inside @"),
+                .starts_with("Couldn't look inside @ for separate subvolumes"),
             "{err}"
         );
         // A test root only prints commands, so there's nothing to list.
@@ -905,11 +905,15 @@ mod tests {
         let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
         let text = err.to_string();
         assert!(
-            text.starts_with("Couldn't look for separate subvolumes inside @"),
+            text.starts_with("Couldn't look inside @ for separate subvolumes"),
             "{text}"
         );
         assert!(text.contains("So nothing was changed"), "{text}");
         assert!(text.contains("btrfs subvolume list -o /"), "{text}");
+        // Every line fits an 80-column console, so nothing wraps mid-sentence.
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line}");
+        }
         let top = root
             .path()
             .join("run/bunny/top")
