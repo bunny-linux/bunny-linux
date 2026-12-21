@@ -191,7 +191,16 @@ pub(crate) fn clean_generations(
             }
         }
         for name in &plan.replaced {
-            let nested = rollback::nested_subvolumes(runner.as_mut(), &top, name)?;
+            // A failed listing stops here, before anything is removed:
+            // deleting an old system needs what's inside it deleted first.
+            let nested = match rollback::nested_subvolumes(runner.as_mut(), &top, name) {
+                Ok(nested) => nested,
+                Err(e) => anyhow::bail!(
+                    "{e:#}\n  So nothing was removed. To see btrfs's own words:\n    \
+                     {} btrfs subvolume list /",
+                    security::admin()
+                ),
+            };
             if !nested.is_empty() {
                 plan.nested.insert(name.clone(), nested);
             }
@@ -281,7 +290,12 @@ pub(crate) fn clean_generations(
         Ok(ExitCode::SUCCESS)
     })();
 
-    run(&mut runner, &["umount", &top_str])?;
+    if !run(&mut runner, &["umount", &top_str])? {
+        eprintln!(
+            "{}",
+            crate::progress::say(&rollback::unmount_note(&top_str))
+        );
+    }
     result
 }
 
