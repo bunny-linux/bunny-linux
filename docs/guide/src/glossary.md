@@ -10,6 +10,12 @@ of a folder tree. bunny's undo is built on them.
 The first half of a Gentoo package name: `www-client` in
 `www-client/firefox`. It groups similar programs.
 
+## D-Bus
+
+How programs send each other messages. The **system bus** (the `dbus`
+service) is for system services like NetworkManager; each desktop also gets
+a **session bus** for your own apps. See [How your desktop starts](../desktops/how-it-starts.md#d-bus-two-message-buses).
+
 ## Dependency
 
 A package another package needs to work. You don't list dependencies in
@@ -24,6 +30,13 @@ than the plan showed you.
 ## ebuild
 
 Gentoo's recipe for building one version of one package.
+
+## elogind
+
+A small service that keeps track of who is logged in at the computer, hands
+the screen and keyboard to their desktop (the **seat**), and makes their
+runtime folder (`XDG_RUNTIME_DIR`). `[desktop] wayland = true` turns it on.
+See [How your desktop starts](../desktops/how-it-starts.md).
 
 ## emerge
 
@@ -65,6 +78,12 @@ The init system Bunny Linux uses: it starts services at boot. Its services live 
 
 An extra package repository on top of Gentoo's main one (for example GURU).
 
+## PAM
+
+The list of steps every login runs: check the password, then set up the
+session. With `[desktop] wayland = true`, one of those steps registers the
+login with **elogind**.
+
 ## Pin
 
 bunny's word for a mask that stops a package from going past its locked
@@ -82,6 +101,13 @@ Going back to a generation: `bunny rollback`.
 
 A group of OpenRC services that start together: `sysinit`, `boot`, then
 `default` (where your services go).
+
+## Seat
+
+The screen, keyboard and mouse one person sits in front of (`seat0` on
+almost every computer). A desktop gets them through the seat manager
+(**elogind**), which is why a desktop can't start over SSH.
+See [How your desktop starts](../desktops/how-it-starts.md#the-seat).
 
 ## Slot
 

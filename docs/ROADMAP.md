@@ -324,7 +324,7 @@ after 28 and 29.
     or doas), **how the desktop starts** (item 32), power management on
     laptops (none set up yet), sound (PipeWire; ALSA only by hand), and
     what isn't possible: systemd, musl, a BusyBox userland, mdev or eudev.
-32. [ ] **"How your desktop starts"** (the fork overview, first page under
+32. [~] **"How your desktop starts"** (`daily/guide-desktop-starts`) (the fork overview, first page under
     *Your desktop*): what a seat is (who gets the screen and keyboard),
     the session bus (D-Bus), where `XDG_RUNTIME_DIR` comes from, and how
     you log in (a TTY, greetd, SDDM, auto-login). Says what bunny does

@@ -294,6 +294,9 @@ the switch that turns it on, **restart once**: logins from before don't go
 through elogind. Each desktop's page includes this step, so you can't miss
 it.
 
+What elogind, D-Bus and a "seat" are, and what each costs if it's missing:
+[How your desktop starts](../desktops/how-it-starts.md).
+
 ### Minimal or desktop: choose your starting point
 
 Gentoo builds every program with a set of features switched on or off
