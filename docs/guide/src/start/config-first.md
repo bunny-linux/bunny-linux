@@ -142,8 +142,11 @@ puts back the config from before, and goes on) [Y/n]` puts your config back
 as it was before you edited it (it was checked before the install started),
 keeps your edits next to it as `/etc/bunny/bunny.toml.edited`, and the
 install finishes with your config as it was. bunny prints the two commands
-that apply your edits. **On your new system**, after restarting, fix the
-line it named in `/etc/bunny/bunny.toml.edited` (`sudo nano
+that apply your edits, with the admin command your config chose under
+`[security]`: `sudo` (the default), or `doas` if it says
+`privilege = "doas"`. The commands below use `sudo`; with doas, type `doas`
+in its place. **On your new system**, after restarting, fix the line it
+named in `/etc/bunny/bunny.toml.edited` (`sudo nano
 /etc/bunny/bunny.toml.edited`), then put it in place and apply it:
 
 ```sh
@@ -153,6 +156,14 @@ sudo cp /etc/bunny/bunny.toml.edited /etc/bunny/bunny.toml
 ```sh
 sudo bunny switch
 ```
+
+To check it worked:
+
+```sh
+bunny status
+```
+
+The `Config` line should read `✓ Config        the system matches your config`.
 
 ## Options that answer questions ahead of time
 

@@ -30,7 +30,9 @@ a minor version can change how things work).
   nothing is installed or erased, the file keeps your changes (mistake
   included), and bunny says how to check it. With your own `--config` and
   `--edit`, no puts your config back as it was before the edit, keeps your
-  edits next to it as `bunny.toml.edited`, and the install goes on. It used
+  edits next to it as `bunny.toml.edited`, and the install goes on; the
+  two commands it prints to apply them later use `doas` if your config
+  chose it, `sudo` otherwise. It used
   to promise "the starter settings that work" in all three places. Also,
   no answer at all (Ctrl+C, or nobody typing) now counts as no instead of
   opening the editor again and again.

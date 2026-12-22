@@ -101,7 +101,11 @@ pub fn run(
             match first_config::edit(&config_path, &account.hostname, runner) {
                 Ok(first_config::Edited::Good) => {}
                 Ok(first_config::Edited::PutBack(edits)) => {
-                    println!("{}", put_back_note(&config_path, &edits, &choices.mnt));
+                    let admin = admin_in(&config_path);
+                    println!(
+                        "{}",
+                        put_back_note(&config_path, &edits, &choices.mnt, admin)
+                    );
                 }
                 Err(err) => {
                     println!(
@@ -164,11 +168,13 @@ pub fn run(
 /// and what to do next.
 /// After `--edit` inside the new system ended with a mistake left: the
 /// config was put back as before the edit, and the edits wait next to it.
-/// Paths are shown as they'll be in the new system, not under the mount.
+/// Paths are shown as they'll be in the new system, not under the mount, and
+/// the commands use the admin tool that system will have (`admin`).
 fn put_back_note(
     config_path: &std::path::Path,
     edits: &std::path::Path,
     mnt: &std::path::Path,
+    admin: &str,
 ) -> String {
     let inside = |p: &std::path::Path| match p.strip_prefix(mnt) {
         Ok(rel) => format!("/{}", rel.display()),
@@ -180,9 +186,22 @@ fn put_back_note(
          you edited it, and goes on with that.\n  \
          Your edits are kept in {edits}. After restarting, fix the line named above, \
          copy it over {config} and apply it:\n    \
-         sudo cp {edits} {config}\n    \
-         sudo bunny switch"
+         {admin} cp {edits} {config}\n    \
+         {admin} bunny switch"
     ))
+}
+
+/// The admin command (`sudo` or `doas`) the config at `path` chooses under
+/// `[security]`: the one the new system will have once it's applied. sudo,
+/// the default, when it says nothing or can't be read. Not
+/// `security::admin()`, which reads the running system's config (here, the
+/// live USB's).
+fn admin_in(path: &std::path::Path) -> &'static str {
+    crate::config::Config::load(path)
+        .ok()
+        .and_then(|c| c.security)
+        .map(|s| s.privilege.command())
+        .unwrap_or("sudo")
 }
 
 fn stopped_message(choices: &Choices, left: Option<&str>) -> String {
@@ -373,6 +392,7 @@ mod tests {
             &mnt.join("etc/bunny/bunny.toml"),
             &mnt.join("etc/bunny/bunny.toml.edited"),
             mnt,
+            "sudo",
         );
         assert!(note.contains("put back /etc/bunny/bunny.toml"), "{note}");
         assert!(
@@ -384,6 +404,33 @@ mod tests {
         for line in note.lines() {
             assert!(line.chars().count() <= 80, "too wide: {line}");
         }
+    }
+
+    #[test]
+    fn the_put_back_commands_use_the_admin_tool_the_config_chooses() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("bunny.toml");
+
+        // doas chosen: sudo won't be there after the first switch.
+        std::fs::write(&config, "[security]\nprivilege = \"doas\"\n").unwrap();
+        assert_eq!(admin_in(&config), "doas");
+        let note = put_back_note(
+            &config,
+            &dir.path().join("bunny.toml.edited"),
+            dir.path(),
+            admin_in(&config),
+        );
+        assert!(
+            note.contains("doas cp /bunny.toml.edited /bunny.toml"),
+            "{note}"
+        );
+        assert!(note.contains("doas bunny switch"), "{note}");
+        assert!(!note.contains("sudo"), "{note}");
+
+        // Nothing said, or a file that can't be read: sudo, the default.
+        std::fs::write(&config, "packages = []\n").unwrap();
+        assert_eq!(admin_in(&config), "sudo");
+        assert_eq!(admin_in(&dir.path().join("missing.toml")), "sudo");
     }
 
     fn account() -> Account {
