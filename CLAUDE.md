@@ -134,8 +134,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   - Gentoo's flexibility keeps growing, slowly: one tested choice at a time
     (after-alpha items 16 and 17 and the Choices page's "Not yet" lines).
   - **Less code for the same result, readable by a person without an AI**
-    (the maintainer, December 22). Prefer the shorter way when it does the
-    same thing and the tests still pass. Write for someone reading the code
+    (the maintainer, December 22). Readable first, then as little code as
+    it takes: prefer the shorter way when it does the same thing, the tests
+    still pass and it's no harder to follow. The test: someone who knows
+    Rust could follow it without an AI explaining it. Write for someone reading the code
     on GitHub with no help: plain names, small functions that do one thing,
     one module per job, and a comment saying *why* wherever the code alone
     can't. No clever tricks where a plain loop reads better.
