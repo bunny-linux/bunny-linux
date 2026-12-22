@@ -99,6 +99,20 @@ section "Cut the power between the two renames (made by hand)"
 stamp=20261221-000000
 gen=$(doas sh -c "ls -d $top/@snapshots/bunny-* 2>/dev/null" | grep -v '\.toml$' | grep -v 'before-rollback' | tail -n 1)
 doas sh -c "echo 'the system as it was before the cut' > $top/@/etc/bunny-cut-marker"
+# Test only: at the end of the start, write the network's state to the
+# serial port. One run started fine after the mend (runlevel 3, sshd up)
+# but dhcpcd said "no valid interfaces found", so SSH never answered; this
+# shows whether the network card was there at all.
+doas sh -c "mkdir -p $top/@/etc/local.d && cat > $top/@/etc/local.d/bunny-test-net.start" <<'NET'
+#!/bin/sh
+{
+    echo "bunny test: network cards: $(ls /sys/class/net 2>&1 | tr '\n' ' ')"
+    ip -br addr 2>&1 | sed 's/^/bunny test: /'
+    echo "bunny test: virtio modules: $(lsmod 2>/dev/null | grep -o '^virtio[a-z_]*' | tr '\n' ' ')"
+    dmesg 2>/dev/null | grep -i -E 'virtio_net|eth0|enp' | tail -n 3 | sed 's/^/bunny test: /'
+} > /dev/ttyS0 2>&1
+NET
+doas chmod 755 "$top/@/etc/local.d/bunny-test-net.start"
 if [ -n "$gen" ] && doas btrfs subvolume snapshot "$gen" "$top/@restoring-$stamp" >/dev/null; then
     pass "the copy of $(basename "$gen") is made, as @restoring-$stamp"
 else
