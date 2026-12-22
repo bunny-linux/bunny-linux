@@ -2053,12 +2053,18 @@ testing and decisions.
   "fine"). Hibernation isn't in the sleep count, so status can't tell it
   apart; the hook still runs.
   **Notes from an older bunny (December 19, 2026):** notes written before
-  this (no start ID) are compared by their time with when this start began
-  (`btime` in `/proc/stat`): written after, it's "checked at this start by
+  this hold only `seen` (no start ID, no time), so the notes file's own
+  modification time is compared with when this start began (`btime` in
+  `/proc/stat`): written after, it's "checked at this start by
   an older bunny" (with what it found, and `doas bunny boot-check` to
   refresh them); before, "this start wasn't checked"; no time to compare,
   "an older bunny's notes, which don't say which start". Never "the service
-  didn't run" just because a new bunny replaced the old one.
+  didn't run" just because a new bunny replaced the old one. A notes file
+  that doesn't parse says so ("can't tell if this start was checked: its
+  notes are broken", and `doas bunny boot-check` to write them again),
+  never a clean check, and not "the service didn't run": it may well have. One case it can get wrong: a clock stepped back after a start (a
+  hardware clock that was ahead, then NTP) can make the previous start's
+  notes look newer than `btime`; it's rare, and the next check corrects it.
 - **Naming the USB images (December 12, 2026):** an image is named after
   Bunny Linux's own version, not the bunny tool's, and says the same in its
   `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take

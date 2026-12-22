@@ -10,6 +10,11 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The "checked by an older bunny" line now really shows after bunny itself
+  is updated: the older bunny's notes don't keep a time, so the notes
+  file's own time is used. A notes file that can't be read as notes (cut
+  short, or edited) is no longer "nothing wrong": the Start check line
+  says its notes are broken and how to check this start again.
 - `bunny rollback` no longer goes ahead when it can't look for separate
   subvolumes inside the system (like `/srv` or `/var/lib/docker`): before,
   a failed look counted as "none", and the restored system had empty
