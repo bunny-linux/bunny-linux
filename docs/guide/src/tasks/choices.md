@@ -254,14 +254,18 @@ sudo locale-gen
 eselect locale list
 ```
 
-`locale-gen` builds it (a few seconds). The list shows it with a number in
-brackets, like `[4]   fr_CA.UTF-8`. Choose it by that number, then reload
-the settings:
+`locale-gen` builds it (a few seconds). The list should show it, like
+`[4]   fr_CA.UTF-8`. Choose it by that name, exactly as the list writes it,
+then reload the settings:
 
 ```sh
-sudo eselect locale set <its number>
+sudo eselect locale set <locale as the list shows it>
 sudo env-update
+cat /etc/env.d/02locale
 ```
+
+The last line should show `LANG="` and your locale: that's the system's
+setting, which every new login reads.
 
 Log out and in again for it to apply everywhere.
 

@@ -131,14 +131,17 @@ else
     fail "eselect locale list shows it with a number in brackets" "no fr_CA line"
     show
 fi
-n=$(printf '%s\n' "$out" | grep -E 'fr_CA\.(UTF-8|utf8)' | sed -n 's/.*\[\([0-9]*\)\].*/\1/p' | head -n 1)
-if [ -n "$n" ] && doas eselect locale set "$n" >/dev/null 2>&1 && doas env-update >/dev/null 2>&1; then
-    pass "eselect locale set <its number> and env-update run"
+name=$(printf '%s\n' "$out" | grep -oE 'fr_CA\.(UTF-8|utf8)' | head -n 1)
+look "eselect locale list: $(printf '%s' "$out" | tr '\n' '|')"
+set_out=$(doas eselect locale set "$name" 2>&1)
+look "eselect locale set $name printed: ${set_out:-(nothing)}"
+doas env-update >/dev/null 2>&1
+if grep -q "^LANG=\"$name\"" /etc/env.d/02locale 2>/dev/null; then
+    pass "eselect locale set <locale as the list shows it> writes it to /etc/env.d/02locale (the page's check)"
 else
-    fail "eselect locale set <its number> and env-update run" "number: '$n'"
+    fail "eselect locale set <locale as the list shows it> writes it to /etc/env.d/02locale" "it has: $(tr '\n' ' ' </etc/env.d/02locale 2>/dev/null)"
 fi
 look "The test's own session had LANG=${LANG:-(none)}; a language set before login wins over the system's (the page's box), so the check below starts from an empty environment"
-look "/etc/env.d/02locale: $(tr '\n' ' ' </etc/env.d/02locale 2>/dev/null)"
 # A login at the computer itself: nothing inherited from SSH.
 out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin sh -lc 'locale | head -n 1' 2>&1)
 expect "a new login's locale | head -n 1 prints LANG= and the locale" "LANG=fr_CA"
