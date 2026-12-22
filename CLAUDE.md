@@ -133,6 +133,12 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
     PR at a time.
   - Gentoo's flexibility keeps growing, slowly: one tested choice at a time
     (after-alpha items 16 and 17 and the Choices page's "Not yet" lines).
+  - **Less code for the same result, readable by a person without an AI**
+    (the maintainer, December 22). Prefer the shorter way when it does the
+    same thing and the tests still pass. Write for someone reading the code
+    on GitHub with no help: plain names, small functions that do one thing,
+    one module per job, and a comment saying *why* wherever the code alone
+    can't. No clever tricks where a plain loop reads better.
 - **The two-week cycle** (since 0.1 alpha; see "After alpha: a two-week
   cycle" in `docs/ROADMAP.md`):
   - **Week 1, the merge window:** the PRs waiting since the last cycle are
