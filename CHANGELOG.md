@@ -18,6 +18,12 @@ a minor version can change how things work).
   command that shows btrfs's own message. `bunny clean` stops the same way.
   When the temporary mount bunny uses for this can't be unmounted
   afterwards, it says so instead of staying quiet.
+- The Guide has a new page, "How your desktop starts", first under
+  Desktops: what a seat, the runtime folder (`XDG_RUNTIME_DIR`) and D-Bus's
+  two buses are, the order they come up in when you log in, what each costs
+  if it's missing (with the exact error), which desktop needs what, two
+  commands to check your own system, and what isn't possible yet (seatd,
+  greetd, auto-login). The glossary gains D-Bus, elogind, PAM and Seat.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...
