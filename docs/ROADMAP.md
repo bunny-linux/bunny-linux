@@ -1123,6 +1123,14 @@ go into 0.2:
    management for laptops (power-profiles-daemon or TLP), a fixed IP
    address, file indexing (plocate), Portage's distcc and ccache, your
    own kernel configuration, and the Guide pages that go with them.
+18. [ ] **Tab completion for bunny** (the maintainer, December 22: "I
+   definitely use that a lot"; first after 0.2). Part 1: commands and
+   options, generated with `clap_complete` from bunny's own command list
+   (`bunny completions bash|zsh|fish`), installed by the `app-admin/bunny`
+   ebuild so it works with no setup, with a Guide line and a VM test that
+   presses Tab in bash. Part 2, after: package names for `bunny add` and
+   `bunny remove` (from bunny's own search, so short names like `firefox`
+   complete too), and generation names for `bunny rollback`.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
