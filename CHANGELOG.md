@@ -10,6 +10,14 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny rollback` no longer goes ahead when it can't look for separate
+  subvolumes inside the system (like `/srv` or `/var/lib/docker`): before,
+  a failed look counted as "none", and the restored system had empty
+  folders where they were (the data was safe, but looked gone). Now it
+  stops before changing anything, says so in plain words and gives the
+  command that shows btrfs's own message. `bunny clean` stops the same way.
+  When the temporary mount bunny uses for this can't be unmounted
+  afterwards, it says so instead of staying quiet.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...

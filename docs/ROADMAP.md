@@ -261,13 +261,16 @@ the checklist and the `root-path` label.
     filesystem sync` before saying "restart". Failure case: a VM test that
     stops after the first step (a fake `mv` that fails, then a reboot) and
     checks the system still starts.
-29. [ ] **A failed look for nested subvolumes stops the rollback.**
+29. [~] **A failed look for nested subvolumes stops the rollback.**
     `nested_subvolumes` turns a failed `btrfs subvolume list` into "none",
     so a rollback goes ahead and the restored system has empty folders where
     `/var/lib/docker` or `/srv` were (the data is safe in `@replaced-`, but
     it looks gone). Fix: a failed listing stops before anything changes, in
     plain words. Also: a failed `umount` of the temporary mount is said, not
     ignored. Failure case: a unit test with a runner whose listing fails.
+    PR: `daily/rollback-list-fails` (rollback and `bunny clean` stop with
+    nothing changed; a failed unmount is a note; a VM test with a fake
+    `btrfs` and a fake `umount`).
 
 34. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
     true for `bunny install --new-config`** (found writing item 25's

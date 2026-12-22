@@ -305,6 +305,9 @@ isolated = false       # compile inside a clean container
   creates it as a subvolume on btrfs) aren't part of snapshots. Rollback moves
   them over to the restored system, like `/home`, and `clean` deletes them
   inside-out. The installer creates `/srv` as a plain folder to avoid this.
+  If `btrfs subvolume list` fails, that's never taken as "none": rollback
+  and `clean` stop before changing anything and say so. A failed unmount
+  of the temporary top-level mount (`/run/bunny/top`) is said as a note.
 - `clean` never removes the generation you're running a copy of.
 - **The config goes back too:** after every successful switch or update (and
   a switch with nothing to do), bunny copies the config, its lock and the

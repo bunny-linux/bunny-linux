@@ -195,6 +195,22 @@ pub struct Outcome {
     /// Something to tell about the kernel (couldn't restore it, or the
     /// restored system lacks modules for what /boot will start).
     pub kernel_note: Option<String>,
+    /// The temporary mount of the btrfs top level couldn't be unmounted
+    /// afterwards: what to say about it (see [`unmount_note`]). The caller
+    /// prints it after the summary, so it isn't lost in the middle. (When
+    /// the rollback fails, `rollback` prints it itself.)
+    pub unmount_note: Option<String>,
+}
+
+/// What to say when the temporary mount of the btrfs top level (`top`)
+/// couldn't be unmounted afterwards: harmless, but said, not hidden.
+pub fn unmount_note(top: &str) -> String {
+    format!(
+        "  Note: bunny couldn't close a temporary folder it used ({top}). \
+         Nothing is wrong with your system. It goes away when you restart, or now with:\n    \
+         {} umount {top}",
+        crate::security::admin()
+    )
 }
 
 /// Parses `btrfs subvolume list` output into paths relative to the top level.
@@ -209,6 +225,11 @@ pub fn parse_subvolume_list(output: &str) -> Vec<String> {
 
 /// Subvolumes nested anywhere inside `subvol` (a path relative to the top
 /// level, mounted at `top`), as top-level-relative paths, deepest first.
+///
+/// A listing that fails is an error, never "none": a rollback that went
+/// ahead without them would leave empty folders where they were (like
+/// `/var/lib/docker` or `/srv`), and their data would look gone. Commands
+/// that are only printed (a test root) list nothing.
 pub fn nested_subvolumes(runner: &mut dyn Runner, top: &Path, subvol: &str) -> Result<Vec<String>> {
     let mut found = Vec::new();
     let mut queue = vec![subvol.to_string()];
@@ -218,10 +239,11 @@ pub fn nested_subvolumes(runner: &mut dyn Runner, top: &Path, subvol: &str) -> R
             .map(|s| s.to_string())
             .chain([top.join(&parent).to_string_lossy().into_owned()])
             .collect();
-        let children = runner
-            .output(&cmd)?
-            .map(|out| parse_subvolume_list(&out))
-            .unwrap_or_default();
+        let children = match runner.output(&cmd)? {
+            Some(out) => parse_subvolume_list(&out),
+            None if runner.dry() => Vec::new(),
+            None => bail!("btrfs couldn't list the subvolumes inside {parent}."),
+        };
         for child in children {
             if child.starts_with(&format!("{parent}/")) {
                 queue.push(child.clone());
@@ -286,15 +308,39 @@ pub fn rollback(
     }
 
     let replaced = format!("{ROOT_SUBVOL}replaced-{stamp}");
-    // Subvolumes inside @ (like /srv) aren't part of snapshots. Carry them
-    // over to the restored system afterwards, like /home, so nothing is lost.
-    let nested = nested_subvolumes(runner, &top, ROOT_SUBVOL)?;
     let mut carried = Vec::new();
     let mut left_behind = Vec::new();
     let mut config_restored = None;
     let mut undo_entry_dropped = false;
     let mut no_modules_for: Vec<String> = Vec::new();
     let result = (|| -> Result<()> {
+        // Subvolumes inside @ (like /srv) aren't part of snapshots. Carry
+        // them over to the restored system afterwards, like /home, so
+        // nothing is lost. If they can't be listed, stop before anything
+        // changes: going ahead would leave empty folders in their place.
+        let nested = match nested_subvolumes(runner, &top, ROOT_SUBVOL) {
+            Ok(nested) => nested,
+            Err(e) => bail!(
+                "Bunny stopped, and didn't go back. Nothing was changed.\n\n  \
+                 What happened:\n    \
+                 Before going back to an older version, Bunny checks for programs\n    \
+                 that keep their data in a separate area of the disk, like Docker.\n    \
+                 This time that check didn't work.\n\n  \
+                 Why it stopped:\n    \
+                 Going back without that data would make those programs' folders\n    \
+                 look empty. The data would still be safe, but it would look lost,\n    \
+                 so Bunny stopped instead.\n\n  \
+                 What to do:\n    \
+                 1. See if the disk is full:  df -h /   (look at \"Use%\")\n    \
+                 2. See if the disk reports errors:  {0} btrfs device stats /\n       \
+                 (all zeros is good)\n    \
+                 3. Then try going back again, the same way as before.\n\n  \
+                 The technical details, if you need them:\n    \
+                 {e:#}\n    \
+                 To see btrfs's own words:  {0} btrfs subvolume list -o /",
+                crate::security::admin()
+            ),
+        };
         let before_path = t(&format!("{SNAPSHOTS_SUBVOL}/{before}"));
         if !run(
             runner,
@@ -379,7 +425,16 @@ pub fn rollback(
         Ok(())
     })();
 
-    run(runner, &["umount", &top_str])?;
+    let mut unmount_said = None;
+    if !run(runner, &["umount", &top_str])? {
+        let note = unmount_note(&top_str);
+        if result.is_err() {
+            // No Outcome goes back to say it, so it's said here.
+            eprintln!("{}", crate::progress::say(&note));
+        } else {
+            unmount_said = Some(note);
+        }
+    }
     if result.is_err() && separate_boot {
         // Nothing was swapped: forget the kernel list saved above.
         let _ = crate::kernels::tidy(root);
@@ -488,6 +543,7 @@ pub fn rollback(
         undo_entry_dropped,
         kernel_restored,
         kernel_note,
+        unmount_note: unmount_said,
     })
 }
 
@@ -656,6 +712,8 @@ mod tests {
         fail: Option<&'static str>,
         /// Canned output for `btrfs subvolume list -o <path ending>`.
         lists: Vec<(&'static str, &'static str)>,
+        /// `btrfs subvolume list` fails.
+        list_fails: bool,
     }
 
     impl Runner for Recorder {
@@ -667,6 +725,10 @@ mod tests {
         }
 
         fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+            self.commands.push(cmd.join(" "));
+            if self.list_fails {
+                return Ok(None);
+            }
             let path = cmd.last().unwrap();
             Ok(Some(
                 self.lists
@@ -840,6 +902,92 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_listing_is_never_none() {
+        let mut runner = Recorder {
+            list_fails: true,
+            ..Default::default()
+        };
+        let err = nested_subvolumes(&mut runner, Path::new("/top"), "@").unwrap_err();
+        assert!(
+            err.to_string()
+                .starts_with("btrfs couldn't list the subvolumes inside @"),
+            "{err}"
+        );
+        // A test root only prints commands, so there's nothing to list.
+        let nested =
+            nested_subvolumes(&mut crate::apply::PrintRunner, Path::new("/top"), "@").unwrap();
+        assert!(nested.is_empty());
+    }
+
+    #[test]
+    fn a_failed_listing_stops_the_rollback_before_anything_changes() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            list_fails: true,
+            ..Default::default()
+        };
+        let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
+        let text = err.to_string();
+        assert!(
+            text.starts_with("Bunny stopped, and didn't go back. Nothing was changed."),
+            "{text}"
+        );
+        assert!(
+            text.contains("    btrfs couldn't list the subvolumes inside @."),
+            "{text}"
+        );
+        assert!(text.contains("btrfs subvolume list -o /"), "{text}");
+        // Every line fits an 80-column console, so nothing wraps mid-sentence.
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line}");
+        }
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        // Opened, looked, closed: no snapshot, no rename.
+        assert_eq!(
+            runner.commands,
+            [
+                format!("mount -o subvolid=5 /dev/vda2 {top}"),
+                format!("btrfs subvolume list -o {top}/@"),
+                format!("umount {top}"),
+            ]
+        );
+        // And no notes saying a rollback happened.
+        assert!(notes::read_state(root.path()).is_none());
+        assert!(notes::read_note(root.path(), "bunny-X-before-rollback").is_none());
+    }
+
+    #[test]
+    fn a_failed_unmount_is_said_and_the_rollback_stands() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("umount"),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        assert_eq!(out.before, "bunny-X-before-rollback");
+        // rollback() itself said it, for the mount it really opened.
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        let note = out.unmount_note.expect("the failed unmount is said");
+        assert_eq!(note, unmount_note(&top));
+        assert!(
+            note.starts_with(&format!(
+                "  Note: bunny couldn't close a temporary folder it used ({top})"
+            )),
+            "{note}"
+        );
+        assert!(note.contains("Nothing is wrong with your system"), "{note}");
+        assert!(note.ends_with(&format!(" umount {top}")), "{note}");
+    }
+
+    #[test]
     fn resolves_numbers() {
         let gens: Vec<_> = ["bunny-a", "bunny-b"]
             .iter()
@@ -885,6 +1033,8 @@ mod tests {
             runner.commands,
             [
                 format!("mount -o subvolid=5 /dev/vda2 {top}"),
+                // Separate subvolumes inside @ are found before anything changes.
+                format!("btrfs subvolume list -o {top}/@"),
                 format!(
                     "btrfs subvolume snapshot -r {top}/@ {top}/@snapshots/bunny-X-before-rollback"
                 ),
@@ -895,6 +1045,8 @@ mod tests {
             ]
         );
         assert_eq!(out.before, "bunny-X-before-rollback");
+        // It unmounted, so there's nothing to say about it.
+        assert!(out.unmount_note.is_none());
     }
 
     #[test]
