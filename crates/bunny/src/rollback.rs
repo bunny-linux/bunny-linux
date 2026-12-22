@@ -262,10 +262,17 @@ fn swap_in(
         Ok(ok)
     };
 
-    // An `mv` too old for --exchange says so and changes nothing, so its
-    // words aren't shown: the two renames below are the fallback.
+    // An `mv` too old for --exchange (or a kernel without the exchange)
+    // says so and changes nothing: then the two renames below are the
+    // fallback. Any other failure stops here, with nothing changed, rather
+    // than trying the riskier two renames for a problem they won't fix.
     let exchange = ["mv", "--exchange", "-T", &t(restoring), &t(ROOT_SUBVOL)];
-    let (exchanged, _) = runner.run_quiet(&cmd(&exchange), &mut |_| {})?;
+    let (exchanged, said) = runner.run_quiet(&cmd(&exchange), &mut |_| {})?;
+    if !exchanged && !exchange_unsupported(&said) {
+        say(&exchange, &said);
+        let _ = run(runner, &["btrfs", "subvolume", "delete", &t(restoring)]);
+        bail!("Couldn't swap in \"{generation}\", so nothing was changed.");
+    }
     if exchanged {
         // @ is the restored copy now; the current system is under the
         // temporary name. Give it its real one.
@@ -303,6 +310,22 @@ fn swap_in(
         );
     }
     Ok(replaced.to_string())
+}
+
+/// Whether `mv --exchange` failed only because this `mv` or kernel can't do
+/// an exchange (so nothing changed, and two renames are the way left).
+fn exchange_unsupported(said: &str) -> bool {
+    let s = said.to_lowercase();
+    s.trim().is_empty()
+        || [
+            "unrecognized option",
+            "invalid option",
+            "unknown option",
+            "not supported",
+            "invalid argument",
+        ]
+        .iter()
+        .any(|w| s.contains(w))
 }
 
 /// Replaces `@` with a writable copy of `generation`. Takes effect on reboot.
@@ -729,6 +752,8 @@ mod tests {
         fail: Option<&'static str>,
         /// A whole command that fails.
         fail_exact: Option<String>,
+        /// What a failing command says (`run_quiet`), by part of its line.
+        said: Option<(&'static str, &'static str)>,
         /// Canned output for `btrfs subvolume list -o <path ending>`.
         lists: Vec<(&'static str, &'static str)>,
     }
@@ -740,6 +765,20 @@ mod tests {
                 && self.fail_exact.as_deref() != Some(line.as_str());
             self.commands.push(line);
             Ok(ok)
+        }
+
+        fn run_quiet(
+            &mut self,
+            cmd: &[String],
+            _on_line: &mut dyn FnMut(&str),
+        ) -> Result<(bool, String)> {
+            let ok = self.run(cmd)?;
+            let line = cmd.join(" ");
+            let said = match self.said {
+                Some((part, words)) if !ok && line.contains(part) => words.to_string(),
+                _ => String::new(),
+            };
+            Ok((ok, said))
         }
 
         fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
@@ -1002,6 +1041,39 @@ mod tests {
         let in_place = at(&format!("mv -T {top}/@restoring-X {top}/@"));
         let sync = at(&format!("btrfs filesystem sync {top}"));
         assert!(exchange < aside && aside < in_place && in_place < sync);
+        assert_eq!(out.replaced, "@replaced-X");
+    }
+
+    #[test]
+    fn an_exchange_that_fails_for_another_reason_changes_nothing() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("--exchange"),
+            said: Some(("--exchange", "mv: cannot exchange: Input/output error")),
+            ..Default::default()
+        };
+        let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
+        assert!(err.to_string().contains("nothing was changed"));
+        // @ was never moved, and the copy was cleaned up.
+        assert!(!runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("mv -T") && c.contains("/@ ")));
+        assert!(runner
+            .commands
+            .iter()
+            .any(|c| c.contains("subvolume delete") && c.ends_with("@restoring-X")));
+    }
+
+    #[test]
+    fn an_mv_that_says_it_has_no_exchange_falls_back() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("--exchange"),
+            said: Some(("--exchange", "mv: unrecognized option '--exchange'")),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
         assert_eq!(out.replaced, "@replaced-X");
     }
 

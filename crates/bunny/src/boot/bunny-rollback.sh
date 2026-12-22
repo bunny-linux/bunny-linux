@@ -71,7 +71,21 @@ bunny_rollback() {
     # 9.5 and newer); then the old system gets its real name. An older mv
     # refuses --exchange without changing anything: then two renames, and
     # bunny_mend below puts things right if the power goes between them.
-    if mv --exchange -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@" 2>/dev/null; then
+    bunny_said=$(mv --exchange -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@" 2>&1)
+    bunny_exchanged=$?
+    if [ "$bunny_exchanged" -ne 0 ]; then
+        case "$bunny_said" in
+            ""|*nrecognized*|*nvalid\ option*|*nknown\ option*|*ot\ supported*|*nvalid\ argument*) ;;
+            *)
+                # Not "this mv can't exchange": stop with nothing changed.
+                btrfs subvolume delete "$bunny_top/@restoring-$bunny_stamp" >/dev/null 2>&1
+                warn "bunny: couldn't swap in $bunny_target ($bunny_said), so nothing was undone"
+                umount "$bunny_top"
+                return 0
+                ;;
+        esac
+    fi
+    if [ "$bunny_exchanged" -eq 0 ]; then
         mv -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@replaced-$bunny_stamp" || \
             warn "bunny: the replaced system kept the name @restoring-$bunny_stamp; bunny clean removes it"
     else
@@ -191,10 +205,17 @@ bunny_mend() {
         umount "$bunny_top"
         return 0
     fi
+    # The cut-off undo left a pair: @replaced-<time> (the system that was
+    # running) and @restoring-<time> (the copy that never got in place),
+    # with the same time. Put back the @replaced- of that pair; only with
+    # no pair, the newest @replaced- (its time is when it was moved).
     bunny_newest=""
     for bunny_old in "$bunny_top"/@replaced-*; do
-        [ -d "$bunny_old" ] && bunny_newest="$bunny_old"
+        [ -d "$bunny_old" ] && [ ! -L "$bunny_old" ] || continue
+        bunny_newest="$bunny_old"
+        [ -d "$bunny_top/@restoring-${bunny_old##*/@replaced-}" ] && bunny_paired="$bunny_old"
     done
+    [ -n "${bunny_paired:-}" ] && bunny_newest="$bunny_paired"
     if [ -z "$bunny_newest" ]; then
         warn "bunny: the disk has no @ (the system) and no replaced system to put back"
         umount "$bunny_top"
