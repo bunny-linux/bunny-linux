@@ -195,6 +195,11 @@ pub struct Outcome {
     /// Something to tell about the kernel (couldn't restore it, or the
     /// restored system lacks modules for what /boot will start).
     pub kernel_note: Option<String>,
+    /// The temporary mount of the btrfs top level couldn't be unmounted
+    /// afterwards: what to say about it (see [`unmount_note`]). The caller
+    /// prints it after the summary, so it isn't lost in the middle. (When
+    /// the rollback fails, `rollback` prints it itself.)
+    pub unmount_note: Option<String>,
 }
 
 /// What to say when the temporary mount of the btrfs top level (`top`)
@@ -409,8 +414,15 @@ pub fn rollback(
         Ok(())
     })();
 
+    let mut unmount_said = None;
     if !run(runner, &["umount", &top_str])? {
-        eprintln!("{}", crate::progress::say(&unmount_note(&top_str)));
+        let note = unmount_note(&top_str);
+        if result.is_err() {
+            // No Outcome goes back to say it, so it's said here.
+            eprintln!("{}", crate::progress::say(&note));
+        } else {
+            unmount_said = Some(note);
+        }
     }
     if result.is_err() && separate_boot {
         // Nothing was swapped: forget the kernel list saved above.
@@ -520,6 +532,7 @@ pub fn rollback(
         undo_entry_dropped,
         kernel_restored,
         kernel_note,
+        unmount_note: unmount_said,
     })
 }
 
@@ -942,13 +955,20 @@ mod tests {
         };
         let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
         assert_eq!(out.before, "bunny-X-before-rollback");
-        let note = unmount_note("/run/bunny/top");
+        // rollback() itself said it, for the mount it really opened.
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        let note = out.unmount_note.expect("the failed unmount is said");
+        assert_eq!(note, unmount_note(&top));
         assert!(
-            note.starts_with("  Note: couldn't unmount /run/bunny/top"),
+            note.starts_with(&format!("  Note: couldn't unmount {top}")),
             "{note}"
         );
         assert!(note.contains("Nothing is wrong with your system"), "{note}");
-        assert!(note.ends_with(" umount /run/bunny/top"), "{note}");
+        assert!(note.ends_with(&format!(" umount {top}")), "{note}");
     }
 
     #[test]
@@ -1009,6 +1029,8 @@ mod tests {
             ]
         );
         assert_eq!(out.before, "bunny-X-before-rollback");
+        // It unmounted, so there's nothing to say about it.
+        assert!(out.unmount_note.is_none());
     }
 
     #[test]

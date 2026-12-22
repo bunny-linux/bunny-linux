@@ -455,6 +455,11 @@ pub(crate) fn rollback_cmd(
             outcome.replaced
         ))
     );
+    // Last, so it isn't lost among the steps (stderr, like bunny's other
+    // notes about its own leftovers).
+    if let Some(note) = &outcome.unmount_note {
+        eprintln!("{}", crate::progress::say(note));
+    }
     Ok(ExitCode::SUCCESS)
 }
 
