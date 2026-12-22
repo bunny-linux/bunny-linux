@@ -55,6 +55,18 @@ maintainer's desktop, as a separate `runner` user
   job has a read-only token; the comments are posted from GitHub's machines.
   The scripts that drive the VM always come from main.
 
+- **One VM per test, really:** after each test the VM is powered off over
+  SSH; if it's still running after that (no SSH, a shutdown that hangs, an
+  installed system that never answered), the runner ends its QEMU, so it
+  can't hold the lane's port and firmware file (or 8 GB of memory) while the
+  next test runs. Each fresh VM gets a mark in its home folder when it first
+  answers; finding one means SSH reached a VM an earlier test left running,
+  and the test isn't run there.
+- **"VM didn't start"** counts as a failure (✗) on the PR and in the report
+  of main, with why (QEMU's last words, or no SSH answer in time) and the
+  end of what QEMU printed: nothing of that PR ran, so it isn't a pass. It's
+  the test machine's problem, not the PR's; the next run tries again.
+
 ### On a computer that already has the test VM (the desktop)
 
 As root, with a folder that has ~30 GB free for the runner:
@@ -295,8 +307,8 @@ doas mv /usr/bin/bunny.packaged /usr/bin/bunny
 ```
 
 A reinstall of the package (`doas emerge -1 app-admin/bunny-bin`, or
-`app-admin/bunny` if you compile) also puts the packaged one back. A test that installs a build should say which one ran: `look` at
-whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
+`app-admin/bunny` if you compile) also puts the packaged one back. A test
+that installs a build should say which one ran: `look` at whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
 
 ### A test of the failure case (the risky parts)
 

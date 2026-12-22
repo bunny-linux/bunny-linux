@@ -63,7 +63,7 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   - **Every page starts with where you are**: one line saying who the page is
     for, what comes before it and what comes after: `*For <who>. Before
     this: <page>. After this: <page>.*` right under the title, in Start
-    here, Desktops and Everyday tasks (`tools/guide-where-you-are.sh`
+    here, Your desktop and Everyday tasks (`tools/guide-where-you-are.sh`
     checks it, and so does the Guide's check on every PR).
   - **Say where each command runs**: "On the live USB", "On your new system",
     "As your user". Never leave the reader guessing which machine.
@@ -118,7 +118,29 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - One branch and one pull request per item (`daily/<short-name>`). Never push
   to `main` and never merge; the maintainer tests in the VM and merges.
 - If ten or more daily PRs are still open, don't start a new item. Leave a
-  short comment on the oldest one instead.
+  short comment on the oldest one instead. **After 0.2 the limit is five.**
+- **After 0.2: quality before speed** (the maintainer, December 22: "if that
+  means we have to slow down on features, that's fine, so long as it all
+  comes out stable"). In practice:
+  - A new feature or a new choice counts as done only with its own VM test
+    (the failure case too, not only the happy path) and its Guide page.
+    Without both, it stays open.
+  - Fixes, a FAIL on `main` and anything the maintainer couldn't follow come
+    before new items.
+  - Week 1 of a cycle may go to cleanup instead: the same behaviour with less
+    code, proven by the full nightly run of `main` before and after. Rollback,
+    the boot code and the installer's disk steps are trimmed last, one small
+    PR at a time.
+  - Gentoo's flexibility keeps growing, slowly: one tested choice at a time
+    (after-alpha items 16 and 17 and the Choices page's "Not yet" lines).
+  - **Less code for the same result, readable by a person without an AI**
+    (the maintainer, December 22). Readable first, then as little code as
+    it takes: prefer the shorter way when it does the same thing, the tests
+    still pass and it's no harder to follow. The test: someone who knows
+    Rust could follow it without an AI explaining it. Write for someone reading the code
+    on GitHub with no help: plain names, small functions that do one thing,
+    one module per job, and a comment saying *why* wherever the code alone
+    can't. No clever tricks where a plain loop reads better.
 - **The two-week cycle** (since 0.1 alpha; see "After alpha: a two-week
   cycle" in `docs/ROADMAP.md`):
   - **Week 1, the merge window:** the PRs waiting since the last cycle are
@@ -143,6 +165,15 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   daytime tests add their results to the issue "Daytime tests" (label
   `daytime-test`): a FAIL there that repeats or is confirmed becomes an
   item on the roadmap's fixes list; the daytime runs don't open PRs.
+- Every PR description **starts with "In plain words (read this first)"**
+  (the maintainer, December 22: "all of them confuse me"). Four short parts,
+  no jargon, written for someone who uses Linux but doesn't know this code:
+  **the problem** (a small story of what went wrong for a person), **what
+  this changes**, **what you'd notice or see** (quote any new message
+  exactly), and **what to check**: one or two yes/no questions the
+  maintainer can answer by reading, plus whether it's safe to merge. Any
+  new word gets explained the first time. The technical description follows
+  below a line.
 - Every PR description ends with **"How to test in the VM"**: exact commands,
   one per line, using `tools/bunny-vm.sh restore clean-install`, `put`, `ssh`,
   and saying what the output should look like. Commands that ask questions go

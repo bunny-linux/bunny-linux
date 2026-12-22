@@ -3,7 +3,8 @@
 *For anyone with Bunny Linux installed whose downloads are slow (an update
 that crawls, a download that stops halfway), or who would rather use a
 server in their own country. Before this: [Update your system](update.md).
-After this: nothing; this page stands on its own.*
+After this: nothing you need; the next page under Keeping it healthy is [Undo a
+change](undo.md).*
 
 **What you'll have at the end:** source code and ready-made packages
 coming from a server you chose, Gentoo's own address kept as the spare,

@@ -2,7 +2,8 @@
 
 *For anyone who'd rather type `doas` than `sudo`, or wants to know the
 difference. Before this: [What to do first](../start/after-installing.md).
-After this: nothing; this page stands on its own.*
+After this: nothing you need; the next page under System and security is
+[Secure Boot](secure-boot.md).*
 
 Changing the system (installing programs, `bunny switch`) needs admin
 rights. You get them for one command at a time by putting `sudo` (or

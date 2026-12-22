@@ -82,8 +82,12 @@ starting settings so you can change them, and start it:
 ```sh
 mkdir -p ~/.config/sway
 cp /etc/sway/config ~/.config/sway/
-sway
+dbus-run-session sway
 ```
+
+`dbus-run-session` starts your session bus with the desktop, so
+notifications, file pickers and screen sharing work
+([how your desktop starts](how-it-starts.md#d-bus-two-message-buses)).
 
 You should see Sway's wallpaper (or a plain background) and a bar along one
 edge showing the date and time.
