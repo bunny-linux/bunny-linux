@@ -43,12 +43,13 @@ ANSWERS=$(printf '1\nn') b install --new-config broken.toml --user you --hostnam
 failed_with_error "answering n with a mistake left stops"
 expect "the message names the file" "broken.toml"
 expect "and the line" "line"
-expect "it asks to edit again (the page quotes this question)" "Edit it again? (no keeps the starter settings that work) [Y/n]"
-expect "it ends as the page says" "The config still has problems"
+expect "it asks to edit again (the page quotes this question)" "Edit it again? (no stops here; the file keeps your edits and the mistake) [Y/n]"
+expect "it ends as the page says" "Nothing was installed or erased."
+expect "and names step 2's check" "bunny install --dry-run --config broken.toml"
 if grep -q "this is = = broken" broken.toml; then
-    look "As the page says for bunny 0.2.0: answering n leaves the mistake in the file, although the question says it keeps the starter settings (a fix on the roadmap's list)"
+    pass "answering n keeps the file as it was saved, as the page's \"If you see this\" box says"
 else
-    look "Answering n no longer leaves the mistake in the file: update the \"If you see this\" box on Write your config before installing"
+    fail "answering n keeps the file as it was saved, as the page's \"If you see this\" box says"
 fi
 
 section "Every option the page's table names exists"

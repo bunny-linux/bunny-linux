@@ -143,6 +143,15 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   daytime tests add their results to the issue "Daytime tests" (label
   `daytime-test`): a FAIL there that repeats or is confirmed becomes an
   item on the roadmap's fixes list; the daytime runs don't open PRs.
+- Every PR description **starts with "In plain words (read this first)"**
+  (the maintainer, December 22: "all of them confuse me"). Four short parts,
+  no jargon, written for someone who uses Linux but doesn't know this code:
+  **the problem** (a small story of what went wrong for a person), **what
+  this changes**, **what you'd notice or see** (quote any new message
+  exactly), and **what to check**: one or two yes/no questions the
+  maintainer can answer by reading, plus whether it's safe to merge. Any
+  new word gets explained the first time. The technical description follows
+  below a line.
 - Every PR description ends with **"How to test in the VM"**: exact commands,
   one per line, using `tools/bunny-vm.sh restore clean-install`, `put`, `ssh`,
   and saying what the output should look like. Commands that ask questions go

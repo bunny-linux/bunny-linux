@@ -17,6 +17,7 @@
 
 # Your desktop
 
+- [How your desktop starts](desktops/how-it-starts.md)
 - [KDE Plasma](desktops/plasma.md)
 - [Hyprland](desktops/hyprland.md)
 - [Mango](desktops/mango.md)

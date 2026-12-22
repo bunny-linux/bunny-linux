@@ -56,14 +56,25 @@ bunny checks the file as soon as you close it, and says
 
 > **If you see this:** a `•` line naming `bunny.toml`, a line number and
 > what's wrong there (a typo in a setting's name, a missing quote), then
-> `Edit it again? (no keeps the starter settings that work) [Y/n]`. Press
-> Enter to open the file again and fix that line. Nothing was installed.
+> `Edit it again? (no stops here; the file keeps your edits and the mistake) [Y/n]`.
+> Press Enter to open the file again and fix that line. Nothing was
+> installed.
 >
-> Answering `n` here stops with `✗ The config still has problems` and, in
-> bunny 0.2.0, **leaves the file with the mistake in it** (the question's
-> "keeps the starter settings" isn't true for `--new-config` yet). Open it
-> again with `nano bunny.toml`, fix the line the message named, and check it
-> with step 2.
+> Answering `n` stops there and leaves `bunny.toml` exactly as you saved
+> it, mistake included, so none of your changes are lost. bunny says so,
+> and what to do next:
+>
+> ```text
+> ✗ Stopped. Nothing was installed or erased.
+>   bunny.toml keeps your changes, with the mistake above.
+>   Fix that line (nano bunny.toml), then check the file with:
+>     bunny install --dry-run --config bunny.toml
+> ```
+>
+> Open it again with `nano bunny.toml`, fix the line the message named, and
+> check it with step 2. (bunny 0.2.0 asked `(no keeps the starter settings
+> that work)` here instead, which wasn't true: it also left the mistake in
+> the file.)
 
 ## 2. See what the install will do
 
@@ -105,12 +116,54 @@ bunny install --edit
 ```
 
 asks the usual questions, then opens the config before anything is
-installed. Save and close, and the install carries on from it. (If the
-file still has a mistake and you answer `n` to "Edit it again?", the
-install stops there, before anything is erased; run `bunny install --edit`
-again.) It's quicker
+installed. Save and close, and the install carries on from it. It's quicker
 when you only want to change a line or two; the three steps above are
 better when you want to keep the file or write it over SSH.
+
+> **If you see this:** `Edit it again? (no stops here; the file keeps your
+> edits and the mistake) [Y/n]` after closing the editor. The file still
+> has a mistake (the `•` line above the question names the line). Press
+> Enter to fix it. Answering `n` stops the install there, before anything
+> is erased, and the message names the file your edits are in (a temporary
+> one, `/tmp/bunny-install-config/bunny.toml`, which the live USB keeps
+> until it restarts). To carry on from it, fix that line, then, **on the
+> live USB**:
+>
+> ```sh
+> bunny install --config /tmp/bunny-install-config/bunny.toml
+> ```
+>
+> or start again with `bunny install --edit`.
+
+With your own config (`bunny install --config bunny.toml --edit`), the file
+opens later, inside the new system, after the base system is installed and
+before your config is applied. There, answering `n` to `Edit it again? (no
+puts back the config from before, and goes on) [Y/n]` puts your config back
+as it was before you edited it (it was checked before the install started),
+keeps your edits next to it as `/etc/bunny/bunny.toml.edited`, and the
+install finishes with your config as it was. bunny prints the two commands
+that apply your edits, with the admin command your config chose under
+`[security]`: `sudo` (the default), or `doas` if it says
+`privilege = "doas"`. The commands below use `sudo`; with doas, type `doas`
+in its place. **On your new system**, after restarting, fix the line it
+named in `/etc/bunny/bunny.toml.edited` (`sudo nano
+/etc/bunny/bunny.toml.edited`), then put it in place and apply it:
+
+```sh
+sudo cp /etc/bunny/bunny.toml.edited /etc/bunny/bunny.toml
+```
+
+```sh
+sudo bunny switch
+```
+
+To check it worked:
+
+```sh
+bunny status
+```
+
+The `Config` line should read `✓ Config        the system matches your config`.
 
 ## Options that answer questions ahead of time
 

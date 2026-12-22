@@ -111,7 +111,7 @@ the cycle after the release.
    boots and shows the line, with a `# failure case:` line (the copy is
    refused or fails: a plain message, not a blank screen).
 
-9. [x] **"This start wasn't checked" when an older bunny did check it** (#489, merged December 19)
+9. [x] **"This start wasn't checked" when an older bunny did check it** (#489, merged December 19; the morning review's two fixes, the notes file's time for real old notes and broken notes never "fine": `daily/older-check-notes-fix` [~])
    (seen on the G16 testing #479, December 18). Right after a new bunny
    replaces an old one, the check's notes are still in the old format (no
    start ID), and `bunny status` says "the bunny-boot-check service didn't
@@ -144,13 +144,18 @@ fixes-only week). Night sessions take them in order once 2 to 9 have PRs.
 Each is a VM test that joins the nightly `main` run once merged; a problem
 it finds becomes its own fix here.
 
-11. [ ] **Updating from the last release.** Everyone on 0.1 alpha meets
+11. [~] **Updating from the last release.** Everyone on 0.1 alpha meets
     0.2 by updating, not by installing fresh. A real install with the
     released bunny (`v0.2.0`, from the release downloads), then the
     installed system updated to this build's bunny and switched: it
     starts, `bunny status` is clean, undo still goes back to before the
     update. `# failure case:` the update stopped half-way (Ctrl+C), then
     run again.
+    PR: `daily/update-from-release` (`tests/vm/update-from-release.sh`; a
+    0.1 alpha system gets the new bunny in `/usr/local/bin`, as "Getting
+    bunny" says for a downloaded release). Left for later: the same through
+    `app-admin/bunny-bin` and `bunny update`, once a newer release is in the
+    overlay.
 12. [ ] **The Guide's install page, run as written.** The commands in the
     manual-install pages' code blocks, taken from the Markdown in order
     and run in a fresh VM (questions answered as the page says). A page
@@ -261,15 +266,18 @@ the checklist and the `root-path` label.
     filesystem sync` before saying "restart". Failure case: a VM test that
     stops after the first step (a fake `mv` that fails, then a reboot) and
     checks the system still starts.
-29. [ ] **A failed look for nested subvolumes stops the rollback.**
+29. [~] **A failed look for nested subvolumes stops the rollback.**
     `nested_subvolumes` turns a failed `btrfs subvolume list` into "none",
     so a rollback goes ahead and the restored system has empty folders where
     `/var/lib/docker` or `/srv` were (the data is safe in `@replaced-`, but
     it looks gone). Fix: a failed listing stops before anything changes, in
     plain words. Also: a failed `umount` of the temporary mount is said, not
     ignored. Failure case: a unit test with a runner whose listing fails.
+    PR: `daily/rollback-list-fails` (rollback and `bunny clean` stop with
+    nothing changed; a failed unmount is a note; a VM test with a fake
+    `btrfs` and a fake `umount`).
 
-34. [ ] **"Edit it again? (no keeps the starter settings that work)" isn't
+34. [~] **"Edit it again? (no keeps the starter settings that work)" isn't
     true for `bunny install --new-config`** (found writing item 25's
     "Write your config before installing", December 20). Answering `n` with
     a mistake still in the file stops with "The config still has problems"
@@ -280,6 +288,11 @@ the checklist and the `root-path` label.
     and its mistake", per caller. A unit test for each; then update that
     page's "If you see this" box and `tests/vm/guide-install-split.sh`'s
     LOOK line.
+    PR: `daily/edit-again`. Per caller: `--new-config` and the early
+    `--edit` stop and keep your edits (the question says so); the late
+    `--edit` puts the config back and saves the edits as
+    `bunny.toml.edited`. Also found: no answer (Ctrl+C, the end of the
+    input) counted as yes and reopened the editor forever; it's now no.
 
 Checked and not taken: names (a generation must be a folder in
 `/.snapshots` starting `bunny-`; the boot script refuses `/` and `..`),
@@ -324,7 +337,7 @@ after 28 and 29.
     or doas), **how the desktop starts** (item 32), power management on
     laptops (none set up yet), sound (PipeWire; ALSA only by hand), and
     what isn't possible: systemd, musl, a BusyBox userland, mdev or eudev.
-32. [ ] **"How your desktop starts"** (the fork overview, first page under
+32. [~] **"How your desktop starts"** (`daily/guide-desktop-starts`) (the fork overview, first page under
     *Your desktop*): what a seat is (who gets the screen and keyboard),
     the session bus (D-Bus), where `XDG_RUNTIME_DIR` comes from, and how
     you log in (a TTY, greetd, SDDM, auto-login). Says what bunny does
@@ -347,6 +360,21 @@ after 28 and 29.
     try `bunny wifi` again, or check the router"). Unit tests with a fake
     runner; the Guide's Wi-Fi steps show the new line. A fix, so it fits
     the fixes-only week.
+
+**From the nightly runs, December 21 and 22:**
+
+35. [~] **"VM didn't start": a VM left running blocks the next one**
+    (`daily/runner-stale-vm`). #529 got "VM didn't start" in two runs in a
+    row, #528 once, and the run of main on December 20 had 50 of its 87
+    tests end that way, while its summary said only "5 of 87 failed". Each
+    PR run ended with QEMUs still running and a lone swtpm for each VM
+    that didn't start: a VM that didn't power off after its test kept the
+    lane's port and firmware file, so the next QEMU couldn't start (and SSH
+    could reach the old VM instead). Fix: the runner ends a VM's QEMU when
+    it doesn't power off, gives up at once when QEMU ends and says why,
+    refuses a VM an earlier test left running, and counts "VM didn't start"
+    as a failure (✗) with the reason on the PR. Not a hotspot; it changes
+    `tools/test-prs.sh`, which the runner uses from main.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
