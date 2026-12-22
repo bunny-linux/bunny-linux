@@ -14,6 +14,13 @@ additional-js = ["theme/bunny-search.js"]
 hash-files = false
 no-section-label = true
 
+# The table of contents is grouped by job (Software, Keeping it healthy…).
+# Groups start folded, so the whole list fits on one screen; the group of
+# the page you're on opens by itself, and the arrow opens any other.
+[output.html.fold]
+enable = true
+level = 0
+
 # Pages that moved, so old links and bookmarks still land somewhere.
 [output.html.redirect]
 "/start/first-five-minutes.html" = "after-installing.html#on-a-gentoo-you-already-had-hand-your-system-to-bunny"

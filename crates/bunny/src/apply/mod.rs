@@ -338,7 +338,9 @@ fn switch_steps(
     }
     // 4c. bunny is a package now: the installer's copy in /usr/local/bin
     //     would keep running instead of it (it comes first on the PATH).
-    if plan.bunny_copy && !runner.dry() {
+    //     (On a VM test's install, remove() keeps the copy and puts the
+    //     tested bunny at /usr/bin too: crate::bunny_copy::TEST_BUILD.)
+    if (plan.bunny_copy || crate::bunny_copy::test_build(root)) && !runner.dry() {
         match crate::bunny_copy::remove(root, &outcome.backup_dir) {
             Ok(Some(note)) => outcome.notes.push(note),
             Ok(None) => {}

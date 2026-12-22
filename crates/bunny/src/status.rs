@@ -1141,6 +1141,22 @@ impl Status {
                     );
                     more(&mut out, "  doas bunny status");
                 }
+                Coverage::NotNotes => {
+                    // The morning review of #506: the service may well
+                    // have run; what's sure is that its notes can't be read.
+                    line_wrapped(
+                        &mut out,
+                        "·",
+                        "Start check",
+                        "can't tell if this start was checked: its notes are broken",
+                    );
+                    more(
+                        &mut out,
+                        "(/var/lib/bunny/boot-check.toml is cut short, or was edited.)",
+                    );
+                    more(&mut out, "To check this start now (it writes them again):");
+                    more(&mut out, "  doas bunny boot-check");
+                }
             }
         }
 
@@ -1605,6 +1621,23 @@ mod tests {
         let text = s.render();
         assert!(text.contains("can't be read as your user"), "{text}");
         assert!(text.contains("\n                  doas bunny status\n"));
+        // Notes that don't parse (the morning review of #506): not "the
+        // service didn't run", and never "nothing wrong".
+        s.start_check = Some(Coverage::NotNotes);
+        let text = s.render();
+        assert!(
+            text.contains(
+                "· Start check   can't tell if this start was checked: its notes are broken\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("(/var/lib/bunny/boot-check.toml is cut short, or was edited.)\n"),
+            "{text}"
+        );
+        assert!(!text.contains("didn't run"), "{text}");
+        assert!(!text.contains("nothing wrong"), "{text}");
+        assert!(text.contains("\n                  doas bunny boot-check\n"));
 
         // Every line fits an 80-column console.
         for coverage in [
@@ -1613,6 +1646,7 @@ mod tests {
                 hook: false,
             },
             Coverage::NotThisStart { ever: true },
+            Coverage::NotNotes,
             Coverage::OlderBunny {
                 when: Some(NOW - 90_000),
                 this_start: true,

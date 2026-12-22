@@ -28,6 +28,9 @@ pub mod limine;
 pub mod options;
 pub mod tidy;
 
+#[cfg(test)]
+mod hook_tests;
+
 /// The `[boot]` section.
 #[derive(Debug, Deserialize, PartialEq, Clone)]
 #[serde(deny_unknown_fields)]
@@ -1031,7 +1034,11 @@ mod tests {
             mount() {{ return 0; }}
             umount() {{ return 0; }}
             date() {{ echo 20261117-120000; }}
-            btrfs() {{ shift 2; [ "$1" = -r ] && shift; cp -a "$1" "$2"; }}
+            btrfs() {{ case "$1 $2" in
+                "subvolume snapshot") shift 2; [ "$1" = -r ] && shift; cp -a "$1" "$2" ;;
+                "subvolume delete") rm -rf "$3" ;;
+                *) return 0 ;;
+            esac; }}
             mkdir() {{ return 0; }}
             root=block:/dev/fake
             {hook}

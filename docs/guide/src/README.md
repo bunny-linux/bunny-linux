@@ -4,13 +4,17 @@ This is the guide to **Bunny Linux** and its tool, **bunny**. Bunny Linux
 is an **alpha** (0.1, December 2026): it works, it's young, and it gets
 better with every person who tries it.
 
-It has two parts:
+It has four parts:
 
-- **Start here** and **Everyday tasks** assume you know how to use Linux but
-  have never used Gentoo's or NixOS's way of doing things. Every page is one
-  task, with commands you can copy.
+- **Start here**, **Your desktop** and **Everyday tasks** assume you know how
+  to use Linux but have never used Gentoo's or NixOS's way of doing things.
+  Every page is one task, with commands you can copy. Everyday tasks is
+  grouped by job: Software, Keeping it healthy, Hardware, System and
+  security, Gentoo's way of building, and More than one computer. In the
+  list on the left, the arrow next to a group opens it.
 - **Going further** is for when you want to know exactly what bunny does,
-  every setting, and how it works underneath.
+  every setting, and how it works underneath: the Reference, and Moving and
+  testing.
 
 Words that might be new are explained in the [Glossary](glossary.md).
 
