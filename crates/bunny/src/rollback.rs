@@ -321,13 +321,23 @@ pub fn rollback(
         let nested = match nested_subvolumes(runner, &top, ROOT_SUBVOL) {
             Ok(nested) => nested,
             Err(e) => bail!(
-                "Stopped before going back. Nothing was changed: your system is as it was.\n  \
-                 Some programs, like Docker, keep their data in a separate part of the\n  \
-                 disk (a \"subvolume\"), and going back carries those parts along.\n  \
-                 Bunny couldn't check for them, so it stopped rather than leave\n  \
-                 their folders empty.\n  \
-                 What went wrong: {e:#}\n  \
-                 To see btrfs's own words:\n    {} btrfs subvolume list -o /",
+                "Bunny stopped, and didn't go back. Nothing was changed.\n\n  \
+                 What happened:\n    \
+                 Before going back to an older version, Bunny checks for programs\n    \
+                 that keep their data in a separate area of the disk, like Docker.\n    \
+                 This time that check didn't work.\n\n  \
+                 Why it stopped:\n    \
+                 Going back without that data would make those programs' folders\n    \
+                 look empty. The data would still be safe, but it would look lost,\n    \
+                 so Bunny stopped instead.\n\n  \
+                 What to do:\n    \
+                 1. See if the disk is full:  df -h /   (look at \"Use%\")\n    \
+                 2. See if the disk reports errors:  {0} btrfs device stats /\n       \
+                 (all zeros is good)\n    \
+                 3. Then try going back again, the same way as before.\n\n  \
+                 The technical details, if you need them:\n    \
+                 {e:#}\n    \
+                 To see btrfs's own words:  {0} btrfs subvolume list -o /",
                 crate::security::admin()
             ),
         };
@@ -919,11 +929,11 @@ mod tests {
         let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
         let text = err.to_string();
         assert!(
-            text.starts_with("Stopped before going back. Nothing was changed"),
+            text.starts_with("Bunny stopped, and didn't go back. Nothing was changed."),
             "{text}"
         );
         assert!(
-            text.contains("What went wrong: btrfs couldn't list the subvolumes inside @."),
+            text.contains("    btrfs couldn't list the subvolumes inside @."),
             "{text}"
         );
         assert!(text.contains("btrfs subvolume list -o /"), "{text}");

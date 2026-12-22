@@ -68,8 +68,9 @@ gens_before=$(before_rollbacks)
 left_before=$(leftovers)
 broot_fake rollback --yes
 failed_with_error "the rollback stops"
-expect "it says it stopped" "Stopped before going back"
-expect "it says nothing was changed" "Nothing was changed: your system is as it was"
+expect "it says it stopped and nothing changed" "Bunny stopped, and didn't go back. Nothing was changed."
+expect "it says what happened, in its own part" "What happened:"
+expect "it says what to do, in its own part" "What to do:"
 expect "it says why, in plain words" "like Docker"
 expect "it says what failed" "btrfs couldn't list the subvolumes inside @"
 expect "it gives the command that shows btrfs's words" "btrfs subvolume list -o /"

@@ -88,30 +88,46 @@ file as it is.
 > **If you see this:**
 >
 > ```
-> Stopped before going back. Nothing was changed: your system is as it was.
->   Some programs, like Docker, keep their data in a separate part of the
->   disk (a "subvolume"), and going back carries those parts along.
->   Bunny couldn't check for them, so it stopped rather than leave
->   their folders empty.
->   What went wrong: btrfs couldn't list the subvolumes inside @.
->   To see btrfs's own words:
->     doas btrfs subvolume list -o /
+> Bunny stopped, and didn't go back. Nothing was changed.
+>
+>   What happened:
+>     Before going back to an older version, Bunny checks for programs
+>     that keep their data in a separate area of the disk, like Docker.
+>     This time that check didn't work.
+>
+>   Why it stopped:
+>     Going back without that data would make those programs' folders
+>     look empty. The data would still be safe, but it would look lost,
+>     so Bunny stopped instead.
+>
+>   What to do:
+>     1. See if the disk is full:  df -h /   (look at "Use%")
+>     2. See if the disk reports errors:  doas btrfs device stats /
+>        (all zeros is good)
+>     3. Then try going back again, the same way as before.
+>
+>   The technical details, if you need them:
+>     btrfs couldn't list the subvolumes inside @.
+>     To see btrfs's own words:  doas btrfs subvolume list -o /
 > ```
 >
 > **What it means:** nothing happened. Your system and your files are
-> exactly as they were. Bunny refused to go back because it couldn't check
-> something first, and going back half-way would have looked like lost
-> data.
+> exactly as they were.
 >
-> **What to do:** run the last line it printed (on the computer you were
-> rolling back) to see what btrfs itself says. Usually it's a damaged
-> filesystem or a full disk: `doas btrfs device stats /` shows read and
-> write errors, and `bunny status` shows how full the disk is. Once that
-> command lists without an error, run `bunny rollback` again.
+> **What to do:** the three steps it lists. A disk at or near 100% in
+> `df -h /` needs space freed first (`doas bunny clean` removes old
+> versions; deleting large files you don't need works too). Any number
+> other than 0 in `btrfs device stats` means the disk itself reported
+> errors: back up what matters before anything else. If both look fine,
+> the last line it printed shows what btrfs itself says.
 >
-> `bunny clean` stops the same way ("Stopped before removing anything.
-> Nothing was removed.") if it can't look inside an old system it would
-> delete; there the command to try is `doas btrfs subvolume list /`.
+> **A word you'll see:** a *subvolume* is btrfs's name for a separate area
+> of the disk. Bunny keeps each version of your system in one, and some
+> programs (Docker, databases) make their own.
+>
+> `bunny clean` stops the same way ("Bunny stopped, and didn't remove
+> anything."), with the same steps. There the last command is
+> `doas btrfs subvolume list /`.
 
 > **If you see this:**
 >

@@ -196,11 +196,19 @@ pub(crate) fn clean_generations(
             let nested = match rollback::nested_subvolumes(runner.as_mut(), &top, name) {
                 Ok(nested) => nested,
                 Err(e) => anyhow::bail!(
-                    "Stopped before removing anything. Nothing was removed.\n  \
-                     To delete an old system, bunny first has to find the separate parts\n  \
-                     inside it (like Docker's data), and it couldn't.\n  \
-                     What went wrong: {e:#}\n  \
-                     To see btrfs's own words:\n    {} btrfs subvolume list /",
+                    "Bunny stopped, and didn't remove anything.\n\n  \
+                     What happened:\n    \
+                     Before deleting an old version, Bunny looks for the separate areas\n    \
+                     of the disk inside it, where programs like Docker keep their data.\n    \
+                     Those have to be deleted first. This time that look didn't work.\n\n  \
+                     What to do:\n    \
+                     1. See if the disk is full:  df -h /   (look at \"Use%\")\n    \
+                 2. See if the disk reports errors:  {0} btrfs device stats /\n       \
+                 (all zeros is good)\n    \
+                     3. Then run the same clean-up again.\n\n  \
+                     The technical details, if you need them:\n    \
+                     {e:#}\n    \
+                     To see btrfs's own words:  {0} btrfs subvolume list /",
                     security::admin()
                 ),
             };
