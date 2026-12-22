@@ -79,6 +79,19 @@ loaders=$(doas sh -c 'ls /mnt/esp/EFI/*/*.efi /mnt/esp/EFI/*/*.EFI 2>/dev/null' 
 if [ -n "$loaders" ]; then pass "the EFI partition has the boot menu's program ($loaders)"
 else fail "the EFI partition has the boot menu's program" "nothing under /EFI: $(doas ls -R /mnt/esp/EFI 2>&1 | head -n 5 | tr '\n' ' ')"; fi
 doas umount /mnt/esp 2>/dev/null || true
+# The startup image's own words go to the serial port too, so a start that
+# stops after GRUB shows why in the runner's FAIL line (the last two runs
+# stopped there with only the firmware's lines to go on). Test only.
+if [ -n "$efi" ] && doas mount "$efi" /mnt/esp; then
+    if doas test -f /mnt/esp/grub/grub.cfg; then
+        doas sed -i '/^[[:space:]]*linux[[:space:]]/ s/$/ console=tty0 console=ttyS0,115200/' /mnt/esp/grub/grub.cfg
+        n=$(doas grep -c 'console=ttyS0' /mnt/esp/grub/grub.cfg)
+        look "The installed system's kernel lines now also write to the serial port ($n lines), so a failed start shows the startup image's messages"
+    else
+        look "No grub/grub.cfg on the EFI partition, so the start only shows the firmware's lines"
+    fi
+    doas umount /mnt/esp
+fi
 
 section "Cut the power between the two renames (made by hand)"
 # What an mv too old for --exchange leaves when the power goes after its
