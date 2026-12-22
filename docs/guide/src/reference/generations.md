@@ -67,7 +67,7 @@ removed by `bunny clean`, like `@replaced-<time>`.
 > the power goes during that, the restored system starts with those folders
 > empty. Nothing is lost: they're still inside `@replaced-<time>`. Check
 > with `doas btrfs subvolume list / | grep replaced`, and move them back by
-> hand with `mv` from the top of the disk, or run `bunny rollback` again.
+> hand with `mv` from the top of the disk (`mount -o subvolid=5`).
 
 While a rollback is waiting for a restart, `switch`, `add`, `remove`,
 `update` and another `rollback` refuse to run: their changes would go into
