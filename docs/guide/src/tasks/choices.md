@@ -273,6 +273,13 @@ locale | head -n 1
 
 prints `LANG=` and your locale (like `LANG=fr_CA.UTF-8`).
 
+> **If you see this:** `locale` still prints the old language although
+> `eselect locale show` names the new one. A language set before you log
+> in wins over the system's: usually your other computer's, sent along
+> when you log in over SSH. The system's own setting is in
+> `/etc/env.d/02locale`. Log in at the computer itself to see it, or set
+> it for that session with `export LANG=<locale>`.
+
 ### Change the keyboard layout
 
 For the text console (desktops have their own setting). On your Bunny

@@ -137,7 +137,10 @@ if [ -n "$n" ] && doas eselect locale set "$n" >/dev/null 2>&1 && doas env-updat
 else
     fail "eselect locale set <its number> and env-update run" "number: '$n'"
 fi
-out=$(sh -lc 'locale | head -n 1' 2>&1)
+look "The test's own session had LANG=${LANG:-(none)}; a language set before login wins over the system's (the page's box), so the check below starts from an empty environment"
+look "/etc/env.d/02locale: $(tr '\n' ' ' </etc/env.d/02locale 2>/dev/null)"
+# A login at the computer itself: nothing inherited from SSH.
+out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin sh -lc 'locale | head -n 1' 2>&1)
 expect "a new login's locale | head -n 1 prints LANG= and the locale" "LANG=fr_CA"
 [ -n "$before" ] && doas eselect locale set "$before" >/dev/null 2>&1
 doas env-update >/dev/null 2>&1
