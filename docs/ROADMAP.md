@@ -144,13 +144,18 @@ fixes-only week). Night sessions take them in order once 2 to 9 have PRs.
 Each is a VM test that joins the nightly `main` run once merged; a problem
 it finds becomes its own fix here.
 
-11. [ ] **Updating from the last release.** Everyone on 0.1 alpha meets
+11. [~] **Updating from the last release.** Everyone on 0.1 alpha meets
     0.2 by updating, not by installing fresh. A real install with the
     released bunny (`v0.2.0`, from the release downloads), then the
     installed system updated to this build's bunny and switched: it
     starts, `bunny status` is clean, undo still goes back to before the
     update. `# failure case:` the update stopped half-way (Ctrl+C), then
     run again.
+    PR: `daily/update-from-release` (`tests/vm/update-from-release.sh`; a
+    0.1 alpha system gets the new bunny in `/usr/local/bin`, as "Getting
+    bunny" says for a downloaded release). Left for later: the same through
+    `app-admin/bunny-bin` and `bunny update`, once a newer release is in the
+    overlay.
 12. [ ] **The Guide's install page, run as written.** The commands in the
     manual-install pages' code blocks, taken from the Markdown in order
     and run in a fresh VM (questions answered as the page says). A page
