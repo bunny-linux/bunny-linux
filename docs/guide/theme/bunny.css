@@ -124,6 +124,14 @@ table td, table th { border: none; border-block-end: 1px solid var(--table-borde
 .chapter li a { border-radius: 8px; padding: 0.4rem 0.8rem; }
 .chapter li a:hover { background: var(--theme-hover); color: var(--sidebar-active); }
 .chapter li a.active { background: var(--theme-hover); color: var(--sidebar-active); font-weight: 500; }
+/* A group (Software, Keeping it healthy…): a label with no page of its own,
+   lined up with the pages and as easy to read, not dimmed like a page that
+   isn't written yet. */
+.chapter li .chapter-link-wrapper > span {
+  padding: 0.4rem 0.8rem;
+  color: var(--sidebar-fg);
+  font-weight: 600;
+}
 .chapter li.part-title {
   font-family: var(--mono-font);
   font-size: 1.2rem;

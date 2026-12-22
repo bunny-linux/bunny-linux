@@ -304,7 +304,10 @@ after reading the Guide PRs; checked against the Gentoo Handbook's install
 chapters). Guide only, so they fit this week; night sessions take them
 after 28 and 29.
 
-30. [ ] **Group the table of contents by job.** Everyday tasks is one flat
+30. [~] **Group the table of contents by job.** (`daily/guide-group-toc`:
+    the groups fold, the page you're on opens its own; "How your desktop
+    starts" joins *Your desktop* with item 32; USE flags come before "How
+    programs are built", as the pages' own Before/After lines already had it.) Everyday tasks is one flat
     list of about 29 pages. Group it in `SUMMARY.md` (mdBook folds them):
     *Your desktop* (a section of its own: How your desktop starts, the
     desktops, Make apps look right); Everyday tasks as *Software*,

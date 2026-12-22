@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's list of pages is grouped by job: Your desktop, then Everyday
+  tasks as Software, Keeping it healthy, Hardware, System and security,
+  Gentoo's way of building, and More than one computer. Groups fold, so the
+  list fits on one screen. Every page keeps its address.
 - The "checked by an older bunny" line now really shows after bunny itself
   is updated: the older bunny's notes don't keep a time, so the notes
   file's own time is used. A notes file that can't be read as notes (cut
