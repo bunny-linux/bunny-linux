@@ -2050,8 +2050,9 @@ testing and decisions.
   refresh them); before, "this start wasn't checked"; no time to compare,
   "an older bunny's notes, which don't say which start". Never "the service
   didn't run" just because a new bunny replaced the old one. A notes file
-  that doesn't parse reads as "this start wasn't checked", never as a clean
-  check. One case it can get wrong: a clock stepped back after a start (a
+  that doesn't parse says so ("can't tell if this start was checked: its
+  notes are broken", and `doas bunny boot-check` to write them again),
+  never a clean check, and not "the service didn't run": it may well have. One case it can get wrong: a clock stepped back after a start (a
   hardware clock that was ahead, then NTP) can make the previous start's
   notes look newer than `btime`; it's rare, and the next check corrects it.
 - **Naming the USB images (December 12, 2026):** an image is named after

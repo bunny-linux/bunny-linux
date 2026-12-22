@@ -336,6 +336,9 @@ pub enum Coverage {
     },
     /// Its notes can't be read (as your user, when they're root's only).
     CantRead,
+    /// Its notes were read but aren't notes (cut short, or changed by
+    /// hand): they say nothing about this start, and never "fine".
+    NotNotes,
 }
 
 /// What `bunny status` says about the start check; `None` where it isn't
@@ -354,7 +357,7 @@ pub fn coverage(root: &Path) -> Option<Coverage> {
     // Notes that don't parse (cut short, or edited by hand) say nothing
     // about this start: never "nothing wrong".
     let Ok(state) = toml::from_str::<State>(&text) else {
-        return Some(Coverage::NotThisStart { ever: true });
+        return Some(Coverage::NotNotes);
     };
     let (boot_id, sleeps) = this_start(root);
     let when = crate::status::parse_stamp(&state.when);
@@ -1221,7 +1224,7 @@ mod tests {
                 // An empty file is valid TOML: old notes with nothing seen.
                 assert!(matches!(got, Some(Coverage::OlderBunny { .. })), "{got:?}");
             } else {
-                assert_eq!(got, Some(Coverage::NotThisStart { ever: true }), "{broken}");
+                assert_eq!(got, Some(Coverage::NotNotes), "{broken}");
             }
         }
         // Notes that can't be read.

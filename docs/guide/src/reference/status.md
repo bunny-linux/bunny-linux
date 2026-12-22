@@ -249,6 +249,9 @@ them, each with what to do.
   right after bunny itself was updated, when there's no way to tell.
   `doas bunny boot-check` checks this start.
 - "not run yet": just turned on; it runs from the next start.
+- "can't tell if this start was checked: its notes are broken": the notes
+  file (`/var/lib/bunny/boot-check.toml`) is cut short or was edited, so it
+  says nothing either way. `doas bunny boot-check` writes it again.
 
 `doas bunny boot-check` checks now, on a line of its own.
 
@@ -411,7 +414,8 @@ it checked; for those, bunny compares when the notes file was last written
 with when this start began (`btime` in `/proc/stat`) and says "checked … by
 an older bunny" instead of "wasn't checked". A notes file that can't be
 read as notes (cut short, or edited by hand) is never "nothing wrong": the
-line says this start wasn't checked.
+line says "can't tell if this start was checked: its notes are broken", and
+`doas bunny boot-check` checks this start and writes them again.
 
 > **Check your own system:** `ls -l /etc/elogind/system-sleep/` shows
 > `bunny-boot-check` (with `x` in its permissions) when it's set up. Not

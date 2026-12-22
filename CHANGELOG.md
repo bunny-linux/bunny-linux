@@ -12,8 +12,9 @@ a minor version can change how things work).
 
 - The "checked by an older bunny" line now really shows after bunny itself
   is updated: the older bunny's notes don't keep a time, so the notes
-  file's own time is used. A notes file that can't be read as notes now
-  says "this start wasn't checked" instead of "nothing wrong".
+  file's own time is used. A notes file that can't be read as notes (cut
+  short, or edited) is no longer "nothing wrong": the Start check line
+  says its notes are broken and how to check this start again.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...

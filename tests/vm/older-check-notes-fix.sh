@@ -38,8 +38,9 @@ section "Notes that can't be read as notes"
 printf 'seen = ["service:iwd"' | doas tee "$STATE" >/dev/null
 b status bunny.toml
 refuse "no panic" "panicked at"
-expect "status says this start wasn't checked" "this start wasn't checked"
+expect "status says its notes are broken" "can't tell if this start was checked: its notes are broken"
 refuse "and never that it was checked" "Start check   checked"
+refuse "and not that the service didn't run (it may have)" "didn't run"
 
 section "The new bunny's own check replaces them"
 out=$(doas "$HOME/bunny" boot-check --config "$HOME/bunny.toml" 2>&1); code=$?
