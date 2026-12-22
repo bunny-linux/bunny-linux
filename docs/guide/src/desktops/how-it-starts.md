@@ -7,9 +7,11 @@ desktop's own page: [KDE Plasma](plasma.md), [Hyprland](hyprland.md),
 [Mango](mango.md) or [Sway](sway.md).*
 
 Four pieces sit between the login prompt and your desktop: a **seat**, a
-**runtime folder**, a **message bus** (D-Bus), and a **way to log in**. Two
-lines in `bunny.toml` set up the first three; your desktop's page sets up
-the fourth. This page explains what each one is, so the error messages on
+**runtime folder**, a **message bus** (D-Bus, which comes in two kinds),
+and a **way to log in**. Two lines in `bunny.toml` set up the seat, the
+runtime folder and the system bus (and build your programs with Wayland
+support); your desktop's page sets up the session bus and the way you log
+in. This page explains what each one is, so the error messages on
 the desktop pages make sense, and says what you lose if one is missing.
 
 There's nothing to change on this page. The only commands are checks.
@@ -29,7 +31,7 @@ gets from power-on to windows:
 | How you log in | Who types the password, and what starts afterwards | the text console (Hyprland, Mango, Sway) or SDDM (KDE Plasma) | your desktop's page |
 
 The two lines, which every desktop page has you add at the end of
-`/etc/bunny/bunny.toml`:
+`/etc/bunny/bunny.toml` (then `doas bunny switch`, and restart once):
 
 ```toml
 [desktop]
@@ -52,7 +54,9 @@ loginctl list-sessions
 - `echo $XDG_RUNTIME_DIR` prints `/run/user/1000` (any `/run/user/…` is
   right; the number is your user's number). An **empty line** means your
   login doesn't go through elogind: `wayland = true` isn't switched on yet,
-  or you haven't restarted since.
+  or you haven't restarted since. (Over SSH it's usually set too, which is
+  why this check is done at the computer: a runtime folder alone doesn't
+  mean you have a seat.)
 - `loginctl list-sessions` prints a short table with a line for your login:
   your user name, `seat0` and `tty1` (or another `tty…`). A line with no
   seat means you're logged in from somewhere that has no screen (SSH).
@@ -60,9 +64,10 @@ loginctl list-sessions
   fix as above.
 
 <!-- OpenRC only: another init system replaces this block. -->
-> **OpenRC:** the two services behind it. `rc-status boot | grep elogind`
-> and `rc-status default | grep dbus` should each print one line that says
-> `started`. elogind sits in the `boot` **runlevel** (the group of
+> **OpenRC:** the two services behind it. On your Bunny system, in any
+> terminal: `rc-status boot | grep elogind` and `rc-status default | grep
+> dbus` should each print one line that says `started`. No line at all means
+> that service isn't in that runlevel: `wayland = true` isn't applied yet. elogind sits in the `boot` **runlevel** (the group of
 > services OpenRC starts before your own), so even the very first login
 > goes through it; `dbus` sits in `default`, with your other services.
 
@@ -107,9 +112,10 @@ several), one keyboard, one mouse. Almost every computer has exactly one,
 called `seat0`.
 
 A Wayland desktop draws on the screen and reads the keyboard directly,
-through device files under `/dev` that only root can open. It doesn't run
-as root, so something has to open them on its behalf, and only for the
-person actually sitting at the computer. That's the seat manager's job:
+through device files under `/dev` (`/dev/dri/card0`, `/dev/input/…`) that
+an ordinary user isn't allowed to take over on their own. The desktop
+doesn't run as root, so something has to open them on its behalf, and
+only for the person actually sitting at the computer. That's the seat manager's job:
 **elogind** on Bunny Linux today. Your desktop asks through a small
 library, **libseat**, which asks elogind.
 
@@ -156,8 +162,9 @@ two of them, and they're easy to mix up:
   apps, the desktop portals (which do screen sharing and file pickers for
   sandboxed apps), and notifications use it. It's started with the desktop:
   `dbus-run-session` in front of the start command, as the Hyprland and
-  Plasma pages show, or by the login screen. Systems with systemd start one
-  at login by themselves; on Bunny Linux you ask for it with the desktop.
+  Plasma pages show, or by the login screen. On most systemd systems
+  one is started at login by itself; on Bunny Linux you ask for it with the
+  desktop.
 
 **When the system bus is missing:** NetworkManager, Bluetooth and elogind
 don't start at all. Without elogind there's no seat and no runtime folder,
