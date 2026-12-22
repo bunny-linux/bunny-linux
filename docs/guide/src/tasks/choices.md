@@ -190,7 +190,7 @@ The Handbook stops at a text login. These are the next choices.
 | You can choose | Bunny picks | Change it? |
 |---|---|---|
 | A desktop | None | ✓ [KDE Plasma](../desktops/plasma.md), [Hyprland](../desktops/hyprland.md), [Mango](../desktops/mango.md), [Sway](../desktops/sway.md). |
-| How the desktop starts: a text login, greetd, SDDM, auto-login | A text login. `[desktop] wayland = true` adds what a Wayland desktop needs (elogind for the screen and keyboard, D-Bus) | ✓ Start it after logging in, or on its own at login on the first console (each desktop's page). SDDM comes with Plasma. greetd and auto-login: not yet. A page that explains how a desktop starts is planned. |
+| How the desktop starts: a text login, greetd, SDDM, auto-login | A text login. `[desktop] wayland = true` adds what a Wayland desktop needs (elogind for the screen and keyboard, D-Bus) | ✓ Start it after logging in, or on its own at login on the first console (each desktop's page). SDDM comes with Plasma. greetd: by hand ([a login screen with greetd](../start/after-installing.md#a-login-screen-optional)). Auto-login: not yet. |
 | Sound: PipeWire, PulseAudio, ALSA only | None | ✓ [Sound](sound.md) (PipeWire). ALSA only, or PulseAudio: by hand. |
 | Power management on laptops (power-profiles-daemon, TLP) | None set up | Not yet: planned. Your desktop's own power settings (screen off, sleep) still work. |
 
