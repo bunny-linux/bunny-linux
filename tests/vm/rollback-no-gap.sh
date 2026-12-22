@@ -72,6 +72,12 @@ elif doas lsinitrd "$image" 2>/dev/null | grep -q 'bunny-rollback.sh'; then
 else
     fail "the startup image has the undo step" "no bunny-rollback.sh in $(basename "$image")"
 fi
+# The firmware starts the boot menu from the EFI partition. If the runner's
+# start later stops in the firmware ("grubx64.efi: Not Found"), this line
+# tells an install that left no boot menu from one that didn't start.
+loaders=$(doas sh -c 'ls /mnt/esp/EFI/*/*.efi /mnt/esp/EFI/*/*.EFI 2>/dev/null' | sed 's|^/mnt/esp||' | tr '\n' ' ')
+if [ -n "$loaders" ]; then pass "the EFI partition has the boot menu's program ($loaders)"
+else fail "the EFI partition has the boot menu's program" "nothing under /EFI: $(doas ls -R /mnt/esp/EFI 2>&1 | head -n 5 | tr '\n' ' ')"; fi
 doas umount /mnt/esp 2>/dev/null || true
 
 section "Cut the power between the two renames (made by hand)"
@@ -107,6 +113,8 @@ else
     fail "the runner's key is in tester's home" "no @home/tester"
 fi
 doas umount "$top"
+# Everything on the spare disk is written out before the runner starts it.
+doas sync
 
 cat > "$HOME/boot-check.sh" <<'CHECK'
 # user: tester
