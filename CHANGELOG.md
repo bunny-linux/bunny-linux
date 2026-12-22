@@ -10,6 +10,13 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A new Guide page, "Choices Bunny makes for you, and how to change them",
+  goes through Gentoo's Handbook step by step: what Gentoo lets you choose,
+  what Bunny Linux picked, and whether you can change it (a setting, at
+  install, by hand with a recipe, or not yet). It has recipes for the time
+  zone, the language, the keyboard layout, the system logger, cron, time
+  sync, file indexing, Tab completion and a fixed IP address, and says in
+  one place what isn't possible (systemd, musl, BusyBox, MBR booting, ZFS).
 - Undoing a change (`bunny rollback`, or "Undo the last change" in the boot
   menu) now swaps the old and new system in one step, so a power cut at the
   wrong moment can't leave a disk that won't start. On a system whose `mv`
