@@ -12,6 +12,17 @@ use std::path::Path;
 pub const COPY: &str = "usr/local/bin/bunny";
 /// Where bunny's packages put it.
 pub const PACKAGED: &str = "usr/bin/bunny";
+/// Only on the VM tests' machines (`tools/test-prs.sh` makes it): the bunny
+/// being tested is the installer's copy, so it stays, even next to the
+/// package. Without this, the first switch on a test install swaps in the
+/// last released bunny, and every later check tests the release instead.
+/// `bunny install` carries it onto the new system. Nothing else makes it.
+pub const TEST_BUILD: &str = "etc/bunny-test-build";
+
+/// Whether this system keeps the installer's copy for the VM tests.
+pub fn test_build(root: &Path) -> bool {
+    root.join(TEST_BUILD).is_file()
+}
 
 /// Whether the copy is there.
 pub fn present(root: &Path) -> bool {
@@ -22,17 +33,38 @@ pub fn present(root: &Path) -> bool {
 /// package is installed or about to be (`adding`: the packages the switch
 /// installs).
 pub fn goes(root: &Path, adding: &[String]) -> bool {
-    present(root)
+    !test_build(root)
+        && present(root)
         && (crate::portage::bunny_itself(root).is_some()
             || adding
                 .iter()
                 .any(|a| crate::portage::BUNNY_PACKAGES.contains(&a.as_str())))
 }
 
+/// On a VM test's install (`TEST_BUILD`), the package's file gets the tested
+/// bunny too: `doas` and kernel hooks look in /usr/bin before /usr/local/bin,
+/// so a released bunny there would answer instead of the one being tested.
+fn keep_tested(root: &Path) -> Result<()> {
+    let (copy, packaged) = (root.join(COPY), root.join(PACKAGED));
+    if !copy.is_file() || !packaged.is_file() {
+        return Ok(());
+    }
+    if std::fs::read(&copy)? == std::fs::read(&packaged)? {
+        return Ok(());
+    }
+    std::fs::copy(&copy, &packaged)
+        .with_context(|| format!("Couldn't put the tested bunny at /{PACKAGED}"))?;
+    Ok(())
+}
+
 /// Takes the copy away once the package's bunny is in place, keeping it in
 /// `backup`. `Ok(None)` when the package's bunny isn't there (the copy then
 /// stays: it's still the only bunny).
 pub fn remove(root: &Path, backup: &Path) -> Result<Option<String>> {
+    if test_build(root) {
+        keep_tested(root)?;
+        return Ok(None);
+    }
     if !present(root) || !root.join(PACKAGED).is_file() {
         return Ok(None);
     }
@@ -96,6 +128,23 @@ mod tests {
         assert!(goes(packaged.path(), &[]));
         assert!(status_note(packaged.path()).is_none());
         assert!(!goes(root_with(false, Some("bunny")).path(), &[]));
+    }
+
+    #[test]
+    fn a_test_build_keeps_the_copy_next_to_the_package() {
+        let packaged = root_with(true, Some("bunny-bin"));
+        std::fs::create_dir_all(packaged.path().join("etc")).unwrap();
+        std::fs::write(packaged.path().join(TEST_BUILD), "").unwrap();
+        assert!(!goes(packaged.path(), &["app-admin/bunny-bin".into()]));
+        let backup = tempfile::tempdir().unwrap();
+        assert_eq!(remove(packaged.path(), backup.path()).unwrap(), None);
+        assert!(present(packaged.path()), "the tested bunny stays");
+        assert_eq!(
+            std::fs::read(packaged.path().join(PACKAGED)).unwrap(),
+            std::fs::read(packaged.path().join(COPY)).unwrap(),
+            "the package's file is the tested bunny too"
+        );
+        assert!(status_note(packaged.path()).is_none());
     }
 
     #[test]
