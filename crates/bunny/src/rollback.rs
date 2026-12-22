@@ -255,6 +255,101 @@ pub fn nested_subvolumes(runner: &mut dyn Runner, top: &Path, subvol: &str) -> R
     Ok(found)
 }
 
+/// Puts the copy `restoring` in place of `@` and the current system under
+/// `replaced`, with no moment where the disk has no `@`: one exchange
+/// (`mv --exchange`, coreutils 9.5 and newer), then a rename of the old
+/// system. Older `mv` falls back to two renames, the way it was done before;
+/// a power cut between those is mended by the startup image's undo step
+/// (`boot/bunny-rollback.sh`) on the next start. Returns the name the
+/// current system ended up under.
+fn swap_in(
+    runner: &mut dyn Runner,
+    t: &dyn Fn(&str) -> String,
+    restoring: &str,
+    replaced: &str,
+    device: &str,
+    generation: &str,
+) -> Result<String> {
+    let cmd = |parts: &[&str]| -> Vec<String> { parts.iter().map(|s| s.to_string()).collect() };
+    let say = |parts: &[&str], said: &str| {
+        if !said.trim().is_empty() {
+            eprintln!("  {} said:\n{}", parts[0], crate::emerge::tail(said, 6));
+        }
+    };
+    let run = |runner: &mut dyn Runner, parts: &[&str]| -> Result<bool> {
+        let (ok, said) = runner.run_quiet(&cmd(parts), &mut |_| {})?;
+        if !ok {
+            say(parts, &said);
+        }
+        Ok(ok)
+    };
+
+    // An `mv` too old for --exchange (or a kernel without the exchange)
+    // says so and changes nothing: then the two renames below are the
+    // fallback. Any other failure stops here, with nothing changed, rather
+    // than trying the riskier two renames for a problem they won't fix.
+    let exchange = ["mv", "--exchange", "-T", &t(restoring), &t(ROOT_SUBVOL)];
+    let (exchanged, said) = runner.run_quiet(&cmd(&exchange), &mut |_| {})?;
+    if !exchanged && !exchange_unsupported(&said) {
+        say(&exchange, &said);
+        let _ = run(runner, &["btrfs", "subvolume", "delete", &t(restoring)]);
+        bail!("Couldn't swap in \"{generation}\", so nothing was changed.");
+    }
+    if exchanged {
+        // @ is the restored copy now; the current system is under the
+        // temporary name. Give it its real one.
+        if run(runner, &["mv", "-T", &t(restoring), &t(replaced)])? {
+            return Ok(replaced.to_string());
+        }
+        eprintln!(
+            "{}",
+            crate::progress::say(&format!(
+                "  Note: the restored system is in place, but the replaced one kept the \
+                 name {restoring} (renaming it failed). It's safe there; bunny clean removes it."
+            ))
+        );
+        return Ok(restoring.to_string());
+    }
+
+    if !run(runner, &["mv", "-T", &t(ROOT_SUBVOL), &t(replaced)])? {
+        let _ = run(runner, &["btrfs", "subvolume", "delete", &t(restoring)]);
+        bail!("Couldn't move the current system aside, so nothing was changed.");
+    }
+    if !run(runner, &["mv", "-T", &t(restoring), &t(ROOT_SUBVOL)])? {
+        // Put the current system back where it was, and check it worked.
+        if run(runner, &["mv", "-T", &t(replaced), &t(ROOT_SUBVOL)])? {
+            let _ = run(runner, &["btrfs", "subvolume", "delete", &t(restoring)]);
+            bail!("Couldn't restore \"{generation}\". Your current system was put back unchanged.");
+        }
+        bail!(
+            "Couldn't restore \"{generation}\", and couldn't put the current system back either.\n  \
+             Don't restart yet: the disk has no @ right now. Your system is safe in the\n  \
+             subvolume {replaced}. To put it back:\n    \
+             mount -o subvolid=5 {device} /mnt\n    \
+             mv -T /mnt/{replaced} /mnt/{ROOT_SUBVOL}\n    \
+             umount /mnt\n  \
+             (With the boot menu's undo entry on, a restart also puts it back by itself.)"
+        );
+    }
+    Ok(replaced.to_string())
+}
+
+/// Whether `mv --exchange` failed only because this `mv` or kernel can't do
+/// an exchange (so nothing changed, and two renames are the way left).
+fn exchange_unsupported(said: &str) -> bool {
+    let s = said.to_lowercase();
+    s.trim().is_empty()
+        || [
+            "unrecognized option",
+            "invalid option",
+            "unknown option",
+            "not supported",
+            "invalid argument",
+        ]
+        .iter()
+        .any(|w| s.contains(w))
+}
+
 /// Replaces `@` with a writable copy of `generation`. Takes effect on reboot.
 pub fn rollback(
     root: &Path,
@@ -313,6 +408,8 @@ pub fn rollback(
     let mut config_restored = None;
     let mut undo_entry_dropped = false;
     let mut no_modules_for: Vec<String> = Vec::new();
+    // Where the current system ends up: `replaced`, unless naming it failed.
+    let mut old_root = replaced.clone();
     let result = (|| -> Result<()> {
         // Subvolumes inside @ (like /srv) aren't part of snapshots. Carry
         // them over to the restored system afterwards, like /home, so
@@ -356,7 +453,7 @@ pub fn rollback(
             bail!("Couldn't save the current system first, so nothing was changed.");
         }
         // The restored copy is made first, under a temporary name, so the
-        // only steps that touch @ are two renames.
+        // only steps that touch @ are renames.
         let restoring = format!("{ROOT_SUBVOL}restoring-{stamp}");
         let source = t(&format!("{SNAPSHOTS_SUBVOL}/{generation}"));
         if !run(
@@ -367,31 +464,13 @@ pub fn rollback(
         }
         // Ctrl+C now would stop between the renames.
         let _careful = crate::interrupt::Careful::start();
-        if !run(runner, &["mv", "-T", &t(ROOT_SUBVOL), &t(&replaced)])? {
-            let _ = run(runner, &["btrfs", "subvolume", "delete", &t(&restoring)]);
-            bail!("Couldn't move the current system aside, so nothing was changed.");
-        }
-        if !run(runner, &["mv", "-T", &t(&restoring), &t(ROOT_SUBVOL)])? {
-            // Put the current system back where it was, and check it worked.
-            if run(runner, &["mv", "-T", &t(&replaced), &t(ROOT_SUBVOL)])? {
-                let _ = run(runner, &["btrfs", "subvolume", "delete", &t(&restoring)]);
-                bail!("Couldn't restore \"{generation}\". Your current system was put back unchanged.");
-            }
-            bail!(
-                "Couldn't restore \"{generation}\", and couldn't put the current system back either.\n  \
-                 Don't restart yet: the disk has no @ right now. Your system is safe in the\n  \
-                 subvolume {replaced}. To put it back:\n    \
-                 mount -o subvolid=5 {device} /mnt\n    \
-                 mv -T /mnt/{replaced} /mnt/{ROOT_SUBVOL}\n    \
-                 umount /mnt"
-            );
-        }
+        old_root = swap_in(runner, &t, &restoring, &replaced, &device, generation)?;
         // Shallowest first, so parents are in place before their children.
         for path in nested.iter().rev() {
             let inside = path
                 .strip_prefix(&format!("{ROOT_SUBVOL}/"))
                 .unwrap_or(path);
-            let from = t(&format!("{replaced}/{inside}"));
+            let from = t(&format!("{old_root}/{inside}"));
             let to = t(path);
             // The snapshot has an empty folder where the subvolume was.
             let _ = run(runner, &["rmdir", &to])?;
@@ -425,6 +504,16 @@ pub fn rollback(
         Ok(())
     })();
 
+    if result.is_ok() && !run(runner, &["btrfs", "filesystem", "sync", &top_str])? {
+        // The renames are only safe once they're on the disk.
+        eprintln!(
+            "{}",
+            crate::progress::say(
+                "  Note: couldn't make sure the change is written to the disk. \
+                 Run `sync` before you restart."
+            )
+        );
+    }
     let mut unmount_said = None;
     if !run(runner, &["umount", &top_str])? {
         let note = unmount_note(&top_str);
@@ -536,7 +625,7 @@ pub fn rollback(
     )?;
     Ok(Outcome {
         before,
-        replaced,
+        replaced: old_root,
         carried,
         left_behind,
         config_restored,
@@ -552,7 +641,8 @@ pub fn rollback(
 pub struct CleanPlan {
     /// Old generations (folders in /.snapshots).
     pub generations: Vec<String>,
-    /// Old root subvolumes left behind by rollbacks.
+    /// Old root subvolumes left behind by rollbacks (`@replaced-…`, and an
+    /// `@restoring-…` a rollback cut off half-way left).
     pub replaced: Vec<String>,
     /// Subvolumes nested inside each old root, deleted first (deepest first).
     pub nested: BTreeMap<String, Vec<String>>,
@@ -578,7 +668,13 @@ pub fn clean_plan(
     let cut = generations.len().saturating_sub(keep);
     let mut replaced: Vec<String> = top_level_names
         .iter()
-        .filter(|n| n.starts_with("@replaced-") && n.as_str() != running_subvol)
+        // An `@restoring-` is a copy a cut-off rollback left behind, or (after
+        // the exchange, before the rename) the system it replaced, which is
+        // also saved as the `-before-rollback` generation.
+        .filter(|n| {
+            (n.starts_with("@replaced-") || n.starts_with("@restoring-"))
+                && n.as_str() != running_subvol
+        })
         .cloned()
         .collect();
     replaced.sort();
@@ -710,6 +806,10 @@ mod tests {
     struct Recorder {
         commands: Vec<String>,
         fail: Option<&'static str>,
+        /// A whole command that fails.
+        fail_exact: Option<String>,
+        /// What a failing command says (`run_quiet`), by part of its line.
+        said: Option<(&'static str, &'static str)>,
         /// Canned output for `btrfs subvolume list -o <path ending>`.
         lists: Vec<(&'static str, &'static str)>,
         /// `btrfs subvolume list` fails.
@@ -719,9 +819,24 @@ mod tests {
     impl Runner for Recorder {
         fn run(&mut self, cmd: &[String]) -> Result<bool> {
             let line = cmd.join(" ");
-            let ok = self.fail.is_none_or(|f| !line.contains(f));
+            let ok = self.fail.is_none_or(|f| !line.contains(f))
+                && self.fail_exact.as_deref() != Some(line.as_str());
             self.commands.push(line);
             Ok(ok)
+        }
+
+        fn run_quiet(
+            &mut self,
+            cmd: &[String],
+            _on_line: &mut dyn FnMut(&str),
+        ) -> Result<(bool, String)> {
+            let ok = self.run(cmd)?;
+            let line = cmd.join(" ");
+            let said = match self.said {
+                Some((part, words)) if !ok && line.contains(part) => words.to_string(),
+                _ => String::new(),
+            };
+            Ok((ok, said))
         }
 
         fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
@@ -805,6 +920,13 @@ mod tests {
         // Not rebooted after a rollback yet: / still runs from @replaced-b.
         let plan = clean_plan(&gens, 5, &top, "@replaced-b", None);
         assert!(plan.generations.is_empty());
+        assert_eq!(plan.replaced, ["@replaced-a"]);
+
+        // A rollback cut off half-way leaves an @restoring- copy behind.
+        let top = ["@", "@restoring-c", "@replaced-a", "@snapshots"].map(String::from);
+        let plan = clean_plan(&gens, 5, &top, "@", None);
+        assert_eq!(plan.replaced, ["@replaced-a", "@restoring-c"]);
+        let plan = clean_plan(&gens, 5, &top, "@restoring-c", None);
         assert_eq!(plan.replaced, ["@replaced-a"]);
     }
 
@@ -890,7 +1012,7 @@ mod tests {
         let restore = runner
             .commands
             .iter()
-            .position(|c| c == &format!("mv -T {top}/@restoring-X {top}/@"))
+            .position(|c| c == &format!("mv -T {top}/@restoring-X {top}/@replaced-X"))
             .unwrap();
         assert_eq!(runner.commands[restore + 1], format!("rmdir {top}/@/srv"));
         assert_eq!(
@@ -1039,14 +1161,129 @@ mod tests {
                     "btrfs subvolume snapshot -r {top}/@ {top}/@snapshots/bunny-X-before-rollback"
                 ),
                 format!("btrfs subvolume snapshot {top}/@snapshots/bunny-20261116-204336 {top}/@restoring-X"),
-                format!("mv -T {top}/@ {top}/@replaced-X"),
-                format!("mv -T {top}/@restoring-X {top}/@"),
+                // One step: the disk always has an @.
+                format!("mv --exchange -T {top}/@restoring-X {top}/@"),
+                format!("mv -T {top}/@restoring-X {top}/@replaced-X"),
+                format!("btrfs filesystem sync {top}"),
                 format!("umount {top}"),
             ]
         );
         assert_eq!(out.before, "bunny-X-before-rollback");
         // It unmounted, so there's nothing to say about it.
         assert!(out.unmount_note.is_none());
+        assert_eq!(out.replaced, "@replaced-X");
+    }
+
+    #[test]
+    fn an_older_mv_falls_back_to_two_renames() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("--exchange"),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        let at = |c: &str| runner.commands.iter().position(|x| x == c).unwrap();
+        let exchange = at(&format!("mv --exchange -T {top}/@restoring-X {top}/@"));
+        let aside = at(&format!("mv -T {top}/@ {top}/@replaced-X"));
+        let in_place = at(&format!("mv -T {top}/@restoring-X {top}/@"));
+        let sync = at(&format!("btrfs filesystem sync {top}"));
+        assert!(exchange < aside && aside < in_place && in_place < sync);
+        assert_eq!(out.replaced, "@replaced-X");
+    }
+
+    #[test]
+    fn an_exchange_that_fails_for_another_reason_changes_nothing() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("--exchange"),
+            said: Some(("--exchange", "mv: cannot exchange: Input/output error")),
+            ..Default::default()
+        };
+        let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
+        assert!(err.to_string().contains("nothing was changed"));
+        // @ was never moved, and the copy was cleaned up.
+        assert!(!runner
+            .commands
+            .iter()
+            .any(|c| c.starts_with("mv -T") && c.contains("/@ ")));
+        assert!(runner
+            .commands
+            .iter()
+            .any(|c| c.contains("subvolume delete") && c.ends_with("@restoring-X")));
+    }
+
+    #[test]
+    fn an_mv_that_says_it_has_no_exchange_falls_back() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("--exchange"),
+            said: Some(("--exchange", "mv: unrecognized option '--exchange'")),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        assert_eq!(out.replaced, "@replaced-X");
+    }
+
+    #[test]
+    fn a_failed_rename_after_the_exchange_keeps_the_rollback() {
+        // The exchange worked; giving the old system its name didn't.
+        let root = system_with(&["bunny-a"]);
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        let mut runner = Recorder {
+            fail_exact: Some(format!("mv -T {top}/@restoring-X {top}/@replaced-X")),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        // The current system is still found, under the temporary name.
+        assert_eq!(out.replaced, "@restoring-X");
+        assert!(runner
+            .commands
+            .contains(&format!("btrfs filesystem sync {top}")));
+        assert!(!runner
+            .commands
+            .iter()
+            .any(|c| c.contains("subvolume delete")));
+    }
+
+    #[test]
+    fn nested_subvolumes_follow_the_name_the_old_system_has() {
+        let root = system_with(&["bunny-a"]);
+        let top = root
+            .path()
+            .join("run/bunny/top")
+            .to_string_lossy()
+            .into_owned();
+        let mut runner = Recorder {
+            lists: vec![("top/@", "ID 262 gen 85 top level 265 path @/srv\n")],
+            fail_exact: Some(format!("mv -T {top}/@restoring-X {top}/@replaced-X")),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        assert!(runner
+            .commands
+            .contains(&format!("mv -T {top}/@restoring-X/srv {top}/@/srv")));
+        assert_eq!(out.carried, ["/srv"]);
+    }
+
+    #[test]
+    fn a_failed_sync_still_finishes_and_unmounts() {
+        let root = system_with(&["bunny-a"]);
+        let mut runner = Recorder {
+            fail: Some("filesystem sync"),
+            ..Default::default()
+        };
+        let out = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap();
+        assert_eq!(out.replaced, "@replaced-X");
+        assert!(runner.commands.last().unwrap().starts_with("umount "));
     }
 
     #[test]

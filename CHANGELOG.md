@@ -10,6 +10,15 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Undoing a change (`bunny rollback`, or "Undo the last change" in the boot
+  menu) now swaps the old and new system in one step, so a power cut at the
+  wrong moment can't leave a disk that won't start. On a system whose `mv`
+  is older than coreutils 9.5 it still takes two steps, and if the power
+  goes between them, the next start puts your system back as it was by
+  itself. bunny also makes sure the swap is on the disk before it says
+  "restart", and `bunny clean` removes the copy a cut-off undo leaves
+  behind. The check at each start only runs on a system that starts from
+  `@`, so a system set up another way gets no warning.
 - The Guide's list of pages is grouped by job: Your desktop, then Everyday
   tasks as Software, Keeping it healthy, Hardware, System and security,
   Gentoo's way of building, and More than one computer. Groups fold, so the

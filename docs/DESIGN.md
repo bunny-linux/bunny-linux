@@ -258,9 +258,21 @@ isolated = false       # compile inside a clean container
   GitHub, often from another time zone, next to other reports.
 - `bunny rollback [name]` (default: the latest switch) mounts the btrfs top
   level, snapshots the current `@` as `bunny-<time>-before-rollback` (so the
-  rollback can be undone), moves `@` aside to `@replaced-<time>`, and makes a
-  writable copy of the chosen snapshot the new `@`. It takes effect on reboot.
-  If restoring fails, the current system is moved back unchanged.
+  rollback can be undone), makes a writable copy of the chosen snapshot as
+  `@restoring-<time>`, swaps it with `@` in one step (`mv --exchange`,
+  `renameat2(RENAME_EXCHANGE)`, coreutils 9.5+), then renames the old one to
+  `@replaced-<time>`, and runs `btrfs filesystem sync` before saying
+  "restart". It takes effect on reboot. **There's never a moment with no
+  `@`** (fix 28, December 21, from a review of `rollback.rs`). With an older
+  `mv` it falls back to the two renames (`@` aside, copy in); if restoring
+  fails then, the current system is moved back unchanged, and a power cut
+  between the two is mended by the startup image's step at the next start
+  (`bunny_mend` in `boot/bunny-rollback.sh`: no `@` → the newest
+  `@replaced-*` goes back to `@`; only on a start whose kernel line has
+  `rootflags=subvol=@`, so a system that lives elsewhere isn't warned about
+  at every start). Putting the old system back, not finishing
+  the rollback, is on purpose: at that point no notes, config or boot menu
+  had changed yet, so the old system is the one that matches them.
 - `/boot` lives inside `@`, so the kernel rolls back together with the system.
 - **When `/boot` is its own filesystem** (encrypted installs, where it's the
   EFI partition): right after each generation's snapshot, bunny copies
@@ -345,7 +357,8 @@ isolated = false       # compile inside a clean container
   restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
   (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
-  default) and `@replaced-*` leftovers, never the subvolume `/` is running
+  default) and `@replaced-*` and `@restoring-*` leftovers (the latter from a
+  rollback cut off half-way), never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.
 - **Tidying after each switch** (decided December 15): after a switch that
   worked on the real system, generations older than the newest

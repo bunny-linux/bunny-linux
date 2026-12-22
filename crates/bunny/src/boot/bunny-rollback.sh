@@ -1,8 +1,10 @@
 #!/bin/sh
 # Bunny Linux: undo a change from the boot menu.
 #
-# Runs before the system is mounted. Does nothing unless the kernel command
-# line has bunny.rollback=<generation> (only the boot menu's "undo" entry
+# Runs before the system is mounted. First it checks the disk still has its
+# system (@) and mends a cut-off undo if not (bunny_mend, at the end). Then
+# it does nothing more unless the kernel command line has
+# bunny.rollback=<generation> (only the boot menu's "undo" entry
 # adds it). Then it does what `bunny rollback` does: saves the current system
 # as a generation, moves it aside, and makes a copy of <generation> the new
 # system. If any step fails, the current system is left (or put back) as it
@@ -59,28 +61,51 @@ bunny_rollback() {
         return 0
     fi
     # The restored copy is made first, under a temporary name, so the only
-    # steps that touch @ are two renames.
+    # steps that touch @ are renames.
     if ! btrfs subvolume snapshot "$bunny_top/@snapshots/$bunny_target" "$bunny_top/@restoring-$bunny_stamp" >/dev/null; then
         warn "bunny: couldn't copy $bunny_target, so nothing was undone"
         umount "$bunny_top"
         return 0
     fi
-    if ! mv -T "$bunny_top/@" "$bunny_top/@replaced-$bunny_stamp"; then
-        btrfs subvolume delete "$bunny_top/@restoring-$bunny_stamp" >/dev/null 2>&1
-        warn "bunny: couldn't move the current system aside, so nothing was undone"
-        umount "$bunny_top"
-        return 0
+    # One exchange, so the disk always has an @ (mv --exchange, coreutils
+    # 9.5 and newer); then the old system gets its real name. An older mv
+    # refuses --exchange without changing anything: then two renames, and
+    # bunny_mend below puts things right if the power goes between them.
+    bunny_said=$(mv --exchange -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@" 2>&1)
+    bunny_exchanged=$?
+    if [ "$bunny_exchanged" -ne 0 ]; then
+        case "$bunny_said" in
+            ""|*nrecognized*|*nvalid\ option*|*nknown\ option*|*ot\ supported*|*nvalid\ argument*) ;;
+            *)
+                # Not "this mv can't exchange": stop with nothing changed.
+                btrfs subvolume delete "$bunny_top/@restoring-$bunny_stamp" >/dev/null 2>&1
+                warn "bunny: couldn't swap in $bunny_target ($bunny_said), so nothing was undone"
+                umount "$bunny_top"
+                return 0
+                ;;
+        esac
     fi
-    if ! mv -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@"; then
-        if mv -T "$bunny_top/@replaced-$bunny_stamp" "$bunny_top/@"; then
+    if [ "$bunny_exchanged" -eq 0 ]; then
+        mv -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@replaced-$bunny_stamp" || \
+            warn "bunny: the replaced system kept the name @restoring-$bunny_stamp; bunny clean removes it"
+    else
+        if ! mv -T "$bunny_top/@" "$bunny_top/@replaced-$bunny_stamp"; then
             btrfs subvolume delete "$bunny_top/@restoring-$bunny_stamp" >/dev/null 2>&1
-            warn "bunny: couldn't restore $bunny_target; the current system was put back"
-        else
-            warn "bunny: couldn't restore $bunny_target or put the current system back."
-            warn "bunny: it's safe in the subvolume @replaced-$bunny_stamp; rename it back to @ from a live USB"
+            warn "bunny: couldn't move the current system aside, so nothing was undone"
+            umount "$bunny_top"
+            return 0
         fi
-        umount "$bunny_top"
-        return 0
+        if ! mv -T "$bunny_top/@restoring-$bunny_stamp" "$bunny_top/@"; then
+            if mv -T "$bunny_top/@replaced-$bunny_stamp" "$bunny_top/@"; then
+                btrfs subvolume delete "$bunny_top/@restoring-$bunny_stamp" >/dev/null 2>&1
+                warn "bunny: couldn't restore $bunny_target; the current system was put back"
+            else
+                warn "bunny: couldn't restore $bunny_target or put the current system back."
+                warn "bunny: it's safe in the subvolume @replaced-$bunny_stamp; rename it back to @ from a live USB"
+            fi
+            umount "$bunny_top"
+            return 0
+        fi
     fi
 
     # The config that matched that generation goes back too, so config and
@@ -156,8 +181,63 @@ bunny_rollback() {
     printf 'last = "rollback"\nat = "%s"\nto = "%s"\n' "$bunny_stamp" "$bunny_target" \
         > "$bunny_top/@snapshots/bunny-state.toml"
 
+    # The renames only count once they're on the disk.
+    btrfs filesystem sync "$bunny_top" >/dev/null 2>&1 || sync
     umount "$bunny_top"
     info "bunny: done; starting the restored system"
 }
 
+# On every start: a disk with no @ can't start. That only happens when the
+# power went between the two renames of an undo made with an mv too old
+# for --exchange (here or in `bunny rollback`): @ was moved aside, and the
+# copy wasn't in its place yet. Nothing else had changed then (no notes,
+# no config, no boot menu), so the system as it was is the right one to
+# start: the newest @replaced-<time> goes back to @. The disk is opened
+# read-only to look, and only written when something needs mending.
+# Only when this start is meant to start @ (rootflags=subvol=@, as bunny
+# installs it): a system that lives somewhere else (an imported layout, or
+# an older @replaced- picked by hand) has nothing to mend, and a warning
+# at every start would be wrong.
+bunny_mend() {
+    case ",$(getarg rootflags=)," in
+        *,subvol=@,* | *,subvol=/@,*) ;;
+        *) return 0 ;;
+    esac
+    # shellcheck disable=SC2154  # $root is set by dracut ("block:/dev/...")
+    bunny_dev="${root#block:}"
+    [ -n "$bunny_dev" ] || return 0
+    bunny_top=/run/bunny-top
+    mkdir -p "$bunny_top"
+    mount -t btrfs -o ro,subvolid=5 "$bunny_dev" "$bunny_top" 2>/dev/null || return 0
+    if [ -e "$bunny_top/@" ]; then
+        umount "$bunny_top"
+        return 0
+    fi
+    # The cut-off undo left a pair: @replaced-<time> (the system that was
+    # running) and @restoring-<time> (the copy that never got in place),
+    # with the same time. Put back the @replaced- of that pair; only with
+    # no pair, the newest @replaced- (its time is when it was moved).
+    bunny_newest=""
+    for bunny_old in "$bunny_top"/@replaced-*; do
+        [ -d "$bunny_old" ] && [ ! -L "$bunny_old" ] || continue
+        bunny_newest="$bunny_old"
+        [ -d "$bunny_top/@restoring-${bunny_old##*/@replaced-}" ] && bunny_paired="$bunny_old"
+    done
+    [ -n "${bunny_paired:-}" ] && bunny_newest="$bunny_paired"
+    if [ -z "$bunny_newest" ]; then
+        warn "bunny: the disk has no @ (the system) and no replaced system to put back"
+        umount "$bunny_top"
+        return 0
+    fi
+    if mount -o remount,rw "$bunny_top" && mv -T "$bunny_newest" "$bunny_top/@"; then
+        btrfs filesystem sync "$bunny_top" >/dev/null 2>&1 || sync
+        warn "bunny: an undo was cut off half-way; your system (${bunny_newest##*/}) is back as it was"
+    else
+        warn "bunny: an undo was cut off half-way, and ${bunny_newest##*/} couldn't be put back as @"
+    fi
+    umount "$bunny_top"
+    return 0
+}
+
+bunny_mend
 bunny_rollback

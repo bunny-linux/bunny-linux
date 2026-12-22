@@ -24,8 +24,9 @@ saying what came right after it: a switch (with a summary like
    can be undone)
 3. makes a **writable copy** of generation N, under a temporary name
    (`@restoring-<time>`)
-4. moves the current root subvolume `@` aside to `@replaced-<time>`, and
-   renames the copy to `@`
+4. swaps the copy and the current root subvolume `@` in one step, so the
+   disk is never without an `@` (`mv --exchange`, from coreutils 9.5), then
+   gives the old system its name, `@replaced-<time>`
 5. moves any **nested subvolumes** (subvolumes inside `@`, such as `/srv` on
    some systems) over to the new `@`, so their contents aren't lost
 
@@ -39,10 +40,40 @@ nothing changes: going ahead would leave empty folders where those
 subvolumes were (like `/var/lib/docker` or `/srv`), and their data would
 look gone. See [If you see this](#if-you-see-this) below.
 
-If the copy can't be made, nothing changes. If the rename to `@` fails, the
-old `@` is moved back (and bunny checks that worked; if it didn't, it says
-exactly how to put it back before restarting). Ctrl+C is held off during
-the two renames. The boot-menu undo works the same way.
+If the copy can't be made, nothing changes. Before bunny says "restart", it
+makes sure the swap is written to the disk (`btrfs filesystem sync`), so a
+power cut right after can't lose it. Ctrl+C is held off during the swap.
+The boot-menu undo works the same way.
+
+With an older `mv` (coreutils before 9.5) the swap takes two renames: `@`
+aside to `@replaced-<time>`, then the copy to `@`. If the second one fails,
+the old `@` is moved back (and bunny checks that worked; if it didn't, it
+says exactly how to put it back before restarting). If the power goes
+between the two, the disk has no `@` for a moment; the boot-menu undo's step
+in the startup image (on with `[boot] undo_entry`, as on every Bunny
+install) sees that at the next start and moves that rollback's
+`@replaced-<time>` back to `@` (the one with an `@restoring-` of the same
+time beside it; with none, the newest), so the system starts as it was
+before the rollback, and says so in the start-up messages. bunny only takes
+the two-rename way when `mv` says it can't exchange; any other failure of
+the exchange stops the rollback with nothing changed. To see which way your
+system swaps:
+
+```sh
+mv --help | grep -c -- --exchange
+```
+
+`1` means one step; `0` means two renames.
+
+A copy left behind by a rollback that was cut off (`@restoring-<time>`) is
+removed by `bunny clean`, like `@replaced-<time>`.
+
+> **If the power goes later in a rollback:** after the swap, bunny carries
+> nested subvolumes (like `/var/lib/docker`) over to the restored system. If
+> the power goes during that, the restored system starts with those folders
+> empty. Nothing is lost: they're still inside `@replaced-<time>`. Check
+> with `doas btrfs subvolume list / | grep replaced`, and move them back by
+> hand with `mv` from the top of the disk (`mount -o subvolid=5`).
 
 While a rollback is waiting for a restart, `switch`, `add`, `remove`,
 `update` and another `rollback` refuse to run: their changes would go into
@@ -234,10 +265,24 @@ With `[boot] undo_entry = true`:
   off leaves the tidied menu as it is.
 - On a normal boot the step does nothing. When the entry is picked, it does
   the same as `bunny rollback` before the system is mounted: saves the current
-  system as `bunny-<time>-before-rollback`, moves it aside to
-  `@replaced-<time>`, and makes a copy of the generation the new `@`. If any
-  step fails, the current system is left (or put back) as it was, and it
-  starts normally.
+  system as `bunny-<time>-before-rollback`, swaps a copy of the generation
+  in as the new `@` (one step, as above), and names the old one
+  `@replaced-<time>`. If any step fails, the current system is left (or put
+  back) as it was, and it starts normally.
+- On every start, before anything else, the step also checks the disk still
+  has an `@`. It only looks (the disk is opened read-only), unless `@` is
+  missing: then it puts the newest `@replaced-<time>` back, as described
+  above. It only looks when the kernel line says to start `@`
+  (`rootflags=subvol=@`, which every Bunny install has). A system that starts
+  from another subvolume (an imported layout, or an older `@replaced-<time>`
+  picked by hand in the boot menu) is left alone, with no warning. To see
+  what your kernel line says:
+
+  ```sh
+  grep -o 'rootflags=[^ ]*' /proc/cmdline
+  ```
+
+  On a Bunny install you should see `rootflags=subvol=@`.
 - `/boot/grub` is part of the system, so the restored system brings back its
   own, older `bunny.cfg`, whose entry would undo one change further back.
   Both `bunny rollback` and the boot-menu undo remove the undo entry (Earlier
