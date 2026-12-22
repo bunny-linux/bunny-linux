@@ -111,8 +111,12 @@ starting settings so you can change them, and start it:
 ```sh
 mkdir -p ~/.config/mango
 cp /etc/mango/config.conf ~/.config/mango/
-mango
+dbus-run-session mango
 ```
+
+`dbus-run-session` starts your session bus with the desktop, so
+notifications, file pickers and screen sharing work
+([how your desktop starts](how-it-starts.md#d-bus-two-message-buses)).
 
 You should see Mango's empty desktop.
 

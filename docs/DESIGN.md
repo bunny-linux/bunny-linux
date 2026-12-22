@@ -258,9 +258,21 @@ isolated = false       # compile inside a clean container
   GitHub, often from another time zone, next to other reports.
 - `bunny rollback [name]` (default: the latest switch) mounts the btrfs top
   level, snapshots the current `@` as `bunny-<time>-before-rollback` (so the
-  rollback can be undone), moves `@` aside to `@replaced-<time>`, and makes a
-  writable copy of the chosen snapshot the new `@`. It takes effect on reboot.
-  If restoring fails, the current system is moved back unchanged.
+  rollback can be undone), makes a writable copy of the chosen snapshot as
+  `@restoring-<time>`, swaps it with `@` in one step (`mv --exchange`,
+  `renameat2(RENAME_EXCHANGE)`, coreutils 9.5+), then renames the old one to
+  `@replaced-<time>`, and runs `btrfs filesystem sync` before saying
+  "restart". It takes effect on reboot. **There's never a moment with no
+  `@`** (fix 28, December 21, from a review of `rollback.rs`). With an older
+  `mv` it falls back to the two renames (`@` aside, copy in); if restoring
+  fails then, the current system is moved back unchanged, and a power cut
+  between the two is mended by the startup image's step at the next start
+  (`bunny_mend` in `boot/bunny-rollback.sh`: no `@` → the newest
+  `@replaced-*` goes back to `@`; only on a start whose kernel line has
+  `rootflags=subvol=@`, so a system that lives elsewhere isn't warned about
+  at every start). Putting the old system back, not finishing
+  the rollback, is on purpose: at that point no notes, config or boot menu
+  had changed yet, so the old system is the one that matches them.
 - `/boot` lives inside `@`, so the kernel rolls back together with the system.
 - **When `/boot` is its own filesystem** (encrypted installs, where it's the
   EFI partition): right after each generation's snapshot, bunny copies
@@ -305,6 +317,9 @@ isolated = false       # compile inside a clean container
   creates it as a subvolume on btrfs) aren't part of snapshots. Rollback moves
   them over to the restored system, like `/home`, and `clean` deletes them
   inside-out. The installer creates `/srv` as a plain folder to avoid this.
+  If `btrfs subvolume list` fails, that's never taken as "none": rollback
+  and `clean` stop before changing anything and say so. A failed unmount
+  of the temporary top-level mount (`/run/bunny/top`) is said as a note.
 - `clean` never removes the generation you're running a copy of.
 - **The config goes back too:** after every successful switch or update (and
   a switch with nothing to do), bunny copies the config, its lock and the
@@ -342,7 +357,8 @@ isolated = false       # compile inside a clean container
   restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
   (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
-  default) and `@replaced-*` leftovers, never the subvolume `/` is running
+  default) and `@replaced-*` and `@restoring-*` leftovers (the latter from a
+  rollback cut off half-way), never the subvolume `/` is running
   from. It shows the list first and defaults to No, because it can't be undone.
 - **Tidying after each switch** (decided December 15): after a switch that
   worked on the real system, generations older than the newest
@@ -1148,7 +1164,14 @@ kernel it lists, and the install's make.conf and boot packages use that
 instead of the answers. `--edit` with the starter config now opens it right
 after the questions, before anything is installed (written to a temporary
 file and installed as if given with `--config`); with your own `--config` it
-still opens after the base system, before the first switch. Still to do: the
+still opens after the base system, before the first switch. A mistake left
+after editing asks "Edit it again?", and no does what the question says
+(December 21, roadmap fix 34): before the install (`--new-config`, the
+early `--edit`) it stops with the file as you saved it and nothing erased;
+inside the new system it puts back the config as it was before the edit
+(checked then), saves the edits as `bunny.toml.edited`, and the install
+goes on with the first switch. Ctrl+C or no input at that question counts
+as no. Still to do: the
 hardware filled in (graphics card, CPU flags) and the disk settings from the
 config (that's `[disk]`, phase 7). `bunny add` never adds a
 repository on its own guess (decided December 13, 2026: it used to offer
@@ -2043,12 +2066,18 @@ testing and decisions.
   "fine"). Hibernation isn't in the sleep count, so status can't tell it
   apart; the hook still runs.
   **Notes from an older bunny (December 19, 2026):** notes written before
-  this (no start ID) are compared by their time with when this start began
-  (`btime` in `/proc/stat`): written after, it's "checked at this start by
+  this hold only `seen` (no start ID, no time), so the notes file's own
+  modification time is compared with when this start began (`btime` in
+  `/proc/stat`): written after, it's "checked at this start by
   an older bunny" (with what it found, and `doas bunny boot-check` to
   refresh them); before, "this start wasn't checked"; no time to compare,
   "an older bunny's notes, which don't say which start". Never "the service
-  didn't run" just because a new bunny replaced the old one.
+  didn't run" just because a new bunny replaced the old one. A notes file
+  that doesn't parse says so ("can't tell if this start was checked: its
+  notes are broken", and `doas bunny boot-check` to write them again),
+  never a clean check, and not "the service didn't run": it may well have. One case it can get wrong: a clock stepped back after a start (a
+  hardware clock that was ahead, then NTP) can make the previous start's
+  notes look newer than `btime`; it's rare, and the next check corrects it.
 - **Naming the USB images (December 12, 2026):** an image is named after
   Bunny Linux's own version, not the bunny tool's, and says the same in its
   `/etc/os-release` (`VERSION`, `VERSION_ID`, `PRETTY_NAME`). Releases take

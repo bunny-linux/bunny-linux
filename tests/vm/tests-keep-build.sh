@@ -56,7 +56,10 @@ if [ -n "$root" ] && doas mount -o subvol=@ "$root" "$m"; then
     first=$(doas chroot "$m" sh -lc 'command -v bunny' 2>&1)
     [ "$first" = /usr/local/bin/bunny ] && pass "bunny on the PATH is the tested one" \
         || fail "bunny on the PATH is the tested one" "$first"
-    v=$(doas chroot "$m" sh -lc 'bunny boot-menu --help' 2>&1)
+    if doas cmp -s "$BUNNY" "$m/usr/bin/bunny"; then pass "/usr/bin/bunny is the tested one too (doas and kernel hooks look there first)"
+    else fail "/usr/bin/bunny is the tested one too" "doas and kernel hooks would run the release"; fi
+    # As a kernel hook runs it: through doas, whose search path puts /usr/bin first.
+    v=$(doas chroot "$m" bunny boot-menu --help 2>&1)
     case "$v" in *"unrecognized subcommand"*) fail "it knows commands newer than the release" "$v" ;;
         *) pass "it knows commands newer than the release (boot-menu)" ;; esac
 

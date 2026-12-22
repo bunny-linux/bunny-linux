@@ -3,7 +3,8 @@
 *For anyone who changed their system with bunny and wants it back the way it
 was. Before this: [Install a program](install.md) or [Update your
 system](update.md). After this: [Check that everything is in
-order](status.md).*
+order](status.md), then [Back up your files and your config](backup.md),
+for what an undo doesn't cover.*
 
 Every `bunny switch`, `add`, `remove` and `update` saves your system first.
 These saved versions are called **generations**.

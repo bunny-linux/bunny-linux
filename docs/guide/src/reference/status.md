@@ -245,15 +245,20 @@ them, each with what to do.
   waking; without elogind it doesn't run after waking at all.
 - "this start wasn't checked": the service didn't run at the end of this
   start.
-- "checked … by an older bunny": right after bunny itself was updated. The
-  older bunny checked this start, but its notes don't say which start, so
-  bunny compares their time with when this start began; the next check, or
-  `doas bunny boot-check`, writes them in the new format.
 - "an older bunny's notes, which don't say which start they're from":
-  there was no time to compare.
+  right after bunny itself was updated, when there's no way to tell.
+  `doas bunny boot-check` checks this start.
 - "not run yet": just turned on; it runs from the next start.
+- "can't tell if this start was checked: its notes are broken": the notes
+  file (`/var/lib/bunny/boot-check.toml`) is cut short or was edited, so it
+  says nothing either way. `doas bunny boot-check` writes it again.
 
 `doas bunny boot-check` checks now, on a line of its own.
+
+Right after bunny itself was updated, a `·` "checked … by an older bunny:
+nothing wrong" (or ⚠ "found 2 problems") means the older bunny did check
+this start. Its notes are in an older format; the next check, or
+`doas bunny boot-check`, rewrites them.
 
 ### bunny: not a package
 
@@ -404,10 +409,13 @@ because the check notes which start it saw (the kernel's random ID for each
 start, `/proc/sys/kernel/random/boot_id`) and how many times the computer
 had slept by then (`/sys/power/suspend_stats/success`); both can be read as
 your user, so no `doas` is needed for this line. Notes written by an older
-bunny, from before it noted the start's ID, don't have it; for those, bunny
-compares when they were written with when this start began (`btime` in
-`/proc/stat`) and says "checked … by an older bunny" instead of "wasn't
-checked".
+bunny, from before it noted the start's ID, don't have it, or even the time
+it checked; for those, bunny compares when the notes file was last written
+with when this start began (`btime` in `/proc/stat`) and says "checked … by
+an older bunny" instead of "wasn't checked". A notes file that can't be
+read as notes (cut short, or edited by hand) is never "nothing wrong": the
+line says "can't tell if this start was checked: its notes are broken", and
+`doas bunny boot-check` checks this start and writes them again.
 
 > **Check your own system:** `ls -l /etc/elogind/system-sleep/` shows
 > `bunny-boot-check` (with `x` in its permissions) when it's set up. Not

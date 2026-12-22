@@ -271,19 +271,126 @@ impl Editor {
     }
 }
 
-/// Lets you edit the config before it's applied (`--edit`), until it's
-/// valid or you stop.
-pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<()> {
-    edit_with(config_path, host, &editor(None), runner)
+/// What answering no to "Edit it again?" does, which depends on where the
+/// file came from (roadmap fix 34: the question used to promise "the starter
+/// settings that work" everywhere, which only one caller could keep).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IfYouStop {
+    /// Stop here: the file keeps your changes, mistake included. For a file
+    /// that is yours to keep (`--new-config`), and for `--edit` before the
+    /// install, where nothing has been touched yet.
+    KeepYourEdits,
+    /// Put back the config as it was before this edit (it was checked then)
+    /// and go on with it; your edits are saved next to it. For `--edit`
+    /// inside the new system, where the install is already done.
+    PutBack,
 }
 
-/// The same with a chosen editor.
+impl IfYouStop {
+    fn question(self) -> &'static str {
+        match self {
+            IfYouStop::KeepYourEdits => {
+                "Edit it again? (no stops here; the file keeps your edits and the mistake) [Y/n] "
+            }
+            IfYouStop::PutBack => {
+                "Edit it again? (no puts back the config from before, and goes on) [Y/n] "
+            }
+        }
+    }
+}
+
+/// How an edit inside the new system ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Edited {
+    /// The config is good, with your edits.
+    Good,
+    /// You stopped with a mistake left: the config is back as it was before
+    /// the edit, and your edits are in this file next to it.
+    PutBack(PathBuf),
+}
+
+/// Where your edits go when the config is put back: `bunny.toml.edited`.
+pub fn edits_path(config_path: &Path) -> PathBuf {
+    let mut name = config_path.as_os_str().to_owned();
+    name.push(".edited");
+    PathBuf::from(name)
+}
+
+/// Lets you edit the config inside the new system (`--edit` with your own
+/// `--config`), until it's valid or you stop. Stopping puts the config back
+/// as it was before the edit, so the first switch still runs with it.
+pub fn edit(config_path: &Path, host: &str, runner: &mut dyn Runner) -> Result<Edited> {
+    edit_inner(
+        config_path,
+        host,
+        &editor(None),
+        runner,
+        IfYouStop::PutBack,
+        &mut ask_again,
+    )
+}
+
+/// Lets you edit a config before anything is installed (`--new-config`, and
+/// `--edit` with the starter config), until it's valid or you stop. Stopping
+/// leaves the file with your changes and ends with what to do next.
 pub fn edit_with(
     config_path: &Path,
     host: &str,
     editor: &str,
     runner: &mut dyn Runner,
 ) -> Result<()> {
+    edit_inner(
+        config_path,
+        host,
+        editor,
+        runner,
+        IfYouStop::KeepYourEdits,
+        &mut ask_again,
+    )
+    .map(|_| ())
+}
+
+/// Asks the question and reads the answer from the keyboard. Ctrl+C, or
+/// the end of the input (nobody there to answer), counts as no: it used to
+/// count as yes and open the editor again, over and over.
+fn ask_again(question: &str) -> Result<String> {
+    print!("{question}");
+    use std::io::Write;
+    std::io::stdout().flush()?;
+    Ok(answer_or_no(crate::interrupt::read_line()?))
+}
+
+/// The answer read, or "n" when there was none.
+fn answer_or_no(line: Option<String>) -> String {
+    match line {
+        Some(line) => line,
+        None => {
+            println!();
+            "n".into()
+        }
+    }
+}
+
+/// The problems in the config, as the lines to show; empty means good.
+fn problems_in(config_path: &Path, host: &str) -> Vec<String> {
+    match Config::load_for_host(config_path, Some(host)) {
+        Ok(cfg) => cfg
+            .problems()
+            .into_iter()
+            .map(|p| format!("  • {}\n", cfg.show(&p)))
+            .collect(),
+        Err(err) => vec![crate::progress::say(&format!("  • {err:#}\n"))],
+    }
+}
+
+fn edit_inner(
+    config_path: &Path,
+    host: &str,
+    editor: &str,
+    runner: &mut dyn Runner,
+    if_you_stop: IfYouStop,
+    ask: &mut dyn FnMut(&str) -> Result<String>,
+) -> Result<Edited> {
     let editor = editor.to_string();
     println!(
         "{}",
@@ -293,31 +400,60 @@ pub fn edit_with(
          https://bunnylinux.org/guide/"
         ))
     );
+    // What the file said before, to put back if you stop.
+    let before = if runner.dry() {
+        None
+    } else {
+        std::fs::read_to_string(config_path).ok()
+    };
     loop {
         if !runner.run(&[editor.clone(), config_path.to_string_lossy().into_owned()])? {
             println!("{editor} didn't finish normally.");
         }
         if runner.dry() {
-            return Ok(());
+            return Ok(Edited::Good);
         }
-        match Config::load_for_host(config_path, Some(host)) {
-            Ok(cfg) if cfg.problems().is_empty() => {
-                println!("✓ The config looks good.");
-                return Ok(());
-            }
-            Ok(cfg) => {
-                for p in cfg.problems() {
-                    println!("  • {}\n", cfg.show(&p));
+        let problems = problems_in(config_path, host);
+        if problems.is_empty() {
+            println!("✓ The config looks good.");
+            return Ok(Edited::Good);
+        }
+        for line in &problems {
+            println!("{line}");
+        }
+        let answer = ask(if_you_stop.question())?;
+        let answer = answer.trim();
+        if !(answer.eq_ignore_ascii_case("n") || answer.eq_ignore_ascii_case("no")) {
+            continue;
+        }
+        let file = config_path.display();
+        match (if_you_stop, &before) {
+            (IfYouStop::PutBack, Some(before)) => {
+                let edits = edits_path(config_path);
+                std::fs::copy(config_path, &edits)
+                    .with_context(|| format!("Couldn't save your edits as {}", edits.display()))?;
+                std::fs::write(config_path, before)
+                    .with_context(|| format!("Couldn't put back {file}"))?;
+                if problems_in(config_path, host).is_empty() {
+                    return Ok(Edited::PutBack(edits));
                 }
+                // The config had a problem before the edit too (it was
+                // checked earlier, so this shouldn't happen): say so plainly.
+                bail!(
+                    "{file} still has problems, even as it was before this edit, so bunny \
+                     didn't apply it.\n  Your edits are in {}.",
+                    edits.display()
+                );
             }
-            Err(err) => println!("{}", crate::progress::say(&format!("  • {err:#}\n"))),
-        }
-        print!("Edit it again? (no keeps the starter settings that work) [Y/n] ");
-        use std::io::Write;
-        std::io::stdout().flush()?;
-        let answer = crate::interrupt::read_line()?.unwrap_or_default();
-        if answer.trim().eq_ignore_ascii_case("n") || answer.trim().eq_ignore_ascii_case("no") {
-            bail!("The config still has problems");
+            _ => {
+                // bunny's error printer wraps it, so it isn't wrapped here.
+                bail!(
+                    "Stopped. Nothing was installed or erased.\n  \
+                     {file} keeps your changes, with the mistake above.\n  \
+                     Fix that line ({editor} {file}), then check the file with:\n    \
+                     bunny install --dry-run --config {file}"
+                );
+            }
         }
     }
 }
@@ -489,6 +625,143 @@ mod tests {
             self.0.push(cmd.join(" "));
             Ok(true)
         }
+    }
+
+    /// An "editor" that adds a mistake to the file each time it's opened.
+    #[derive(Default)]
+    struct Breaks(usize);
+    impl Runner for Breaks {
+        fn run(&mut self, cmd: &[String]) -> Result<bool> {
+            let file = cmd.last().unwrap();
+            let mut text = std::fs::read_to_string(file).unwrap();
+            text.push_str("this is = = broken\n");
+            std::fs::write(file, text).unwrap();
+            self.0 += 1;
+            Ok(true)
+        }
+    }
+
+    const GOOD: &str = "packages = [\"app-misc/tmux\"]\n";
+
+    fn a_config() -> (tempfile::TempDir, PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bunny.toml");
+        std::fs::write(&path, GOOD).unwrap();
+        (dir, path)
+    }
+
+    #[test]
+    fn stopping_before_the_install_keeps_your_edits_and_says_so() {
+        // --new-config and the early --edit: no keeps the file as you left
+        // it, and the question says that (roadmap fix 34).
+        let (_dir, path) = a_config();
+        let mut asked = Vec::new();
+        let err = edit_inner(
+            &path,
+            "laptop",
+            "nano",
+            &mut Breaks::default(),
+            IfYouStop::KeepYourEdits,
+            &mut |q: &str| {
+                asked.push(q.to_string());
+                Ok("n".into())
+            },
+        )
+        .unwrap_err();
+        // Compared with the line breaks taken out.
+        let err = format!("{err:#}")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert_eq!(
+            asked,
+            ["Edit it again? (no stops here; the file keeps your edits and the mistake) [Y/n] "]
+        );
+        assert!(!asked[0].contains("starter settings"));
+        assert!(asked[0].chars().count() <= 80);
+        assert!(err.contains("Nothing was installed or erased"), "{err}");
+        assert!(err.contains("keeps your changes"), "{err}");
+        assert!(err.contains("bunny install --dry-run --config"), "{err}");
+        assert!(err.contains(&format!("nano {}", path.display())), "{err}");
+        // The file is as you left it, mistake included.
+        let now = std::fs::read_to_string(&path).unwrap();
+        assert!(now.contains("this is = = broken"), "{now}");
+        assert!(!edits_path(&path).exists());
+    }
+
+    #[test]
+    fn stopping_inside_the_new_system_puts_the_config_back() {
+        // The late --edit: no puts back what was there before the edit (it
+        // was checked then) and saves your edits next to it.
+        let (_dir, path) = a_config();
+        let mut asked = Vec::new();
+        let edited = edit_inner(
+            &path,
+            "laptop",
+            "nano",
+            &mut Breaks::default(),
+            IfYouStop::PutBack,
+            &mut |q: &str| {
+                asked.push(q.to_string());
+                Ok("no".into())
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            asked,
+            ["Edit it again? (no puts back the config from before, and goes on) [Y/n] "]
+        );
+        let edits = edits_path(&path);
+        assert_eq!(edited, Edited::PutBack(edits.clone()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), GOOD);
+        let kept = std::fs::read_to_string(&edits).unwrap();
+        assert!(kept.contains("this is = = broken"), "{kept}");
+        assert_eq!(edits.file_name().unwrap(), "bunny.toml.edited");
+    }
+
+    #[test]
+    fn yes_opens_the_editor_again() {
+        let (_dir, path) = a_config();
+        let mut editor = Breaks::default();
+        let mut answers = vec!["n".to_string(), String::new(), "y".to_string()];
+        let _ = edit_inner(
+            &path,
+            "laptop",
+            "nano",
+            &mut editor,
+            IfYouStop::KeepYourEdits,
+            &mut |_q: &str| Ok(answers.pop().unwrap()),
+        );
+        // y, then Enter (yes is the default), then n: three times in the editor.
+        assert_eq!(editor.0, 3);
+    }
+
+    #[test]
+    fn ctrl_c_or_no_input_counts_as_no() {
+        assert_eq!(answer_or_no(None), "n");
+        assert_eq!(answer_or_no(Some(String::new())), "");
+        assert_eq!(answer_or_no(Some("y".into())), "y");
+    }
+
+    #[test]
+    fn a_good_config_asks_nothing() {
+        let (_dir, path) = a_config();
+        let mut asked = 0;
+        let edited = edit_inner(
+            &path,
+            "laptop",
+            "nano",
+            &mut Recorded::default(),
+            IfYouStop::PutBack,
+            &mut |_q: &str| {
+                asked += 1;
+                Ok("n".into())
+            },
+        )
+        .unwrap();
+        assert_eq!(edited, Edited::Good);
+        assert_eq!(asked, 0);
+        assert!(!edits_path(&path).exists());
     }
 
     #[test]

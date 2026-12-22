@@ -112,7 +112,7 @@ if [ "${1:-}" = --main ]; then
     set -- $(printf '%s\n' "$main_names" | sed 's/^/main-/')
 fi
 
-needs="git curl python3 qemu-img ssh"
+needs="git curl python3 qemu-img ssh pgrep"
 [ -n "$builds" ] || needs="$needs cargo"
 for tool in $needs; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool isn't installed, and this needs it."
@@ -122,8 +122,59 @@ mkdir -p "$work" "$results"
 
 has_snapshot() { qemu-img snapshot -l "$vm_dir/disk.qcow2" 2>/dev/null | grep -qw "$1"; }
 
-start_vm() {
+# The QEMU of the VM named $1 (bunny-vm.sh starts it as
+# "qemu-system-x86_64 -name <name> ..."), if it's running.
+vm_pids() { pgrep -f "qemu-system-x86_64 -name $1 " || true; }
+
+# Turns the VM off (VM_NAME says which). bunny-vm.sh's stop asks it to power
+# off over SSH; if it's still running after that (no SSH, a shutdown that
+# hangs, a test that changed doas), its QEMU is ended here. A VM left running
+# keeps its SSH port and firmware file, so the lane's next VM can't start, or
+# worse, SSH reaches the old one and the next test runs in it; and each one
+# holds its memory (MEM, 8 GB on the runner) until the job ends. QEMU writes out its disk files
+# when it's ended this way, so the spare disk can still be started after.
+stop_vm() {
     "$vm" stop >/dev/null 2>&1
+    sv_name="${VM_NAME:-bunnyos-test}"
+    sv_pids=$(vm_pids "$sv_name")
+    [ -n "$sv_pids" ] || return 0
+    # shellcheck disable=SC2086 # one process ID per word
+    say "  → $sv_name didn't power off; ending its QEMU ($(printf '%s ' $sv_pids))"
+    # shellcheck disable=SC2086 # one process ID per word
+    kill $sv_pids 2>/dev/null
+    sv_i=0
+    while [ -n "$(vm_pids "$sv_name")" ] && [ "$sv_i" -lt 30 ]; do
+        sleep 1; sv_i=$((sv_i + 1))
+    done
+    sv_pids=$(vm_pids "$sv_name")
+    # shellcheck disable=SC2086 # one process ID per word
+    [ -z "$sv_pids" ] || { kill -9 $sv_pids 2>/dev/null; sleep 2; }
+    return 0
+}
+
+# Waits up to $3 seconds for the VM started as process $1 (its output in $2)
+# to answer on SSH.
+# Gives up as soon as that process has ended (QEMU couldn't start: its port
+# or a file in use, too little memory), and says why in $vm_problem.
+wait_vm() {
+    wv_i=0
+    until "$vm" exec true >/dev/null 2>&1; do
+        if ! kill -0 "$1" 2>/dev/null; then
+            vm_problem="QEMU ended before the VM answered: $(grep -v '^→' "$2" 2>/dev/null | grep . | tail -n 1)"
+            return 1
+        fi
+        wv_i=$((wv_i + 3))
+        if [ "$wv_i" -ge "$3" ]; then
+            vm_problem="it didn't answer on SSH within $(($3 / 60)) minutes"
+            return 1
+        fi
+        sleep 3
+    done
+}
+
+start_vm() {
+    vm_problem=""
+    stop_vm
     if [ "$jobs" -gt 1 ]; then
         # This lane's own VM: a fresh layer over the shared starting point
         # ($base), with its own copy of the firmware settings and TPM.
@@ -138,7 +189,16 @@ start_vm() {
         "$vm" restore "$1" >/dev/null || return 1
     fi
     "$vm" run >"$lane_dir/vm.log" 2>&1 &
-    "$vm" wait-ssh 300
+    wait_vm $! "$lane_dir/vm.log" 300 || return 1
+    # It must be the VM just started, not one an earlier test left running
+    # on the same port: a fresh VM doesn't have this file yet.
+    if "$vm" exec 'test -e ~/.bunny-runner-started' >/dev/null 2>&1; then
+        vm_problem="SSH reached a VM an earlier test left running, not a fresh one"
+        stop_vm
+        return 1
+    fi
+    "$vm" exec 'touch ~/.bunny-runner-started' >/dev/null 2>&1
+    return 0
 }
 
 # Starts the system a real install put on the spare disk, as its own VM, and
@@ -170,8 +230,9 @@ boot_installed() {
             PORT=$((${PORT:-2222} + 30 + ${lane:-0})) \
             SERIAL_LOG="$boot/serial.log" MONITOR_SOCK="$boot/monitor.sock"
         unset HOME_DISK
+        stop_vm
         "$vm" run >"$lane_dir/installed.log" 2>&1 &
-        if "$vm" wait-ssh 420; then
+        if wait_vm $! "$lane_dir/installed.log" 420; then
             echo "PASS  the installed system starts and answers SSH" >>"$out_file"
             "$vm" put "$1" >/dev/null 2>&1
             "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
@@ -180,7 +241,7 @@ boot_installed() {
             "$vm" screenshot "$shot" >/dev/null 2>&1 || shot=""
             {
                 echo "FAIL  the installed system starts and answers SSH"
-                echo "      no answer within 7 minutes"
+                echo "      $vm_problem"
                 [ -n "$shot" ] && echo "      the screen at that moment: $(basename "$shot") in the run's vm-test-results files"
                 if [ -s "$boot/serial.log" ]; then
                     echo "      the last lines on its serial port (firmware, GRUB, kernel):"
@@ -193,7 +254,9 @@ boot_installed() {
                 fi
             } >>"$out_file"
         fi
-        "$vm" stop >/dev/null 2>&1
+        # Ended even when it never answered: left running, it would keep
+        # its memory until the job ends.
+        stop_vm
     )
     rm -rf "$boot"
 }
@@ -373,7 +436,11 @@ test_one() {
             say "  → building bunny"
             rm -f "$lane_dir/built"
             rm -rf "$lane_dir/src" && mkdir -p "$lane_dir/src"
-            if ! { git -C "$here" archive "$ref" | tar -x -C "$lane_dir/src"; } \
+            # tar -m gives every file the time it's unpacked, not the commit's
+            # time. With the commit's time, a PR older than the last build in
+            # this target folder looked "already built", and cargo kept the
+            # previous PR's bunny (December 22: #524 was tested with #525's).
+            if ! { git -C "$here" archive "$ref" | tar -x -m -C "$lane_dir/src"; } \
                 || ! (cd "$lane_dir/src" && CARGO_TARGET_DIR="$lane_target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
                 say "  ✗ it didn't build (see $out_file)"
                 result="✗ didn't build"; return 0
@@ -390,11 +457,26 @@ test_one() {
     else
         unset HOME_DISK
     fi
-    start_vm "$snapshot" || { say "  ✗ the VM didn't start"; result="VM didn't start"; return 0; }
+    if ! start_vm "$snapshot"; then
+        say "  ✗ the VM didn't start: $vm_problem"
+        # On the PR: why, and the end of what QEMU and bunny-vm.sh printed.
+        {
+            echo "FAIL  a fresh VM starts for this test"
+            echo "      $vm_problem"
+            if [ -s "$lane_dir/vm.log" ]; then
+                echo "      the last lines bunny-vm.sh and QEMU printed:"
+                tail -n 15 "$lane_dir/vm.log" | sed 's/^/      | /'
+            fi
+            echo "      Nothing of this PR ran: this is the test machine's problem, not the PR's."
+        } >>"$out_file"
+        result="✗ VM didn't start ($vm_problem), so nothing of this PR ran"
+        stop_vm
+        return 0
+    fi
     # The helpers and smoke test come from this checkout, so PRs made before
     # they existed are tested the same way.
     "$vm" put "$bin" "$here/tests/vm/lib.sh" "$here/tests/vm/smoke.sh" >/dev/null \
-        || { result="couldn't copy files into the VM"; return 0; }
+        || { result="✗ couldn't copy files into the VM, so nothing of this PR ran"; stop_vm; return 0; }
     [ -n "$own_test" ] && "$vm" put "$own_test" >/dev/null
     # Installs made in this test keep the bunny being tested, instead of
     # swapping in the last released bunny at their first switch (only the
@@ -425,7 +507,7 @@ test_one() {
         boot_check="$lane_dir/boot-check.sh"
         "$vm" exec 'cat ~/boot-check.sh' >"$boot_check" 2>/dev/null || boot_check=""
     fi
-    "$vm" stop >/dev/null 2>&1
+    stop_vm
     [ -n "$boot_check" ] && boot_installed "$boot_check"
 
     passes=$(grep -c '^PASS' "$out_file")
@@ -461,7 +543,7 @@ for pr in $prs; do prepare "$pr"; done
 
 # One PR: its test, and its part of the report in $results/<number>.md.
 run_one() {
-    result="not run"
+    result="✗ not run"
     title=""
     out_file=/dev/null
     test_one "$1"
@@ -504,7 +586,7 @@ else
                 run_one "$pr"
                 printf '  %s: %s\n' "$heading" "$result" >&3
             done
-            "$vm" stop >/dev/null 2>&1
+            stop_vm
             rm -rf "$VM_DIR"
         ) &
         say "  lane $lane: $(printf '%s ' $lane_prs)"
