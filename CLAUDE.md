@@ -118,7 +118,21 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - One branch and one pull request per item (`daily/<short-name>`). Never push
   to `main` and never merge; the maintainer tests in the VM and merges.
 - If ten or more daily PRs are still open, don't start a new item. Leave a
-  short comment on the oldest one instead.
+  short comment on the oldest one instead. **After 0.2 the limit is five.**
+- **After 0.2: quality before speed** (the maintainer, December 22: "if that
+  means we have to slow down on features, that's fine, so long as it all
+  comes out stable"). In practice:
+  - A new feature or a new choice counts as done only with its own VM test
+    (the failure case too, not only the happy path) and its Guide page.
+    Without both, it stays open.
+  - Fixes, a FAIL on `main` and anything the maintainer couldn't follow come
+    before new items.
+  - Week 1 of a cycle may go to cleanup instead: the same behaviour with less
+    code, proven by the full nightly run of `main` before and after. Rollback,
+    the boot code and the installer's disk steps are trimmed last, one small
+    PR at a time.
+  - Gentoo's flexibility keeps growing, slowly: one tested choice at a time
+    (after-alpha items 16 and 17 and the Choices page's "Not yet" lines).
 - **The two-week cycle** (since 0.1 alpha; see "After alpha: a two-week
   cycle" in `docs/ROADMAP.md`):
   - **Week 1, the merge window:** the PRs waiting since the last cycle are
