@@ -436,7 +436,11 @@ test_one() {
             say "  → building bunny"
             rm -f "$lane_dir/built"
             rm -rf "$lane_dir/src" && mkdir -p "$lane_dir/src"
-            if ! { git -C "$here" archive "$ref" | tar -x -C "$lane_dir/src"; } \
+            # tar -m gives every file the time it's unpacked, not the commit's
+            # time. With the commit's time, a PR older than the last build in
+            # this target folder looked "already built", and cargo kept the
+            # previous PR's bunny (December 22: #524 was tested with #525's).
+            if ! { git -C "$here" archive "$ref" | tar -x -m -C "$lane_dir/src"; } \
                 || ! (cd "$lane_dir/src" && CARGO_TARGET_DIR="$lane_target" cargo build -q --release -p bunny) >>"$out_file" 2>&1; then
                 say "  ✗ it didn't build (see $out_file)"
                 result="✗ didn't build"; return 0
