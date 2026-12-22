@@ -305,6 +305,9 @@ isolated = false       # compile inside a clean container
   creates it as a subvolume on btrfs) aren't part of snapshots. Rollback moves
   them over to the restored system, like `/home`, and `clean` deletes them
   inside-out. The installer creates `/srv` as a plain folder to avoid this.
+  If `btrfs subvolume list` fails, that's never taken as "none": rollback
+  and `clean` stop before changing anything and say so. A failed unmount
+  of the temporary top-level mount (`/run/bunny/top`) is said as a note.
 - `clean` never removes the generation you're running a copy of.
 - **The config goes back too:** after every successful switch or update (and
   a switch with nothing to do), bunny copies the config, its lock and the
@@ -1148,7 +1151,14 @@ kernel it lists, and the install's make.conf and boot packages use that
 instead of the answers. `--edit` with the starter config now opens it right
 after the questions, before anything is installed (written to a temporary
 file and installed as if given with `--config`); with your own `--config` it
-still opens after the base system, before the first switch. Still to do: the
+still opens after the base system, before the first switch. A mistake left
+after editing asks "Edit it again?", and no does what the question says
+(December 21, roadmap fix 34): before the install (`--new-config`, the
+early `--edit`) it stops with the file as you saved it and nothing erased;
+inside the new system it puts back the config as it was before the edit
+(checked then), saves the edits as `bunny.toml.edited`, and the install
+goes on with the first switch. Ctrl+C or no input at that question counts
+as no. Still to do: the
 hardware filled in (graphics card, CPU flags) and the disk settings from the
 config (that's `[disk]`, phase 7). `bunny add` never adds a
 repository on its own guess (decided December 13, 2026: it used to offer

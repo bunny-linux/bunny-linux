@@ -33,6 +33,12 @@ On the next boot, the system starts from the new `@`. `/boot` is inside `@`,
 so the kernel goes back too. (If `/boot` is its own partition, bunny puts the
 kernel back itself; see [below](#when-boot-is-its-own-partition).)
 
+Before step 2, bunny looks for nested subvolumes. If that look fails
+(`btrfs subvolume list` gives an error), the rollback stops there and
+nothing changes: going ahead would leave empty folders where those
+subvolumes were (like `/var/lib/docker` or `/srv`), and their data would
+look gone. See [If you see this](#if-you-see-this) below.
+
 If the copy can't be made, nothing changes. If the rename to `@` fails, the
 old `@` is moved back (and bunny checks that worked; if it didn't, it says
 exactly how to put it back before restarting). Ctrl+C is held off during
@@ -76,6 +82,65 @@ Only the host file for this computer is kept; files for your other computers
 in `hosts/` aren't changed. Generations saved before this version of bunny
 have no copy of the host file, so undoing to one of those leaves the host
 file as it is.
+
+### If you see this
+
+> **If you see this:**
+>
+> ```
+> Bunny stopped, and didn't go back. Nothing was changed.
+>
+>   What happened:
+>     Before going back to an older version, Bunny checks for programs
+>     that keep their data in a separate area of the disk, like Docker.
+>     This time that check didn't work.
+>
+>   Why it stopped:
+>     Going back without that data would make those programs' folders
+>     look empty. The data would still be safe, but it would look lost,
+>     so Bunny stopped instead.
+>
+>   What to do:
+>     1. See if the disk is full:  df -h /   (look at "Use%")
+>     2. See if the disk reports errors:  doas btrfs device stats /
+>        (all zeros is good)
+>     3. Then try going back again, the same way as before.
+>
+>   The technical details, if you need them:
+>     btrfs couldn't list the subvolumes inside @.
+>     To see btrfs's own words:  doas btrfs subvolume list -o /
+> ```
+>
+> **What it means:** nothing happened. Your system and your files are
+> exactly as they were.
+>
+> **What to do:** the three steps it lists. A disk at or near 100% in
+> `df -h /` needs space freed first (`doas bunny clean` removes old
+> versions; deleting large files you don't need works too). Any number
+> other than 0 in `btrfs device stats` means the disk itself reported
+> errors: back up what matters before anything else. If both look fine,
+> the last line it printed shows what btrfs itself says.
+>
+> **A word you'll see:** a *subvolume* is btrfs's name for a separate area
+> of the disk. Bunny keeps each version of your system in one, and some
+> programs (Docker, databases) make their own.
+>
+> `bunny clean` stops the same way ("Bunny stopped, and didn't remove
+> anything."), with the same steps. There the last command is
+> `doas btrfs subvolume list /`.
+
+> **If you see this:**
+>
+> ```
+>   Note: bunny couldn't close a temporary folder it used (/run/bunny/top).
+> ```
+>
+> Harmless: the rollback (or clean) itself went through. That temporary
+> mount goes away when you restart, or now with:
+>
+> ```sh
+> doas umount /run/bunny/top
+> ```
 
 ## What's never rolled back
 
@@ -292,3 +357,5 @@ might not have. bunny makes up for that:
 
 The [VM installer](testing-in-a-vm.md) sets this up. Without `/.snapshots`,
 bunny still works but says each time that the change can't be rolled back.
+
+*Last checked with bunny 0.2.0.*

@@ -191,7 +191,27 @@ pub(crate) fn clean_generations(
             }
         }
         for name in &plan.replaced {
-            let nested = rollback::nested_subvolumes(runner.as_mut(), &top, name)?;
+            // A failed listing stops here, before anything is removed:
+            // deleting an old system needs what's inside it deleted first.
+            let nested = match rollback::nested_subvolumes(runner.as_mut(), &top, name) {
+                Ok(nested) => nested,
+                Err(e) => anyhow::bail!(
+                    "Bunny stopped, and didn't remove anything.\n\n  \
+                     What happened:\n    \
+                     Before deleting an old version, Bunny looks for the separate areas\n    \
+                     of the disk inside it, where programs like Docker keep their data.\n    \
+                     Those have to be deleted first. This time that look didn't work.\n\n  \
+                     What to do:\n    \
+                     1. See if the disk is full:  df -h /   (look at \"Use%\")\n    \
+                 2. See if the disk reports errors:  {0} btrfs device stats /\n       \
+                 (all zeros is good)\n    \
+                     3. Then run the same clean-up again.\n\n  \
+                     The technical details, if you need them:\n    \
+                     {e:#}\n    \
+                     To see btrfs's own words:  {0} btrfs subvolume list /",
+                    security::admin()
+                ),
+            };
             if !nested.is_empty() {
                 plan.nested.insert(name.clone(), nested);
             }
@@ -281,7 +301,12 @@ pub(crate) fn clean_generations(
         Ok(ExitCode::SUCCESS)
     })();
 
-    run(&mut runner, &["umount", &top_str])?;
+    if !run(&mut runner, &["umount", &top_str])? {
+        eprintln!(
+            "{}",
+            crate::progress::say(&rollback::unmount_note(&top_str))
+        );
+    }
     result
 }
 
@@ -441,6 +466,11 @@ pub(crate) fn rollback_cmd(
             outcome.replaced
         ))
     );
+    // Last, so it isn't lost among the steps (stderr, like bunny's other
+    // notes about its own leftovers).
+    if let Some(note) = &outcome.unmount_note {
+        eprintln!("{}", crate::progress::say(note));
+    }
     Ok(ExitCode::SUCCESS)
 }
 

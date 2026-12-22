@@ -15,6 +15,32 @@ a minor version can change how things work).
   file's own time is used. A notes file that can't be read as notes (cut
   short, or edited) is no longer "nothing wrong": the Start check line
   says its notes are broken and how to check this start again.
+- `bunny rollback` no longer goes ahead when it can't look for separate
+  subvolumes inside the system (like `/srv` or `/var/lib/docker`): before,
+  a failed look counted as "none", and the restored system had empty
+  folders where they were (the data was safe, but looked gone). Now it
+  stops before changing anything, says so in plain words and gives the
+  command that shows btrfs's own message. `bunny clean` stops the same way.
+  When the temporary mount bunny uses for this can't be unmounted
+  afterwards, it says so instead of staying quiet.
+- The Guide has a new page, "How your desktop starts", first under
+  Desktops: what a seat, the runtime folder (`XDG_RUNTIME_DIR`) and D-Bus's
+  two buses are, the order they come up in when you log in, what each costs
+  if it's missing (with the exact error), which desktop needs what, two
+  commands to check your own system, and what isn't possible yet (seatd,
+  greetd, auto-login). The glossary gains D-Bus, elogind, PAM and Seat.
+- "Edit it again?", asked when a config you're editing during the install
+  still has a mistake, now says what answering no really does. With
+  `--new-config`, and with `--edit` before the install, no stops there:
+  nothing is installed or erased, the file keeps your changes (mistake
+  included), and bunny says how to check it. With your own `--config` and
+  `--edit`, no puts your config back as it was before the edit, keeps your
+  edits next to it as `bunny.toml.edited`, and the install goes on; the
+  two commands it prints to apply them later use `doas` if your config
+  chose it, `sudo` otherwise. It used
+  to promise "the starter settings that work" in all three places. Also,
+  no answer at all (Ctrl+C, or nobody typing) now counts as no instead of
+  opening the editor again and again.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...
