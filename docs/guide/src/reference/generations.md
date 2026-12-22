@@ -88,29 +88,35 @@ file as it is.
 > **If you see this:**
 >
 > ```
-> Couldn't look inside @ for separate subvolumes
->   (`btrfs subvolume list` failed).
->   So nothing was changed: rolling back without them would leave empty
->   folders where they are (like /srv or /var/lib/docker).
+> Stopped before going back. Nothing was changed: your system is as it was.
+>   Some programs, like Docker, keep their data in a separate part of the
+>   disk (a "subvolume"), and going back carries those parts along.
+>   Bunny couldn't check for them, so it stopped rather than leave
+>   their folders empty.
+>   What went wrong: btrfs couldn't list the subvolumes inside @.
 >   To see btrfs's own words:
 >     doas btrfs subvolume list -o /
 > ```
 >
-> Nothing was changed: your system is as it was. Run the last line it
-> printed (with doas, on the computer you were rolling back) to see what
-> btrfs itself says. Usually it's a damaged filesystem or a full disk:
-> `doas btrfs device stats /` shows read and write errors, and `bunny
-> status` shows how full the disk is. Once that command lists without an
-> error, run `bunny rollback` again.
+> **What it means:** nothing happened. Your system and your files are
+> exactly as they were. Bunny refused to go back because it couldn't check
+> something first, and going back half-way would have looked like lost
+> data.
 >
-> `bunny clean` stops the same way ("So nothing was removed") if it can't
-> look inside an old system it would delete; there the command to try is
-> `doas btrfs subvolume list /`.
+> **What to do:** run the last line it printed (on the computer you were
+> rolling back) to see what btrfs itself says. Usually it's a damaged
+> filesystem or a full disk: `doas btrfs device stats /` shows read and
+> write errors, and `bunny status` shows how full the disk is. Once that
+> command lists without an error, run `bunny rollback` again.
+>
+> `bunny clean` stops the same way ("Stopped before removing anything.
+> Nothing was removed.") if it can't look inside an old system it would
+> delete; there the command to try is `doas btrfs subvolume list /`.
 
 > **If you see this:**
 >
 > ```
->   Note: couldn't unmount /run/bunny/top, where bunny opened the btrfs volume for this.
+>   Note: bunny couldn't close a temporary folder it used (/run/bunny/top).
 > ```
 >
 > Harmless: the rollback (or clean) itself went through. That temporary

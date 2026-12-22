@@ -196,8 +196,11 @@ pub(crate) fn clean_generations(
             let nested = match rollback::nested_subvolumes(runner.as_mut(), &top, name) {
                 Ok(nested) => nested,
                 Err(e) => anyhow::bail!(
-                    "{e:#}\n  So nothing was removed. To see btrfs's own words:\n    \
-                     {} btrfs subvolume list /",
+                    "Stopped before removing anything. Nothing was removed.\n  \
+                     To delete an old system, bunny first has to find the separate parts\n  \
+                     inside it (like Docker's data), and it couldn't.\n  \
+                     What went wrong: {e:#}\n  \
+                     To see btrfs's own words:\n    {} btrfs subvolume list /",
                     security::admin()
                 ),
             };

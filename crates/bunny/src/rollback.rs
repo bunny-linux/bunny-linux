@@ -206,8 +206,8 @@ pub struct Outcome {
 /// couldn't be unmounted afterwards: harmless, but said, not hidden.
 pub fn unmount_note(top: &str) -> String {
     format!(
-        "  Note: couldn't unmount {top}, where bunny opened the btrfs volume for this. \
-         Nothing is wrong with your system; it goes away when you restart, or now with:\n    \
+        "  Note: bunny couldn't close a temporary folder it used ({top}). \
+         Nothing is wrong with your system. It goes away when you restart, or now with:\n    \
          {} umount {top}",
         crate::security::admin()
     )
@@ -242,10 +242,7 @@ pub fn nested_subvolumes(runner: &mut dyn Runner, top: &Path, subvol: &str) -> R
         let children = match runner.output(&cmd)? {
             Some(out) => parse_subvolume_list(&out),
             None if runner.dry() => Vec::new(),
-            None => bail!(
-                "Couldn't look inside {parent} for separate subvolumes\n  \
-                 (`btrfs subvolume list` failed)."
-            ),
+            None => bail!("btrfs couldn't list the subvolumes inside {parent}."),
         };
         for child in children {
             if child.starts_with(&format!("{parent}/")) {
@@ -324,8 +321,12 @@ pub fn rollback(
         let nested = match nested_subvolumes(runner, &top, ROOT_SUBVOL) {
             Ok(nested) => nested,
             Err(e) => bail!(
-                "{e:#}\n  So nothing was changed: rolling back without them would leave empty\n  \
-                 folders where they are (like /srv or /var/lib/docker).\n  \
+                "Stopped before going back. Nothing was changed: your system is as it was.\n  \
+                 Some programs, like Docker, keep their data in a separate part of the\n  \
+                 disk (a \"subvolume\"), and going back carries those parts along.\n  \
+                 Bunny couldn't check for them, so it stopped rather than leave\n  \
+                 their folders empty.\n  \
+                 What went wrong: {e:#}\n  \
                  To see btrfs's own words:\n    {} btrfs subvolume list -o /",
                 crate::security::admin()
             ),
@@ -899,7 +900,7 @@ mod tests {
         let err = nested_subvolumes(&mut runner, Path::new("/top"), "@").unwrap_err();
         assert!(
             err.to_string()
-                .starts_with("Couldn't look inside @ for separate subvolumes"),
+                .starts_with("btrfs couldn't list the subvolumes inside @"),
             "{err}"
         );
         // A test root only prints commands, so there's nothing to list.
@@ -918,10 +919,13 @@ mod tests {
         let err = rollback(root.path(), "bunny-a", MOUNTINFO, &mut runner, "X").unwrap_err();
         let text = err.to_string();
         assert!(
-            text.starts_with("Couldn't look inside @ for separate subvolumes"),
+            text.starts_with("Stopped before going back. Nothing was changed"),
             "{text}"
         );
-        assert!(text.contains("So nothing was changed"), "{text}");
+        assert!(
+            text.contains("What went wrong: btrfs couldn't list the subvolumes inside @."),
+            "{text}"
+        );
         assert!(text.contains("btrfs subvolume list -o /"), "{text}");
         // Every line fits an 80-column console, so nothing wraps mid-sentence.
         for line in text.lines() {
@@ -964,7 +968,9 @@ mod tests {
         let note = out.unmount_note.expect("the failed unmount is said");
         assert_eq!(note, unmount_note(&top));
         assert!(
-            note.starts_with(&format!("  Note: couldn't unmount {top}")),
+            note.starts_with(&format!(
+                "  Note: bunny couldn't close a temporary folder it used ({top})"
+            )),
             "{note}"
         );
         assert!(note.contains("Nothing is wrong with your system"), "{note}");

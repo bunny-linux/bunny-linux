@@ -68,9 +68,10 @@ gens_before=$(before_rollbacks)
 left_before=$(leftovers)
 broot_fake rollback --yes
 failed_with_error "the rollback stops"
-expect "it says what failed" "Couldn't look inside @ for separate subvolumes"
-expect "it says nothing was changed" "So nothing was changed"
-expect "it says why it stopped" "would leave empty"
+expect "it says it stopped" "Stopped before going back"
+expect "it says nothing was changed" "Nothing was changed: your system is as it was"
+expect "it says why, in plain words" "like Docker"
+expect "it says what failed" "btrfs couldn't list the subvolumes inside @"
 expect "it gives the command that shows btrfs's words" "btrfs subvolume list -o /"
 refuse "no panic" "panicked at"
 refuse "it never says done" "✓ Done"
@@ -99,7 +100,7 @@ broot_fake rollback --yes
 status_is "the rollback itself works" 0
 expect "it says it's done" "✓ Done"
 expect "the subvolume is carried over" "$nested"
-expect "it says the unmount failed" "couldn't unmount /run/bunny/top"
+expect "it says the unmount failed" "couldn't close a temporary folder it used (/run/bunny/top)"
 expect "it says that's harmless" "Nothing is wrong with your system"
 refuse "no panic" "panicked at"
 if top_mounted; then
