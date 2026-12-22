@@ -345,6 +345,21 @@ after 28 and 29.
     runner; the Guide's Wi-Fi steps show the new line. A fix, so it fits
     the fixes-only week.
 
+**From the nightly runs, December 21 and 22:**
+
+35. [~] **"VM didn't start": a VM left running blocks the next one**
+    (`daily/runner-stale-vm`). #529 got "VM didn't start" in two runs in a
+    row, #528 once, and the run of main on December 20 had 50 of its 87
+    tests end that way, while its summary said only "5 of 87 failed". Each
+    PR run ended with QEMUs still running and a lone swtpm for each VM
+    that didn't start: a VM that didn't power off after its test kept the
+    lane's port and firmware file, so the next QEMU couldn't start (and SSH
+    could reach the old VM instead). Fix: the runner ends a VM's QEMU when
+    it doesn't power off, gives up at once when QEMU ends and says why,
+    refuses a VM an earlier test left running, and counts "VM didn't start"
+    as a failure (✗) with the reason on the PR. Not a hotspot; it changes
+    `tools/test-prs.sh`, which the runner uses from main.
+
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
 
