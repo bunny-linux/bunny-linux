@@ -45,9 +45,12 @@ the old `@` is moved back (and bunny checks that worked; if it didn't, it
 says exactly how to put it back before restarting). If the power goes
 between the two, the disk has no `@` for a moment; the boot-menu undo's step
 in the startup image (on with `[boot] undo_entry`, as on every Bunny
-install) sees that at the next start and moves the newest
-`@replaced-<time>` back to `@`, so the system starts as it was before the
-rollback, and says so in the start-up messages. To see which way your
+install) sees that at the next start and moves that rollback's
+`@replaced-<time>` back to `@` (the one with an `@restoring-` of the same
+time beside it; with none, the newest), so the system starts as it was
+before the rollback, and says so in the start-up messages. bunny only takes
+the two-rename way when `mv` says it can't exchange; any other failure of
+the exchange stops the rollback with nothing changed. To see which way your
 system swaps:
 
 ```sh
@@ -58,6 +61,13 @@ mv --help | grep -c -- --exchange
 
 A copy left behind by a rollback that was cut off (`@restoring-<time>`) is
 removed by `bunny clean`, like `@replaced-<time>`.
+
+> **If the power goes later in a rollback:** after the swap, bunny carries
+> nested subvolumes (like `/var/lib/docker`) over to the restored system. If
+> the power goes during that, the restored system starts with those folders
+> empty. Nothing is lost: they're still inside `@replaced-<time>`. Check
+> with `doas btrfs subvolume list / | grep replaced`, and move them back by
+> hand with `mv` from the top of the disk, or run `bunny rollback` again.
 
 While a rollback is waiting for a restart, `switch`, `add`, `remove`,
 `update` and another `rollback` refuse to run: their changes would go into
