@@ -26,6 +26,7 @@
 
 # Everyday tasks
 
+- [Choices Bunny makes for you, and how to change them](tasks/choices.md)
 - [Software]()
   - [Install a program](tasks/install.md)
   - [Install desktop apps with Flatpak](tasks/flatpak.md)
