@@ -10,6 +10,9 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The Guide's "Install Bunny Linux" page is now run as written in a VM test
+  every night: its commands, in order, with the answers it gives, so the
+  page can't quietly drift from what `bunny install` asks and prints.
 - A new Guide page, "Choices Bunny makes for you, and how to change them",
   goes through Gentoo's Handbook step by step: what Gentoo lets you choose,
   what Bunny Linux picked, and whether you can change it (a setting, at

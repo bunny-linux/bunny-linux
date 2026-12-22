@@ -266,6 +266,10 @@ removes the file, because it tests the real swap.
 | `config`, `config_add section line` | A bunny.toml from the VM's system, and lines added to it. |
 | `finish` | Prints the summary and exits 1 if anything failed. |
 
+A test can also ask for a file from the repository: `# needs: file
+docs/guide/src/start/installing.md` near the top puts that file, from the
+commit being tested, at `~/installing.md` in the VM.
+
 Rules:
 
 - Start the test with `# shellcheck disable=SC2154` if it reads `$out` or
@@ -309,6 +313,52 @@ doas mv /usr/bin/bunny.packaged /usr/bin/bunny
 A reinstall of the package (`doas emerge -1 app-admin/bunny-bin`, or
 `app-admin/bunny` if you compile) also puts the packaged one back. A test
 that installs a build should say which one ran: `look` at whether `/usr/bin/bunny` exists, as `tests/vm/check-after-sleep.sh` does.
+
+### A Guide page, run as written
+
+`tests/vm/guide-install-run.sh` runs the commands of the Guide's install
+page (`docs/guide/src/start/installing.md`) in a fresh VM, in the page's
+order, so a page that drifts from what bunny does fails here rather than
+on a newcomer's computer. Each `sh` block on the page has a note right
+above it, invisible on the website:
+
+```markdown
+<!-- vm-test: live-usb | answers: Enter, you, <disk> | expect: Dry run finished. -->
+<!-- vm-test: new-system | expect: ✓ Config -->
+<!-- vm-test: restart -->
+<!-- vm-test: not-run | why: on the computer you use now -->
+```
+
+- `live-usb` blocks run in the test VM as root (it plays the live USB),
+  with `bunny` being the build under test. The install goes onto the
+  spare disk.
+- `answers:` one per question, as the page tells the reader to answer:
+  `Enter` for an empty line, `<disk>` for the spare disk's name,
+  `<password>` for the test password. `adds:` options only the VM needs
+  (`--ssh`, so the runner can log in), added to the end of a one-line
+  command. `expect:` text the output must contain, as the page shows it
+  (repeatable). `why:` says why, for the next person.
+- `restart` ends the live USB part. `new-system` blocks become the
+  `~/boot-check.sh` checks: the runner starts the installed system and runs
+  them there as the account the answers made. They reach the build being
+  tested (test installs keep it in `/usr/local/bin`; the test also keeps
+  the packaged one aside as `/usr/bin/bunny.packaged` and puts the build at
+  `/usr/bin/bunny`, and checks by checksum which one the page reaches),
+  like every other VM test; what the packaged
+  bunny (the last release) says is shown as a LOOK line.
+- `not-run` blocks are listed in the report with their reason.
+- A `sh` block with no note, or a note with no block under it, is a FAIL:
+  a new command on the page has to say where it runs.
+
+To see what it would run, without running anything:
+
+```sh
+GUIDE_LIST=1 sh tests/vm/guide-install-run.sh docs/guide/src/start/installing.md
+```
+
+The page reaches the VM through a `# needs: file <path>` line at the top
+of the test: `tools/test-prs.sh` puts that file, from the same commit as
+the test, in the VM's home folder.
 
 ### A test of the failure case (the risky parts)
 

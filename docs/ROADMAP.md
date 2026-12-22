@@ -156,12 +156,23 @@ it finds becomes its own fix here.
     bunny" says for a downloaded release). Left for later: the same through
     `app-admin/bunny-bin` and `bunny update`, once a newer release is in the
     overlay.
-12. [ ] **The Guide's install page, run as written.** The commands in the
+12. [x] **The Guide's install page, run as written.** The commands in the
     manual-install pages' code blocks, taken from the Markdown in order
     and run in a fresh VM (questions answered as the page says). A page
     that has drifted from what bunny does fails here, not on a newcomer's
     computer. Only the "On the live USB" and "On your new system" blocks;
     the page marks any it can't run in a VM.
+    PR: `daily/guide-install-run` (`tests/vm/guide-install-run.sh`; each
+    `sh` block on the page carries a `vm-test` note saying where it runs).
+    Left for later: the page's main path is encrypted, but the runner can't
+    type a disk password at start, so the test answers "no encryption";
+    the other Start here pages. Its first run (December 20) found that a
+    fresh install's packaged bunny (0.2.0) says "⚠ Config … not in your
+    config: bunny-boot-check" in step 8: fixed on `main` since December 17
+    (bunny's own services aren't yours), so the next release fixes it for
+    new installs. The test now checks the page against the build being
+    tested (at `/usr/bin/bunny`; one in `/usr/local/bin` reads as the
+    installer's leftover copy) and shows the packaged one's words as a LOOK.
 13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
     files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
     encryption; a few changed USE flags and one package compiled from

@@ -4,6 +4,12 @@
 this: [The big idea](the-big-idea.md). After this: [What to do
 first](after-installing.md).*
 
+<!-- For editors: every sh block on this page has a "vm-test" note like
+this one, saying where it runs. tests/vm/guide-install-run.sh runs the
+live-usb and new-system blocks in a fresh VM, in order, with the answers
+given here (docs/VM-TESTS.md, "A Guide page, run as written"). A new sh
+block needs a note too, or that test fails. -->
+
 This page takes you from a blank computer to a working Bunny Linux: a
 terminal, your account, encryption, and undo. A desktop is the
 [next step](after-installing.md). It's the one main path, in seven steps;
@@ -17,20 +23,24 @@ linked where they fit.
 
 **On the live USB**, once it has started, the whole install is:
 
+<!-- vm-test: not-run | why: the summary; each step below runs it -->
 ```sh
 bunny wifi
 ```
 
+<!-- vm-test: not-run | why: the summary; each step below runs it -->
 ```sh
 bunny install
 ```
 
+<!-- vm-test: not-run | why: the summary; each step below runs it -->
 ```sh
 reboot
 ```
 
 and, on your new system, as your user:
 
+<!-- vm-test: not-run | why: the summary; each step below runs it -->
 ```sh
 bunny status
 ```
@@ -137,6 +147,7 @@ Didn't get here (the old system started, a black screen, a message)? See
 
 **Wi-Fi:**
 
+<!-- vm-test: not-run | why: the test VM is online by cable and has no Wi-Fi -->
 ```sh
 bunny wifi
 ```
@@ -185,6 +196,7 @@ connect "<network name>"` still works.)
 
 Check:
 
+<!-- vm-test: not-run | why: welcome is only on the live USB image; the test VM is plain Gentoo -->
 ```sh
 welcome
 ```
@@ -200,6 +212,7 @@ costs nothing but typing; the install itself runs here either way.
 
 **On the live USB:**
 
+<!-- vm-test: live-usb | answers: Enter, you, laptop, Enter, Enter, Enter, Enter | expect: ==> Partitioning | expect: Dry run finished. Nothing was changed. -->
 ```sh
 bunny install --dry-run
 ```
@@ -230,6 +243,7 @@ see every step first, without having to stop halfway.
 
 **On the live USB:**
 
+<!-- vm-test: live-usb | answers: n, n, Enter, <disk>, you, laptop, Enter, Enter, Enter, Enter, <password>, <password> | adds: --ssh | expect: ✓ Bunny Linux is installed on | why: n and n (no encryption) because the runner can't type the disk's password when the installed system starts; --ssh so the runner can log in to it -->
 ```sh
 bunny install
 ```
@@ -327,6 +341,7 @@ round of building for big changes, like compiling everything).
 
 **On the live USB:**
 
+<!-- vm-test: restart -->
 ```sh
 reboot
 ```
@@ -341,6 +356,7 @@ Take out the USB drive when the screen goes dark. Then:
 
 **On your new system, as your user:**
 
+<!-- vm-test: new-system | expect: ✓ Config | expect: ✓ Versions -->
 ```sh
 bunny status
 ```
@@ -355,6 +371,7 @@ No line should start with ✗; what each line means is on
 [Check that everything is in order](../tasks/status.md). Your system is
 described by `/etc/bunny/bunny.toml`, and it's already applied. Have a look:
 
+<!-- vm-test: new-system | expect: [system] -->
 ```sh
 less /etc/bunny/bunny.toml
 ```
