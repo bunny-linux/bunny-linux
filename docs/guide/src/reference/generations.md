@@ -207,7 +207,17 @@ With `[boot] undo_entry = true`:
 - On every start, before anything else, the step also checks the disk still
   has an `@`. It only looks (the disk is opened read-only), unless `@` is
   missing: then it puts the newest `@replaced-<time>` back, as described
-  above.
+  above. It only looks when the kernel line says to start `@`
+  (`rootflags=subvol=@`, which every Bunny install has). A system that starts
+  from another subvolume (an imported layout, or an older `@replaced-<time>`
+  picked by hand in the boot menu) is left alone, with no warning. To see
+  what your kernel line says:
+
+  ```sh
+  grep -o 'rootflags=[^ ]*' /proc/cmdline
+  ```
+
+  On a Bunny install you should see `rootflags=subvol=@`.
 - `/boot/grub` is part of the system, so the restored system brings back its
   own, older `bunny.cfg`, whose entry would undo one change further back.
   Both `bunny rollback` and the boot-menu undo remove the undo entry (Earlier

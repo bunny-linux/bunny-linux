@@ -64,8 +64,14 @@ impl Disk {
     }
 
     /// Runs the step as the startup image would, with `bunny.rollback=`
-    /// set to `target` (empty: an ordinary start). Returns what it said.
+    /// set to `target` (empty: an ordinary start) and the kernel line
+    /// starting `@`, as bunny installs it. Returns what it said.
     fn start(&self, target: &str, mv: Mv) -> String {
+        self.start_with(target, mv, "subvol=@")
+    }
+
+    /// Like `start`, with the kernel line's `rootflags=` set to `rootflags`.
+    fn start_with(&self, target: &str, mv: Mv, rootflags: &str) -> String {
         let bin = self.dir.path().join("bin");
         let _ = std::fs::remove_dir_all(&bin);
         std::fs::create_dir_all(&bin).unwrap();
@@ -119,7 +125,10 @@ impl Disk {
         );
 
         let script = format!(
-            "getarg() {{ [ \"$1\" = bunny.rollback= ] && printf '%s' '{target}'; }}\n\
+            "getarg() {{ case \"$1\" in\n\
+                 bunny.rollback=) printf '%s' '{target}' ;;\n\
+                 rootflags=) printf '%s' '{rootflags}' ;;\n\
+                 esac; }}\n\
              warn() {{ echo \"warn: $*\"; }}\n\
              info() {{ echo \"info: $*\"; }}\n\
              root=block:/dev/fake\n\
@@ -260,4 +269,39 @@ fn no_at_and_nothing_to_put_back_says_so() {
     let said = disk.start("", Mv::New);
     assert!(said.contains("no replaced system to put back"), "{said}");
     assert!(!disk.log().contains("remount"));
+}
+
+// A system that doesn't start from @ (an imported layout, say) has no @ on
+// purpose: no warning at every start, and the disk isn't even opened.
+#[test]
+fn a_system_not_started_from_at_is_left_alone() {
+    let disk = Disk::new("unused");
+    std::fs::remove_dir_all(disk.top().join("@")).unwrap();
+    disk.subvol("@replaced-20261220-120000", "an old system");
+    for flags in [
+        "",
+        "subvol=root",
+        "compress=zstd,subvol=@replaced-20261220-120000",
+    ] {
+        let said = disk.start_with("", Mv::New, flags);
+        assert!(!said.contains("warn"), "rootflags={flags}: {said}");
+        assert!(disk.log().is_empty(), "rootflags={flags}: {}", disk.log());
+        assert!(disk.marker("@").is_none());
+    }
+}
+
+// The same mend when the subvolume is written /@, or among other flags.
+#[test]
+fn the_mend_reads_rootflags_with_other_flags_and_a_slash() {
+    for flags in ["subvol=/@", "compress=zstd,subvol=@", "subvol=@,noatime"] {
+        let disk = Disk::new("unused");
+        std::fs::remove_dir_all(disk.top().join("@")).unwrap();
+        disk.subvol("@replaced-20261220-120000", "the system");
+        let said = disk.start_with("", Mv::New, flags);
+        assert_eq!(
+            disk.marker("@").as_deref(),
+            Some("the system"),
+            "rootflags={flags}: {said}"
+        );
+    }
 }

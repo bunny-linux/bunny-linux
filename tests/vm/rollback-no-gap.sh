@@ -121,6 +121,9 @@ cat > "$HOME/boot-check.sh" <<'CHECK'
 ok() { echo "PASS  $1"; }
 no() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "      $2"; }
 ok "the system started, although the disk had no @"
+# The startup image only mends when the kernel line starts @.
+grep -Eq 'rootflags=([^ ]*,)?subvol=/?@([ ,]|$)' /proc/cmdline && ok "the kernel line starts @ (rootflags=subvol=@), so the startup image looks for a cut" \
+    || no "the kernel line starts @ (rootflags=subvol=@)" "$(cat /proc/cmdline)"
 grep -q ' / btrfs .*subvol=/@[ ,]' /proc/mounts && ok "/ is the @ subvolume" \
     || no "/ is the @ subvolume" "$(grep ' / ' /proc/mounts)"
 if [ -f /etc/bunny-cut-marker ]; then

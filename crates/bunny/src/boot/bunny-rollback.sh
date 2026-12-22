@@ -194,7 +194,15 @@ bunny_rollback() {
 # no config, no boot menu), so the system as it was is the right one to
 # start: the newest @replaced-<time> goes back to @. The disk is opened
 # read-only to look, and only written when something needs mending.
+# Only when this start is meant to start @ (rootflags=subvol=@, as bunny
+# installs it): a system that lives somewhere else (an imported layout, or
+# an older @replaced- picked by hand) has nothing to mend, and a warning
+# at every start would be wrong.
 bunny_mend() {
+    case ",$(getarg rootflags=)," in
+        *,subvol=@,* | *,subvol=/@,*) ;;
+        *) return 0 ;;
+    esac
     # shellcheck disable=SC2154  # $root is set by dracut ("block:/dev/...")
     bunny_dev="${root#block:}"
     [ -n "$bunny_dev" ] || return 0

@@ -17,7 +17,8 @@ a minor version can change how things work).
   goes between them, the next start puts your system back as it was by
   itself. bunny also makes sure the swap is on the disk before it says
   "restart", and `bunny clean` removes the copy a cut-off undo leaves
-  behind.
+  behind. The check at each start only runs on a system that starts from
+  `@`, so a system set up another way gets no warning.
 - The live USB's "run from memory" entry no longer shows a blank screen
   while it copies itself into memory, which looked like a freeze. It now
   shows one line with how far it is ("Copying Bunny Linux into memory...

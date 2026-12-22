@@ -268,7 +268,9 @@ isolated = false       # compile inside a clean container
   fails then, the current system is moved back unchanged, and a power cut
   between the two is mended by the startup image's step at the next start
   (`bunny_mend` in `boot/bunny-rollback.sh`: no `@` → the newest
-  `@replaced-*` goes back to `@`). Putting the old system back, not finishing
+  `@replaced-*` goes back to `@`; only on a start whose kernel line has
+  `rootflags=subvol=@`, so a system that lives elsewhere isn't warned about
+  at every start). Putting the old system back, not finishing
   the rollback, is on purpose: at that point no notes, config or boot menu
   had changed yet, so the old system is the one that matches them.
 - `/boot` lives inside `@`, so the kernel rolls back together with the system.
