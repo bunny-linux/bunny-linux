@@ -386,6 +386,17 @@ after 28 and 29.
     refuses a VM an earlier test left running, and counts "VM didn't start"
     as a failure (✗) with the reason on the PR. Not a hotspot; it changes
     `tools/test-prs.sh`, which the runner uses from main.
+38. [~] **apply-ctrl-c fails on main: the test looked for the old wording**
+    (`daily/fix-ctrl-c-test`). The run of main on December 22 failed "it
+    says how to finish it" and "it says how to undo it": the test looked
+    for "  bunny switch" and "  bunny rollback", but `bunny status` prints
+    "doas bunny switch" and "doas bunny rollback" (sudo on a sudo system),
+    as its code, its unit tests and the Guide all say it should, since the
+    commands need root. Fix: the test looks for the doas lines, at their
+    exact indent. bunny itself is unchanged. The branch's own test,
+    `tests/vm/fix-ctrl-c-test.sh`, only runs apply-ctrl-c: delete it once
+    this is merged, or the run of main runs that test twice. (36 is taken twice, by
+    `daily/fix-secure-boot-tests` and `daily/fix-limine-start`.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
