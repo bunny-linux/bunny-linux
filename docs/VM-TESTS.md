@@ -25,6 +25,17 @@ fresh VM's boot menu waits for a key, the setup can't get in without one:
 run `HEADLESS=0 tools/test-prs.sh --setup` and press Enter in its window. Only the
 snapshot changes; `clean-install` stays as it was.
 
+The firmware's settings (`OVMF_VARS.fd`: boot entries, Secure Boot keys,
+crash records the kernel keeps there) aren't on the VM's disk, so a disk
+snapshot alone doesn't bring them back. `tools/bunny-vm.sh snap` saves a
+copy next to the disk (`OVMF_VARS.<snapshot>.fd`) and `restore` puts it
+back, so every test starts with the same firmware settings whatever the
+tests before it wrote there (December 22: real installs and Secure Boot
+tests filled the firmware's store until sbctl said "no space left on
+device"). A snapshot made before that has no copy: the first run gives
+`clean-install-auto` the firmware's blank settings, which the VM starts
+with as it did when it was installed.
+
 ## On the test machine (every night, nobody needed)
 
 A self-hosted runner with the label `bunny-vm` runs the same tests on its

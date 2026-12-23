@@ -26,6 +26,7 @@ broot() {
 }
 
 section "The firmware is ready for your own keys"
+firmware_space "at the start (left by earlier tests, if any)"
 b status
 expect "status sees the firmware in Setup Mode" "Setup Mode"
 expect "status says how to turn it on" "bunny secure-boot enroll"
@@ -107,6 +108,7 @@ expect "it shows what it will do first" "This puts your own Secure Boot keys int
 expect "GRUB and the kernel are signed with your key" "checked and signed: GRUB and the newest kernel"
 refuse "nothing is signed only by someone else" "signed, but not with your key"
 expect "no means nothing changed" "Nothing was changed."
+firmware_space "just before enroll"
 broot secure-boot enroll --root "$m" --yes
 status_is "enroll finishes" 0
 expect "it says the keys are in" "✓ Your keys are in the firmware (Microsoft's kept)."

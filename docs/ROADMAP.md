@@ -391,6 +391,19 @@ after 28 and 29.
     refuses a VM an earlier test left running, and counts "VM didn't start"
     as a failure (✗) with the reason on the PR. Not a hotspot; it changes
     `tools/test-prs.sh`, which the runner uses from main.
+36. [~] **Secure Boot tests fail on main: "no space left on device"**
+    (`daily/fix-secure-boot-tests`). The run of main on December 22 had
+    secure-boot-vm, secure-boot-attacks and secure-boot-honest-checks
+    all stop at `bunny secure-boot enroll`: sbctl couldn't write the KEK
+    variable because the firmware's variable store was full. The VM's
+    firmware settings (OVMF_VARS.fd) aren't part of the disk snapshot, so
+    whatever the daytime rounds and hand runs (one VM, no lanes) wrote there
+    stayed for every later test, and each night's lanes start from that copy.
+    Fix: a snapshot keeps its own copy of the firmware settings and
+    restoring it puts them back; the tests print how full the store is at
+    the start and before enroll; and bunny says what to do when a real
+    computer's store is full (crash records, then a restart). Likely, not
+    proven: the next run's LOOK lines say.
 38. [~] **apply-ctrl-c fails on main: the test looked for the old wording**
     (`daily/fix-ctrl-c-test`). The run of main on December 22 failed "it
     says how to finish it" and "it says how to undo it": the test looked

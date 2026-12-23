@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When `bunny secure-boot enroll` fails because the firmware's storage for
+  its settings is full ("no space left on device"), it now says what to
+  do: move out the crash records `bunny status` shows, restart, and try
+  again.
 - Five different configs are now installed for real in the nightly VM
   tests, one a night in turn: the minimal starter, a Hyprland desktop set up
   as the Guide says, Limine on an encrypted disk, a few changed USE flags

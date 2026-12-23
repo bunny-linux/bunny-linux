@@ -218,15 +218,7 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        bail!(
-            "sbctl couldn't put the keys into the firmware.\n  sbctl said:\n{}\n  The \
-             firmware still has what it had, and Secure Boot is still off.",
-            crate::emerge::tail(&said, 10)
-                .lines()
-                .map(|l| format!("    {l}"))
-                .collect::<Vec<_>>()
-                .join("\n")
-        );
+        bail!("{}", enroll_failed_text(&said, admin));
     }
     println!(
         "✓ Your keys are in the firmware (Microsoft's kept).\n\n\
@@ -235,6 +227,35 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
          restart, turn it on in the firmware's settings."
     );
     Ok(ExitCode::SUCCESS)
+}
+
+/// What enroll says when sbctl couldn't write the keys: sbctl's last lines,
+/// that nothing changed, and what to do when the reason is one bunny knows.
+fn enroll_failed_text(said: &str, admin: &str) -> String {
+    let lines = crate::emerge::tail(said, 10)
+        .lines()
+        .map(|l| format!("    {l}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut text = format!(
+        "sbctl couldn't put the keys into the firmware.\n  sbctl said:\n{lines}\n  The \
+         firmware still has what it had, and Secure Boot is still off."
+    );
+    // The firmware keeps its settings in a small store (often 64 to 256 KB),
+    // and Linux won't fill its last few KB. Crash records the kernel saved
+    // there (pstore) are the usual reason it's full, and many firmwares only
+    // tidy away the space of deleted settings while the computer starts.
+    if said.contains("no space left on device") {
+        text.push_str(&format!(
+            "\n  The firmware's storage for its settings is full, so the keys didn't fit.\n  \
+             Fix:\n    1. Run `{admin} bunny status`. If it shows a \"Crash\" line, the \
+             firmware is keeping crash messages: run the commands under it to move them \
+             to /var/log/pstore, which frees their space.\n    2. Restart ({admin} \
+             reboot): many firmwares only free the space of removed settings while the \
+             computer starts.\n    3. Run `{admin} bunny secure-boot enroll` again."
+        ));
+    }
+    text
 }
 
 /// Why enroll stops on a computer without a TPM, and what to do.
@@ -307,6 +328,41 @@ mod tests {
         assert_eq!(c.needed, vec![r.join("boot/vmlinuz-6.18.10-gentoo-dist")]);
         put(r, "boot/vmlinuz-6.18.10-gentoo-dist", &pe_signed_with(OWN));
         assert!(check(r).needed.is_empty());
+    }
+
+    /// December 22: in the test VM, sbctl couldn't write the KEK variable
+    /// because the firmware's store was full. The same can happen on a real
+    /// computer whose firmware is keeping crash records.
+    #[test]
+    fn a_full_firmware_store_says_what_to_do() {
+        let said = "Enrolling keys to EFI variables...\nWith vendor keys from microsoft...✗ \n\
+                    couldn't sync keys: couldn't write efi variable: write \
+                    /sys/firmware/efi/efivars/KEK-8be4df61-93ca-11d2-aa0d-00e098032b8c: \
+                    no space left on device\n";
+        let text = enroll_failed_text(said, "doas");
+        assert!(text.contains("no space left on device"), "{text}");
+        assert!(text.contains("Secure Boot is still off."), "{text}");
+        assert!(
+            text.contains("The firmware's storage for its settings is full"),
+            "{text}"
+        );
+        assert!(text.contains("`doas bunny status`"), "{text}");
+        assert!(text.contains("Restart (doas reboot)"), "{text}");
+        assert!(
+            text.contains("`doas bunny secure-boot enroll` again"),
+            "{text}"
+        );
+    }
+
+    /// Any other failure shows sbctl's words and no advice that may not fit.
+    #[test]
+    fn other_enroll_failures_show_what_sbctl_said() {
+        let text = enroll_failed_text("couldn't sync keys: permission denied\n", "doas");
+        assert!(
+            text.contains("    couldn't sync keys: permission denied"),
+            "{text}"
+        );
+        assert!(!text.contains("storage for its settings is full"), "{text}");
     }
 
     #[test]
