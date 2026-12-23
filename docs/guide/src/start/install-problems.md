@@ -81,6 +81,19 @@ them); attach the newest one.
 > again. If it stays, the message shows a line that uses a public name
 > server; run it, then `welcome`.
 
+> **If you see this:** `⚠ Joined <network>, but the router hasn't given this
+> computer an address yet, so nothing online works.` `bunny wifi` joined the
+> network, but waited 20 seconds without getting an address from the router.
+> Run `bunny wifi` again in a minute. If it keeps happening, restart the
+> router, or try another network or a phone's hotspot.
+
+> **If you see this:** `⚠ Joined <network> and got an address, but names
+> don't look up yet (DNS: distfiles.gentoo.org didn't answer)`. The network
+> works, but looking up names (DNS) doesn't yet, so downloads would fail.
+> Wait a minute and run `welcome`: if it ends with "✓ You're online.", go
+> on. If it doesn't, run `bunny wifi` again, or check the DNS setting in
+> your router.
+
 > **If you see this:** `✗ Couldn't connect to <network>: the password may be
 > wrong, or the network is too far away.` Usually a typo in the password.
 > Answer Enter to `Type the password again, showing it this time? [Y/n]`

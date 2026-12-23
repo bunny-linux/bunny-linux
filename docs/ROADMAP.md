@@ -360,7 +360,7 @@ after 28 and 29.
 
 **From the G16, December 20** (the #488 check on real hardware):
 
-33. [ ] **`bunny wifi` says "Connected" before you're online.** It prints
+33. [~] **`bunny wifi` says "Connected" before you're online.** (`daily/wifi-online`) It prints
     `✓ Connected to <network>.` as soon as it joins, before the computer
     has an address and a DNS server, so a lookup right after can fail
     ("Temporary failure in name resolution"; a ping to an address worked
