@@ -1224,6 +1224,24 @@ go into 0.2:
      its own PR. Pressing Enter all the way through stays the guided
      install. The live USB, where nothing runs from the drives, is the
      place for jobs a running system can't do.
+   - **Several formats, each one tested** (the maintainer, December 23: it
+     has to stay as flexible as Gentoo). bunny recommends one and says why;
+     the others are there to pick:
+     - only used on Linux: btrfs (recommended), ext4 or XFS;
+     - shared with Windows or a Mac: exFAT;
+     - FAT32 for small USB sticks and devices that need it;
+     - NTFS drives are used as they are; making new ones comes later, and
+       so do F2FS and ZFS (ZFS isn't part of the Linux kernel).
+     A format counts as supported only with its own VM test: make it, copy
+     files on, restart, find the same files; and what happens on a full
+     drive, a drive pulled out, and a missing program (bunny offers to
+     install the format's tools).
+   - **During an install, the same choices for every other drive.** The
+     system's own drive keeps btrfs as the answer Enter gives, because undo
+     needs it. ext4 and XFS become a choice there too, under "More
+     choices", saying plainly what you give up: no undo, no earlier
+     versions of your files. Each is a real install test, so they come
+     last, one at a time. Until then `--mounted` is the way.
    - Hotspot: CLAUDE.md's review gates apply to every step.
 
 
