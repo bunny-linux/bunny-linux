@@ -308,9 +308,10 @@ problem.
   plain `emerge`, or one whose signing failed). Under it, one `doas sbctl
   sign -s /boot/<kernel>` per kernel to copy, then `doas sbctl verify`
   lists it as signed. Only with Secure Boot on and your own keys: off, or
-  with someone else's keys, bunny doesn't look. When /boot can only be read
-  as root (an encrypted install), bunny can't look at the kernels as your
-  user and says nothing here: `doas bunny status` checks them.
+  with someone else's keys, bunny doesn't look. On a Bunny install /boot
+  (the EFI partition) can only be read as root, so as your user the ✓ line
+  gets a line under it: "Whether every kernel in /boot is signed with your
+  key wasn't checked", and `doas bunny status` to check.
 
 See [Secure Boot](../tasks/secure-boot.md) for what works with it on today.
 

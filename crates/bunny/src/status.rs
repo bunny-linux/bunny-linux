@@ -84,6 +84,10 @@ pub struct Status {
     /// With Secure Boot on and your keys in the firmware: kernels in /boot
     /// not signed with your key, which the firmware won't start.
     pub kernels_not_signed: Vec<String>,
+    /// That check was wanted (Secure Boot on, your keys) but couldn't be
+    /// done: /boot can only be read as root, as a Bunny install's EFI
+    /// partition is mounted.
+    pub kernels_signing_unchecked: bool,
     /// A newer kernel or NVIDIA driver waits for a restart.
     pub restart: Vec<crate::restart::Reason>,
     /// What went wrong at the last start (failed services, microcode that
@@ -233,7 +237,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
 
     let secure_boot = crate::secureboot::read(root);
-    let kernels_not_signed = unsigned_kernels(&secure_boot, root);
+    let (kernels_not_signed, kernels_signing_unchecked) = unsigned_kernels(&secure_boot, root);
 
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
@@ -260,6 +264,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo_waiting,
         secure_boot: Some(secure_boot),
         kernels_not_signed,
+        kernels_signing_unchecked,
         outside_repositories,
         outside_flatpaks,
         flatpak_source,
@@ -296,9 +301,10 @@ fn kernel_check(root: &Path, separate_boot: bool, needs_root: bool) -> (Vec<Stri
 /// The kernels the firmware won't start (fix 14): only asked when Secure
 /// Boot is on with your own keys in the firmware. Off, or with only
 /// someone else's keys, a kernel without your signature isn't a problem
-/// bunny can see. When /boot can't be read, nothing is said here (the
-/// Kernel line already says /boot needs root).
-fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> Vec<String> {
+/// bunny can see. The second value is true when it should have looked but
+/// couldn't: /boot can only be read as root (a Bunny install's EFI
+/// partition is mounted that way), so status says to run it with doas.
+fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> (Vec<String>, bool) {
     let on_with_your_keys = matches!(
         secure_boot,
         crate::secureboot::State::Uefi {
@@ -308,9 +314,12 @@ fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> Vec<
         }
     );
     if !on_with_your_keys {
-        return Vec::new();
+        return (Vec::new(), false);
     }
-    crate::secureboot::kernels_not_yours(root).unwrap_or_default()
+    match crate::secureboot::kernels_not_yours(root) {
+        Some(kernels) => (kernels, false),
+        None => (Vec::new(), true),
+    }
 }
 
 /// How old the Gentoo package tree is: the newest of the files a sync
@@ -1326,6 +1335,17 @@ impl Status {
                 // next line.
                 more_wrapped(&mut out, note);
             }
+            // As your user on a Bunny install, /boot is root's only: say
+            // the kernels weren't looked at, rather than let the ✓ imply
+            // they were.
+            if self.kernels_signing_unchecked {
+                more_wrapped(
+                    &mut out,
+                    "Whether every kernel in /boot is signed with your key wasn't checked: \
+                     /boot can only be read as root. To check it too:",
+                );
+                command(&mut out, &format!("{admin} bunny status"));
+            }
         }
 
         out.push('\n');
@@ -1503,6 +1523,7 @@ mod tests {
             boot_undo: None,
             boot_undo_waiting: None,
             kernels_not_signed: vec![],
+            kernels_signing_unchecked: false,
             secure_boot: None,
             outside_repositories: vec![],
             outside_flatpaks: vec![],
@@ -2080,6 +2101,30 @@ mod tests {
             assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
         }
 
+        // As your user, with /boot root's only: the ✓ stays, and a line
+        // under it says the kernels weren't looked at.
+        let unsigned = std::mem::take(&mut s.kernels_not_signed);
+        s.kernels_signing_unchecked = true;
+        assert!(s.all_good(), "not a problem, only unchecked");
+        let text = s.render();
+        assert!(
+            text.contains("✓ Secure Boot   on, with your own keys"),
+            "{text}"
+        );
+        assert!(
+            text.contains("checked: /boot can only be read as root"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("\n                  {admin} bunny status\n")),
+            "{text}"
+        );
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
+        }
+        s.kernels_signing_unchecked = false;
+        s.kernels_not_signed = unsigned;
+
         s.kernels_not_signed
             .push("vmlinuz-6.18.64-gentoo-dist".into());
         let text = s.render();
@@ -2113,7 +2158,14 @@ mod tests {
             pe_signed_with(OWN),
         )
         .unwrap();
-        assert!(gather(&config, root, NOW).kernels_not_signed.is_empty());
+        let s = gather(&config, root, NOW);
+        assert!(s.kernels_not_signed.is_empty());
+        assert!(!s.kernels_signing_unchecked);
+        // /boot that can't be read: unchecked, not "all signed".
+        std::fs::remove_dir_all(root.join("boot")).unwrap();
+        let s = gather(&config, root, NOW);
+        assert!(s.kernels_not_signed.is_empty());
+        assert!(s.kernels_signing_unchecked);
     }
 
     #[test]

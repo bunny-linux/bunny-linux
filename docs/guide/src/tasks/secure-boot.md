@@ -194,10 +194,11 @@ when GRUB updates bunny sets it up again and signs it.
 
 ### Check that every kernel will start
 
-As your user:
+`/boot` can only be read as root on a Bunny install, so run status with
+`doas`:
 
 ```sh
-bunny status
+doas bunny status
 ```
 
 A good result is the Secure Boot line with a ✓:
@@ -220,15 +221,22 @@ names the kernel, and gives the command that signs it:
 ```
 
 Copy the `doas sbctl sign` line as it is printed (it has the real file
-name), run it, then run `bunny status` again: the line should be back to
-the ✓ above.
+name), run it, then run `doas bunny status` again: the line should be back
+to the ✓ above.
 
-What this check can't see: with `/boot` readable only by root (an
-encrypted install), `bunny status` as your user can't look at the kernels
-and says nothing about them; run `doas bunny status` to check. It also
-only looks at the kernels in `/boot` itself, not the undo copies in
-`/boot/bunny/files` (`bunny apply` signs those; `doas sbctl verify` lists
-them).
+Run as your user (plain `bunny status`), the ✓ line gets a line under it
+instead, because your user can't read `/boot`:
+
+```
+✓ Secure Boot   on, with your own keys (sbctl)
+                Whether every kernel in /boot is signed with your key wasn't
+                checked: /boot can only be read as root. To check it too:
+                  doas bunny status
+```
+
+What this check can't see: it only looks at the kernels in `/boot` itself,
+not the undo copies in `/boot/bunny/files` (`bunny apply` signs those;
+`doas sbctl verify` lists them).
 
 ## If you see this
 

@@ -76,7 +76,7 @@ section "One more kernel in /boot, not signed with your key"
 # same file, unsigned. Named to sort before the real one, so it isn't
 # "the newest kernel" (no restart reminder) and the boot menu, already
 # written, doesn't list it: the system still starts with the signed one.
-real=$(doas ls "$m/boot" | grep '^vmlinuz-' | sort -V | tail -n 1)
+real=$(doas ls "$m/boot" | grep '^vmlinuz-' | grep -v '\.old$' | sort -V | tail -n 1)
 unsigned=vmlinuz-6.0.0-unsigned-test
 if [ -z "$real" ]; then
     fail "the installed system has a kernel in /boot" "$(doas ls "$m/boot" 2>&1 | tr '\n' ' ')"
@@ -110,6 +110,18 @@ PY
     echo "  sbctl verify (inside the installed system):"
     doas chroot "$m" sbctl verify 2>&1 | sed 's/^/      /' | head -n 12
 fi
+# On a Bunny install /boot (the EFI partition) is root's only, so the
+# kernels can only be checked as root. For this test only, the installed
+# system's tester may run bunny as root without a password (doas or sudo,
+# whichever the installed system uses).
+if doas test -f "$m/etc/doas.conf"; then
+    echo "permit nopass tester as root cmd bunny" | doas tee -a "$m/etc/doas.conf" >/dev/null
+fi
+if doas test -d "$m/etc/sudoers.d"; then
+    echo "tester ALL=(root) NOPASSWD: /usr/bin/bunny, /usr/local/bin/bunny" |
+        doas tee "$m/etc/sudoers.d/zz-bunny-test" >/dev/null
+    doas chmod 440 "$m/etc/sudoers.d/zz-bunny-test"
+fi
 for d in proc sys dev; do doas umount -R "$m/$d" 2>/dev/null; done
 doas umount "$m/boot"
 uid=$(doas grep '^tester:' "$m/etc/passwd" | cut -d: -f3,4)
@@ -134,24 +146,36 @@ gap() { echo "LOOK  $1"; }
 unsigned=vmlinuz-6.0.0-unsigned-test
 sb=$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')
 [ "$sb" = 1 ] && ok "it started with Secure Boot on" || no "it started with Secure Boot on" "SecureBoot variable: ${sb:-unreadable}"
+# As your user: /boot is root's only, so status can't look, and says so.
 out=$(bunny status 2>&1)
+printf '%s\n' "$out" | sed -n '/Secure Boot/,$p' | sed 's/^/      | /'
+if ls /boot >/dev/null 2>&1; then
+    gap "/boot can be read as your user here, so status looked at the kernels without root"
+else
+    case "$out" in *"/boot can only be read as root. To check it too:"*)
+        ok "as your user, status says the kernels weren't checked and how to check them" ;;
+        *) no "as your user, status says the kernels weren't checked and how to check them" ;; esac
+fi
+# As root: the unsigned copy is named, with the command that signs it.
+if command -v doas >/dev/null && doas -n bunny --version >/dev/null 2>&1; then
+    out=$(doas -n bunny status 2>&1)
+else
+    out=$(sudo -n bunny status 2>&1)
+fi
 sbpart=$(printf '%s\n' "$out" | sed -n '/Secure Boot/,/sbctl verify/p')
 printf '%s\n' "$sbpart" | sed 's/^/      | /'
-if ! ls /boot >/dev/null 2>&1; then
-    gap "/boot can't be read as your user here, so status can't look at the kernels (it says nothing then): run 'doas bunny status' by hand"
-else
-    case "$out" in *"⚠ Secure Boot   on, but 1 kernel in /boot isn't signed with your key:"*)
-        ok "status warns that a kernel in /boot isn't signed with your key" ;;
-        *) no "status warns that a kernel in /boot isn't signed with your key" "$(printf '%s\n' "$out" | tail -n 12 | tr '\n' '|')" ;; esac
-    case "$sbpart" in *"$unsigned"*) ok "it names the unsigned kernel" ;;
-        *) no "it names the unsigned kernel" ;; esac
-    case "$sbpart" in *"sbctl sign -s /boot/$unsigned"*) ok "it gives the command that signs it" ;;
-        *) no "it gives the command that signs it" ;; esac
-    case "$sbpart" in *"$real"*) no "the signed kernel ($real) isn't named" ;;
-        *) ok "the signed kernel ($real) isn't named" ;; esac
-    case "$out" in *"Things marked ⚠ or ✗ need a look"*) ok "status doesn't say everything is in order" ;;
-        *) no "status doesn't say everything is in order" ;; esac
-fi
+case "$out" in *"⚠ Secure Boot   on, but 1 kernel in /boot isn't signed with your key:"*)
+    ok "status warns that a kernel in /boot isn't signed with your key" ;;
+    *) no "status warns that a kernel in /boot isn't signed with your key" "$(printf '%s\n' "$out" | tail -n 12 | tr '\n' '|')" ;; esac
+case "$sbpart" in *"$unsigned"*) ok "it names the unsigned kernel" ;;
+    *) no "it names the unsigned kernel" ;; esac
+case "$sbpart" in *"sbctl sign -s /boot/$unsigned"*) ok "it gives the command that signs it" ;;
+    *) no "it gives the command that signs it" ;; esac
+case "$sbpart" in *"$real "*|*"$real,"*|*"$real
+"*) no "the signed kernel ($real) isn't named" ;;
+    *) ok "the signed kernel ($real) isn't named" ;; esac
+case "$out" in *"Things marked ⚠ or ✗ need a look"*) ok "status doesn't say everything is in order" ;;
+    *) no "status doesn't say everything is in order" ;; esac
 CHECK
     pass "the installed system is ready to be started by the runner"
 else

@@ -1616,8 +1616,9 @@ by hand. Following principles 8 and 9:
   certificate in the firmware's db, a `/boot/vmlinuz-*` not signed with
   your key makes the line a ⚠ naming each such kernel, with `sbctl sign -s`
   for each (the firmware won't start it). Off, or with someone else's keys,
-  bunny doesn't look; when /boot can't be read (root only), it says nothing
-  rather than guess.
+  bunny doesn't look. A Bunny install's /boot is root's only, so as your
+  user the ✓ line says the kernels weren't checked and gives `doas bunny
+  status`, rather than let the ✓ imply they were.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes
