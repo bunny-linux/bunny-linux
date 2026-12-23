@@ -177,6 +177,41 @@ main") does the same:
 
 A FAIL there gets fixed before new work, like a FAIL on a PR.
 
+### Different configs, one each night
+
+Most installs in these tests take the starter config. `tests/vm/configs/`
+holds a few other `bunny.toml` files, and `tests/vm/configs-each-night.sh`
+installs one of them for real each night, taking turns by the day of the
+year, so the nightly run of `main` gets one install longer, not five:
+
+| Config | What it tries |
+|---|---|
+| `minimal` | The starter config, unchanged |
+| `hyprland` | A Hyprland desktop, the way the Guide's Hyprland page sets it up (it compiles: the longest one) |
+| `limine-encrypted` | Limine as the boot menu, on an encrypted disk |
+| `use-flags-and-source` | A few USE flags changed, and tmux compiled here (`prebuilt = false`) |
+| `flatpak` | A Flatpak app from Flathub |
+
+Every night all of them get a `bunny check` (seconds), and `cargo test`
+checks that each still loads. Tonight's is installed onto the spare disk
+and checked there (the packages, the flags they were built with, the boot
+menu, the Flatpak app); then the runner starts it and checks it from
+inside, `bunny status` included. The first LOOK line says which config
+ran and which comes tomorrow.
+
+- **The encrypted one isn't started:** the runner can't type the disk
+  password at start. Its disk is unlocked with the password instead (what
+  the startup image does), and its boot menu and startup image are checked.
+- **A config by hand**, in a test VM with a spare disk:
+  `CONFIG=hyprland sh configs-each-night.sh`. Through the runner, it's
+  tonight's: `tools/test-prs.sh --main configs-each-night`.
+- **A new config:** a file in `tests/vm/configs/`, a `# needs: file
+  tests/vm/configs/<name>.toml` line at the top of the test (`cargo test`
+  fails without it), and its own checks in the test's `config_checks` and
+  boot checks.
+- **A config that follows a Guide page** (`hyprland`) changes with that
+  page.
+
 ## Daytime tests
 
 The test machine is idle most of the day, so it runs tests too long for the

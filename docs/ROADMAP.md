@@ -173,11 +173,16 @@ it finds becomes its own fix here.
     new installs. The test now checks the page against the build being
     tested (at `/usr/bin/bunny`; one in `/usr/local/bin` reads as the
     installer's leftover copy) and shows the packaged one's words as a LOOK.
-13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
+13. [~] **Different configs, one each night.** A handful of `bunny.toml`
     files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
     encryption; a few changed USE flags and one package compiled from
     source; Flatpak apps. One real install each night, rotating by the
     day of the year, so the nightly run stays about the same length.
+    PR: `daily/configs-each-night` (`tests/vm/configs-each-night.sh`; five
+    configs, all checked with `bunny check` every night, tonight's installed
+    and started; `CONFIG=<name>` picks one by hand). Left for later: the
+    encrypted one is checked on its disk but not started, since the runner
+    can't type the disk password (a QEMU monitor `sendkey`, or TPM unlock).
 14. [ ] **`bunny status` warns about a kernel the firmware won't start**
     (from 10): with Secure Boot on, a kernel in /boot not signed with your
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠

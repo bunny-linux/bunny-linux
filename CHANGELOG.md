@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Five different configs are now installed for real in the nightly VM
+  tests, one a night in turn: the minimal starter, a Hyprland desktop set up
+  as the Guide says, Limine on an encrypted disk, a few changed USE flags
+  with one package compiled from source, and a Flatpak app. Each installed
+  system is checked, and started where the test machine can (not yet the
+  encrypted one: it can't type the disk password).
 - The Guide's "Install Bunny Linux" page is now run as written in a VM test
   every night: its commands, in order, with the answers it gives, so the
   page can't quietly drift from what `bunny install` asks and prints.
