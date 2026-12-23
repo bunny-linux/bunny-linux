@@ -31,53 +31,93 @@ pub enum Online {
     Yes,
     /// Joined, but the router hasn't given an address yet.
     NoAddress,
-    /// An address, but names don't look up (DNS).
+    /// An address on the network, but no way out of it (the router gave
+    /// no gateway: a network that only reaches its own computers).
+    NoWayOut,
+    /// An address and a way out, but names don't look up (DNS).
     NoNames,
 }
 
-/// Whether `device` has a default route ("send everything else this
-/// way"), in IPv4 or IPv6. `root` is `/` except in tests.
-pub fn has_default_route(root: &Path, device: &str) -> bool {
-    let v4 = std::fs::read_to_string(root.join("proc/net/route")).unwrap_or_default();
-    let v6 = std::fs::read_to_string(root.join("proc/net/ipv6_route")).unwrap_or_default();
-    default_route_v4(&v4, device) || default_route_v6(&v6, device)
+/// What the routing tables say about one device.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Routes {
+    /// A route to the network the device is on: it has an address there.
+    /// Link-local addresses (169.254…, fe80::) don't count: a computer
+    /// gives itself one of those when nobody hands out addresses.
+    pub network: bool,
+    /// A default route ("send everything else this way"): a way out.
+    pub default: bool,
 }
 
-/// `/proc/net/route`: a header line, then one route per line. The default
-/// route has destination 00000000 and mask 00000000:
+/// The device's routes, IPv4 and IPv6 together. `root` is `/` except in
+/// tests.
+pub fn routes(root: &Path, device: &str) -> Routes {
+    let v4 = std::fs::read_to_string(root.join("proc/net/route")).unwrap_or_default();
+    let v6 = std::fs::read_to_string(root.join("proc/net/ipv6_route")).unwrap_or_default();
+    let (a, b) = (routes_v4(&v4, device), routes_v6(&v6, device));
+    Routes {
+        network: a.network || b.network,
+        default: a.default || b.default,
+    }
+}
+
+/// `/proc/net/route`: a header line, then one route per line, with the
+/// addresses in hex, lowest byte first. The default route has destination
+/// and mask 00000000; 169.254.0.0 is `0000FEA9`:
 ///
 /// ```text
 /// Iface  Destination  Gateway   Flags  RefCnt  Use  Metric  Mask      ...
 /// wlan0  00000000     0102A8C0  0003   0       0    600     00000000  ...
+/// wlan0  0002A8C0     00000000  0001   0       0    600     00FFFFFF  ...
 /// ```
-fn default_route_v4(table: &str, device: &str) -> bool {
-    table.lines().skip(1).any(|line| {
+fn routes_v4(table: &str, device: &str) -> Routes {
+    let mut found = Routes::default();
+    for line in table.lines().skip(1) {
         let columns: Vec<&str> = line.split_whitespace().collect();
-        columns.len() >= 8
-            && columns[0] == device
-            && columns[1] == "00000000"
-            && columns[7] == "00000000"
-    })
+        if columns.len() < 8 || columns[0] != device {
+            continue;
+        }
+        let (destination, mask) = (columns[1], columns[7]);
+        if destination == "00000000" && mask == "00000000" {
+            found.default = true;
+        } else if !destination.ends_with("FEA9") {
+            found.network = true;
+        }
+    }
+    found
 }
 
 /// `/proc/net/ipv6_route`: no header; the destination (32 hex digits) and
 /// its prefix length come first, the device last. The default route is
-/// `::/0`.
-fn default_route_v6(table: &str, device: &str) -> bool {
-    table.lines().any(|line| {
+/// `::/0`; `fe80…` is link-local and `ff…` is multicast, which every
+/// device has.
+fn routes_v6(table: &str, device: &str) -> Routes {
+    let mut found = Routes::default();
+    for line in table.lines() {
         let columns: Vec<&str> = line.split_whitespace().collect();
-        columns.len() >= 10
-            && columns[0].chars().all(|c| c == '0')
-            && columns[1] == "00"
-            && columns.last() == Some(&device)
-    })
+        if columns.len() < 10 || columns.last() != Some(&device) {
+            continue;
+        }
+        let (destination, length) = (columns[0], columns[1]);
+        if length == "00" && destination.chars().all(|c| c == '0') {
+            found.default = true;
+        } else if !destination.starts_with("fe80") && !destination.starts_with("ff") {
+            found.network = true;
+        }
+    }
+    found
 }
 
 /// Checks once. The lookup is given 5 seconds: with no DNS server
 /// answering, `getent` would otherwise wait much longer.
 pub fn check(runner: &mut dyn Runner, root: &Path, device: &str) -> Online {
-    if !has_default_route(root, device) {
-        return Online::NoAddress;
+    let routes = routes(root, device);
+    if !routes.default {
+        return if routes.network {
+            Online::NoWayOut
+        } else {
+            Online::NoAddress
+        };
     }
     let lookup = ["timeout", "5", "getent", "hosts", NAME_TO_LOOK_UP].map(String::from);
     match runner.output(&lookup) {
@@ -131,6 +171,12 @@ pub fn message(network: &str, state: Online) -> String {
              yet, so nothing online works. Run `bunny wifi` again in a minute; if this \
              keeps happening, restart the router."
         ),
+        Online::NoWayOut => format!(
+            "⚠ Joined {network} and got an address, but the router gave no way out to \
+             the internet, so only computers on this network can be reached. Run \
+             `bunny wifi` again in a minute; if this keeps happening, the network may \
+             not be meant for the internet: try another one."
+        ),
         Online::NoNames => format!(
             "⚠ Joined {network} and got an address, but names don't look up yet (DNS: \
              {NAME_TO_LOOK_UP} didn't answer), so most things online won't work. Wait a \
@@ -182,37 +228,70 @@ mod tests {
             "{ROUTE_HEADER}wlan0\t00000000\t0102A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0\n\
              wlan0\t0002A8C0\t00000000\t0001\t0\t0\t600\t00FFFFFF\t0\t0\t0\n"
         );
-        assert!(default_route_v4(&table, "wlan0"));
-        // Another device's way out isn't this one's (a cable plugged in too).
-        assert!(!default_route_v4(&table, "wlp2s0"));
+        let both = Routes {
+            network: true,
+            default: true,
+        };
+        assert_eq!(routes_v4(&table, "wlan0"), both);
+        // Another device's routes aren't this one's (a cable plugged in too).
+        assert_eq!(routes_v4(&table, "wlp2s0"), Routes::default());
     }
 
     #[test]
-    fn a_local_route_alone_isnt_a_way_out() {
-        // What a link-local address (169.254…) or a half-done join leaves.
+    fn a_link_local_address_isnt_an_address_from_the_router() {
+        // What a computer gives itself when nobody hands out addresses.
         let table = format!(
             "{ROUTE_HEADER}wlan0\t0000FEA9\t00000000\t0001\t0\t0\t1000\t0000FFFF\t0\t0\t0\n"
         );
-        assert!(!default_route_v4(&table, "wlan0"));
-        assert!(!default_route_v4(ROUTE_HEADER, "wlan0"));
+        assert_eq!(routes_v4(&table, "wlan0"), Routes::default());
+        assert_eq!(routes_v4(ROUTE_HEADER, "wlan0"), Routes::default());
     }
 
     #[test]
-    fn an_ipv6_default_route_counts_but_not_the_one_on_lo() {
+    fn ipv6_routes_count_but_not_link_local_multicast_or_lo() {
         let zeros = "00000000000000000000000000000000";
         let gateway = "fe800000000000000000000000000001";
-        let on_wifi =
+        let default =
             format!("{zeros} 00 {zeros} 00 {gateway} 00000400 00000001 00000000 00450003 wlan0\n");
-        assert!(default_route_v6(&on_wifi, "wlan0"));
+        assert!(routes_v6(&default, "wlan0").default);
         // The kernel's "unreachable" default lives on lo.
         let on_lo =
             format!("{zeros} 00 {zeros} 00 {zeros} ffffffff 00000001 00000000 00200200 lo\n");
-        assert!(!default_route_v6(&on_lo, "wlan0"));
-        // A network's own prefix isn't the default.
+        assert_eq!(routes_v6(&on_lo, "wlan0"), Routes::default());
+        // Every device has these two, address or not.
+        let everyone = format!(
+            "fe800000000000000000000000000000 40 {zeros} 00 {zeros} 00000100 00000001 00000000 00000001 wlan0\n\
+             ff000000000000000000000000000000 08 {zeros} 00 {zeros} 00000100 00000001 00000000 00000001 wlan0\n"
+        );
+        assert_eq!(routes_v6(&everyone, "wlan0"), Routes::default());
+        // A network's own prefix: an address, but not a way out.
         let prefix = format!(
             "fd000000000000000000000000000000 40 {zeros} 00 {zeros} 00000100 00000001 00000000 00000001 wlan0\n"
         );
-        assert!(!default_route_v6(&prefix, "wlan0"));
+        assert_eq!(
+            routes_v6(&prefix, "wlan0"),
+            Routes {
+                network: true,
+                default: false
+            }
+        );
+    }
+
+    #[test]
+    fn an_address_with_no_gateway_is_said_as_such() {
+        // Seen in the VM test's access point (December 23): the station got
+        // 192.168.77.3/28 but the access point gave no gateway. Saying
+        // "no address" there was wrong.
+        let v4 = format!(
+            "{ROUTE_HEADER}wlan0\t004DA8C0\t00000000\t0001\t0\t0\t3007\tF0FFFFFF\t0\t0\t0\n"
+        );
+        let root = root_with(&v4, "");
+        let mut runner = Lookup {
+            works: true,
+            asked: 0,
+        };
+        assert_eq!(check(&mut runner, root.path(), "wlan0"), Online::NoWayOut);
+        assert_eq!(runner.asked, 0);
     }
 
     #[test]
@@ -315,7 +394,13 @@ mod tests {
         assert!(no_names.contains("got an address"), "{no_names}");
         assert!(no_names.contains("names don't look up"));
         assert!(no_names.contains("DNS"));
+        let no_way_out = message("Home-5G", Online::NoWayOut);
+        assert!(no_way_out.contains("got an address"), "{no_way_out}");
+        assert!(no_way_out.contains("no way out to the internet"));
+        assert!(no_way_out.contains("`bunny wifi` again"));
         // Never "Connected" when it isn't online.
-        assert!(!no_address.contains("Connected") && !no_names.contains("Connected"));
+        for text in [no_address, no_names, no_way_out] {
+            assert!(!text.contains("Connected"), "{text}");
+        }
     }
 }

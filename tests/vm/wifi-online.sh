@@ -8,6 +8,9 @@
 # ("BunnyTest", with its own address server) and bunny wifi joins it from
 # the other.
 #
+# failure case: the access point gives addresses but no gateway; bunny wifi
+# must say it got an address but has no way out to the internet.
+#
 # failure case: the access point hands out no addresses (iwd's address
 # server off); bunny wifi must wait its 20 seconds, then say "⚠ Joined
 # BunnyTest, but the router hasn't given this computer an address yet", and
@@ -64,6 +67,11 @@ start_iwd() {
 # The access point: a WPA2 network named $NAME on the second radio.
 start_ap() {
     if [ "$1" = with-addresses ]; then
+        # Like a home router: addresses, and itself as the way out. (iwd's
+        # access point gives no gateway unless told: the run of December 23.)
+        printf '[Security]\nPassphrase=%s\n\n[IPv4]\nAddress=192.168.77.1\nGateway=192.168.77.1\n' "$PASSWORD"
+    elif [ "$1" = no-way-out ]; then
+        # Addresses, but no gateway: a network that only reaches itself.
         printf '[Security]\nPassphrase=%s\n\n[IPv4]\nAddress=192.168.77.1\n' "$PASSWORD"
     else
         printf '[Security]\nPassphrase=%s\n' "$PASSWORD"
@@ -112,6 +120,17 @@ if getent hosts distfiles.gentoo.org >/dev/null 2>&1; then
 else
     fail "a name looks up right after"
 fi
+doas iwctl station "$station" disconnect >/dev/null 2>&1
+doas iwctl ap "$ap" stop >/dev/null 2>&1
+
+section "failure case: a network that gives an address but no way out"
+start_iwd true
+start_ap no-way-out
+join
+expect "it joined" "Connecting to $NAME"
+expect "it says it got an address but no way out" "Joined $NAME and got an address, but the router gave no way out to the internet"
+refuse "it doesn't say there's no address" "hasn't given this computer an address"
+refuse "it never says Connected" "Connected to $NAME"
 doas iwctl station "$station" disconnect >/dev/null 2>&1
 doas iwctl ap "$ap" stop >/dev/null 2>&1
 

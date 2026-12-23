@@ -87,6 +87,13 @@ them); attach the newest one.
 > Run `bunny wifi` again in a minute. If it keeps happening, restart the
 > router, or try another network or a phone's hotspot.
 
+> **If you see this:** `⚠ Joined <network> and got an address, but the router
+> gave no way out to the internet`. The router handed out an address but not
+> a gateway (the computer that leads out to the internet), so only computers
+> on this network can be reached. Some guest or device-only networks are set
+> up like that. Run `bunny wifi` again in a minute; if it stays, try another
+> network or a phone's hotspot.
+
 > **If you see this:** `⚠ Joined <network> and got an address, but names
 > don't look up yet (DNS: distfiles.gentoo.org didn't answer)`. The network
 > works, but looking up names (DNS) doesn't yet, so downloads would fail.
