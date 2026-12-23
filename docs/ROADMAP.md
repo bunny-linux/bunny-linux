@@ -404,6 +404,19 @@ after 28 and 29.
     the start and before enroll; and bunny says what to do when a real
     computer's store is full (crash records, then a restart). Likely, not
     proven: the next run's LOOK lines say.
+37. [~] **A system installed with Limine doesn't answer in the runner**
+    (`daily/fix-limine-start`; main-test, December 21 and 22:
+    limine-undo and boot-tools-first, and limine on the 21st). The firmware
+    starts `\EFI\limine\BOOTX64.EFI` and nothing more showed, because
+    Limine and the kernel wrote only to the screen. With the serial port on
+    (this PR, December 23), it starts completely (sshd up) but dhcpcd says
+    "no valid interfaces found": no network card, so no SSH. Not Limine's
+    fault: a GRUB install did the same (rollback-no-gap, December 22), and
+    the same test had network on its first run. The tests now also write
+    the network's state to the serial port at the end of the start; the
+    fix follows from what that shows. Separately, the runner's firmware
+    settings store is the small 56 KiB one with 9 KiB free (Secure Boot's
+    "no space left on device"): a fresh 4 MB `OVMF_VARS` for the runner.
 38. [~] **apply-ctrl-c fails on main: the test looked for the old wording**
     (`daily/fix-ctrl-c-test`). The run of main on December 22 failed "it
     says how to finish it" and "it says how to undo it": the test looked
@@ -413,8 +426,7 @@ after 28 and 29.
     commands need root. Fix: the test looks for the doas lines, at their
     exact indent. bunny itself is unchanged. Merged December 23
     (#538); the branch's own test, which only ran apply-ctrl-c a second
-    time, is deleted. (36 is taken twice, by `daily/fix-secure-boot-tests`
-    and `daily/fix-limine-start`.)
+    time, is deleted.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
