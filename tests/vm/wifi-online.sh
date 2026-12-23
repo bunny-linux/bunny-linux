@@ -93,6 +93,18 @@ show_network() {
     ip route 2>&1 | sed 's/^/      | route: /'
 }
 
+# Like expect, for a sentence bunny may wrap onto two lines (it wraps at
+# 80 columns and indents the rest): the output's line breaks and indents
+# are read as single spaces first.
+expect_said() {
+    if printf '%s' "$out" | tr '\n' ' ' | tr -s ' ' | grep -qF -- "$2"; then
+        pass "$1"
+    else
+        fail "$1" "expected to see: $2"
+        show
+    fi
+}
+
 # Answers: network 1, don't show the password, the password.
 join() {
     started=$(date +%s)
@@ -128,7 +140,7 @@ start_iwd true
 start_ap no-way-out
 join
 expect "it joined" "Connecting to $NAME"
-expect "it says it got an address but no way out" "Joined $NAME and got an address, but the router gave no way out to the internet"
+expect_said "it says it got an address but no way out" "Joined $NAME and got an address, but the router gave no way out to the internet"
 refuse "it doesn't say there's no address" "hasn't given this computer an address"
 refuse "it never says Connected" "Connected to $NAME"
 doas iwctl station "$station" disconnect >/dev/null 2>&1
@@ -140,7 +152,7 @@ start_ap without-addresses
 join
 expect "it joined" "Connecting to $NAME"
 expect "it says it's waiting, and for how long" "Waiting until this computer is online (up to 20 seconds)"
-expect "it says what's missing" "Joined $NAME, but the router hasn't given this computer an address yet"
+expect_said "it says what's missing" "Joined $NAME, but the router hasn't given this computer an address yet"
 expect "it says what to try" "bunny wifi"
 refuse "it never says Connected" "Connected to $NAME"
 if [ "$took" -ge 20 ]; then
