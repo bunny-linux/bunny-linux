@@ -418,6 +418,10 @@ PR with its VM test; the open-PR limit doesn't block this list. Items marked
 **(G16)** or **(iMac)** need the maintainer's hardware and are skipped by
 unattended sessions.
 
+0. **From December 28: "Your files, back in time"** (the maintainer,
+   December 23: "this should go as soon as after 0.2", ahead of Binky):
+   item 19 of the after-alpha list, one PR per step in its order. Then
+   item 18, tab completion.
 1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
@@ -1135,7 +1139,7 @@ go into 0.2:
    address, file indexing (plocate), Portage's distcc and ccache, your
    own kernel configuration, and the Guide pages that go with them.
 18. [ ] **Tab completion for bunny** (the maintainer, December 22: "I
-   definitely use that a lot"; first after 0.2). Part 1: commands and
+   definitely use that a lot"; right after 0.2, next to 19). Part 1: commands and
    options, generated with `clap_complete` from bunny's own command list
    (`bunny completions bash|zsh|fish`), installed by the `app-admin/bunny`
    ebuild so it works with no setup, with a Guide line and a VM test that
@@ -1160,20 +1164,36 @@ go into 0.2:
      way (copies in a plain folder). `bunny status` says when the last
      copy was made and warns when it's old. The copy is encrypted, or
      bunny says plainly that it isn't.
-   - **Part 3, room for backups without partitioning by hand.** Pick a
-     drive, see what's on it, drag a slider: "use 1 TB of this 4 TB drive
-     for backups". On btrfs that needs no partition at all: a subvolume
-     with a size limit, changed any time (measure what btrfs quotas cost
-     in speed first). A plain folder is the choice for a drive that
-     already holds files. Making or shrinking a real partition comes last:
-     it can lose data, and DESIGN.md says "the disk is never repartitioned
-     outside of install", so **it needs the maintainer's decision first**.
+   - **Part 3, setting up the drive without partitioning by hand.** You
+     pick a drive; bunny says what's on it and picks the safe answer, so
+     you can just press Enter (or Next, in Binky):
+     - **It already has files bunny can read:** the default is to keep it
+       as it is and put the backups in a folder on it. Nothing is
+       formatted. Formatting is offered, never the default: it lists what
+       would be erased and asks you to type the drive's name.
+     - **It's new and blank:** the default is to format it for backups
+       (btrfs, encrypted if you say so), after a preview and a yes.
+     - **Something is on it that bunny can't read** (locked, part of a
+       RAID, an unknown format): never called blank. bunny says what it
+       found and leaves it alone.
+     - The drive your system runs from is never offered for formatting.
+     Then **how much space**: "all of it" (the default for a drive that's
+     only for backups) or a slider, "use 100 GB of this drive", changed any
+     time. On btrfs that's a limit on the backups' subvolume (measure what
+     btrfs quotas cost in speed first); on other drives bunny keeps count
+     and deletes the oldest copies. Making room by shrinking a partition
+     that's in use isn't planned: it can lose data.
    - **Always:** going back never mixes the two. Undoing an update leaves
      your files alone, and bringing back a file leaves the system alone.
-   - Order: part 1 has nothing to wait for; parts 2 and 3 build on
-     `[disk]` (0.3), which mounts a second drive. Binky shows it later:
-     the last copy, and the slider through time. VM tests: a deleted file
-     brought back, a full disk, and the backup drive pulled out halfway.
+   - **Order: first after 0.2, ahead of Binky** (the maintainer, December
+     23; Binky still starts that week). One PR per step: part 1; then a
+     drive that already has files; then a blank drive; then the NAS; then
+     the space limit. `[backup]` names its own drive, so none of it waits
+     for `[disk]` (0.3), which takes the drive over later. Formatting a
+     drive is a hotspot: CLAUDE.md's review gates apply. Binky shows it
+     later: the last copy, and the slider through time. VM tests: a deleted
+     file brought back, a full disk, the backup drive pulled out halfway,
+     and a drive with files on it left untouched by just pressing Enter.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
