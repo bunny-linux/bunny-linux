@@ -1,5 +1,6 @@
 #!/bin/sh
 # needs: spare-disk
+# needs: file tests/vm/helpers/limine-start.sh
 # The tools the kernel's startup image needs (btrfs-progs, and cryptsetup for
 # an encrypted disk) are installed before anything else. On the G16, with
 # everything compiled, emerge put the kernel first and dracut stopped:
@@ -8,6 +9,8 @@
 # system.
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+# Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
+. "$HOME/limine-start.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -19,6 +22,7 @@ broot() {
 }
 
 section "A real install onto the spare disk"
+firmware_room "before the install"
 if [ ! -b /dev/vdb ]; then
     look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"
     finish
@@ -61,6 +65,9 @@ else
 fi
 
 section "Start the installed system"
+firmware_room "after the install"
+limine_start_info "$efi"
+limine_to_serial "$efi"
 doas mount -o subvol=@ "$root" /mnt/installed
 uid=$(doas grep '^tester:' /mnt/installed/etc/passwd | cut -d: -f3,4)
 doas umount /mnt/installed

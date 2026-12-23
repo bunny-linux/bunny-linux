@@ -270,6 +270,16 @@ A test can also ask for a file from the repository: `# needs: file
 docs/guide/src/start/installing.md` near the top puts that file, from the
 commit being tested, at `~/installing.md` in the VM.
 
+Helpers that several tests share, but that `lib.sh` shouldn't carry (it
+comes from the runner's own checkout, not the PR's), go in
+`tests/vm/helpers/` and reach the VM the same way: the Limine tests start
+with `# needs: file tests/vm/helpers/limine-start.sh` and read it with
+`. "$HOME/limine-start.sh"`. Files there aren't run as tests. That one
+prints how full the firmware's settings store is and what's on the EFI
+partition, and makes Limine and the kernel write to the serial port, so a
+start that never answers shows in the runner's "last lines on its serial
+port" how far it got.
+
 Rules:
 
 - Start the test with `# shellcheck disable=SC2154` if it reads `$out` or

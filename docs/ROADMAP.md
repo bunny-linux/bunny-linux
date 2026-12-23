@@ -386,6 +386,18 @@ after 28 and 29.
     refuses a VM an earlier test left running, and counts "VM didn't start"
     as a failure (✗) with the reason on the PR. Not a hotspot; it changes
     `tools/test-prs.sh`, which the runner uses from main.
+36. [~] **A system installed with Limine doesn't answer in the runner**
+    (`daily/fix-limine-start`; main-test, December 21 and 22:
+    limine-undo and boot-tools-first, and limine on the 21st). The firmware
+    starts `\EFI\limine\BOOTX64.EFI` and nothing more shows, because
+    Limine and the kernel write only to the screen. Installs with Limine
+    started on December 20 and stopped starting on the 21st; on the same
+    runner, Secure Boot's enroll worked on the 20th and failed with "no
+    space left on device" on the 22nd, so the firmware's settings store is
+    the first suspect, not proven. First part (this PR): the Limine tests print the store's
+    room and the EFI partition, and make Limine and the kernel write to the
+    serial port, so the next run shows where a start stops. The fix follows
+    from what it shows.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

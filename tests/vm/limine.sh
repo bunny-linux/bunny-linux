@@ -1,11 +1,14 @@
 #!/bin/sh
 # needs: spare-disk
+# needs: file tests/vm/helpers/limine-start.sh
 # Limine as the boot menu: a dry run, then one real install onto the
 # runner's spare disk (/dev/vdb) with --loader limine; the menu and the
 # kernel-install hook are checked on the disk, and then the runner starts
 # the installed system (~/boot-check.sh) to prove Limine really boots it.
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+# Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
+. "$HOME/limine-start.sh"
 
 # Like b, as root: a real install needs it. Sets out and code.
 broot() {
@@ -23,6 +26,7 @@ expect "--loader is listed" "--loader"
 expect "with both menus" "limine"
 
 section "A real install onto the spare disk, with Limine"
+firmware_room "before the install"
 if [ ! -b /dev/vdb ]; then
     look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"
     finish
@@ -99,6 +103,11 @@ menu=$(doas cat /mnt/installed/boot/limine/limine.conf)
 case "$menu" in *99.0.0*) fail "the menu is back to the real kernel" "still lists the test kernel" ;; *) pass "the menu is back to the real kernel" ;; esac
 doas umount /mnt/installed/proc
 doas umount /mnt/installed/boot
+
+# What the start depends on, and its words on the serial port.
+firmware_room "after the install"
+limine_start_info "$efi"
+limine_to_serial "$efi"
 
 # Let the runner log in to the installed system (the test key into
 # tester's home, on @home) and check it from inside.
