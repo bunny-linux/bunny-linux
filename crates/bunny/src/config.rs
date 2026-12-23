@@ -1619,6 +1619,38 @@ mod tests {
         assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
     }
 
+    /// Fixes list, item 13. The configs the nightly VM test installs, one a
+    /// night (`tests/vm/configs/`), must keep loading with no problems as
+    /// bunny changes, or a night's install would fail for the config's sake.
+    /// And each must be on a `# needs: file` line of the test, or the runner
+    /// never puts it in the VM and it's never installed.
+    #[test]
+    fn every_nightly_vm_config_loads_and_is_installed_by_the_test() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let test = std::fs::read_to_string(repo.join("tests/vm/configs-each-night.sh")).unwrap();
+        let mut configs: Vec<_> = std::fs::read_dir(repo.join("tests/vm/configs"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect();
+        configs.sort();
+        assert!(configs.len() >= 5, "only {} configs", configs.len());
+        let mut wrong = Vec::new();
+        for config in &configs {
+            let name = config.file_name().unwrap().to_string_lossy().into_owned();
+            let said = said_about(config);
+            if !said.is_empty() {
+                wrong.push(format!("{name}:\n{said}"));
+            }
+            let needs = format!("# needs: file tests/vm/configs/{name}\n");
+            if !test.contains(&needs) {
+                wrong.push(format!("{name}: no `{}` line in the test", needs.trim()));
+            }
+        }
+        assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+    }
+
     #[test]
     fn names_line_wants_the_whole_number() {
         assert!(names_line("Where: bunny.toml, line 5", 5));

@@ -173,11 +173,16 @@ it finds becomes its own fix here.
     new installs. The test now checks the page against the build being
     tested (at `/usr/bin/bunny`; one in `/usr/local/bin` reads as the
     installer's leftover copy) and shows the packaged one's words as a LOOK.
-13. [ ] **Different configs, one each night.** A handful of `bunny.toml`
+13. [~] **Different configs, one each night.** A handful of `bunny.toml`
     files in `tests/vm/configs/`: minimal; Hyprland desktop; Limine with
     encryption; a few changed USE flags and one package compiled from
     source; Flatpak apps. One real install each night, rotating by the
     day of the year, so the nightly run stays about the same length.
+    PR: `daily/configs-each-night` (`tests/vm/configs-each-night.sh`; five
+    configs, all checked with `bunny check` every night, tonight's installed
+    and started; `CONFIG=<name>` picks one by hand). Left for later: the
+    encrypted one is checked on its disk but not started, since the runner
+    can't type the disk password (a QEMU monitor `sendkey`, or TPM unlock).
 14. [ ] **`bunny status` warns about a kernel the firmware won't start**
     (from 10): with Secure Boot on, a kernel in /boot not signed with your
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠
@@ -386,7 +391,20 @@ after 28 and 29.
     refuses a VM an earlier test left running, and counts "VM didn't start"
     as a failure (✗) with the reason on the PR. Not a hotspot; it changes
     `tools/test-prs.sh`, which the runner uses from main.
-36. [~] **A system installed with Limine doesn't answer in the runner**
+36. [~] **Secure Boot tests fail on main: "no space left on device"**
+    (`daily/fix-secure-boot-tests`). The run of main on December 22 had
+    secure-boot-vm, secure-boot-attacks and secure-boot-honest-checks
+    all stop at `bunny secure-boot enroll`: sbctl couldn't write the KEK
+    variable because the firmware's variable store was full. The VM's
+    firmware settings (OVMF_VARS.fd) aren't part of the disk snapshot, so
+    whatever the daytime rounds and hand runs (one VM, no lanes) wrote there
+    stayed for every later test, and each night's lanes start from that copy.
+    Fix: a snapshot keeps its own copy of the firmware settings and
+    restoring it puts them back; the tests print how full the store is at
+    the start and before enroll; and bunny says what to do when a real
+    computer's store is full (crash records, then a restart). Likely, not
+    proven: the next run's LOOK lines say.
+37. [~] **A system installed with Limine doesn't answer in the runner**
     (`daily/fix-limine-start`; main-test, December 21 and 22:
     limine-undo and boot-tools-first, and limine on the 21st). The firmware
     starts `\EFI\limine\BOOTX64.EFI` and nothing more showed, because
@@ -399,6 +417,16 @@ after 28 and 29.
     fix follows from what that shows. Separately, the runner's firmware
     settings store is the small 56 KiB one with 9 KiB free (Secure Boot's
     "no space left on device"): a fresh 4 MB `OVMF_VARS` for the runner.
+38. [~] **apply-ctrl-c fails on main: the test looked for the old wording**
+    (`daily/fix-ctrl-c-test`). The run of main on December 22 failed "it
+    says how to finish it" and "it says how to undo it": the test looked
+    for "  bunny switch" and "  bunny rollback", but `bunny status` prints
+    "doas bunny switch" and "doas bunny rollback" (sudo on a sudo system),
+    as its code, its unit tests and the Guide all say it should, since the
+    commands need root. Fix: the test looks for the doas lines, at their
+    exact indent. bunny itself is unchanged. Merged December 23
+    (#538); the branch's own test, which only ran apply-ctrl-c a second
+    time, is deleted.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -431,6 +459,10 @@ PR with its VM test; the open-PR limit doesn't block this list. Items marked
 **(G16)** or **(iMac)** need the maintainer's hardware and are skipped by
 unattended sessions.
 
+0. **From December 28: "Your files, back in time"** (the maintainer,
+   December 23: "this should go as soon as after 0.2", ahead of Binky):
+   item 19 of the after-alpha list, one PR per step in its order. Then
+   item 18, tab completion, and item 20, the drive tool.
 1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
@@ -1148,13 +1180,110 @@ go into 0.2:
    address, file indexing (plocate), Portage's distcc and ccache, your
    own kernel configuration, and the Guide pages that go with them.
 18. [ ] **Tab completion for bunny** (the maintainer, December 22: "I
-   definitely use that a lot"; first after 0.2). Part 1: commands and
+   definitely use that a lot"; right after 0.2, next to 19). Part 1: commands and
    options, generated with `clap_complete` from bunny's own command list
    (`bunny completions bash|zsh|fish`), installed by the `app-admin/bunny`
    ebuild so it works with no setup, with a Guide line and a VM test that
    presses Tab in bash. Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
+19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+   Machine for the files in `/home`, such as Blender work). Today bunny
+   saves the system, never your files. Three parts, each useful alone:
+   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+     already its own btrfs subvolume, `@home`), thinned out as they age:
+     hourly for a day, daily for a month, weekly after that, fewer when
+     the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
+     one command lists the old versions of a file and puts one back as a
+     copy, never over the file you have now without asking. bunny calls
+     these "earlier versions", not backups: they bring back a file you
+     deleted or saved over, but a dead drive takes them too.
+   - **Part 2, on another drive or a NAS.** The same snapshots copied to a
+     second drive in the computer, a USB drive (it carries on when you
+     plug it in) or another computer over SSH. Compare `btrbk` with doing
+     it in bunny before choosing. A drive that isn't btrfs needs another
+     way (copies in a plain folder). `bunny status` says when the last
+     copy was made and warns when it's old. The copy is encrypted, or
+     bunny says plainly that it isn't.
+   - **Part 3, setting up the drive without partitioning by hand.** You
+     pick a drive; bunny says what's on it and picks the safe answer, so
+     you can just press Enter (or Next, in Binky):
+     - **It already has files bunny can read:** the default is to keep it
+       as it is and put the backups in a folder on it. Nothing is
+       formatted. Formatting is offered, never the default: it lists what
+       would be erased and asks you to type the drive's name.
+     - **It's new and blank:** the default is to format it for backups
+       (btrfs, encrypted if you say so), after a preview and a yes.
+     - **Something is on it that bunny can't read** (locked, part of a
+       RAID, an unknown format): never called blank. bunny says what it
+       found and leaves it alone.
+     - The drive your system runs from is never offered for formatting.
+     Then **how much space**: "all of it" (the default for a drive that's
+     only for backups) or a slider, "use 100 GB of this drive", changed any
+     time. On btrfs that's a limit on the backups' subvolume (measure what
+     btrfs quotas cost in speed first); on other drives bunny keeps count
+     and deletes the oldest copies. Making room by shrinking a partition
+     that's in use isn't planned: it can lose data.
+   - **Always:** going back never mixes the two. Undoing an update leaves
+     your files alone, and bringing back a file leaves the system alone.
+   - **Order: first after 0.2, ahead of Binky** (the maintainer, December
+     23; Binky still starts that week). One PR per step: part 1; then a
+     drive that already has files; then a blank drive; then the NAS; then
+     the space limit. `[backup]` names its own drive, so none of it waits
+     for `[disk]` (0.3), which takes the drive over later. Formatting a
+     drive is a hotspot: CLAUDE.md's review gates apply. Binky shows it
+     later: the last copy, and the slider through time. VM tests: a deleted
+     file brought back, a full disk, the backup drive pulled out halfway,
+     and a drive with files on it left untouched by just pressing Enter.
+20. [ ] **A simple drive tool, `bunny disk`** (the maintainer, December 23:
+   Linux has many partitioning tools and none is easy to use; macOS's Disk
+   Utility comes closest but is very limited: "I don't want to reinvent
+   it. I just want to refine it"). Right after 19, whose drive setup is its
+   first piece.
+   - **Terminal first, then Binky on top** (decided): everything works as a
+     bunny command, with no desktop, over SSH and on the live USB. Binky
+     shows the same thing and bunny does the work.
+   - **It starts from the job, not the partition.** Each drive is one long
+     bar with plain names ("Bunny Linux, 400 GB", "Backups, 100 GB",
+     "Free, 3.5 TB"), and device names only if you ask. Then: use it as it
+     is (the default), use it for backups, erase it and start fresh
+     ("where will you use it?" picks the format), or split the space (the
+     slider; on btrfs a size limit, not a partition).
+   - **No hidden queue:** one job, one preview, one button or question that
+     says what it does. Erasing asks you to type the drive's name. On a
+     running system, the drive it runs from is never offered.
+   - Resizing real partitions stays with GParted at first: it's the
+     riskiest part.
+   - **Shared with `bunny install`** (the maintainer's idea, December 23;
+     the details are still being worked out). The installer already reads
+     the drives, leaves out ones in use, lists what will be erased and
+     asks for the drive's name (`install/disks.rs`, `install/layout.rs`).
+     Step one moves that into code both use, with the installer behaving
+     exactly as before (every install test passes before and after). Later
+     the installer can show the same bar, offer a second drive for
+     backups, and install next to another system in free space; each is
+     its own PR. Pressing Enter all the way through stays the guided
+     install. The live USB, where nothing runs from the drives, is the
+     place for jobs a running system can't do.
+   - **Several formats, each one tested** (the maintainer, December 23: it
+     has to stay as flexible as Gentoo). bunny recommends one and says why;
+     the others are there to pick:
+     - only used on Linux: btrfs (recommended), ext4 or XFS;
+     - shared with Windows or a Mac: exFAT;
+     - FAT32 for small USB sticks and devices that need it;
+     - NTFS drives are used as they are; making new ones comes later, and
+       so do F2FS and ZFS (ZFS isn't part of the Linux kernel).
+     A format counts as supported only with its own VM test: make it, copy
+     files on, restart, find the same files; and what happens on a full
+     drive, a drive pulled out, and a missing program (bunny offers to
+     install the format's tools).
+   - **During an install, the same choices for every other drive.** The
+     system's own drive keeps btrfs as the answer Enter gives, because undo
+     needs it. ext4 and XFS become a choice there too, under "More
+     choices", saying plainly what you give up: no undo, no earlier
+     versions of your files. Each is a real install test, so they come
+     last, one at a time. Until then `--mounted` is the way.
+   - Hotspot: CLAUDE.md's review gates apply to every step.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)

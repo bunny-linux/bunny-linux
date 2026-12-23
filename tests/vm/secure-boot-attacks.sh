@@ -31,6 +31,8 @@ broot() {
     return 0
 }
 
+firmware_space "at the start (left by earlier tests, if any)"
+
 section "Enroll refuses without keys"
 broot secure-boot enroll --yes
 failed_with_error "it stops"
@@ -81,6 +83,7 @@ fi
 # sbctl runs inside the installed system (its keys are there) and needs the
 # firmware's variables.
 for d in proc sys dev; do doas mount --rbind "/$d" "$m/$d"; done
+firmware_space "just before enroll"
 broot secure-boot enroll --root "$m" --yes
 status_is "enroll finishes" 0
 expect "it says the keys are in" "✓ Your keys are in the firmware (Microsoft's kept)."
