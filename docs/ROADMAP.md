@@ -1142,6 +1142,38 @@ go into 0.2:
    presses Tab in bash. Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
+19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+   Machine for the files in `/home`, such as Blender work). Today bunny
+   saves the system, never your files. Three parts, each useful alone:
+   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+     already its own btrfs subvolume, `@home`), thinned out as they age:
+     hourly for a day, daily for a month, weekly after that, fewer when
+     the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
+     one command lists the old versions of a file and puts one back as a
+     copy, never over the file you have now without asking. bunny calls
+     these "earlier versions", not backups: they bring back a file you
+     deleted or saved over, but a dead drive takes them too.
+   - **Part 2, on another drive or a NAS.** The same snapshots copied to a
+     second drive in the computer, a USB drive (it carries on when you
+     plug it in) or another computer over SSH. Compare `btrbk` with doing
+     it in bunny before choosing. A drive that isn't btrfs needs another
+     way (copies in a plain folder). `bunny status` says when the last
+     copy was made and warns when it's old. The copy is encrypted, or
+     bunny says plainly that it isn't.
+   - **Part 3, room for backups without partitioning by hand.** Pick a
+     drive, see what's on it, drag a slider: "use 1 TB of this 4 TB drive
+     for backups". On btrfs that needs no partition at all: a subvolume
+     with a size limit, changed any time (measure what btrfs quotas cost
+     in speed first). A plain folder is the choice for a drive that
+     already holds files. Making or shrinking a real partition comes last:
+     it can lose data, and DESIGN.md says "the disk is never repartitioned
+     outside of install", so **it needs the maintainer's decision first**.
+   - **Always:** going back never mixes the two. Undoing an update leaves
+     your files alone, and bringing back a file leaves the system alone.
+   - Order: part 1 has nothing to wait for; parts 2 and 3 build on
+     `[disk]` (0.3), which mounts a second drive. Binky shows it later:
+     the last copy, and the slider through time. VM tests: a deleted file
+     brought back, a full disk, and the backup drive pulled out halfway.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
