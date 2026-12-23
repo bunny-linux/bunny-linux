@@ -7,8 +7,10 @@
 #   ./bunny-vm.sh stop             shut the running VM down (asks for its password;
 #                                  if it can't log in, asks you to power off
 #                                  from the VM window)
-#   ./bunny-vm.sh snap <name>      save a snapshot (VM must be off)
-#   ./bunny-vm.sh restore <name>   go back to a snapshot (VM must be off)
+#   ./bunny-vm.sh snap <name>      save a snapshot (VM must be off), with a
+#                                  copy of the firmware's settings
+#   ./bunny-vm.sh restore <name>   go back to a snapshot (VM must be off), and
+#                                  to the firmware settings saved with it
 #   ./bunny-vm.sh snaps            list snapshots
 #   ./bunny-vm.sh reset-keys       wipe Secure Boot keys (back to Setup Mode)
 #   ./bunny-vm.sh ssh [user]       SSH into the running VM (default: the VM's user)
@@ -21,6 +23,8 @@
 #   ./bunny-vm.sh forget-key       forget the VM's SSH key (after reinstalling it)
 #   ./bunny-vm.sh port             show the VM's SSH port
 #   ./bunny-vm.sh firmware         show the UEFI firmware file the VM starts with
+#   ./bunny-vm.sh blank-settings   show the file of the firmware's blank settings
+#                                  (what reset-keys copies)
 #   ./bunny-vm.sh screenshot <png> save a picture of the VM's screen (MONITOR_SOCK)
 #
 # Options (environment variables):
@@ -377,6 +381,35 @@ stop() {
     echo "✓ The VM is off."
 }
 
+# The firmware's settings (boot entries, Secure Boot keys, crash records the
+# kernel keeps there) live in OVMF_VARS.fd, outside the disk, so a disk
+# snapshot alone doesn't bring them back. Without this, everything a test
+# writes there stays for every later test: boot entries from real installs,
+# enrolled keys, and the leftovers of each write, until the firmware's
+# small store is full ("no space left on device" from sbctl, December 22).
+# So a snapshot keeps a copy of them, and restoring it puts that copy back.
+snap_vars_file() { echo "$VM_DIR/OVMF_VARS.$1.fd"; }
+
+snap() {
+    check_off
+    qemu-img snapshot -c "$1" "$DISK"
+    [ ! -f "$VARS" ] || cp "$VARS" "$(snap_vars_file "$1")"
+    echo "✓ Saved snapshot: $1"
+}
+
+restore() {
+    check_off
+    qemu-img snapshot -a "$1" "$DISK"
+    if [ -f "$(snap_vars_file "$1")" ]; then
+        cp "$(snap_vars_file "$1")" "$VARS"
+        echo "✓ Restored: $1 (and its firmware settings)"
+    else
+        # Snapshots saved before December 23 have no copy: the firmware's
+        # settings stay as they are, as they always did.
+        echo "✓ Restored: $1 (the firmware's settings weren't saved with it, so they stay as they are)"
+    fi
+}
+
 # Copies each file into the VM's home folder, one scp at a time, saying
 # which went over. Stops at the first that fails.
 put() {
@@ -394,8 +427,8 @@ CMD="${1:-run}"
 case "$CMD" in
     run)        shift 2>/dev/null || true; run "${1:-${ISO:-}}" ;;
     stop)       stop ;;
-    snap)       check_off; qemu-img snapshot -c "${2:?name needed}" "$DISK"; echo "✓ Saved snapshot: $2" ;;
-    restore)    check_off; qemu-img snapshot -a "${2:?name needed}" "$DISK"; echo "✓ Restored: $2" ;;
+    snap)       snap "${2:?name needed}" ;;
+    restore)    restore "${2:?name needed}" ;;
     snaps)      qemu-img snapshot -l "$DISK" ;;
     reset-keys) check_off; find_firmware; cp "$VARS_TEMPLATE" "$VARS"; echo "✓ Secure Boot keys wiped (Setup Mode)" ;;
     put)        shift; put "$@" ;;
@@ -415,6 +448,7 @@ case "$CMD" in
     forget-key) forget_key ;;
     port)       echo "$PORT" ;;
     firmware)   find_firmware; echo "$CODE" ;;
+    blank-settings) find_firmware; echo "$VARS_TEMPLATE" ;;
     screenshot) screenshot "${2:?say where to save it, e.g. screen.png}" ;;
-    *)          sed -n '2,49p' "$0" ;;
+    *)          sed -n '2,53p' "$0" ;;
 esac

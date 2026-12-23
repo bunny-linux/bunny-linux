@@ -180,9 +180,11 @@ start_vm() {
         # ($base), with its own copy of the firmware settings and TPM.
         mkdir -p "$VM_DIR"
         rm -rf "$VM_DIR/disk.qcow2" "$VM_DIR/tpm"
-        for f in OVMF_VARS.fd OVMF_CODE.fd test-key test-key.pub user known_hosts; do
+        for f in OVMF_CODE.fd test-key test-key.pub user known_hosts; do
             [ -f "$vm_dir/$f" ] && cp "$vm_dir/$f" "$VM_DIR/"
         done
+        cp "$vm_dir/OVMF_VARS.$1.fd" "$VM_DIR/OVMF_VARS.fd" \
+            || { vm_problem="couldn't copy the $1 snapshot's firmware settings"; return 1; }
         cp -R "$vm_dir/tpm" "$VM_DIR/tpm" && rm -f "$VM_DIR/tpm/sock"
         qemu-img create -q -f qcow2 -b "$base" -F qcow2 "$VM_DIR/disk.qcow2" || return 1
     else
@@ -317,6 +319,12 @@ setup() {
     fi
     "$vm" stop >/dev/null 2>&1
     "$vm" restore clean-install >/dev/null || die "couldn't restore clean-install."
+    # The new snapshot keeps the firmware's blank settings, not what earlier
+    # tests left there (see "Every test starts with" below).
+    blank=$("$vm" blank-settings) || die "couldn't find the firmware's blank settings."
+    if [ "$blank" != "$vm_dir/OVMF_VARS.fd" ]; then
+        cp "$blank" "$vm_dir/OVMF_VARS.fd" || die "couldn't reset the VM's firmware settings."
+    fi
     "$vm" run >"$work/vm.log" 2>&1 &
     # wait-ssh can't log in yet (no key), so wait for the port instead.
     i=0
@@ -525,6 +533,20 @@ case "${1:-}" in
 esac
 
 has_snapshot "$snapshot" || die "Run tools/test-prs.sh --setup first (once)."
+
+# Every test starts with the firmware settings saved with the snapshot
+# (bunny-vm.sh keeps a copy since December 23), not with whatever earlier
+# tests left in them. A snapshot saved before that has no copy: it gets
+# the firmware's blank settings, which is what the VM had when it was
+# installed (it starts from its disk's \EFI\BOOT\BOOTX64.EFI, through the
+# boot entry the firmware makes by itself).
+snap_vars="$vm_dir/OVMF_VARS.$snapshot.fd"
+if [ ! -f "$snap_vars" ]; then
+    blank=$("$vm" blank-settings) || die "Couldn't find the firmware's blank settings."
+    cp "$blank" "$snap_vars" || die "Couldn't save firmware settings for the $snapshot snapshot ($snap_vars)."
+    say "→ The $snapshot snapshot had no firmware settings of its own: it starts"
+    say "  with the firmware's blank ones from now on ($snap_vars)."
+fi
 
 if [ $# -gt 0 ]; then prs="$*"; else prs=$(open_prs) || die "couldn't list the open PRs from GitHub."; fi
 [ -n "$prs" ] || { say "No open daily PRs."; exit 0; }

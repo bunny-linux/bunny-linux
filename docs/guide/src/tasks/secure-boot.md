@@ -207,6 +207,17 @@ when GRUB updates bunny sets it up again and signs it.
 > (step 1), start Bunny Linux, check `ls /sys/class/tpm` shows `tpm0`, and
 > run the command again. Nothing was changed.
 
+> **If you see this:** `sbctl couldn't put the keys into the firmware.`
+> with `no space left on device` in what sbctl said. The firmware keeps its
+> settings in a small store (often 64 to 256 KB), and it's full, so the
+> keys didn't fit. Nothing was changed. Run `doas bunny status`: a `Crash`
+> line means the firmware is keeping the kernel's crash messages there, and
+> the commands under it move them to `/var/log/pstore`, which frees their
+> space. Then restart (`doas reboot`), because many firmwares only free the
+> space of removed settings while the computer starts, and run `doas bunny
+> secure-boot enroll` again. To see how full it is (Linux 6.8 and newer):
+> `df -h /sys/firmware/efi/efivars`.
+
 > **If you see this:** GRUB's menu stays on screen, and choosing an entry
 > shows `error: cannot load image.` The kernel isn't signed with your key.
 > Turn Secure Boot off in the firmware, start Bunny Linux, run `bunny
@@ -261,3 +272,5 @@ encryption protects your files.
 To turn Secure Boot off again: turn it off in the firmware's settings. To
 stop bunny managing it, take `secure_boot = true` out of the host file and
 run `bunny apply`. The keys stay in `/var/lib/sbctl` until you delete them.
+
+Last checked with bunny 0.2.0.

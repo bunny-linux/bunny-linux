@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- When `bunny secure-boot enroll` fails because the firmware's storage for
+  its settings is full ("no space left on device"), it now says what to
+  do: move out the crash records `bunny status` shows, restart, and try
+  again.
 - The Guide's "Install Bunny Linux" page is now run as written in a VM test
   every night: its commands, in order, with the answers it gives, so the
   page can't quietly drift from what `bunny install` asks and prints.
