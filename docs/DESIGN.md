@@ -1612,6 +1612,12 @@ by hand. Following principles 8 and 9:
 - **Today (December 15, 2026):** `bunny status` shows a "Secure Boot" line
   read from the firmware's EFI variables (`SecureBoot`, `SetupMode`) and
   whether sbctl has made keys. Information only: off is never a problem mark.
+  The one exception (fix 14, December 23): with Secure Boot on and your
+  certificate in the firmware's db, a `/boot/vmlinuz-*` not signed with
+  your key makes the line a ⚠ naming each such kernel, with `sbctl sign -s`
+  for each (the firmware won't start it). Off, or with someone else's keys,
+  bunny doesn't look; when /boot can't be read (root only), it says nothing
+  rather than guess.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes

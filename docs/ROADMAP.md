@@ -178,7 +178,7 @@ it finds becomes its own fix here.
     encryption; a few changed USE flags and one package compiled from
     source; Flatpak apps. One real install each night, rotating by the
     day of the year, so the nightly run stays about the same length.
-14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+14. [~] **`bunny status` warns about a kernel the firmware won't start** (`daily/status-unsigned-kernel`)
     (from 10): with Secure Boot on, a kernel in /boot not signed with your
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠
     line saying it won't start and the command that signs it. A fix, with

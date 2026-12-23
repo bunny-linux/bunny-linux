@@ -249,6 +249,33 @@ pub fn signed_by_you(root: &Path, path: &Path) -> bool {
     }
 }
 
+/// The kernels in /boot that aren't signed with your key, for `bunny
+/// status`: with Secure Boot on and your keys in the firmware, the
+/// firmware won't start them. A kernel gets there unsigned when it's
+/// installed by plain `emerge` (a ready-made kernel keeps the signature it
+/// was built with) or when signing it failed.
+///
+/// `None` when it can't be told: no certificate to compare with, or /boot
+/// (or a kernel in it) can't be read, as on an encrypted install when
+/// you're not root. Then status says nothing rather than warn about
+/// kernels it couldn't look at.
+pub fn kernels_not_yours(root: &Path) -> Option<Vec<String>> {
+    let cert = own_certificate(root).or_else(|| public_certificate(root))?;
+    // `current_files` treats an unreadable /boot as empty: check first.
+    std::fs::read_dir(root.join("boot")).ok()?;
+    let mut not_yours = Vec::new();
+    for name in crate::kernels::current_files(root) {
+        if !name.starts_with("vmlinuz-") {
+            continue;
+        }
+        let bytes = std::fs::read(root.join("boot").join(&name)).ok()?;
+        if !pe_signed_by(&bytes, &cert) {
+            not_yours.push(name);
+        }
+    }
+    Some(not_yours)
+}
+
 /// Your db certificate (DER), from sbctl's PEM file.
 pub fn own_certificate(root: &Path) -> Option<Vec<u8>> {
     let pem = std::fs::read_to_string(root.join(DB_CERT)).ok()?;
@@ -567,6 +594,55 @@ pub(crate) mod tests {
         assert!(!signed_by_you(r, &file("broken", &broken)));
     }
 
+    /// Fix 14: the kernels in /boot the firmware won't start once your
+    /// keys are in: unsigned, or signed by someone else.
+    #[test]
+    fn finds_the_kernels_not_signed_with_your_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("boot")).unwrap();
+        std::fs::write(
+            r.join("boot/vmlinuz-6.18.10-gentoo-dist"),
+            pe_signed_with(OWN),
+        )
+        .unwrap();
+        // No certificate to compare with: can't tell.
+        assert_eq!(kernels_not_yours(r), None);
+        // As your user: bunny's public copy is enough.
+        std::fs::create_dir_all(r.join("var/lib/bunny/secure-boot")).unwrap();
+        std::fs::write(r.join(PUBLIC_CERT), OWN).unwrap();
+        assert_eq!(kernels_not_yours(r), Some(vec![]));
+        std::fs::write(r.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        std::fs::write(
+            r.join("boot/vmlinuz-6.18.12-gentoo-dist-bin"),
+            pe_signed_with(OTHER),
+        )
+        .unwrap();
+        // Not kernels: left alone.
+        std::fs::write(r.join("boot/initramfs-6.18.11-gentoo-dist.img"), b"x").unwrap();
+        std::fs::write(r.join("boot/System.map-6.18.11-gentoo-dist"), b"x").unwrap();
+        assert_eq!(
+            kernels_not_yours(r),
+            Some(vec![
+                "vmlinuz-6.18.11-gentoo-dist".to_string(),
+                "vmlinuz-6.18.12-gentoo-dist-bin".to_string(),
+            ])
+        );
+    }
+
+    /// /boot that can't be read (an encrypted install, as your user) isn't
+    /// "no kernels" and isn't "all unsigned": it's unknown.
+    #[test]
+    fn an_unreadable_boot_is_unknown() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        std::fs::create_dir_all(r.join("var/lib/bunny/secure-boot")).unwrap();
+        std::fs::write(r.join(PUBLIC_CERT), OWN).unwrap();
+        // (A /boot only root can read gives the same error as a missing
+        // one; tests may run as root, so permissions can't stand in here.)
+        assert_eq!(kernels_not_yours(r), None, "no /boot to read");
+    }
+
     /// Without your certificate (unreadable, or never made) nothing counts
     /// as yours: enroll stops instead of guessing.
     #[test]
@@ -618,6 +694,23 @@ pub(crate) mod tests {
         std::fs::write(dir.path().join("grubx64.efi"), pe(0x40)).unwrap();
         assert!(is_signed(&dir.path().join("grubx64.efi")));
         assert!(!is_signed(&dir.path().join("missing.efi")));
+    }
+
+    /// A fake root whose firmware has Secure Boot on with your keys (the
+    /// test certificate) in its db, and bunny's public copy of it.
+    pub(crate) fn firmware_with_your_keys(root: &Path) {
+        efivar(root, "SecureBoot", 1);
+        efivar(root, "SetupMode", 0);
+        let mut db = vec![7, 0, 0, 0];
+        db.extend_from_slice(&pem_to_der(OWN).unwrap());
+        std::fs::write(
+            root.join("sys/firmware/efi/efivars")
+                .join(format!("db-{IMAGE_SECURITY}")),
+            db,
+        )
+        .unwrap();
+        std::fs::create_dir_all(root.join("var/lib/bunny/secure-boot")).unwrap();
+        std::fs::write(root.join(PUBLIC_CERT), OWN).unwrap();
     }
 
     fn efivar(root: &Path, name: &str, value: u8) {

@@ -187,7 +187,48 @@ when GRUB updates bunny sets it up again and signs it.
 > **Warning:** a kernel installed with plain `emerge` (not `bunny apply`
 > or `bunny update`) from a ready-made package isn't signed with your key,
 > so it won't start with Secure Boot on. Run `bunny apply` afterwards, or
-> sign it yourself: `doas sbctl sign -s /boot/vmlinuz-<version>`.
+> sign it yourself: `doas sbctl sign -s /boot/vmlinuz-<version>`, where
+> `<version>` is the part of the kernel's file name after `vmlinuz-`
+> (`ls /boot` lists them). `bunny status` points such a kernel out, as
+> below.
+
+### Check that every kernel will start
+
+As your user:
+
+```sh
+bunny status
+```
+
+A good result is the Secure Boot line with a ✓:
+
+```
+✓ Secure Boot   on, with your own keys (sbctl)
+```
+
+If a kernel in `/boot` isn't signed with your key, the line is a ⚠ instead,
+names the kernel, and gives the command that signs it:
+
+```
+⚠ Secure Boot   on, but 1 kernel in /boot isn't signed with your key:
+                vmlinuz-<version>
+                With Secure Boot on, the firmware won't start it: a kernel
+                installed by plain emerge, or one whose signing failed.
+                To sign it:
+                  doas sbctl sign -s /boot/vmlinuz-<version>
+                Then `doas sbctl verify` lists it as signed.
+```
+
+Copy the `doas sbctl sign` line as it is printed (it has the real file
+name), run it, then run `bunny status` again: the line should be back to
+the ✓ above.
+
+What this check can't see: with `/boot` readable only by root (an
+encrypted install), `bunny status` as your user can't look at the kernels
+and says nothing about them; run `doas bunny status` to check. It also
+only looks at the kernels in `/boot` itself, not the undo copies in
+`/boot/bunny/files` (`bunny apply` signs those; `doas sbctl verify` lists
+them).
 
 ## If you see this
 
@@ -261,3 +302,5 @@ encryption protects your files.
 To turn Secure Boot off again: turn it off in the firmware's settings. To
 stop bunny managing it, take `secure_boot = true` out of the host file and
 run `bunny apply`. The keys stay in `/var/lib/sbctl` until you delete them.
+
+*Last checked with bunny 0.2.0.*

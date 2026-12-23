@@ -81,6 +81,9 @@ pub struct Status {
     pub bunny_unpackaged: Option<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
+    /// With Secure Boot on and your keys in the firmware: kernels in /boot
+    /// not signed with your key, which the firmware won't start.
+    pub kernels_not_signed: Vec<String>,
     /// A newer kernel or NVIDIA driver waits for a restart.
     pub restart: Vec<crate::restart::Reason>,
     /// What went wrong at the last start (failed services, microcode that
@@ -229,6 +232,9 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let (kernels_without_drivers, kernels_unchecked) =
         kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
 
+    let secure_boot = crate::secureboot::read(root);
+    let kernels_not_signed = unsigned_kernels(&secure_boot, root);
+
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
             .ok()
@@ -252,7 +258,8 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernels_unchecked,
         boot_undo,
         boot_undo_waiting,
-        secure_boot: Some(crate::secureboot::read(root)),
+        secure_boot: Some(secure_boot),
+        kernels_not_signed,
         outside_repositories,
         outside_flatpaks,
         flatpak_source,
@@ -284,6 +291,26 @@ fn kernel_check(root: &Path, separate_boot: bool, needs_root: bool) -> (Vec<Stri
     } else {
         (crate::kernels::missing_modules(root, root), false)
     }
+}
+
+/// The kernels the firmware won't start (fix 14): only asked when Secure
+/// Boot is on with your own keys in the firmware. Off, or with only
+/// someone else's keys, a kernel without your signature isn't a problem
+/// bunny can see. When /boot can't be read, nothing is said here (the
+/// Kernel line already says /boot needs root).
+fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> Vec<String> {
+    let on_with_your_keys = matches!(
+        secure_boot,
+        crate::secureboot::State::Uefi {
+            on: Some(true),
+            own_keys: Some(true),
+            ..
+        }
+    );
+    if !on_with_your_keys {
+        return Vec::new();
+    }
+    crate::secureboot::kernels_not_yours(root).unwrap_or_default()
 }
 
 /// How old the Gentoo package tree is: the newest of the files a sync
@@ -323,6 +350,7 @@ impl Status {
             )
             && !self.tree_stale()
             && self.kernels_without_drivers.is_empty()
+            && self.kernels_not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
             && self.bunny_unpackaged.is_none()
             && !self.boot_undo.as_ref().is_some_and(|r| r.problem.is_some())
@@ -1257,8 +1285,39 @@ impl Status {
             }
         }
 
-        // Secure Boot (information only: off isn't a problem)
-        if let Some(sb) = &self.secure_boot {
+        // Secure Boot (information only: off isn't a problem; a kernel
+        // the firmware won't start is)
+        if !self.kernels_not_signed.is_empty() {
+            let kernels = &self.kernels_not_signed;
+            let n = kernels.len();
+            line_wrapped(
+                &mut out,
+                "⚠",
+                "Secure Boot",
+                &format!(
+                    "on, but {} in /boot {} signed with your key: {}",
+                    crate::words::count(n, "kernel", "kernels"),
+                    if n == 1 { "isn't" } else { "aren't" },
+                    kernels.join(", ")
+                ),
+            );
+            let it = if n == 1 { "it" } else { "them" };
+            more_wrapped(
+                &mut out,
+                &format!(
+                    "With Secure Boot on, the firmware won't start {it}: a kernel installed by \
+                     plain emerge, or one whose signing failed."
+                ),
+            );
+            more(&mut out, &format!("To sign {it}:"));
+            for name in kernels {
+                command(&mut out, &format!("{admin} sbctl sign -s /boot/{name}"));
+            }
+            more_wrapped(
+                &mut out,
+                &format!("Then `{admin} sbctl verify` lists {it} as signed."),
+            );
+        } else if let Some(sb) = &self.secure_boot {
             let (mark, text, note) = sb.status_line();
             line_wrapped(&mut out, mark, "Secure Boot", &text);
             if let Some(note) = note {
@@ -1443,6 +1502,7 @@ mod tests {
             kernels_unchecked: false,
             boot_undo: None,
             boot_undo_waiting: None,
+            kernels_not_signed: vec![],
             secure_boot: None,
             outside_repositories: vec![],
             outside_flatpaks: vec![],
@@ -1975,6 +2035,85 @@ mod tests {
         for line in text.lines() {
             assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
         }
+    }
+
+    /// Fix 14: with Secure Boot on, a kernel in /boot that isn't signed
+    /// with your key won't start. Status says which, and the command that
+    /// signs each one.
+    #[test]
+    fn a_kernel_the_firmware_wont_start_is_a_warning() {
+        let admin = crate::security::admin();
+        let mut s = good();
+        s.secure_boot = Some(crate::secureboot::State::Uefi {
+            on: Some(true),
+            setup_mode: Some(false),
+            own_keys: Some(true),
+        });
+        assert!(s.all_good());
+        assert!(s
+            .render()
+            .contains("✓ Secure Boot   on, with your own keys"));
+        s.kernels_not_signed = vec!["vmlinuz-6.18.63-gentoo-dist-bin".into()];
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("⚠ Secure Boot   on, but 1 kernel in /boot isn't signed with your key:"),
+            "{text}"
+        );
+        assert!(text.contains("the firmware won't start it"), "{text}");
+        assert!(
+            text.contains(&format!(
+                "\n                  {admin} sbctl sign -s /boot/vmlinuz-6.18.63-gentoo-dist-bin\n"
+            )),
+            "the command on a line of its own:\n{text}"
+        );
+        assert!(
+            text.contains(&format!("Then `{admin} sbctl verify` lists it as signed.")),
+            "{text}"
+        );
+        assert!(
+            !text.contains("✓ Secure Boot"),
+            "one Secure Boot line: {text}"
+        );
+        assert!(text.contains("Things marked ⚠ or ✗ need a look"), "{text}");
+        for line in text.lines() {
+            assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
+        }
+
+        s.kernels_not_signed
+            .push("vmlinuz-6.18.64-gentoo-dist".into());
+        let text = s.render();
+        assert!(text.contains("2 kernels in /boot aren't signed"), "{text}");
+        assert!(text.contains("To sign them:"), "{text}");
+        assert!(text.contains("sbctl sign -s /boot/vmlinuz-6.18.64-gentoo-dist"));
+    }
+
+    /// Gathering: only with Secure Boot on and your keys in the firmware,
+    /// and only the kernels that aren't signed with your key.
+    #[test]
+    fn gather_finds_kernels_the_firmware_wont_start() {
+        use crate::secureboot::tests::{pe, pe_signed_with, OWN};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("boot")).unwrap();
+        std::fs::write(
+            root.join("boot/vmlinuz-6.18.10-gentoo-dist"),
+            pe_signed_with(OWN),
+        )
+        .unwrap();
+        std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        let config = root.join("etc/bunny/bunny.toml");
+        // No firmware variables (Secure Boot isn't on): nothing to say.
+        assert!(gather(&config, root, NOW).kernels_not_signed.is_empty());
+        crate::secureboot::tests::firmware_with_your_keys(root);
+        let s = gather(&config, root, NOW);
+        assert_eq!(s.kernels_not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
+        std::fs::write(
+            root.join("boot/vmlinuz-6.18.11-gentoo-dist"),
+            pe_signed_with(OWN),
+        )
+        .unwrap();
+        assert!(gather(&config, root, NOW).kernels_not_signed.is_empty());
     }
 
     #[test]

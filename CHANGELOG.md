@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- With Secure Boot on, `bunny status` warns about a kernel in /boot that
+  isn't signed with your key (one installed by plain `emerge`, or one whose
+  signing failed), because the firmware won't start it. The warning names
+  the kernel and gives the command that signs it.
 - The Guide's "Install Bunny Linux" page is now run as written in a VM test
   every night: its commands, in order, with the answers it gives, so the
   page can't quietly drift from what `bunny install` asks and prints.
