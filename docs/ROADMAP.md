@@ -393,7 +393,9 @@ after 28 and 29.
     "doas bunny switch" and "doas bunny rollback" (sudo on a sudo system),
     as its code, its unit tests and the Guide all say it should, since the
     commands need root. Fix: the test looks for the doas lines, at their
-    exact indent. bunny itself is unchanged. (36 is taken twice, by
+    exact indent. bunny itself is unchanged. The branch's own test,
+    `tests/vm/fix-ctrl-c-test.sh`, only runs apply-ctrl-c: delete it once
+    this is merged, or the run of main runs that test twice. (36 is taken twice, by
     `daily/fix-secure-boot-tests` and `daily/fix-limine-start`.)
 
 Added December 17 (late) so the two spare night sessions find problems
