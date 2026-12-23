@@ -29,8 +29,10 @@ firmware_room() {
     set -- $room
     if [ -n "${1:-}" ] && [ "${1:-0}" -gt 0 ]; then
         echo "      ${2} KiB used of ${1} KiB, ${3} KiB free"
-        # Under an eighth free: say so where the report's reader looks.
-        if [ "$3" -lt $(($1 / 8)) ]; then
+        # Under a quarter free: say so where the report's reader looks. (The
+        # runner's store, December 23: 9 of 56 KiB free before the start;
+        # the firmware tidied it to 38 KiB free as the system started.)
+        if [ "$3" -lt $(($1 / 4)) ]; then
             look "The test VM's firmware settings store is nearly full (${3} of ${1} KiB free): it may be why the installed system doesn't start; see 'The firmware's settings store' above"
         fi
     else
