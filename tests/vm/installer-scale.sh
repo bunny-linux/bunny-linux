@@ -97,7 +97,8 @@ for c in $connectors; do
     size=$(wc -c <"$c/edid" 2>/dev/null || echo 0)
     if [ "$size" -ge 128 ]; then
         cm=$(od -An -tu1 -j21 -N1 "$c/edid" | tr -d ' ')
-        look "$name: EDID $size bytes, width $cm cm (byte 21), $first"
+        hcm=$(od -An -tu1 -j22 -N1 "$c/edid" | tr -d ' ')
+        look "$name: EDID $size bytes, width $cm cm (byte 21), height $hcm cm (byte 22), $first"
     else
         look "$name: no full EDID ($size bytes): the installer keeps the normal size"
     fi
@@ -134,6 +135,11 @@ screen() {
         head -c "$4" /dev/zero >"$d/edid"
         [ "$4" -gt 21 ] && printf '%b' "\\0$(printf '%o' "$5")" \
             | dd of="$d/edid" bs=1 seek=21 conv=notrunc 2>/dev/null
+        # Byte 22, the height, as a real screen sends it ($7, or about 5/8
+        # of the width): with it at 0, byte 21 would be an aspect ratio.
+        h=${7:-$(( $5 * 5 / 8 ))}
+        [ "$4" -gt 22 ] && printf '%b' "\\0$(printf '%o' "$h")" \
+            | dd of="$d/edid" bs=1 seek=22 conv=notrunc 2>/dev/null
     fi
     printf '%b' "$6" >"$d/modes"
 }
@@ -174,6 +180,8 @@ f="$work/no-edid"; screen "$f" card0-eDP-1 connected 0 0 '2560x1600\n'
 check_none "no EDID file at all" "$f"
 f="$work/zero-size"; screen "$f" card0-Virtual-1 connected 128 0 '1280x800\n'
 check_none "a size of 0 cm (projectors, some TVs)" "$f"
+f="$work/aspect-ratio"; screen "$f" card0-HDMI-A-1 connected 128 79 '1920x1080\n' 0
+check_none "byte 21 an aspect ratio (byte 22 is 0: no fixed size)" "$f"
 f="$work/no-modes"; screen "$f" card0-eDP-1 connected 128 34 ''
 check_none "an empty modes list" "$f"
 f="$work/bad-modes"; screen "$f" card0-eDP-1 connected 128 34 'preferred\n'

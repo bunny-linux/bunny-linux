@@ -54,7 +54,14 @@ pub fn from_screens(drm: &Path) -> Option<f32> {
             return None;
         }
         let edid = std::fs::read(output.join("edid")).ok()?;
+        // Bytes 21 and 22 are the width and height in centimetres. When one
+        // of them is 0, the other is an aspect ratio, not a size (how
+        // projectors and some TVs say "no fixed size"), so both must be set.
         let cm = *edid.get(21)?;
+        let height_cm = *edid.get(22)?;
+        if height_cm == 0 {
+            return None;
+        }
         let modes = std::fs::read_to_string(output.join("modes")).ok()?;
         let pixels: u32 = modes
             .lines()
@@ -116,6 +123,12 @@ mod tests {
         std::fs::write(dir.join("status"), format!("{status}\n")).unwrap();
         let mut edid = vec![0u8; 128];
         edid[21] = cm;
+        // A height to go with it, as real screens send (0 when cm is 0).
+        edid[22] = if cm == 0 {
+            0
+        } else {
+            (u16::from(cm) * 5 / 8) as u8
+        };
         std::fs::write(dir.join("edid"), edid).unwrap();
         std::fs::write(dir.join("modes"), format!("{mode}\n")).unwrap();
     }
@@ -139,6 +152,19 @@ mod tests {
     fn no_screen_with_a_size_means_no_change() {
         let drm = tempfile::tempdir().unwrap();
         screen(drm.path(), "card0-Virtual-1", "connected", 0, "1280x800");
+        assert_eq!(from_screens(drm.path()), None);
+    }
+
+    /// EDID 1.3 and 1.4: with byte 22 at 0, byte 21 is an aspect ratio
+    /// (79 means 16:9), not centimetres, so the size isn't known.
+    #[test]
+    fn an_aspect_ratio_isnt_taken_for_a_size() {
+        let drm = tempfile::tempdir().unwrap();
+        screen(drm.path(), "card0-HDMI-A-1", "connected", 79, "1920x1080");
+        let edid = drm.path().join("card0-HDMI-A-1/edid");
+        let mut bytes = std::fs::read(&edid).unwrap();
+        bytes[22] = 0;
+        std::fs::write(&edid, bytes).unwrap();
         assert_eq!(from_screens(drm.path()), None);
     }
 }
