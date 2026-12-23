@@ -421,7 +421,7 @@ unattended sessions.
 0. **From December 28: "Your files, back in time"** (the maintainer,
    December 23: "this should go as soon as after 0.2", ahead of Binky):
    item 19 of the after-alpha list, one PR per step in its order. Then
-   item 18, tab completion.
+   item 18, tab completion, and item 20, the drive tool.
 1. Finish the open PRs: #342 and #343 (real-install tests), #328 (read the
    page), #327 and #298 (their manual steps).
 2. **Limine** as a bootloader choice (design: "Limine first, in 0.2" below).
@@ -1194,6 +1194,37 @@ go into 0.2:
      later: the last copy, and the slider through time. VM tests: a deleted
      file brought back, a full disk, the backup drive pulled out halfway,
      and a drive with files on it left untouched by just pressing Enter.
+20. [ ] **A simple drive tool, `bunny disk`** (the maintainer, December 23:
+   Linux has many partitioning tools and none is easy to use; macOS's Disk
+   Utility comes closest but is very limited: "I don't want to reinvent
+   it. I just want to refine it"). Right after 19, whose drive setup is its
+   first piece.
+   - **Terminal first, then Binky on top** (decided): everything works as a
+     bunny command, with no desktop, over SSH and on the live USB. Binky
+     shows the same thing and bunny does the work.
+   - **It starts from the job, not the partition.** Each drive is one long
+     bar with plain names ("Bunny Linux, 400 GB", "Backups, 100 GB",
+     "Free, 3.5 TB"), and device names only if you ask. Then: use it as it
+     is (the default), use it for backups, erase it and start fresh
+     ("where will you use it?" picks the format), or split the space (the
+     slider; on btrfs a size limit, not a partition).
+   - **No hidden queue:** one job, one preview, one button or question that
+     says what it does. Erasing asks you to type the drive's name. On a
+     running system, the drive it runs from is never offered.
+   - Resizing real partitions stays with GParted at first: it's the
+     riskiest part.
+   - **Shared with `bunny install`** (the maintainer's idea, December 23;
+     the details are still being worked out). The installer already reads
+     the drives, leaves out ones in use, lists what will be erased and
+     asks for the drive's name (`install/disks.rs`, `install/layout.rs`).
+     Step one moves that into code both use, with the installer behaving
+     exactly as before (every install test passes before and after). Later
+     the installer can show the same bar, offer a second drive for
+     backups, and install next to another system in free space; each is
+     its own PR. Pressing Enter all the way through stays the guided
+     install. The live USB, where nothing runs from the drives, is the
+     place for jobs a running system can't do.
+   - Hotspot: CLAUDE.md's review gates apply to every step.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
