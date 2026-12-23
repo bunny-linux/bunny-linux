@@ -389,15 +389,16 @@ after 28 and 29.
 36. [~] **A system installed with Limine doesn't answer in the runner**
     (`daily/fix-limine-start`; main-test, December 21 and 22:
     limine-undo and boot-tools-first, and limine on the 21st). The firmware
-    starts `\EFI\limine\BOOTX64.EFI` and nothing more shows, because
-    Limine and the kernel write only to the screen. Installs with Limine
-    started on December 20 and stopped starting on the 21st; on the same
-    runner, Secure Boot's enroll worked on the 20th and failed with "no
-    space left on device" on the 22nd, so the firmware's settings store is
-    the first suspect, not proven. First part (this PR): the Limine tests print the store's
-    room and the EFI partition, and make Limine and the kernel write to the
-    serial port, so the next run shows where a start stops. The fix follows
-    from what it shows.
+    starts `\EFI\limine\BOOTX64.EFI` and nothing more showed, because
+    Limine and the kernel wrote only to the screen. With the serial port on
+    (this PR, December 23), it starts completely (sshd up) but dhcpcd says
+    "no valid interfaces found": no network card, so no SSH. Not Limine's
+    fault: a GRUB install did the same (rollback-no-gap, December 22), and
+    the same test had network on its first run. The tests now also write
+    the network's state to the serial port at the end of the start; the
+    fix follows from what that shows. Separately, the runner's firmware
+    settings store is the small 56 KiB one with 9 KiB free (Secure Boot's
+    "no space left on device"): a fresh 4 MB `OVMF_VARS` for the runner.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
