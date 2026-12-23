@@ -108,6 +108,7 @@ doas umount /mnt/installed/boot
 firmware_room "after the install"
 limine_start_info "$efi"
 limine_to_serial "$efi"
+network_to_serial "$root"
 
 # Let the runner log in to the installed system (the test key into
 # tester's home, on @home) and check it from inside.

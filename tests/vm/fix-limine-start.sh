@@ -77,6 +77,7 @@ fi
 
 section "Start the installed system, with its words on the serial port"
 limine_to_serial "$efi"
+network_to_serial "$root"
 doas mkdir -p /mnt/installed
 doas mount -o subvol=@ "$root" /mnt/installed
 uid=$(doas grep '^tester:' /mnt/installed/etc/passwd | cut -d: -f3,4)

@@ -68,6 +68,7 @@ section "Start the installed system"
 firmware_room "after the install"
 limine_start_info "$efi"
 limine_to_serial "$efi"
+network_to_serial "$root"
 doas mount -o subvol=@ "$root" /mnt/installed
 uid=$(doas grep '^tester:' /mnt/installed/etc/passwd | cut -d: -f3,4)
 doas umount /mnt/installed

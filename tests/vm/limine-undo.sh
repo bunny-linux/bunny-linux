@@ -87,6 +87,7 @@ fi
 firmware_room "after the install and the one-shot choice"
 limine_start_info "$efi"
 limine_to_serial "$efi"
+network_to_serial "$root"
 
 # The runner logs in to the installed system with the test key.
 doas mount -o subvol=@ "$root" /mnt/installed
