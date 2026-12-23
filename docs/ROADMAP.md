@@ -1284,6 +1284,28 @@ go into 0.2:
      versions of your files. Each is a real install test, so they come
      last, one at a time. Until then `--mounted` is the way.
    - Hotspot: CLAUDE.md's review gates apply to every step.
+21. [ ] **The bunny logo in fastfetch, everywhere** (the maintainer,
+   December 23). `fastfetch` shows your system's details next to a logo.
+   Ours shows only because `bunny-release` adds a settings file. Someone
+   with fastfetch settings of their own would probably see Gentoo's logo
+   (Bunny says it's based on Gentoo), because fastfetch doesn't know Bunny.
+   - **A version made of plain letters** (after 0.2), like Arch's and
+     Gentoo's: it works with any font and on the plain console, where the
+     dots probably don't show. A draft exists (41 characters wide, 19 lines
+     tall, shaped from Nataliia Fedorova's logo). `bunny-release` ships it
+     beside the dots. Check on a real console first what the dots do there.
+     The spinner bunny shows while it works uses the same kind of dots:
+     check it too, and give the console a plain one.
+   - **Send the logo to the fastfetch project, once Bunny Linux is stable.**
+     Their logo form (read December 23) needs a yes to "out of beta, alpha,
+     RC", so not during alpha. It also asks for the public repository, a
+     website with an ISO to download, art smaller than 50 by 20 characters
+     with fastfetch's own colour marks, a link to the original picture, and
+     a promise to tell them if the distro ends. An issue first, then the
+     change itself, linked to it.
+   - **Before sending: the logo's licence.** fastfetch would ship a copy
+     with its program, so `branding/logo/LICENSE.md` has to allow that. The
+     maintainer decides; Nataliia Fedorova stays credited.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
