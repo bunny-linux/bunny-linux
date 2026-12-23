@@ -20,7 +20,8 @@ broot() {
 efivars=/sys/firmware/efi/efivars
 
 section "The fresh VM's firmware settings"
-firmware_space "at the start"
+# (Not lib.sh's firmware_space: the runner copies lib.sh from main, which
+# doesn't have it until this PR is merged.)
 b status
 expect "the firmware is in Setup Mode (no keys left by an earlier test)" "Setup Mode"
 # Boot entries are UTF-16 text: drop the zero bytes to read their names.
