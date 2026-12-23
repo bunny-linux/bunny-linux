@@ -40,7 +40,11 @@ has, and work backwards to the technology.
 3. **Nothing changes silently.** Every change is previewed, recorded in the
    config, and can be rolled back.
 4. **Safe by default.** bunny runs as root. Destructive actions always show a
-   preview first. The disk is never repartitioned outside of install.
+   preview first. The disk your system is on is never repartitioned
+   outside of install. A second drive can be set up for backups (planned;
+   the maintainer, December 23): a blank one after a preview and a yes, one
+   with files on it only if you choose to erase it and type its name. The
+   planned drive tool, `bunny disk`, follows the same rules.
 5. **Defaults are supported, options are experimental.** Every option
    multiplies the testing work. An option is only "supported" once it's tested.
 6. **Explain, don't dump.** Never show raw tool output when a sentence and a

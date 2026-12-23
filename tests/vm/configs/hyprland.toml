@@ -1,0 +1,50 @@
+# Nightly VM test config: a Hyprland desktop, set up the way the Guide's
+# Hyprland page says (docs/guide/src/desktops/hyprland.md): [desktop]
+# wayland = true, the hyproverlay repository, Hyprland's testing version,
+# kitty and a font. If that page changes, change this file with it.
+# Installed for real by tests/vm/configs-each-night.sh, one config a night.
+# Hyprland and its libraries compile (hyproverlay has no prebuilt
+# packages), and so does Mesa for the wayland flag: the longest of the five.
+
+packages = [
+    "net-misc/dhcpcd",
+    "net-wireless/iwd",
+    "app-admin/sysklogd",
+    "app-admin/sudo",
+    "dev-vcs/git",
+    "x11-terms/kitty-terminfo",
+    "sys-apps/bunny-release",
+    "app-admin/bunny-bin",
+    "gui-wm/hyprland",
+    "x11-terms/kitty",
+    "media-fonts/dejavu",
+]
+
+repositories = ["bunny", "hyproverlay"]
+
+services = [
+    "dhcpcd",
+    "sysklogd",
+    "local",
+    "netmount",
+]
+
+# Hyprland's libraries (aquamarine, hyprutils, …) need ~amd64 too; the
+# install's first switch finds them and adds them itself (--yes), as the
+# Guide's step 2d shows a person.
+[pkg."gui-wm/hyprland"]
+keywords = ["~amd64"]
+
+[system]
+profile = "minimal"
+licenses = ["@FREE", "@BINARY-REDISTRIBUTABLE"]
+
+[security]
+privilege = "sudo"
+admins = ["tester"]
+
+[boot]
+undo_entry = true
+
+[desktop]
+wayland = true

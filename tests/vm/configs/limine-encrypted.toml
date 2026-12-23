@@ -1,0 +1,38 @@
+# Nightly VM test config: Limine as the boot menu, on an encrypted disk.
+# Encryption isn't a config setting (it's chosen at install and written to
+# the computer's host file), so tests/vm/configs-each-night.sh installs this
+# one without --no-encrypt. The runner can't type the disk password when
+# the installed system starts, so this one is checked on the disk only
+# (unlocked with the password, as the startup image would).
+
+packages = [
+    "net-misc/dhcpcd",
+    "net-wireless/iwd",
+    "app-admin/sysklogd",
+    "app-admin/sudo",
+    "dev-vcs/git",
+    "x11-terms/kitty-terminfo",
+    "sys-apps/bunny-release",
+    "app-admin/bunny-bin",
+]
+
+repositories = ["bunny"]
+
+services = [
+    "dhcpcd",
+    "sysklogd",
+    "local",
+    "netmount",
+]
+
+[system]
+profile = "minimal"
+licenses = ["@FREE", "@BINARY-REDISTRIBUTABLE"]
+
+[security]
+privilege = "sudo"
+admins = ["tester"]
+
+[boot]
+undo_entry = true
+loader = "limine"
