@@ -10,6 +10,15 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A power cut just after a switch writes the boot menu or a startup image
+  can no longer leave them empty or half-written: bunny now makes sure each
+  one is on the disk before it goes on. Before, on the EFI partition, a new
+  boot menu could wait in memory for up to half a minute, and a computer
+  that lost power then could start to an empty GRUB or Limine menu.
+- A new nightly VM test cuts the power in the middle of `bunny apply`
+  (twice: while emerge installs, then while the boot menu is written) and
+  checks the computer starts again, `bunny status` says the switch didn't
+  finish, and running the same command finishes it.
 - When `bunny secure-boot enroll` fails because the firmware's storage for
   its settings is full ("no space left on device"), it now says what to
   do: move out the crash records `bunny status` shows, restart, and try

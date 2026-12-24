@@ -1056,7 +1056,7 @@ fn update_boot_menu(
             };
             let text = crate::boot::merge_custom_cfg(&text, "");
             let text = crate::boot::merge_earlier(&text, "");
-            std::fs::write(&path, text)
+            crate::atomic::write(&path, text)
                 .context("Couldn't remove bunny's entries from the boot menu")?;
         }
     }

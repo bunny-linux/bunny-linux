@@ -3,9 +3,16 @@
 //! The new contents are written beside the file under a hidden temporary
 //! name (`.<name>.bunny-new`, which Portage skips when it reads a folder
 //! like package.use), flushed to disk, then moved over the file in one
-//! step. If anything fails part-way (a full disk, a read-only disk, the
-//! power going off), the old file is still there exactly as it was, never
-//! half of a new one, and the temporary file is removed.
+//! step, and the folder is flushed too, so the move itself is on the disk
+//! before bunny goes on. If anything fails part-way (a full disk, a
+//! read-only disk, the power going off), the old file is still there
+//! exactly as it was, never half of a new one, and the temporary file is
+//! removed.
+//!
+//! [`flush`] does the flushing part for a file another program wrote
+//! (grub-mkconfig's menu, dracut's startup image). The boot files live on
+//! the EFI partition (FAT), where Linux can keep a new file in memory for
+//! half a minute: a power cut in that time could leave an empty boot menu.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -42,12 +49,37 @@ fn replace(path: &Path, contents: &[u8], mode: Option<u32>) -> std::io::Result<(
         if let Some(mode) = mode {
             std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(mode))?;
         }
-        std::fs::rename(&staged, path)
+        std::fs::rename(&staged, path)?;
+        flush_folder(path);
+        Ok(())
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&staged);
     }
     result.map_err(plain)
+}
+
+/// Makes sure a file someone else wrote (and its name in its folder) is
+/// on the disk, not only in memory, so a power cut right after can't leave
+/// it empty or half-written.
+pub fn flush(path: &Path) -> std::io::Result<()> {
+    std::fs::File::open(path)?.sync_all()?;
+    flush_folder(path);
+    Ok(())
+}
+
+/// Flushes the folder `path` is in, so a file just created or renamed there
+/// keeps its name after a power cut (flushing the file alone saves what's
+/// in it, not the folder's entry for it). Best effort: the file itself is
+/// already safe, and a few filesystems can't flush a folder at all.
+fn flush_folder(path: &Path) {
+    let folder = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    if let Ok(dir) = std::fs::File::open(folder) {
+        let _ = dir.sync_all();
+    }
 }
 
 /// Copies `from` over `to` the same way (for putting a backup back).
@@ -175,6 +207,17 @@ mod tests {
         assert!(err.to_string().contains("mounted read-only"), "{err}");
         assert!(!path.exists());
         assert!(!staged_name(&path).exists());
+    }
+
+    #[test]
+    fn flush_works_on_a_file_another_program_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("grub.cfg");
+        std::fs::write(&path, "menuentry\n").unwrap();
+        flush(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "menuentry\n");
+        // A file that isn't there is an error, not a quiet "fine".
+        assert!(flush(&dir.path().join("missing.img")).is_err());
     }
 
     #[test]

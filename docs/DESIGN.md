@@ -354,7 +354,12 @@ isolated = false       # compile inside a clean container
   everything back, leaves an earlier note as it was. The note is in the
   system, not `/.snapshots`, on purpose: it's written after the snapshot, so
   rolling back to it takes the note away, and a later snapshot of a
-  half-changed system keeps it. `bunny status` shows it as **Unfinished**
+  half-changed system keeps it. The note and everything a switch writes
+  outside the snapshot (the boot menu, startup images, undo copies of
+  kernels on the EFI partition) are flushed to the disk before bunny goes
+  on, so a power cut leaves each one whole, old or new (fix 15, December 24;
+  `tests/vm/power-cut-switch.sh` cuts the power in a VM to show it).
+  `bunny status` shows it as **Unfinished**
   (`⚠`, or `·` "is running right now" while another bunny holds
   `/run/bunny.lock`), with what it was doing and both ways on: the same
   command again, or `bunny rollback`. Hidden while a rollback waits for a

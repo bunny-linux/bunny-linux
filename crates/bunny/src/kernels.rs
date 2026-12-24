@@ -197,10 +197,14 @@ fn copy_keeping_time(from: &Path, to: &Path) -> Result<()> {
     if let Ok(modified) = std::fs::metadata(from).and_then(|m| m.modified()) {
         if let Ok(file) = std::fs::File::options().write(true).open(&tmp) {
             let _ = file.set_modified(modified);
-            let _ = file.sync_all();
         }
     }
-    std::fs::rename(&tmp, to).with_context(|| format!("Couldn't put {} in place", to.display()))
+    // On the disk before it takes its name: /boot is FAT, where a power cut
+    // soon after could otherwise leave an undo copy that's all zeros.
+    crate::atomic::flush(&tmp)
+        .with_context(|| format!("Couldn't save {} to the disk", tmp.display()))?;
+    std::fs::rename(&tmp, to).with_context(|| format!("Couldn't put {} in place", to.display()))?;
+    crate::atomic::flush(to).with_context(|| format!("Couldn't save {} to the disk", to.display()))
 }
 
 /// Free bytes on the filesystem holding `path`.
@@ -268,7 +272,7 @@ pub fn save(root: &Path, generation: &str) -> Result<Saved> {
         manifest.push_str(&format!("{name} {stored}\n"));
     }
     let path = manifest_path(root, generation);
-    std::fs::write(&path, manifest)
+    crate::atomic::write(&path, manifest)
         .with_context(|| format!("Couldn't write {}", path.display()))?;
     Ok(Saved::Done { new_bytes: needed })
 }
