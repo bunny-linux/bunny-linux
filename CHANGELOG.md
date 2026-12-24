@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny wifi` no longer says "Connected" the moment it joins a network.
+  It waits (up to 20 seconds, saying so) until the router has given the
+  computer an address and a name looks up, then says "✓ Connected to
+  <network>, and online." If one of those doesn't come, it says which, in
+  plain words, and what to try, instead of leaving you to find out from a
+  failed download.
 - When `bunny secure-boot enroll` fails because the firmware's storage for
   its settings is full ("no space left on device"), it now says what to
   do: move out the crash records `bunny status` shows, restart, and try
