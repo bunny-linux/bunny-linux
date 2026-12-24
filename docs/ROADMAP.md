@@ -183,7 +183,7 @@ it finds becomes its own fix here.
     and started; `CONFIG=<name>` picks one by hand). Left for later: the
     encrypted one is checked on its disk but not started, since the runner
     can't type the disk password (a QEMU monitor `sendkey`, or TPM unlock).
-14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+14. [~] **`bunny status` warns about a kernel the firmware won't start** (`daily/status-unsigned-kernel`)
     (from 10): with Secure Boot on, a kernel in /boot not signed with your
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠
     line saying it won't start and the command that signs it. A fix, with

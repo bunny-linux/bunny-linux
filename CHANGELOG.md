@@ -16,6 +16,10 @@ a minor version can change how things work).
   <network>, and online." If one of those doesn't come, it says which, in
   plain words, and what to try, instead of leaving you to find out from a
   failed download.
+- With Secure Boot on, `bunny status` warns about a kernel in /boot that
+  isn't signed with your key (one installed by plain `emerge`, or one whose
+  signing failed), because the firmware won't start it. The warning names
+  the kernel and gives the command that signs it.
 - When `bunny secure-boot enroll` fails because the firmware's storage for
   its settings is full ("no space left on device"), it now says what to
   do: move out the crash records `bunny status` shows, restart, and try
