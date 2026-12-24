@@ -129,14 +129,26 @@ cards() { ls /sys/class/net 2>/dev/null | grep -vx lo | tr '\n' ' '; }
     done
     if [ -z "$(cards)" ]; then
         : > /run/bunny-test-no-card
+        # First ask udev again about the card (what udev-trigger did at the
+        # start). If that loads the driver, udev works and the start's own
+        # event was lost; if not, udev's loading of drivers is what fails.
+        for d in /sys/bus/virtio/devices/*; do
+            [ "$(cat "$d/device" 2>/dev/null)" = 0x0001 ] || continue
+            say "what udev knows of ${d##*/}: $(udevadm info -q property "$d" 2>&1 | grep -E '^(DRIVER|MODALIAS|SUBSYSTEM|USEC_INITIALIZED)=' | tr '\n' ' ')"
+            udevadm trigger --action=add "$d" 2>&1 | sed 's/^/bunny test: trigger said: /'
+        done
+        udevadm settle --timeout=20 2>&1 | sed 's/^/bunny test: settle said: /'
+        say "network cards after asking udev again: lo $(cards)"
+    fi
+    if [ -z "$(cards)" ]; then
         said=$(modprobe -v virtio_net 2>&1)
         say "NO NETWORK CARD. modprobe -v virtio_net (exit $?) said: ${said:-nothing}"
         sleep 3
         say "network cards after that: lo $(cards)"
-        if [ -n "$(cards)" ]; then
-            rc-service dhcpcd restart >/dev/null 2>&1
-            say "dhcpcd restarted, so the runner can log in and read more; this start still FAILs"
-        fi
+    fi
+    if [ -e /run/bunny-test-no-card ] && [ -n "$(cards)" ]; then
+        rc-service dhcpcd restart >/dev/null 2>&1
+        say "dhcpcd restarted, so the runner can log in and read more; this start still FAILs"
     fi
     say "end of the network report"
 } 2>&1 | tee /run/bunny-test-net.txt > /dev/ttyS0

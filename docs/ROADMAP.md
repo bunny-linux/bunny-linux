@@ -484,6 +484,12 @@ after 28 and 29.
     virtio_net by hand brought it up, with the kernel matching its modules.
     So it isn't the undo's mend, and the driver is there: udev didn't load
     it at the start. The report is now also shown when the runner logs in.
+    Second result (18:42 UTC): udev and udev-trigger were started and udevd
+    running, the card's alias leads to virtio_net, and modprobe loads it
+    fine, yet neither the card nor the graphics device got a driver: udev
+    loaded nothing for the devices already there at the start. Next: the
+    report asks udev again (udevadm trigger) before loading it by hand, to
+    tell a lost start-up event (timing) from udev failing to load drivers.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
