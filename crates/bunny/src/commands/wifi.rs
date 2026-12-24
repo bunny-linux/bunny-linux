@@ -1,6 +1,7 @@
 //! `bunny wifi`: scan, pick a network by number, type the password (hidden,
 //! or shown if you say so; a failed try offers to type it again, shown),
-//! connected. On an installed system that uses iwd, it also offers
+//! connected, then a wait until the computer is online (an address and a
+//! name that looks up; see `wifi_online`). On an installed system that uses iwd, it also offers
 //! to add iwd to the config's services, so the computer reconnects after a
 //! restart.
 
@@ -12,6 +13,7 @@ use anyhow::bail;
 use super::{confirm, elevate, read_config_text, Default};
 use crate::apply::Runner;
 use crate::wifi::{self, Manager};
+use crate::wifi_online;
 
 pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     let real_system = root == Path::new("/");
@@ -78,7 +80,19 @@ pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     if !connected {
         return Ok(ExitCode::FAILURE);
     }
-    println!("✓ Connected to {}.", network.name);
+    // Joined, but an address and a DNS server come a few seconds later:
+    // only say "Connected" once a name really looks up.
+    let online = wifi_online::wait(
+        &mut runner,
+        root,
+        device,
+        &mut wifi_online::for_up_to_the_wait(),
+    );
+    println!(
+        "{}",
+        crate::progress::say(&wifi_online::message(&network.name, online))
+    );
+    // Still joined either way, so iwd at boot is still worth offering.
     if manager == Manager::Iwd && real_system {
         return offer_iwd_at_boot(config, root);
     }

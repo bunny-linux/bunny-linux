@@ -1,7 +1,9 @@
 #!/bin/sh
 # bunny update keeps going when one package fails, and says which (PR #338).
+# needs: file tests/vm/helpers/update-retry.sh
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+. "$HOME/update-retry.sh"
 config
 # Make tmux fail to compile: a compiler flag that doesn't exist, only for tmux.
 doas mkdir -p /etc/portage/env /etc/portage/package.env
@@ -16,7 +18,13 @@ expect "tmux is in it" "app-misc/tmux"
 expect "screen is in it" "app-misc/screen"
 
 section "The update keeps going past tmux"
-ANSWERS=$(printf 'y\ny') b update bunny.toml
+# A mirror caught changing makes bunny refuse the download (rightly); the
+# helper waits and tries again, and says "not tested" if it never settles.
+update_until_mirror_settles "$(printf 'y\ny')" bunny.toml
+if [ "$mirror_settled" = no ]; then
+    not_tested_mirror "keeping going past a failed package (tmux)"
+    finish
+fi
 expect "it counts what was held back" "held back"
 expect "it names tmux" "app-misc/tmux"
 expect "it points to the build log" "build.log"

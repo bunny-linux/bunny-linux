@@ -36,6 +36,17 @@ device"). A snapshot made before that has no copy: the first run gives
 `clean-install-auto` the firmware's blank settings, which the VM starts
 with as it did when it was installed.
 
+The blank settings (`tools/bunny-vm.sh blank-settings`) are the firmware
+package's own file, from the same set as the firmware the VM starts with,
+never the VM's used `OVMF_VARS.fd`. A VM with its own `OVMF_CODE.fd` (one
+sent to the test machine) uses `OVMF_VARS.blank.fd` next to it, which
+`send-vm.sh` sends along; without one, the same firmware file on this
+computer, or a set of the same sizes; without that either, it stops and
+says how to fix it. (Until December 24 it named the used file, so the test
+machine's snapshot copy held an old install's boot entry and a full store;
+`test-prs.sh` replaces that copy once, by itself, and leaves a mark,
+`OVMF_VARS.<snapshot>.fd.blank`, next to a copy made from the blank file.)
+
 ## On the test machine (every night, nobody needed)
 
 A self-hosted runner with the label `bunny-vm` runs the same tests on its
@@ -325,6 +336,19 @@ prints how full the firmware's settings store is and what's on the EFI
 partition, and makes Limine and the kernel write to the serial port, so a
 start that never answers shows in the runner's "last lines on its serial
 port" how far it got.
+`tests/vm/helpers/grub-start.sh` does the same for GRUB installs
+(install-licences-prebuilt): it says which boot entry the firmware will
+start, makes GRUB, the kernel and the end of the start write to the serial
+port, and adds a line to `~/boot-check.sh` saying which entry started it.
+
+`tests/vm/helpers/update-retry.sh` is for tests that run `bunny update`:
+when Gentoo's mirror is caught changing, bunny refuses the download
+(rightly) and nothing after it can be checked. Its
+`update_until_mirror_settles` waits and tries again (four tries, three
+minutes apart), and when the mirror never settles the test prints a
+`LOOK  NOT TESTED: …` line with `not_tested_mirror` and stops, instead of
+failing checks it never got to. Only that refusal is tried again; any
+other failure still fails.
 
 `tests/vm/helpers/start-network.sh` is the other shared one, for any test
 whose installed system the runner starts: `start_needs <btrfs> <efi>` checks
@@ -476,8 +500,10 @@ no network card. Each extra start can add up to about 10 minutes (7 to wait
 for SSH, 3 to shut it down).
 
 If it never answers, the FAIL line shows the last 40 lines from the VM's
-serial port (the firmware and GRUB always write there; the kernel only with
-`console=ttyS0` on its command line), and a picture of the screen at that
+serial port (the firmware always writes there; GRUB only when its menu is
+sent there too, since an installed Bunny's GRUB draws on the screen only; the
+kernel only with `console=ttyS0` on its command line: the helpers above add
+both), and a picture of the screen at that
 moment, `<number>-installed.png`, is in the run's `vm-test-results` files.
 By hand: start a VM with `SERIAL_LOG=serial.log MONITOR_SOCK=mon.sock`, then
 `tools/bunny-vm.sh screenshot screen.png`.

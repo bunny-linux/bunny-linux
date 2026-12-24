@@ -1011,6 +1011,18 @@ mod sync_message_tests {
         assert!(!text.contains("internet connection"), "{text}");
     }
 
+    /// tests/vm/helpers/update-retry.sh looks for this phrase to tell a
+    /// mirror caught changing from a real failure, and tries the update
+    /// again. Change both together.
+    #[test]
+    fn the_vm_tests_can_recognise_a_changing_mirror() {
+        let text = sync_failed("!!! Manifest verification failed:\n");
+        assert!(
+            text.contains("didn't match Gentoo's signed list of files"),
+            "{text}"
+        );
+    }
+
     #[test]
     fn other_failures_still_point_at_the_connection() {
         assert!(sync_failed("rsync: connection refused").contains("internet connection"));

@@ -164,7 +164,7 @@ Which one? [1]
 Show the password as you type? [y/N]
 Password for Home-5G:
 Connecting to Home-5G…
-✓ Connected to Home-5G.
+✓ Connected to Home-5G, and online.
 ```
 
 The blocks are the signal: four for the strongest. (In a terminal on a
@@ -189,6 +189,15 @@ the password as you type it: Enter keeps it hidden, `y` shows it (handy for
 a long password, if nobody's looking over your shoulder). If the connection
 fails, which usually means a typo in the password, bunny offers to let you
 type it again, showing it this time.
+
+After joining, bunny waits until the computer is really online: the router
+has given it an address, and a name (`distfiles.gentoo.org`) looks up. That
+usually takes a second or two; if it takes longer, bunny says
+`Waiting until this computer is online (up to 20 seconds)…` first. "and
+online" at the end means both worked. A line starting with `⚠ Joined`
+instead means one of them didn't:
+[If the install goes wrong: getting online](install-problems.md#getting-online)
+says what each one means.
 
 The installed system remembers this network and connects to it
 by itself at its first start. (Prefer iwd's own tool? `iwctl station wlan0

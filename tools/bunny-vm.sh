@@ -24,7 +24,7 @@
 #   ./bunny-vm.sh port             show the VM's SSH port
 #   ./bunny-vm.sh firmware         show the UEFI firmware file the VM starts with
 #   ./bunny-vm.sh blank-settings   show the file of the firmware's blank settings
-#                                  (what reset-keys copies)
+#                                  (what reset-keys copies; never the VM's own)
 #   ./bunny-vm.sh screenshot <png> save a picture of the VM's screen (MONITOR_SOCK)
 #
 # Options (environment variables):
@@ -147,13 +147,10 @@ else
     PORT="${PORT:-2222}"
 fi
 
-# Find a matching Secure Boot firmware pair (code + vars must come from the same set)
-find_firmware() {
-    # A VM copied from another computer (tools/test-box/send-vm.sh) brings
-    # the firmware it was installed with, so its saved settings still match.
-    if [ -f "$VM_DIR/OVMF_CODE.fd" ] && [ -f "$VARS" ]; then
-        CODE="$VM_DIR/OVMF_CODE.fd"; VARS_TEMPLATE="$VARS"; return 0
-    fi
+# The Secure Boot firmware sets this computer has, one per line: the code
+# and its blank settings (code and settings must come from the same set).
+# FIRMWARE_ROOT: look under this folder instead of / (for tests).
+system_firmware() {
     for pair in \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.4m.fd /usr/share/edk2/OvmfX64/OVMF_VARS.4m.fd" \
         "/usr/share/edk2/OvmfX64/OVMF_CODE.secboot.fd /usr/share/edk2/OvmfX64/OVMF_VARS.fd" \
@@ -163,13 +160,72 @@ find_firmware() {
     do
         # shellcheck disable=SC2086  # two paths, split on purpose
         set -- $pair
-        if [ -f "$1" ] && [ -f "$2" ]; then
-            CODE="$1"; VARS_TEMPLATE="$2"; return 0
-        fi
+        code="${FIRMWARE_ROOT:-}$1" vars="${FIRMWARE_ROOT:-}$2"
+        if [ -f "$code" ] && [ -f "$vars" ]; then echo "$code $vars"; fi
     done
-    echo "✗ Couldn't find Secure Boot UEFI firmware."
-    echo "  Run this and send me the output:"
-    echo "  ls -R /usr/share/edk2* /usr/share/qemu 2>/dev/null | grep -i '\.fd'"
+}
+
+no_firmware() {
+    echo "✗ Couldn't find Secure Boot UEFI firmware." >&2
+    echo "  Run this and send me the output:" >&2
+    echo "  ls -R /usr/share/edk2* /usr/share/qemu 2>/dev/null | grep -i '\.fd'" >&2
+    exit 1
+}
+
+# Sets CODE: the firmware the VM starts with.
+find_firmware() {
+    # A VM copied from another computer (tools/test-box/send-vm.sh) brings
+    # the firmware it was installed with, so its saved settings still match.
+    if [ -f "$VM_DIR/OVMF_CODE.fd" ] && [ -f "$VARS" ]; then
+        CODE="$VM_DIR/OVMF_CODE.fd"; return 0
+    fi
+    first=$(system_firmware | head -n 1)
+    [ -n "$first" ] || no_firmware
+    CODE="${first%% *}"
+}
+
+# Sets BLANK: the firmware's blank settings, as they come in the firmware
+# package (no boot entries, no keys, Setup Mode). A new VM starts with a
+# copy, reset-keys puts one back, and test-prs.sh starts every test from
+# one. Never the VM's own OVMF_VARS.fd: that is the used copy, with every
+# boot entry and key the tests before wrote there. (Until December 24 a VM
+# with its own OVMF_CODE.fd got exactly that, so the test machine's "blank"
+# settings were full: Boot0007 and 9 KB free.)
+blank_settings() {
+    # send-vm.sh sends the blank file with the VM.
+    if [ -f "$VM_DIR/OVMF_VARS.blank.fd" ]; then
+        BLANK="$VM_DIR/OVMF_VARS.blank.fd"; return 0
+    fi
+    if [ ! -f "$VM_DIR/OVMF_CODE.fd" ]; then
+        first=$(system_firmware | head -n 1)
+        [ -n "$first" ] || no_firmware
+        BLANK="${first#* }"; return 0
+    fi
+    # The VM brought its own firmware: the blank settings are the ones from
+    # the same set, so first look for this computer's copy of that very
+    # firmware file.
+    BLANK=$(system_firmware | while read -r code vars; do
+        if cmp -s "$code" "$VM_DIR/OVMF_CODE.fd"; then echo "$vars"; break; fi
+    done)
+    [ -z "$BLANK" ] || return 0
+    # Not the same file (another version of the package): a set whose code
+    # and settings are the same sizes as the VM's has the same layout.
+    code_size=$(wc -c <"$VM_DIR/OVMF_CODE.fd")
+    vars_size=$(wc -c 2>/dev/null <"$VARS" || echo none)
+    BLANK=$(system_firmware | while read -r code vars; do
+        if [ "$(wc -c <"$code")" = "$code_size" ] && [ "$(wc -c <"$vars")" = "$vars_size" ]; then
+            echo "$vars"; break
+        fi
+    done)
+    [ -z "$BLANK" ] || return 0
+    echo "✗ Couldn't find the blank firmware settings that go with this VM's own" >&2
+    echo "  firmware ($VM_DIR/OVMF_CODE.fd). None of this computer's firmware" >&2
+    echo "  sets is the same, and the VM's own OVMF_VARS.fd is the used copy, so" >&2
+    echo "  it can't stand in for the blank one." >&2
+    echo "  To fix it: on the computer the VM came from, run" >&2
+    echo "    tools/bunny-vm.sh blank-settings" >&2
+    echo "  and copy the file it names to $VM_DIR/OVMF_VARS.blank.fd here" >&2
+    echo "  (or send the VM again with tools/test-box/send-vm.sh, which sends it)." >&2
     exit 1
 }
 
@@ -190,7 +246,8 @@ setup() {
     fi
     if [ ! -f "$VARS" ]; then
         echo "→ Creating fresh UEFI settings (Secure Boot in Setup Mode)"
-        cp "$VARS_TEMPLATE" "$VARS"
+        blank_settings
+        cp "$BLANK" "$VARS"
     fi
 }
 
@@ -430,7 +487,7 @@ case "$CMD" in
     snap)       snap "${2:?name needed}" ;;
     restore)    restore "${2:?name needed}" ;;
     snaps)      qemu-img snapshot -l "$DISK" ;;
-    reset-keys) check_off; find_firmware; cp "$VARS_TEMPLATE" "$VARS"; echo "✓ Secure Boot keys wiped (Setup Mode)" ;;
+    reset-keys) check_off; blank_settings; cp "$BLANK" "$VARS"; echo "✓ Secure Boot keys wiped (Setup Mode)" ;;
     put)        shift; put "$@" ;;
     exec)       shift; [ $# -gt 0 ] || { echo "✗ Say which command to run."; exit 1; }
                 if [ "${INTERACTIVE:-0}" = 1 ]; then
@@ -448,7 +505,7 @@ case "$CMD" in
     forget-key) forget_key ;;
     port)       echo "$PORT" ;;
     firmware)   find_firmware; echo "$CODE" ;;
-    blank-settings) find_firmware; echo "$VARS_TEMPLATE" ;;
+    blank-settings) blank_settings; echo "$BLANK" ;;
     screenshot) screenshot "${2:?say where to save it, e.g. screen.png}" ;;
     *)          sed -n '2,53p' "$0" ;;
 esac
