@@ -5,9 +5,10 @@
 # (label daytime-test), one comment a day that grows with each round.
 #
 # The rounds take turns (by the hour): same-config-twice (the same
-# bunny.toml installed twice must give the same system) and undo-cycles
-# (add, undo, restart, again and again). Add a kind to KINDS below; a new
-# tests/vm test marked "# schedule: daytime" can be one.
+# bunny.toml installed twice must give the same system), undo-cycles
+# (add, undo, restart, again and again) and tinderbox (random packages
+# with random USE flags, to check bunny's failure messages). Add a kind to
+# KINDS below; a new tests/vm test marked "# schedule: daytime" can be one.
 #
 # Safety, as in pr-tests.yml: never for pull requests or pushes, only on a
 # schedule and by hand, as main has it. bunny is built on GitHub's
@@ -39,7 +40,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  KINDS: "same-config-twice undo-cycles"
+  KINDS: "same-config-twice undo-cycles tinderbox"
 
 jobs:
   free:
