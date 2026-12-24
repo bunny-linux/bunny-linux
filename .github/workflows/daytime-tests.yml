@@ -100,6 +100,8 @@ jobs:
           mkdir -p out
           printf 'main\tmain branch\t%s\n' "$(git rev-parse HEAD)" > out/info
           cp target/x86_64-unknown-linux-musl/release/bunny out/
+          # The test machine checks these before it tests anything.
+          (cd out && sha256sum -- * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: bunny-main
@@ -121,6 +123,21 @@ jobs:
         with:
           name: bunny-main
           path: builds/bunny-main
+      # The download can stop halfway and still say "success" (December 24).
+      - name: Did every build arrive whole?
+        id: whole
+        continue-on-error: true
+        run: sh tools/test-box/check-builds.sh builds main
+      - name: Download them once more
+        if: steps.whole.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: bunny-main
+          path: builds/bunny-main
+      - name: Stop if it's still not whole
+        if: steps.whole.outcome == 'failure'
+        run: sh tools/test-box/check-builds.sh builds main
       - name: Run it
         env:
           BUNNY_BUILDS: ${{ github.workspace }}/builds
