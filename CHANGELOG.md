@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny wifi` no longer says "Connected" the moment it joins a network.
+  It waits (up to 20 seconds, saying so) until the router has given the
+  computer an address and a name looks up, then says "✓ Connected to
+  <network>, and online." If one of those doesn't come, it says which, in
+  plain words, and what to try, instead of leaving you to find out from a
+  failed download.
 - With Secure Boot on, `bunny status` warns about a kernel in /boot that
   isn't signed with your key (one installed by plain `emerge`, or one whose
   signing failed), because the firmware won't start it. The warning names

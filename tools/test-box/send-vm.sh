@@ -8,7 +8,7 @@
 #                                                 (tools/test-box/setup-runner.sh)
 #
 # It sends a compressed copy of the VM as it is in the clean-install-auto
-# snapshot, with the firmware it was installed with, its TPM, its SSH key
+# snapshot, with the firmware it was installed with (and its blank settings), its TPM, its SSH key
 # and its user's name. Then it logs into the test machine and runs
 # tools/test-box/setup-vm.sh there with sudo or doas, whichever it has (it
 # asks for your password on the test machine), which puts the VM in the runner's home and starts it
@@ -40,6 +40,10 @@ if pgrep -f "qemu-system-x86_64 -name bunnyos-test " >/dev/null; then
 fi
 code=$(VM_DIR="$vm_dir" "$vm" firmware | tail -n 1)
 [ -f "$code" ] || die "Couldn't find the VM's UEFI firmware ($code)."
+# The firmware's blank settings go along, so the test machine never has to
+# guess them (it may not have the same firmware package, or any).
+blank=$(VM_DIR="$vm_dir" "$vm" blank-settings) \
+    || die "Couldn't find the firmware's blank settings (what bunny-vm.sh said is above)."
 
 if [ "$host" != local ]; then
     say "→ Checking that I can log into $host"
@@ -54,7 +58,14 @@ say "→ Making a compressed copy of the VM's $snapshot state (the VM's file is"
 say "  ${size} GB; the copy is smaller). This takes a few minutes."
 qemu-img convert -p -c -O qcow2 -l "snapshot.name=$snapshot" "$vm_dir/disk.qcow2" "$tmp/disk.qcow2" \
     || die "Couldn't copy the VM's disk (is there room in ${TMPDIR:-/var/tmp}?)."
-cp "$vm_dir/OVMF_VARS.fd" "$tmp/"
+# The firmware settings saved with the snapshot, if it has them: the VM's
+# own OVMF_VARS.fd holds whatever the last test wrote there.
+if [ -f "$vm_dir/OVMF_VARS.$snapshot.fd" ]; then
+    cp "$vm_dir/OVMF_VARS.$snapshot.fd" "$tmp/OVMF_VARS.fd"
+else
+    cp "$vm_dir/OVMF_VARS.fd" "$tmp/"
+fi
+cp "$blank" "$tmp/OVMF_VARS.blank.fd"
 cp "$code" "$tmp/OVMF_CODE.fd"
 cp -R "$vm_dir/tpm" "$tmp/tpm"
 rm -f "$tmp/tpm/sock"

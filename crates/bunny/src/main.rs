@@ -59,6 +59,7 @@ mod toml_help;
 mod unfinished;
 mod use_check;
 mod wifi;
+mod wifi_online;
 mod words;
 
 use std::path::{Path, PathBuf};
