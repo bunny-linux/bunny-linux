@@ -465,6 +465,17 @@ after 28 and 29.
     three minutes and runs the update again, up to four tries in all, and
     prints a "NOT TESTED" LOOK line instead of FAILs when the mirror never
     settles (`tests/vm/helpers/update-retry.sh`). bunny is unchanged.
+42. [~] **Some starts have no network card** (`daily/wait-for-udev`; found
+    by rollback-no-gap from December 22, narrowed down by
+    `daily/start-without-network` and `daily/drivers-at-start`). Gentoo's
+    `udev` service (udev-init-scripts 35) starts udev with
+    `command_background=yes` and doesn't wait until it listens, so
+    `udev-trigger`'s request for the devices already there can be lost: no
+    module is loaded, network and graphics drivers included. Seen only with
+    several VMs busy at once; sixteen quiet starts in a row were fine. Fix:
+    a `start_post` in `/etc/conf.d/udev` that waits for
+    `udevadm control --ping` (`udev_ready.rs`), on new installs, by a switch
+    and on the live USB. Worth reporting to Gentoo (the maintainer decides).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

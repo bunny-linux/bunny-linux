@@ -121,6 +121,9 @@ say "Adding bunny and the USB's own files"
 install -D -m 0755 "$bunny" "$root/usr/local/bin/bunny"
 install -D -m 0755 "$here/iso/welcome.sh" "$root/usr/local/bin/welcome"
 install -D -m 0755 "$here/iso/openrc-quiet.sh" "$root/usr/local/sbin/bunny-openrc"
+# The start waits until udev answers, so no driver is missed (the same file
+# `bunny install` uses: crates/bunny/src/udev_ready.rs says why).
+cat "$here/../crates/bunny/src/udev_ready.conf" >>"$root/etc/conf.d/udev"
 install -D -m 0755 "$here/iso/usb-watch.sh" "$root/usr/local/sbin/bunny-usb-watch"
 install -D -m 0755 "$here/iso/usb-watch.initd" "$root/etc/init.d/bunny-usb-watch"
 install -D -m 0644 "$here/iso/bash_profile" "$root/root/.bash_profile"

@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Fixed: some starts came up without a network card, or without the graphics
+  card's driver. The computer asked udev (the program that loads drivers) to
+  load them before udev was listening, and it never heard. Each start now
+  waits until udev answers. New installs and the live USB have this; on a
+  system you already have, the next `bunny switch` adds it (the plan says
+  "Drivers at every start"), and it counts from the next restart.
 - `bunny wifi` no longer says "Connected" the moment it joins a network.
   It waits (up to 20 seconds, saying so) until the router has given the
   computer an address and a name looks up, then says "✓ Connected to

@@ -386,6 +386,14 @@ pub fn configure(
         crate::console_font::DRACUT_TEXT,
         None,
     )?;
+    // Each start waits until udev is ready, so it hears about every device.
+    if crate::udev_ready::needed(mnt) {
+        append(
+            runner,
+            &mnt.join(crate::udev_ready::SETTINGS),
+            crate::udev_ready::WAIT,
+        )?;
+    }
     put(runner, &mnt.join("etc/fstab"), &choices.fstab(uuids), None)?;
     if let Some(conf) = choices.dmcrypt_conf(uuids) {
         // Added to /etc/conf.d/dmcrypt inside, once cryptsetup has
@@ -1185,6 +1193,14 @@ mod tests {
             "COMMON_FLAGS=\"-O2\"\n",
         )
         .unwrap();
+        for d in ["etc/init.d", "etc/conf.d"] {
+            std::fs::create_dir_all(dir.path().join(d)).unwrap();
+        }
+        std::fs::write(
+            dir.path().join("etc/init.d/udev"),
+            "command_background=yes\n",
+        )
+        .unwrap();
         let choices = Choices {
             disk: "/dev/vda".into(),
             mnt: dir.path().to_path_buf(),
@@ -1225,6 +1241,7 @@ mod tests {
         assert!(make.contains("FEATURES=\"getbinpkg binpkg-request-signature\""));
         assert!(read("etc/dracut.conf.d/bunny.conf").contains("btrfs crypt"));
         assert!(read(crate::console_font::DRACUT_CONF).contains("i18n_vars="));
+        assert!(read(crate::udev_ready::SETTINGS).contains("udevadm control --ping"));
         assert!(read("etc/fstab").contains("UUID=ABCD-1234  /boot  vfat"));
         assert!(read("etc/sudoers.d/bunny").contains("%wheel ALL=(ALL:ALL) ALL"));
         let env = read("root/bunny-install.env");
