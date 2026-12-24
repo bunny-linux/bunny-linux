@@ -3,11 +3,11 @@
 # power goes while `bunny apply` installs a package; the VM starts again,
 # `bunny status` says the switch didn't finish, and nothing on the disk is
 # broken. Then the power goes again while that same command writes the
-# boot menu; the VM must still start from it, and the third `bunny apply`
-# finishes the job.
-# failure case: the power cut while the boot menu is being written (the
-#   menu and the startup images live outside the snapshot); the menu must
-#   still start the system, and the same command must finish the switch
+# boot files (the boot menu, or a startup image); the VM must still start
+# from them, and the third `bunny apply` finishes the job.
+# failure case: the power cut while the boot menu or a startup image is
+#   being written (both live outside the snapshot); the system must still
+#   start from them, and the same command must finish the switch
 #
 # How the power is cut: the test leaves ~/after-power-cut.sh and ends;
 # tools/test-prs.sh ends the VM's QEMU with kill -9 (no shutdown, nothing
@@ -31,10 +31,21 @@ sum() { if [ -e "$1" ]; then doas md5sum "$1" | cut -d' ' -f1; else echo missing
 emerge_log_lines() { doas sh -c 'wc -l < /var/log/emerge.log' 2>/dev/null || echo 0; }
 # What emerge.log says since line $1.
 emerge_log_since() { doas tail -n "+$(($1 + 1))" /var/log/emerge.log 2>/dev/null; }
-# The boot menu files, as one line that changes when bunny or grub-mkconfig
-# writes either (a new file each time: the inode changes even when FAT's
-# two-second clock doesn't).
-menu_stamp() { doas stat -c '%i %Y %s' "$MENU" "$GRUB_CFG" 2>/dev/null | tr '\n' ' '; }
+# The boot files, as one line that changes when bunny, grub-mkconfig or
+# dracut writes one (a new file each time: the inode changes even when
+# FAT's two-second clock doesn't). The startup images count because the
+# test VM's boot menu may not be bunny's (no undo entry there), while a
+# switch still rebuilds its startup image (the console font, the
+# microcode): dracut's staged .bunny-new file appearing counts too.
+boot_files() { doas sh -c "ls -d $MENU $GRUB_CFG /boot/initramfs-* 2>/dev/null"; }
+menu_stamp() { boot_files | xargs -r doas stat -c '%n %i %Y %s' 2>/dev/null | tr '\n' ' '; }
+# Which boot file is new or changed since the stamp $1.
+changed_file() {
+    for f in $(boot_files); do
+        printf '%s' "$1" | grep -qF "$(doas stat -c '%n %i %Y %s' "$f" 2>/dev/null)" || { echo "$f"; return; }
+    done
+    echo "(one went away)"
+}
 btrfs_errors() { doas dmesg 2>/dev/null | grep -i -E 'btrfs.*(error|corrupt|csum failed)' | tail -n 5; }
 
 # Starts `bunny apply` in its own process group, answering y to everything
@@ -132,9 +143,9 @@ phase_1() {
         finish
     fi
     if emerge_log_since "$lines" | grep -q '>>> emerge ('; then
-        pass "emerge was installing Go when the power went"
+        pass "emerge was installing (Go or what it needs) when the power went"
     else
-        fail "emerge was installing Go when the power went" "emerge didn't start within 15 minutes"
+        fail "emerge was installing (Go or what it needs) when the power went" "emerge didn't start within 15 minutes"
         finish
     fi
     look "emerge.log's last line before the cut: $(emerge_log_since "$lines" | tail -n 1 | cut -d: -f2- | cut -c1-90)"
@@ -181,7 +192,7 @@ phase_2() {
     staged=$(doas find /etc/bunny /etc/portage /var/lib/bunny /boot -maxdepth 4 -name '.*.bunny-new' 2>/dev/null)
     [ -n "$staged" ] && look "Staged files left by the cut (harmless, the old files are whole): $(echo "$staged" | tr '\n' ' ')"
 
-    section "The power goes again, while the same command writes the boot menu"
+    section "The power goes again, while the same command writes the boot files"
     before=$(menu_stamp)
     apply_in_background apply-2
     i=0
@@ -192,16 +203,17 @@ phase_2() {
     done
     out=$(cat /var/tmp/apply-2.out 2>/dev/null)
     if [ "$(menu_stamp)" != "$before" ]; then
-        pass "the second bunny apply got as far as the boot menu"
+        pass "the second bunny apply got as far as the boot files"
+        look "What changed first: $(changed_file "$before")"
         printf '%s\n' "$out" | tail -n 6 | sed 's/^/      | /'
         look "What bunny apply had printed when the power went (above)"
         cut_power 3
     fi
     if [ -s /var/tmp/apply-2.code ]; then
         code=$(cat /var/tmp/apply-2.code)
-        fail "the second bunny apply got as far as the boot menu" "it ended (exit $code) without writing it"
+        fail "the second bunny apply got as far as the boot files" "it ended (exit $code) without writing the boot menu or a startup image"
     else
-        fail "the second bunny apply got as far as the boot menu" "nothing in 30 minutes"
+        fail "the second bunny apply got as far as the boot files" "nothing in 30 minutes"
     fi
     show
     finish
@@ -211,7 +223,7 @@ phase_2() {
 phase_3() {
     started_again
 
-    section "The boot menu after the cut"
+    section "The boot files after the cut"
     # It started, so the menu worked. Each file is also whole: GRUB reads
     # bunny.cfg from grub.cfg, and a half-written one stops the menu there.
     for f in "$GRUB_CFG" "$MENU"; do
@@ -226,6 +238,19 @@ phase_3() {
             pass "$f has its entries"
         fi
     done
+    # A startup image that's half-written stops the start before anything
+    # else; one that lsinitrd can read is whole. A leftover staged image
+    # (.bunny-new) is harmless: it never took the real one's name.
+    for img in /boot/initramfs-*.img; do
+        [ -e "$img" ] || continue
+        if doas lsinitrd "$img" >/dev/null 2>&1; then
+            pass "$img is whole (lsinitrd reads it)"
+        else
+            fail "$img is whole (lsinitrd reads it)" "$(doas lsinitrd "$img" 2>&1 | tail -n 2)"
+        fi
+    done
+    leftover=$(boot_files | grep 'bunny-new$')
+    [ -n "$leftover" ] && look "A staged startup image the cut left behind (harmless, never used): $leftover"
     b status bunny.toml
     if printf '%s' "$out" | grep -q 'Unfinished'; then
         look "The cut came before the switch's end: status says $(printf '%s' "$out" | grep 'Unfinished' | sed 's/^ *//')"
