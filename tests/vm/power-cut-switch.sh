@@ -252,7 +252,9 @@ phase_3() {
     leftover=$(boot_files | grep 'bunny-new$')
     [ -n "$leftover" ] && look "A staged startup image the cut left behind (harmless, never used): $leftover"
     b status bunny.toml
+    unfinished=""
     if printf '%s' "$out" | grep -q 'Unfinished'; then
+        unfinished=1
         look "The cut came before the switch's end: status says $(printf '%s' "$out" | grep 'Unfinished' | sed 's/^ *//')"
     else
         look "The cut came after the switch's last step (status has no Unfinished line); the next apply has nothing left to do"
@@ -261,7 +263,14 @@ phase_3() {
     section "The same command finishes the switch"
     ANSWERS=$(printf 'y\ny\ny') b apply bunny.toml
     status_is "bunny apply finishes" 0
-    expect "it says the system matches the config" "This system now matches"
+    # The startup image is rebuilt near the switch's end, so the cut can come
+    # just after the last step (once on the runner, December 24). Then there's
+    # nothing left to finish, and bunny rightly says so.
+    if [ -n "$unfinished" ]; then
+        expect "it says the system matches the config" "This system now matches"
+    else
+        expect "it says there's nothing left to do" "This system already matches your config"
+    fi
     refuse "the lock wasn't left held" "Another bunny command is changing this system"
     refuse "no panic" "panicked at"
     command -v go >/dev/null 2>&1 && pass "Go is installed" || fail "Go is installed"
