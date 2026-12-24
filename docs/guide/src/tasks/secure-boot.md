@@ -187,7 +187,56 @@ when GRUB updates bunny sets it up again and signs it.
 > **Warning:** a kernel installed with plain `emerge` (not `bunny apply`
 > or `bunny update`) from a ready-made package isn't signed with your key,
 > so it won't start with Secure Boot on. Run `bunny apply` afterwards, or
-> sign it yourself: `doas sbctl sign -s /boot/vmlinuz-<version>`.
+> sign it yourself: `doas sbctl sign -s /boot/vmlinuz-<version>`, where
+> `<version>` is the part of the kernel's file name after `vmlinuz-`
+> (`ls /boot` lists them). `bunny status` points such a kernel out, as
+> below.
+
+### Check that every kernel will start
+
+`/boot` can only be read as root on a Bunny install, so run status with
+`doas`:
+
+```sh
+doas bunny status
+```
+
+A good result is the Secure Boot line with a ✓:
+
+```
+✓ Secure Boot   on, with your own keys (sbctl)
+```
+
+If a kernel in `/boot` isn't signed with your key, the line is a ⚠ instead,
+names the kernel, and gives the command that signs it:
+
+```
+⚠ Secure Boot   on, but 1 kernel in /boot isn't signed with your key:
+                vmlinuz-<version>
+                With Secure Boot on, the firmware won't start it: a kernel
+                installed by plain emerge, or one whose signing failed.
+                To sign it:
+                  doas sbctl sign -s /boot/vmlinuz-<version>
+                Then `doas sbctl verify` lists it as signed.
+```
+
+Copy the `doas sbctl sign` line as it is printed (it has the real file
+name), run it, then run `doas bunny status` again: the line should be back
+to the ✓ above.
+
+Run as your user (plain `bunny status`), the ✓ line gets a line under it
+instead, because your user can't read `/boot`:
+
+```
+✓ Secure Boot   on, with your own keys (sbctl)
+                Whether every kernel in /boot is signed with your key wasn't
+                checked: /boot can only be read as root. To check it too:
+                  doas bunny status
+```
+
+What this check can't see: it only looks at the kernels in `/boot` itself,
+not the undo copies in `/boot/bunny/files` (`bunny apply` signs those;
+`doas sbctl verify` lists them).
 
 ## If you see this
 

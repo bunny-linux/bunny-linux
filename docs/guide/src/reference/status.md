@@ -302,6 +302,16 @@ problem.
   means the firmware is ready for that last step.
 - **·** "not available: this computer started in legacy BIOS mode", or "the
   firmware doesn't say".
+- **⚠** "on, but 1 kernel in /boot isn't signed with your key:" and its
+  name. With Secure Boot on and your keys in the firmware, the firmware
+  won't start a kernel that isn't signed with your key (one installed by
+  plain `emerge`, or one whose signing failed). Under it, one `doas sbctl
+  sign -s /boot/<kernel>` per kernel to copy, then `doas sbctl verify`
+  lists it as signed. Only with Secure Boot on and your own keys: off, or
+  with someone else's keys, bunny doesn't look. On a Bunny install /boot
+  (the EFI partition) can only be read as root, so as your user the ✓ line
+  gets a line under it: "Whether every kernel in /boot is signed with your
+  key wasn't checked", and `doas bunny status` to check.
 
 See [Secure Boot](../tasks/secure-boot.md) for what works with it on today.
 
