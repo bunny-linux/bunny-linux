@@ -452,7 +452,7 @@ after 28 and 29.
     start (and which old ones point at other disks), makes GRUB, the
     kernel and the end of the start write to the serial port, and the
     start that works says which entry started it. The fix follows from
-    what that shows; it may be the no-network start of 39
+    what that shows; it may be the no-network start of 42
     (`daily/start-without-network`) or go away with the blank firmware
     settings (`daily/blank-firmware`). Delete tests/vm/installed-start-silent.sh
     once the cause is known: it runs install-licences-prebuilt a second
