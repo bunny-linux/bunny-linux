@@ -78,7 +78,8 @@ start_needs() {
 # network card, it also loads virtio_net by hand and says what modprobe
 # answered; if a card comes up then, dhcpcd restarts so the runner can still
 # log in and read more. That start still FAILs: it leaves
-# /run/bunny-test-no-card, which network_boot_check turns into a FAIL line.
+# /run/bunny-test-no-card, which network_boot_check turns into a FAIL line
+# (with the report, kept in /run/bunny-test-net.txt).
 network_to_serial() {
     doas mkdir -p /mnt/net-report
     if ! doas mount -o subvol=@ "$1" /mnt/net-report; then
@@ -118,6 +119,14 @@ cards() { ls /sys/class/net 2>/dev/null | grep -vx lo | tr '\n' ' '; }
         | tail -n 15 | sed 's/^/bunny test: | /'
     say "dhcpcd: $(rc-service dhcpcd status 2>&1 | tr '\n' ' ')"
     say "network cards: lo $(cards)"
+    # Does the card's alias lead to a driver? If it does, udev could have
+    # loaded it, and the fault is in udev's coldplug; if not, modprobe's
+    # lists are wrong.
+    for d in /sys/bus/virtio/devices/*; do
+        [ "$(cat "$d/device" 2>/dev/null)" = 0x0001 ] || continue
+        a=$(cat "$d/modalias")
+        say "card's alias $a leads to: $(modprobe -R "$a" 2>&1 | tr '\n' ' ')"
+    done
     if [ -z "$(cards)" ]; then
         : > /run/bunny-test-no-card
         said=$(modprobe -v virtio_net 2>&1)
@@ -130,7 +139,10 @@ cards() { ls /sys/class/net 2>/dev/null | grep -vx lo | tr '\n' ' '; }
         fi
     fi
     say "end of the network report"
-} > /dev/ttyS0 2>&1
+} 2>&1 | tee /run/bunny-test-net.txt > /dev/ttyS0
+# Readable by the test's user too: when the runner logs in, the serial port
+# isn't printed, so network_boot_check shows this copy.
+chmod 644 /run/bunny-test-net.txt
 NET
     doas chmod 755 /mnt/net-report/etc/local.d/bunny-test-net.start
     doas umount /mnt/net-report
@@ -146,8 +158,8 @@ network_boot_check() {
 cards=$(ls /sys/class/net | grep -vx lo | tr '\n' ' ')
 if [ -e /run/bunny-test-no-card ]; then
     echo "FAIL  the network card came up by itself"
-    echo "      it had none at the end of the start; the test loaded virtio_net by hand to log in ($cards). Read the 'bunny test:' lines:"
-    dmesg 2>/dev/null | grep -i -E 'virtio|udev|modprobe|Unknown symbol' | tail -n 15 | sed 's/^/      | /'
+    echo "      it had none at the end of the start; the test loaded virtio_net by hand to log in ($cards). What the start found:"
+    sed 's/^/      | /' /run/bunny-test-net.txt 2>/dev/null
 else
     echo "PASS  the network card came up by itself ($cards)"
 fi

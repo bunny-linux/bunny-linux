@@ -441,7 +441,11 @@ after 28 and 29.
     drivers, udev's state and what `modprobe virtio_net` says to the serial
     port; and the runner starts rollback-no-gap and the new
     start-without-network (a plain install) three times each. The fix
-    follows from what that shows.
+    follows from what that shows. First result (December 24, 11:36 UTC):
+    a plain install, never mended, came up with no card too, and loading
+    virtio_net by hand brought it up, with the kernel matching its modules.
+    So it isn't the undo's mend, and the driver is there: udev didn't load
+    it at the start. The report is now also shown when the runner logs in.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
