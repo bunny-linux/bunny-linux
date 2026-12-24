@@ -325,6 +325,10 @@ prints how full the firmware's settings store is and what's on the EFI
 partition, and makes Limine and the kernel write to the serial port, so a
 start that never answers shows in the runner's "last lines on its serial
 port" how far it got.
+`tests/vm/helpers/grub-start.sh` does the same for GRUB installs
+(install-licences-prebuilt): it says which boot entry the firmware will
+start, makes GRUB, the kernel and the end of the start write to the serial
+port, and adds a line to `~/boot-check.sh` saying which entry started it.
 
 Rules:
 
@@ -458,8 +462,10 @@ the runner starts the spare disk as its own VM, waits for SSH (up to 7
 minutes), and runs the checks there.
 
 If it never answers, the FAIL line shows the last 40 lines from the VM's
-serial port (the firmware and GRUB always write there; the kernel only with
-`console=ttyS0` on its command line), and a picture of the screen at that
+serial port (the firmware always writes there; GRUB only when its menu is
+sent there too, since an installed Bunny's GRUB draws on the screen only; the
+kernel only with `console=ttyS0` on its command line: the helpers above add
+both), and a picture of the screen at that
 moment, `<number>-installed.png`, is in the run's `vm-test-results` files.
 By hand: start a VM with `SERIAL_LOG=serial.log MONITOR_SOCK=mon.sock`, then
 `tools/bunny-vm.sh screenshot screen.png`.
