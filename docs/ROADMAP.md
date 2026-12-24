@@ -439,6 +439,24 @@ after 28 and 29.
     message otherwise; never the VM's own. test-prs.sh replaces the used
     copy saved on the test machine once, by itself. Only shows on main
     after the merge: the runner's tests use main's tools.
+40. [~] **An installed system that never answers, with a silent serial
+    port** (`daily/installed-start-silent`; main-test, December 23 and 24:
+    install-licences-prebuilt, and guide-install-run on December 23). The
+    firmware failed to load an old `Boot0007` "Bunny Linux" (a disk that
+    isn't there), started the disk's fallback copy of GRUB, and then
+    nothing: GRUB draws only on the screen and the kernel had no
+    console=ttyS0. The same old entry is in front of the starts that work
+    (bunny-package, the same install, passes every night), so it's likely
+    not the cause by itself; the cause isn't proven. Not fixed yet:
+    install-licences-prebuilt now says which boot entry the firmware will
+    start (and which old ones point at other disks), makes GRUB, the
+    kernel and the end of the start write to the serial port, and the
+    start that works says which entry started it. The fix follows from
+    what that shows; it may be the no-network start of 42
+    (`daily/start-without-network`) or go away with the blank firmware
+    settings (`daily/blank-firmware`). Delete tests/vm/installed-start-silent.sh
+    once the cause is known: it runs install-licences-prebuilt a second
+    time.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
