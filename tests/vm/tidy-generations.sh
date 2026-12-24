@@ -9,7 +9,9 @@ mkdir -p files
 printf '\n[files]\n"/etc/bunny-tidy-test.conf" = "files/tidy.conf"\n' >> bunny.toml
 printf '\n[generations]\nkeep = 2\n' >> bunny.toml
 
-change() { echo "switch $1" > files/tidy.conf; }
+# A snapshot is named after the second its switch began, so two switches in
+# the same second clash ("File exists", December 24): one second apart.
+change() { sleep 1; echo "switch $1" > files/tidy.conf; }
 generations() { doas find /.snapshots -mindepth 1 -maxdepth 1 -type d -name 'bunny-[0-9]*' | wc -l; }
 
 section "The setting is read"

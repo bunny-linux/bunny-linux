@@ -287,7 +287,8 @@ grep -q 'Bunny Linux' /etc/os-release && ok "it says Bunny Linux (/etc/os-releas
 grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "/ is the @ subvolume" "$(grep ' / ' /proc/mounts)"
 out=$(bunny status 2>&1)
 if echo "$out" | grep -q 'Last change'; then ok "bunny status works"; else no "bunny status works" "$(echo "$out" | tail -3)"; fi
-bad=$(echo "$out" | grep '✗')
+# (status's last line explains the marks, so it has a ✗ of its own.)
+bad=$(echo "$out" | grep '✗' | grep -v '^Things marked')
 if [ -z "$bad" ]; then ok "bunny status has no ✗ line"; else no "bunny status has no ✗ line" "$(echo "$bad" | head -n 5)"; fi
 echo "$out" | grep '⚠' | head -n 5 | sed 's/^ */LOOK  bunny status: /'
 CHECK
