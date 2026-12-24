@@ -36,6 +36,17 @@ device"). A snapshot made before that has no copy: the first run gives
 `clean-install-auto` the firmware's blank settings, which the VM starts
 with as it did when it was installed.
 
+The blank settings (`tools/bunny-vm.sh blank-settings`) are the firmware
+package's own file, from the same set as the firmware the VM starts with,
+never the VM's used `OVMF_VARS.fd`. A VM with its own `OVMF_CODE.fd` (one
+sent to the test machine) uses `OVMF_VARS.blank.fd` next to it, which
+`send-vm.sh` sends along; without one, the same firmware file on this
+computer, or a set of the same sizes; without that either, it stops and
+says how to fix it. (Until December 24 it named the used file, so the test
+machine's snapshot copy held an old install's boot entry and a full store;
+`test-prs.sh` replaces that copy once, by itself, and leaves a mark,
+`OVMF_VARS.<snapshot>.fd.blank`, next to a copy made from the blank file.)
+
 ## On the test machine (every night, nobody needed)
 
 A self-hosted runner with the label `bunny-vm` runs the same tests on its
