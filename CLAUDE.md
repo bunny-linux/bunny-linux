@@ -11,6 +11,10 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - **Safety:** bunny runs as root. Anything that writes to a system must accept
   `--root` so it can be tested against a fake root, and must show a preview
   before destructive changes. Never touch disks outside of install.
+  One planned exception (the maintainer, December 23): setting up a second
+  drive, for backups or with the drive tool, by the rules in the roadmap's
+  "Your files, back in time" and "A simple drive tool". Never the drive the
+  system runs from.
 - **Review gates for the risky parts:** a PR that changes a hotspot
   (`tools/root-paths.list`: disk selection and confirmation, `[files]` path
   checks, boot code and boot menus, rollback, the release workflows) needs,

@@ -25,6 +25,17 @@ fresh VM's boot menu waits for a key, the setup can't get in without one:
 run `HEADLESS=0 tools/test-prs.sh --setup` and press Enter in its window. Only the
 snapshot changes; `clean-install` stays as it was.
 
+The firmware's settings (`OVMF_VARS.fd`: boot entries, Secure Boot keys,
+crash records the kernel keeps there) aren't on the VM's disk, so a disk
+snapshot alone doesn't bring them back. `tools/bunny-vm.sh snap` saves a
+copy next to the disk (`OVMF_VARS.<snapshot>.fd`) and `restore` puts it
+back, so every test starts with the same firmware settings whatever the
+tests before it wrote there (December 22: real installs and Secure Boot
+tests filled the firmware's store until sbctl said "no space left on
+device"). A snapshot made before that has no copy: the first run gives
+`clean-install-auto` the firmware's blank settings, which the VM starts
+with as it did when it was installed.
+
 ## On the test machine (every night, nobody needed)
 
 A self-hosted runner with the label `bunny-vm` runs the same tests on its
@@ -177,6 +188,41 @@ main") does the same:
 
 A FAIL there gets fixed before new work, like a FAIL on a PR.
 
+### Different configs, one each night
+
+Most installs in these tests take the starter config. `tests/vm/configs/`
+holds a few other `bunny.toml` files, and `tests/vm/configs-each-night.sh`
+installs one of them for real each night, taking turns by the day of the
+year, so the nightly run of `main` gets one install longer, not five:
+
+| Config | What it tries |
+|---|---|
+| `minimal` | The starter config, unchanged |
+| `hyprland` | A Hyprland desktop, the way the Guide's Hyprland page sets it up (it compiles: the longest one) |
+| `limine-encrypted` | Limine as the boot menu, on an encrypted disk |
+| `use-flags-and-source` | A few USE flags changed, and tmux compiled here (`prebuilt = false`) |
+| `flatpak` | A Flatpak app from Flathub |
+
+Every night all of them get a `bunny check` (seconds), and `cargo test`
+checks that each still loads. Tonight's is installed onto the spare disk
+and checked there (the packages, the flags they were built with, the boot
+menu, the Flatpak app); then the runner starts it and checks it from
+inside, `bunny status` included. The first LOOK line says which config
+ran and which comes tomorrow.
+
+- **The encrypted one isn't started:** the runner can't type the disk
+  password at start. Its disk is unlocked with the password instead (what
+  the startup image does), and its boot menu and startup image are checked.
+- **A config by hand**, in a test VM with a spare disk:
+  `CONFIG=hyprland sh configs-each-night.sh`. Through the runner, it's
+  tonight's: `tools/test-prs.sh --main configs-each-night`.
+- **A new config:** a file in `tests/vm/configs/`, a `# needs: file
+  tests/vm/configs/<name>.toml` line at the top of the test (`cargo test`
+  fails without it), and its own checks in the test's `config_checks` and
+  boot checks.
+- **A config that follows a Guide page** (`hyprland`) changes with that
+  page.
+
 ## Daytime tests
 
 The test machine is idle most of the day, so it runs tests too long for the
@@ -269,6 +315,16 @@ removes the file, because it tests the real swap.
 A test can also ask for a file from the repository: `# needs: file
 docs/guide/src/start/installing.md` near the top puts that file, from the
 commit being tested, at `~/installing.md` in the VM.
+
+Helpers that several tests share, but that `lib.sh` shouldn't carry (it
+comes from the runner's own checkout, not the PR's), go in
+`tests/vm/helpers/` and reach the VM the same way: the Limine tests start
+with `# needs: file tests/vm/helpers/limine-start.sh` and read it with
+`. "$HOME/limine-start.sh"`. Files there aren't run as tests. That one
+prints how full the firmware's settings store is and what's on the EFI
+partition, and makes Limine and the kernel write to the serial port, so a
+start that never answers shows in the runner's "last lines on its serial
+port" how far it got.
 
 Rules:
 

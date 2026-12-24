@@ -27,6 +27,24 @@ fail() {
     failed=1
 }
 look() { echo "LOOK  $1"; }
+
+# One LOOK line: how full the firmware's variable store is, how many
+# variables it holds, and which kinds there are most of (Boot####, crash
+# records dump-*, …). For tests that write to the firmware, so a "no space
+# left on device" can be told apart: a store full before the test began
+# (left over from earlier tests) or one the test itself filled. The free
+# space comes from efivarfs (Linux 6.8 and newer show the firmware's own
+# numbers through df).
+firmware_space() {
+    fs_dir=/sys/firmware/efi/efivars
+    fs_size=$(df -Pk "$fs_dir" 2>/dev/null | awk 'NR == 2 && $2 > 0 { print $4 " KB free of " $2 " KB" }')
+    fs_count=$(ls "$fs_dir" 2>/dev/null | wc -l)
+    # Names without their GUID, numbered ones grouped: Boot0007 → Boot####.
+    fs_most=$(ls "$fs_dir" 2>/dev/null \
+        | sed -E 's/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$//; s/^dump-.*/dump-*/; s/^(Boot|Driver|Key|SysPrep|PlatformRecovery)[0-9A-F]{4}$/\1####/' \
+        | sort | uniq -c | sort -rn | head -n 5 | awk '{ printf "%s%s ×%s", (NR > 1 ? ", " : ""), $2, $1 }')
+    look "the firmware's variables $1: ${fs_size:-free space not shown}; $fs_count variables (most: ${fs_most:-none})"
+}
 section() { echo; echo "== $1"; }
 
 # Runs bunny, keeping what it printed in $out and its exit status in $code.

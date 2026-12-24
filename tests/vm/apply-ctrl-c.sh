@@ -96,8 +96,10 @@ section "bunny status says what happened"
 b status bunny.toml
 expect "it names the stopped apply" "Unfinished    a switch was stopped with Ctrl+C"
 expect "it says what the apply was doing" "It was doing: + go"
-expect "it says how to finish it" "  bunny switch"
-expect "it says how to undo it" "  bunny rollback"
+# The commands need root, so status puts the admin command (doas here,
+# sudo on a sudo system) in front, each on a line of its own to copy.
+expect "it says how to finish it, on its own line" "                  doas bunny switch"
+expect "it says how to undo it, on its own line" "                  doas bunny rollback"
 refuse "it doesn't say all is in order" "Everything is in order."
 refuse "another bunny isn't still holding the lock" "is running right now"
 # The Unfinished line and the lines under it, in characters (awk counts
