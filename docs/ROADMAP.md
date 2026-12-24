@@ -199,7 +199,8 @@ it finds becomes its own fix here.
     on the issue "Daytime tests". The first two rounds: the same config
     installed twice must give the same system (`same-config-twice`), and
     add, undo, restart, again and again (`undo-cycles`).
-17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+17. [~] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox;
+    `daily/tinderbox`, `tests/vm/tinderbox.sh`):
     in a VM, `bunny add` random packages with random USE flag changes, one
     at a time, and keep every failure's output. The point is bunny's
     messages, not Gentoo's broken builds: each failure must say in plain
