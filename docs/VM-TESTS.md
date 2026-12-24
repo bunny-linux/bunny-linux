@@ -341,6 +341,15 @@ port" how far it got.
 start, makes GRUB, the kernel and the end of the start write to the serial
 port, and adds a line to `~/boot-check.sh` saying which entry started it.
 
+`tests/vm/helpers/update-retry.sh` is for tests that run `bunny update`:
+when Gentoo's mirror is caught changing, bunny refuses the download
+(rightly) and nothing after it can be checked. Its
+`update_until_mirror_settles` waits and tries again (four tries, three
+minutes apart), and when the mirror never settles the test prints a
+`LOOK  NOT TESTED: …` line with `not_tested_mirror` and stops, instead of
+failing checks it never got to. Only that refusal is tried again; any
+other failure still fails.
+
 Rules:
 
 - Start the test with `# shellcheck disable=SC2154` if it reads `$out` or

@@ -457,6 +457,14 @@ after 28 and 29.
     settings (`daily/blank-firmware`). Delete tests/vm/installed-start-silent.sh
     once the cause is known: it runs install-licences-prebuilt a second
     time.
+41. [~] **update-keep-going fails on main when Gentoo's mirror is changing**
+    (`daily/update-test-mirror`; main-test, December 24). The download
+    caught the mirror mid-update ("Manifest verification failed"), bunny
+    rightly refused it and changed nothing, and the test's five checks
+    after the update failed without testing anything. Fix: the test waits
+    three minutes and runs the update again, up to four tries in all, and
+    prints a "NOT TESTED" LOOK line instead of FAILs when the mirror never
+    settles (`tests/vm/helpers/update-retry.sh`). bunny is unchanged.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
