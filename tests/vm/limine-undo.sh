@@ -1,6 +1,7 @@
 #!/bin/sh
 # needs: spare-disk
 # needs: file tests/vm/helpers/limine-start.sh
+# needs: file tests/vm/helpers/start-network.sh
 # Limine's "Undo the last change" and "Earlier versions": a real install
 # with --loader limine (the installer turns the undo entry on, and its first
 # switch takes a generation), checks of the menu and the kernel copies it
@@ -11,6 +12,8 @@
 . "$HOME/lib.sh"
 # Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
 . "$HOME/limine-start.sh"
+# The network at the end of the start (tests/vm/helpers/start-network.sh).
+. "$HOME/start-network.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -119,6 +122,7 @@ else
     ok "the system is back to before the last change (/etc/os-release: $(sed -n 's/^NAME=//p' /etc/os-release))"
 fi
 CHECK
+    network_boot_check >> "$HOME/boot-check.sh"
     pass "the installed system is ready to be started by the runner"
 else
     fail "the installed system is ready to be started by the runner" "couldn't mount @home"

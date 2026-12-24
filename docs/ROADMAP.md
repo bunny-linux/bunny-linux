@@ -427,6 +427,21 @@ after 28 and 29.
     exact indent. bunny itself is unchanged. Merged December 23
     (#538); the branch's own test, which only ran apply-ctrl-c a second
     time, is deleted.
+39. [~] **Some starts of an installed system come up with no network card**
+    (`daily/start-without-network`; main-test, December 24: rollback-no-gap;
+    PR #524 on December 22 twice, and a Limine install on December 23).
+    OpenRC reaches runlevel 3 and sshd starts, but dhcpcd says "no valid
+    interfaces found": only `lo`, and no virtio module loaded, so SSH never
+    answers. The same code also passes, and an unmended Limine install did
+    it too, so the undo's mend is unlikely to be the cause, but the cause
+    isn't proven. Not fixed yet: the tests now check, before the start, that
+    every kernel on the EFI partition has its modules (and the card's
+    driver) in the system and that udev starts in sysinit; the start writes
+    the running kernel, its modules, the PCI and virtio devices with their
+    drivers, udev's state and what `modprobe virtio_net` says to the serial
+    port; and the runner starts rollback-no-gap and the new
+    start-without-network (a plain install) three times each. The fix
+    follows from what that shows.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

@@ -326,6 +326,16 @@ partition, and makes Limine and the kernel write to the serial port, so a
 start that never answers shows in the runner's "last lines on its serial
 port" how far it got.
 
+`tests/vm/helpers/start-network.sh` is the other shared one, for any test
+whose installed system the runner starts: `start_needs <btrfs> <efi>` checks
+on the disk that every kernel on the EFI partition has its modules and the
+network card's driver, and that udev starts in sysinit (PASS/FAIL lines);
+`network_to_serial <btrfs>` makes the start write the network's state to the
+serial port ("bunny test:" lines) and, with no card, load `virtio_net` by
+hand so the runner can still log in; and `network_boot_check >>
+"$HOME/boot-check.sh"` adds the check that FAILs that start ("the network
+card came up by itself").
+
 Rules:
 
 - Start the test with `# shellcheck disable=SC2154` if it reads `$out` or
@@ -456,6 +466,14 @@ The test must install with `--ssh` and put `~/.ssh/authorized_keys` (the
 runner's test key) into that user's home on the new system. After the test,
 the runner starts the spare disk as its own VM, waits for SSH (up to 7
 minutes), and runs the checks there.
+
+A second line `# starts: <n>` (1 to 9) right under `# user:` makes the
+runner start it n times, each start from the disk as the previous one left
+it, with the checks run after each (`--- start 2 of 3` in the output). Use
+it for a failure that comes and goes: `rollback-no-gap` and
+`start-without-network` start three times, because some starts came up with
+no network card. Each extra start can add up to about 10 minutes (7 to wait
+for SSH, 3 to shut it down).
 
 If it never answers, the FAIL line shows the last 40 lines from the VM's
 serial port (the firmware and GRUB always write there; the kernel only with

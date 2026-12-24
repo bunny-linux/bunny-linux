@@ -1,6 +1,7 @@
 #!/bin/sh
 # needs: spare-disk
 # needs: file tests/vm/helpers/limine-start.sh
+# needs: file tests/vm/helpers/start-network.sh
 # The tools the kernel's startup image needs (btrfs-progs, and cryptsetup for
 # an encrypted disk) are installed before anything else. On the G16, with
 # everything compiled, emerge put the kernel first and dracut stopped:
@@ -11,6 +12,8 @@
 . "$HOME/lib.sh"
 # Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
 . "$HOME/limine-start.sh"
+# The network at the end of the start (tests/vm/helpers/start-network.sh).
+. "$HOME/start-network.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -88,6 +91,7 @@ case "$info" in *imine*) ok "Limine started it ($info)" ;; *) no "Limine started
 grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "/ is the @ subvolume" "$(grep ' / ' /proc/mounts)"
 command -v btrfs >/dev/null && ok "btrfs-progs is installed" || no "btrfs-progs is installed"
 CHECK
+    network_boot_check >> "$HOME/boot-check.sh"
     pass "the installed system is ready to be started by the runner"
 else
     fail "the installed system is ready to be started by the runner" "couldn't mount @home"

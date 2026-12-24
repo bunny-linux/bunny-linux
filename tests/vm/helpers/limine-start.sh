@@ -82,35 +82,3 @@ limine_to_serial() {
     doas umount /mnt/esp-serial
     look "${s}the kernel now also write to the serial port ($n entries), so if the start stops, the serial port's last lines show where"
 }
-
-# Writes the network's state to the serial port at the end of the start
-# (OpenRC's local service runs /etc/local.d/*.start), into the installed
-# system's @ on the btrfs partition $1. Test only. Why: the run of
-# December 23, 11:28 started completely (sshd and the start check [ ok ])
-# but dhcpcd said "no valid interfaces found", so SSH never answered; a GRUB
-# install (rollback-no-gap, December 22) did the same. This says whether the
-# network card was there, its driver loaded, and the kernel matched its
-# modules.
-network_to_serial() {
-    doas mkdir -p /mnt/net-report
-    if ! doas mount -o subvol=@ "$1" /mnt/net-report; then
-        look "Couldn't mount the new system to add the network report"
-        return 0
-    fi
-    doas sh -c "mkdir -p /mnt/net-report/etc/local.d && cat > /mnt/net-report/etc/local.d/bunny-test-net.start" <<'NET'
-#!/bin/sh
-{
-    echo "bunny test: network cards: $(ls /sys/class/net 2>&1 | tr '\n' ' ')"
-    ip -br addr 2>&1 | sed 's/^/bunny test: /'
-    echo "bunny test: kernel $(uname -r); modules for: $(ls /lib/modules 2>&1 | tr '\n' ' ')"
-    echo "bunny test: virtio devices: $(ls /sys/bus/virtio/devices 2>&1 | tr '\n' ' ')"
-    echo "bunny test: virtio modules: $(lsmod 2>/dev/null | grep -o '^virtio[a-z_]*' | tr '\n' ' ')"
-    echo "bunny test: rc_parallel: $(grep -h '^rc_parallel' /etc/rc.conf 2>/dev/null)"
-    dmesg 2>/dev/null | grep -i -E 'virtio|eth0|enp|net|module|firmware' | tail -n 12 | sed 's/^/bunny test: /'
-    rc-service dhcpcd status 2>&1 | sed 's/^/bunny test: /'
-} > /dev/ttyS0 2>&1
-NET
-    doas chmod 755 /mnt/net-report/etc/local.d/bunny-test-net.start
-    doas umount /mnt/net-report
-    look "At the end of the start, the network's state goes to the serial port (lines starting \"bunny test:\")"
-}
