@@ -108,6 +108,8 @@ jobs:
           if [ "$BUILT" = success ]; then
             cp target/x86_64-unknown-linux-musl/release/bunny out/
           fi
+          # The test machine checks these before it tests anything.
+          (cd out && sha256sum -- * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: bunny-${{ matrix.number }}
@@ -133,6 +135,23 @@ jobs:
         with:
           pattern: bunny-*
           path: builds
+      # The download can stop halfway and still say "success" (December 24).
+      - name: Did every build arrive whole?
+        id: whole
+        continue-on-error: true
+        env:
+          PRS: ${{ needs.list.outputs.numbers }}
+        run: |
+          # shellcheck disable=SC2086 # one PR number per word
+          sh tools/test-box/check-builds.sh builds $PRS
+      - name: Download them once more
+        if: steps.whole.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bunny-*
+          path: builds
+      # Still not whole? test-prs.sh says "not tested" for that PR only.
       - name: Each PR in a fresh VM
         id: vm
         env:

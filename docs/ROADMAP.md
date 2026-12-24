@@ -465,6 +465,14 @@ after 28 and 29.
     three minutes and runs the update again, up to four tries in all, and
     prints a "NOT TESTED" LOOK line instead of FAILs when the mirror never
     settles (`tests/vm/helpers/update-retry.sh`). bunny is unchanged.
+43. [~] **Tests ran half a bunny** (`daily/whole-builds`; PR tests,
+    December 24, 12:55 UTC). Four of five builds were cut short on their
+    way to the test machine, the download step still said "success", and
+    every bunny command crashed ("Segmentation fault"), #298's included,
+    whose same commit had passed 80 minutes earlier. Fix: each build carries
+    its checksums; the test machine checks them, downloads once more, and
+    otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
+    unchanged. (42 is `daily/start-without-network`.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

@@ -54,6 +54,12 @@ own, through `.github/workflows/pr-tests.yml`. For now that's the
 maintainer's desktop, as a separate `runner` user
 (`tools/test-box/setup-runner.sh`); later, a small dedicated PC.
 
+Each build comes with its checksums, because a download can stop halfway
+and still say "success". The test machine checks them before it tests
+(`tools/test-box/check-builds.sh`), downloads once more if one is wrong, and
+otherwise reports "✗ not tested: … the download stopped halfway", which
+says nothing about the code.
+
 - **When:** every night at 5:30 UTC (12:30 AM in Toronto in winter) and
   8:37 UTC (3:37 AM), and by
   hand (Actions tab → "PR tests in the VM" → Run workflow, optionally with
