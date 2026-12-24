@@ -427,6 +427,18 @@ after 28 and 29.
     exact indent. bunny itself is unchanged. Merged December 23
     (#538); the branch's own test, which only ran apply-ctrl-c a second
     time, is deleted.
+39. [~] **Every test still starts with full firmware settings on the test
+    machine** (`daily/blank-firmware`; main-test, December 24: the four
+    Secure Boot tests found `Boot0007` and 9 KB free, after 36 was
+    merged). `tools/bunny-vm.sh blank-settings` named the VM's own used
+    `OVMF_VARS.fd` whenever the VM folder has its own `OVMF_CODE.fd`, as
+    the test machine's does (send-vm.sh sends it), so the snapshot's
+    "blank" copy was the used one. Fix: blank-settings finds the firmware
+    package's blank file of the same set (the same code file, or the same
+    sizes), or the one send-vm.sh now sends along, and stops with a plain
+    message otherwise; never the VM's own. test-prs.sh replaces the used
+    copy saved on the test machine once, by itself. Only shows on main
+    after the merge: the runner's tests use main's tools.
 40. [~] **An installed system that never answers, with a silent serial
     port** (`daily/installed-start-silent`; main-test, December 23 and 24:
     install-licences-prebuilt, and guide-install-run on December 23). The
