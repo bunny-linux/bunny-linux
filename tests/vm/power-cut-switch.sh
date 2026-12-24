@@ -197,14 +197,26 @@ phase_2() {
     apply_in_background apply-2
     i=0
     # Every 0.2 seconds, for up to 30 minutes (Go may be downloaded again).
-    while [ $i -lt 9000 ] && [ "$(menu_stamp)" = "$before" ] && [ ! -s /var/tmp/apply-2.code ]; do
+    # bunny says it's rebuilding a startup image before dracut starts; dracut
+    # builds the image elsewhere and writes it to /boot only at its end, so
+    # waiting for the file alone came after the switch's last step in three
+    # runs out of three (December 24). The line comes first.
+    boot_step() {
+        [ "$(menu_stamp)" != "$before" ] ||
+            grep -q -e 'Rebuilding the startup image' -e 'Adding the undo step' /var/tmp/apply-2.out 2>/dev/null
+    }
+    while [ $i -lt 9000 ] && ! boot_step && [ ! -s /var/tmp/apply-2.code ]; do
         sleep 0.2
         i=$((i + 1))
     done
     out=$(cat /var/tmp/apply-2.out 2>/dev/null)
-    if [ "$(menu_stamp)" != "$before" ]; then
+    if boot_step; then
         pass "the second bunny apply got as far as the boot files"
-        look "What changed first: $(changed_file "$before")"
+        if [ "$(menu_stamp)" != "$before" ]; then
+            look "What changed first: $(changed_file "$before")"
+        else
+            look "bunny had said it was rebuilding a startup image; no boot file had changed yet"
+        fi
         printf '%s\n' "$out" | tail -n 6 | sed 's/^/      | /'
         look "What bunny apply had printed when the power went (above)"
         cut_power 3
