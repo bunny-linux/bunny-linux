@@ -22,6 +22,15 @@ a minor version can change how things work).
   <network>, and online." If one of those doesn't come, it says which, in
   plain words, and what to try, instead of leaving you to find out from a
   failed download.
+- A power cut just after a switch writes the boot menu or a startup image
+  can no longer leave them empty or half-written: bunny now makes sure each
+  one is on the disk before it goes on. Before, on the EFI partition, a new
+  boot menu could wait in memory for up to half a minute, and a computer
+  that lost power then could start to an empty GRUB or Limine menu.
+- A new nightly VM test cuts the power in the middle of `bunny apply`
+  (twice: while emerge installs, then while the boot menu is written) and
+  checks the computer starts again, `bunny status` says the switch didn't
+  finish, and running the same command finishes it.
 - With Secure Boot on, `bunny status` warns about a kernel in /boot that
   isn't signed with your key (one installed by plain `emerge`, or one whose
   signing failed), because the firmware won't start it. The warning names

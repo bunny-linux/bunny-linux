@@ -464,6 +464,28 @@ a full disk, `timeout -s INT`, `ANSWERS='n'`, a wrong disk name), then check
 bunny's words and that nothing was left half done. The "Root paths" check
 on the PR looks for that line.
 
+### A test that cuts the power
+
+A test can ask the runner to cut the VM's power and start it again, to see
+what a power cut does to a switch (`tests/vm/power-cut-switch.sh`): it
+leaves `~/after-power-cut.sh` and ends. The runner reads that script, ends
+the VM's QEMU with `kill -9` (no shutdown: whatever the VM still held in
+memory is lost, as when the power goes), starts the same disk again, puts
+the script back and runs it there, adding its lines to the test's. That
+script can leave another `~/after-power-cut.sh` for a second cut (three at
+most). Settings for after the cut go in the script itself, not in files on
+the VM's disk, which may lose what was written just before the cut.
+
+- Start whatever should be cut short in the background with every output
+  redirected (`( … ) </dev/null >/dev/null 2>&1 &`): anything that keeps
+  SSH's output open makes the runner wait for it, and the cut comes too late.
+- The runner makes `~/.bunny-runner-cuts-power` before each test. A runner
+  without it (one whose `tools/test-prs.sh` is older) can't cut the power:
+  the test should say so and fall back to something smaller (killing bunny),
+  not pass as if it had.
+- If the VM doesn't come back, the FAIL line shows the last lines of its
+  serial port.
+
 ### A test that needs a spare disk
 
 Start the test with this line, right after the shebang:

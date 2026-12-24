@@ -188,11 +188,18 @@ it finds becomes its own fix here.
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠
     line saying it won't start and the command that signs it. A fix, with
     a unit test and a VM test (copy an unsigned kernel in, status warns).
-15. [ ] **Power cut in the middle of a switch.** The VM killed (not shut
+15. [~] **Power cut in the middle of a switch.** The VM killed (not shut
     down) while `bunny apply` is installing, then started: it starts, status
     says the switch didn't finish, and the same command finishes it.
     `# failure case:` killed while the boot menu is being written (a
     hotspot: the menu must still start the system).
+    PR: `daily/power-cut-switch` (`tests/vm/power-cut-switch.sh`; the runner
+    cuts the power when a test leaves `~/after-power-cut.sh`, a change to
+    `tools/test-prs.sh` that only counts once merged). Found reading the
+    code and fixed: nothing flushed the boot menu, the startup images or
+    the undo copies of kernels to the EFI partition (FAT) before going on,
+    so a cut in the next half minute could leave them empty; bunny's own
+    files were flushed but not their new names.
 16. [~] **Daytime tests** (the maintainer, December 19: "my PC is almost
     always not doing anything"; `daily/daytime-tests`). One round an hour
     through the day, stepping aside whenever the desktop is in use, results

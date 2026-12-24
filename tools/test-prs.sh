@@ -395,6 +395,56 @@ run_test() {
     "$vm" exec "BUNNY=\$HOME/bunny sh \$HOME/$1.sh" >>"$out_file" 2>&1
 }
 
+# A test can ask for a power cut (fix 15, the roadmap's fixes list): it
+# leaves ~/after-power-cut.sh in the VM and ends. The runner reads that
+# script, then ends the VM's QEMU at once (kill -9: no shutdown, nothing
+# the VM still held in memory gets written out, as when the power goes),
+# starts the same disk again, puts the script back and runs it there. The
+# script may leave a new ~/after-power-cut.sh for another cut (three at
+# most). The script is kept here, not trusted to the VM's disk: whatever
+# the VM wrote just before the cut may well be lost, which is the point.
+power_cuts() {
+    pc_n=0
+    while [ "$pc_n" -lt 3 ]; do
+        pc_script="$lane_dir/after-power-cut-$((pc_n + 1)).sh"
+        "$vm" exec 'cat ~/after-power-cut.sh' >"$pc_script" 2>/dev/null || break
+        [ -s "$pc_script" ] || break
+        pc_n=$((pc_n + 1))
+        pc_name="${VM_NAME:-bunnyos-test}"
+        say "  → cutting the power ($pc_n) and starting it again"
+        pc_pids=$(vm_pids "$pc_name")
+        # shellcheck disable=SC2086 # one process ID per word
+        [ -n "$pc_pids" ] && kill -9 $pc_pids 2>/dev/null
+        # swtpm ends by itself once QEMU is gone; give it a moment to let go
+        # of the TPM's files before the next one starts.
+        sleep 3
+        (
+            export SERIAL_LOG="$lane_dir/after-power-cut-$pc_n.serial"
+            rm -f "$SERIAL_LOG"
+            "$vm" run >"$lane_dir/vm-after-cut.log" 2>&1 &
+            wait_vm $! "$lane_dir/vm-after-cut.log" 420 && exit 0
+            {
+                echo "FAIL  the VM starts again after power cut $pc_n"
+                echo "      $vm_problem"
+                if [ -s "$SERIAL_LOG" ]; then
+                    echo "      the last lines on its serial port:"
+                    sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r/\n/g' "$SERIAL_LOG" \
+                        | tr -cd '[:print:]\n' | grep -v '^[[:space:]]*$' | tail -n 30 \
+                        | sed 's/^/      | /'
+                fi
+            } >>"$out_file"
+            exit 1
+        ) || return 0
+        echo "" >>"$out_file"
+        "$vm" exec 'rm -f ~/after-power-cut.sh' >/dev/null 2>&1
+        cp "$pc_script" "$lane_dir/after-power-cut.sh"
+        "$vm" put "$lane_dir/after-power-cut.sh" >/dev/null 2>&1
+        "$vm" exec 'mv ~/after-power-cut.sh ~/after-power-cut.run' >/dev/null 2>&1
+        "$vm" exec "BUNNY=\$HOME/bunny sh \$HOME/after-power-cut.run" >>"$out_file" 2>&1
+    done
+    return 0
+}
+
 test_one() {
     pr="$1"
     if [ -f "$work/pr-$pr.err" ]; then
@@ -504,12 +554,16 @@ test_one() {
             git -C "$here" show "$ref:$path" >"$extra" 2>/dev/null && "$vm" put "$extra" >/dev/null </dev/null
         done
     fi
+    # Tests may ask for the power to be cut (power_cuts, below): this tells
+    # them this runner can. A runner older than that doesn't make the file.
+    "$vm" exec 'touch ~/.bunny-runner-cuts-power' >/dev/null 2>&1
     say "  → smoke test"
     run_test smoke
     if [ -n "$own_test" ]; then
         say "  → its own test ($name.sh)"
         echo "" >>"$out_file"
         run_test "$name"
+        power_cuts
     fi
     # A real install's test can ask for the installed system to be started:
     # it leaves ~/boot-check.sh (checks to run there, printing PASS/FAIL).
