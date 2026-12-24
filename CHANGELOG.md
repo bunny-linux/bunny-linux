@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- `bunny wifi` no longer says "Connected" the moment it joins a network.
+  It waits (up to 20 seconds, saying so) until the router has given the
+  computer an address and a name looks up, then says "✓ Connected to
+  <network>, and online." If one of those doesn't come, it says which, in
+  plain words, and what to try, instead of leaving you to find out from a
+  failed download.
 - A power cut just after a switch writes the boot menu or a startup image
   can no longer leave them empty or half-written: bunny now makes sure each
   one is on the disk before it goes on. Before, on the EFI partition, a new

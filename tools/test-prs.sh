@@ -321,10 +321,8 @@ setup() {
     "$vm" restore clean-install >/dev/null || die "couldn't restore clean-install."
     # The new snapshot keeps the firmware's blank settings, not what earlier
     # tests left there (see "Every test starts with" below).
-    blank=$("$vm" blank-settings) || die "couldn't find the firmware's blank settings."
-    if [ "$blank" != "$vm_dir/OVMF_VARS.fd" ]; then
-        cp "$blank" "$vm_dir/OVMF_VARS.fd" || die "couldn't reset the VM's firmware settings."
-    fi
+    blank=$("$vm" blank-settings) || die "couldn't find the firmware's blank settings (what it said is above)."
+    cp "$blank" "$vm_dir/OVMF_VARS.fd" || die "couldn't reset the VM's firmware settings."
     "$vm" run >"$work/vm.log" 2>&1 &
     # wait-ssh can't log in yet (no key), so wait for the port instead.
     i=0
@@ -593,13 +591,35 @@ has_snapshot "$snapshot" || die "Run tools/test-prs.sh --setup first (once)."
 # tests left in them. A snapshot saved before that has no copy: it gets
 # the firmware's blank settings, which is what the VM had when it was
 # installed (it starts from its disk's \EFI\BOOT\BOOTX64.EFI, through the
-# boot entry the firmware makes by itself).
+# boot entry the firmware makes by itself). A mark next to the copy says
+# it came from the blank settings.
+#
+# On December 23 and 24 a VM with its own firmware (the test machine's,
+# sent by send-vm.sh) got its own used settings here instead of blank ones,
+# because blank-settings named the VM's OVMF_VARS.fd: Boot0007 from an old
+# install and 9 KB free, in every test. Such a copy has no mark, so it is
+# replaced once, here, by itself. (The test machine never saves snapshots
+# of its own with bunny-vm.sh snap, so there is no other copy to lose.)
 snap_vars="$vm_dir/OVMF_VARS.$snapshot.fd"
+blank_mark="$snap_vars.blank"
 if [ ! -f "$snap_vars" ]; then
-    blank=$("$vm" blank-settings) || die "Couldn't find the firmware's blank settings."
+    blank=$("$vm" blank-settings) || die "Couldn't find the firmware's blank settings (what it said is above)."
     cp "$blank" "$snap_vars" || die "Couldn't save firmware settings for the $snapshot snapshot ($snap_vars)."
+    echo "$blank" >"$blank_mark"
     say "→ The $snapshot snapshot had no firmware settings of its own: it starts"
     say "  with the firmware's blank ones from now on ($snap_vars)."
+elif [ -f "$vm_dir/OVMF_CODE.fd" ] && [ ! -f "$blank_mark" ]; then
+    if blank=$("$vm" blank-settings) && cp "$blank" "$snap_vars"; then
+        echo "$blank" >"$blank_mark"
+        say "→ The $snapshot snapshot's firmware settings were a used copy (saved"
+        say "  before December 24 from the VM's own settings, not blank ones). They"
+        say "  are the firmware's blank settings now ($blank), once."
+    else
+        say "⚠ The $snapshot snapshot's firmware settings are a used copy (boot"
+        say "  entries and keys from earlier tests), and the blank ones couldn't be"
+        say "  found to replace them (what bunny-vm.sh said is above). The tests run"
+        say "  anyway; the Secure Boot ones will likely fail at enroll."
+    fi
 fi
 
 if [ $# -gt 0 ]; then prs="$*"; else prs=$(open_prs) || die "couldn't list the open PRs from GitHub."; fi

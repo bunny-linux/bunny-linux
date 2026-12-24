@@ -76,7 +76,7 @@ if [ -e "$dest" ]; then
     say "→ The VM that was there is now $dest.old (delete it once this one works)."
 fi
 mkdir -p "$dest"
-for f in disk.qcow2 OVMF_CODE.fd OVMF_VARS.fd tpm test-key test-key.pub user known_hosts; do
+for f in disk.qcow2 OVMF_CODE.fd OVMF_VARS.fd OVMF_VARS.blank.fd tpm test-key test-key.pub user known_hosts; do
     [ -e "$from/$f" ] && mv "$from/$f" "$dest/"
 done
 cp "$from/bunny-vm.sh" "$dest/.bunny-vm.sh"
