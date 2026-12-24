@@ -1,0 +1,51 @@
+# Nightly VM test config: a few USE flags changed from Gentoo's defaults,
+# and one package always compiled here instead of downloaded (prebuilt =
+# false). Small packages, so the compiling takes minutes, not hours.
+# Installed for real by tests/vm/configs-each-night.sh, one config a night.
+
+packages = [
+    "net-misc/dhcpcd",
+    "net-wireless/iwd",
+    "app-admin/sysklogd",
+    "app-admin/sudo",
+    "dev-vcs/git",
+    "x11-terms/kitty-terminfo",
+    "sys-apps/bunny-release",
+    "app-admin/bunny-bin",
+    "app-misc/tmux",
+    "app-editors/nano",
+    "sys-process/htop",
+]
+
+repositories = ["bunny"]
+
+services = [
+    "dhcpcd",
+    "sysklogd",
+    "local",
+    "netmount",
+]
+
+# Compiled on this computer, with a flag that's off by default.
+[pkg."app-misc/tmux"]
+use = ["vim-syntax"]
+prebuilt = false
+
+# A flag that's on by default, turned off.
+[pkg."app-editors/nano"]
+use = ["-spell"]
+
+# A flag that's off by default, turned on (it brings lm-sensors with it).
+[pkg."sys-process/htop"]
+use = ["lm-sensors"]
+
+[system]
+profile = "minimal"
+licenses = ["@FREE", "@BINARY-REDISTRIBUTABLE"]
+
+[security]
+privilege = "sudo"
+admins = ["tester"]
+
+[boot]
+undo_entry = true

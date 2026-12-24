@@ -33,6 +33,8 @@ What you'll install:
 
 (**Super** is the key with the Windows logo on most keyboards.)
 
+<!-- The nightly VM test installs this page's setup: tests/vm/configs/hyprland.toml. Change that file with this page. -->
+
 ## 1. Turn on what a Wayland desktop needs
 
 A Wayland desktop takes over the screen and keyboard through **elogind**, a

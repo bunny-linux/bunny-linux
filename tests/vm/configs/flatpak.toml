@@ -1,0 +1,38 @@
+# Nightly VM test config: a Flatpak app from Flathub, installed by the
+# install's first switch (the same app as tests/vm/flatpak-apps.sh: mpv, on
+# the freedesktop runtime, a few hundred MB).
+# Installed for real by tests/vm/configs-each-night.sh, one config a night.
+
+packages = [
+    "net-misc/dhcpcd",
+    "net-wireless/iwd",
+    "app-admin/sysklogd",
+    "app-admin/sudo",
+    "dev-vcs/git",
+    "x11-terms/kitty-terminfo",
+    "sys-apps/bunny-release",
+    "app-admin/bunny-bin",
+]
+
+repositories = ["bunny"]
+
+services = [
+    "dhcpcd",
+    "sysklogd",
+    "local",
+    "netmount",
+]
+
+[system]
+profile = "minimal"
+licenses = ["@FREE", "@BINARY-REDISTRIBUTABLE"]
+
+[security]
+privilege = "sudo"
+admins = ["tester"]
+
+[boot]
+undo_entry = true
+
+[flatpak]
+apps = ["io.mpv.Mpv"]

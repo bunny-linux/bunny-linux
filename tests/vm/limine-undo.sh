@@ -1,5 +1,6 @@
 #!/bin/sh
 # needs: spare-disk
+# needs: file tests/vm/helpers/limine-start.sh
 # Limine's "Undo the last change" and "Earlier versions": a real install
 # with --loader limine (the installer turns the undo entry on, and its first
 # switch takes a generation), checks of the menu and the kernel copies it
@@ -8,6 +9,8 @@
 # undo happened.
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+# Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
+. "$HOME/limine-start.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -19,6 +22,7 @@ broot() {
 }
 
 section "A real install onto the spare disk, with Limine"
+firmware_room "before the install"
 if [ ! -b /dev/vdb ]; then
     look "No spare disk (/dev/vdb) in this VM, so the real install was skipped: run it with tools/test-prs.sh"
     finish
@@ -79,6 +83,11 @@ if [ -n "$undo_title" ] && doas dd if=/tmp/oneshot of="$var" bs=4096 status=none
 else
     fail "the next start picks the undo entry" "$(cat /tmp/oneshot.err 2>/dev/null)"
 fi
+
+firmware_room "after the install and the one-shot choice"
+limine_start_info "$efi"
+limine_to_serial "$efi"
+network_to_serial "$root"
 
 # The runner logs in to the installed system with the test key.
 doas mount -o subvol=@ "$root" /mnt/installed
