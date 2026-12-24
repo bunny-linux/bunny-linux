@@ -1,9 +1,12 @@
 #!/bin/sh
 # needs: spare-disk
+# needs: file tests/vm/helpers/grub-start.sh
 # bunny install asks which licences and ready-made or compiled: dry runs,
 # then one real install onto the runner's spare disk (/dev/vdb).
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+# Shows how far a start that stops got (tests/vm/helpers/grub-start.sh).
+. "$HOME/grub-start.sh"
 
 # Like b, as root: a real install needs it (bunny install doesn't ask for
 # doas itself). Sets out and code, which lib.sh's checks read.
@@ -119,6 +122,18 @@ grep -q ' / btrfs .*subvol=/@' /proc/mounts && ok "/ is the @ subvolume" || no "
 grep -q '^ACCEPT_LICENSE="-\* @FREE"' /etc/portage/make.conf && ok "only free software is accepted" || no "only free software is accepted"
 out=$(bunny status 2>&1); echo "$out" | grep -q 'Last change' && ok "bunny status works" || no "bunny status works" "$(echo "$out" | tail -3)"
 CHECK
+                started_by_check >> "$HOME/boot-check.sh"
+                # Test only: what the next start depends on, and the start
+                # writing to the serial port. December 23 and 24 it never
+                # answered, and the serial port showed only the firmware.
+                efi=$(for p in /dev/vdb?*; do [ "$(doas blkid -s TYPE -o value "$p" 2>/dev/null)" = vfat ] && { echo "$p"; break; }; done)
+                if [ -n "$efi" ]; then
+                    boot_entries_info "$efi"
+                    grub_to_serial "$efi"
+                else
+                    look "No EFI partition (vfat) found on /dev/vdb, so the start only shows the firmware's lines"
+                fi
+                start_report "$root"
                 pass "the installed system is ready to be started by the runner"
             fi
         else
