@@ -459,6 +459,10 @@ fn switch_steps(
             }
         }
     }
+    // Each start waits until udev is ready, so it hears about every device.
+    if plan.udev_ready && !runner.dry() {
+        crate::udev_ready::apply(root, &outcome.backup_dir)?;
+    }
     // 7b'. The processor's microcode: a startup image built before the
     //      microcode was installed (or updated) doesn't have it, and the
     //      processor keeps the firmware's older one. Checked again now that
