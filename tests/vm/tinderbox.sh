@@ -9,7 +9,10 @@
 # and then a flag that doesn't exist, or a name with a typo), and look at
 # what bunny says when it fails.
 #
-#   - installed: PASS, and the next try builds on it (as a real system grows)
+#   - installed, with the flags asked for: PASS, and the next try builds on
+#     it (as a real system grows). bunny saying it worked while a flag isn't
+#     on the package as asked is a LOOK line. Whether the package was
+#     already there before the try is said too.
 #   - failed, and bunny said what happened and what to do: PASS
 #   - failed, and the message fails the check (tinderbox-judge.sh): a LOOK
 #     line with why and the end of what bunny printed. These are the
@@ -120,6 +123,32 @@ random_flags() {
     printf '%s\n' "${picked# }"
 }
 
+# The installed package's name with its version (category/name-1.2.3), or
+# nothing when it isn't installed. Short names (a typo on purpose) are never
+# looked up.
+installed_version() {
+    case "$1" in
+        */*) ls -d /var/db/pkg/"$1"-[0-9]* 2>/dev/null | head -n 1 | sed 's|^/var/db/pkg/||' ;;
+    esac
+}
+
+# Of the flags asked for ("-ssl nls"), the ones the installed package
+# ($1, category/name-version) doesn't have as asked: "nls" not in its USE
+# file, or "ssl" still in it. The made-up flag is left out: no package has
+# it, and bunny's answer to it is judged by what it says.
+flags_not_applied() {
+    use=" $(cat "/var/db/pkg/$1/USE" 2>/dev/null) "
+    missing=""
+    for flag in $2; do
+        case "$flag" in
+            bunnytinderbox | -bunnytinderbox) ;;
+            -*) case "$use" in *" ${flag#-} "*) missing="$missing $flag" ;; esac ;;
+            *) case "$use" in *" $flag "*) ;; *) missing="$missing $flag" ;; esac ;;
+        esac
+    done
+    printf '%s\n' "${missing# }"
+}
+
 # "a" "b" → ["a", "b"] for bunny.toml.
 toml_list() {
     printf '%s\n' "$1" | tr ' ' '\n' | grep -v '^$' | sed 's/.*/"&"/' | paste -sd, - | sed 's/,/, /g'
@@ -153,30 +182,45 @@ for pkg in $(shuffled_pool); do
     if [ -n "$flags" ]; then
         printf '\n[pkg."%s"]\nuse = [%s]\n' "$pkg" "$(toml_list "$flags")" >>bunny.toml
     fi
+    before=$(installed_version "$pkg")
     try_started=$(date +%s)
     b add --yes --config bunny.toml "$pkg"
     minutes=$((($(date +%s) - try_started) / 60))
     printf '%s\n' "$out" >"$HOME/try-$tries.txt"
+    now=$(installed_version "$pkg")
     installed=no
-    case "$pkg" in
-        */*) ls -d /var/db/pkg/"$pkg"-[0-9]* >/dev/null 2>&1 && installed=yes ;;
-    esac
+    [ -n "$now" ] && installed=yes
 
     if grep -q 'panicked at' "$HOME/try-$tries.txt"; then
         fail "try $tries, $what: bunny doesn't crash" "$(judge_failure "$HOME/try-$tries.txt")"
         show
         said="crashed"
     elif [ "$code" = 0 ] && [ "$installed" = yes ]; then
-        pass "try $tries, $what: installed ($minutes min)"
+        # "Installed" only counts if the flags asked for took effect: a
+        # package that was already there, or a flag the profile doesn't
+        # allow, can look like success while nothing changed.
+        missing=$(flags_not_applied "$now" "$flags")
+        was="${before:+, it was already there before ($before)}"
+        if [ -n "$missing" ]; then
+            look "try $tries, $what: bunny said it worked$was, but these flags aren't on the package as asked: $missing"
+            show
+            said="said it worked, but not with $missing"
+        else
+            pass "try $tries, $what: installed with the flags asked for ($minutes min$was)"
+            said="installed${before:+ (already there before)}"
+        fi
         cp bunny.toml bunny.toml.good
-        said="installed"
+        # What bunny said, for whoever reads the round's log.
+        tail -n 25 "$HOME/try-$tries.txt" | sed 's/^/    : /'
     elif [ "$code" = 0 ]; then
         fail "try $tries, $what: bunny said it worked, so it's installed" "exit status 0, but /var/db/pkg has no $pkg"
         show
         said="said it worked, but it isn't installed"
     else
         why=$(judge_failure "$HOME/try-$tries.txt")
-        first=$(grep -m 1 '^ *✗ ' "$HOME/try-$tries.txt" | sed 's/^ *//')
+        # The last ✗ line is the cause ("glib couldn't be installed"); the
+        # first only says that emerge stopped.
+        first=$(grep '^ *✗ ' "$HOME/try-$tries.txt" | tail -n 1 | sed 's/^ *//')
         if [ -z "$why" ]; then
             pass "try $tries, $what: it failed, and bunny said what happened and what to do ($minutes min)"
             echo "      $first"
