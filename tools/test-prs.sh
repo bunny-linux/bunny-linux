@@ -28,9 +28,10 @@
 # On the test machine (.github/workflows/pr-tests.yml) two settings change
 # where things come from and go:
 #   BUNNY_BUILDS=dir  bunny already built for each PR, in dir/bunny-<number>/
-#                     (bunny, and info: branch, title and commit, one line
-#                     separated by tabs), so nothing is compiled here and no
-#                     PR's code runs outside the VM
+#                     (bunny, info: branch, title and commit, one line
+#                     separated by tabs, and SHA256SUMS, which says whether
+#                     the download arrived whole), so nothing is compiled
+#                     here and no PR's code runs outside the VM
 #   TEST_OUT=dir      the report (report.md) and each PR's result
 #                     (<number>.md, <number>.txt, <number>.sha) go here
 #   JOBS=3            test 3 PRs side by side, each in its own VM (a fresh
@@ -426,6 +427,11 @@ test_one() {
     fi
 
     if [ -n "$builds" ]; then
+        # Half a bunny crashes on every command, which looks like a bug.
+        if ! cut_short=$("$here/tools/test-box/check-builds.sh" "$builds" "$build_name"); then
+            say "  $cut_short"
+            result="✗ not tested: ${cut_short#✗ } Nothing is known about this PR's code; the next run tries again."; return 0
+        fi
         bin="$builds/bunny-$build_name/bunny"
         if [ ! -f "$bin" ]; then
             say "  ✗ it didn't build (see the workflow's build step for $build_name)"
