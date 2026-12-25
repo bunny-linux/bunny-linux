@@ -93,17 +93,29 @@ toggle_go() {
 # /var/tmp/apply.code when it ends.
 apply_in_background() {
     rm -f /var/tmp/apply.out /var/tmp/apply.code
+    log_start=$(doas sh -c 'wc -l < /var/log/emerge.log' 2>/dev/null || echo 0)
     (
         printf 'y\ny\ny\ny\n' | setsid "$BUNNY" apply bunny.toml >/var/tmp/apply.out 2>&1
         echo $? >/var/tmp/apply.code
     ) </dev/null >/dev/null 2>&1 &
 }
 
-# What bunny and emerge were doing just now, in one short line.
+# What bunny and emerge were doing just now, in one short line. Only
+# emerge.log's lines from this apply count, not an earlier one's.
 doing_now() {
     said=$(grep -v '^[[:space:]]*$' /var/tmp/apply.out 2>/dev/null | tail -n 1 | tr -d '\r' | cut -c1-70)
-    emerged=$(doas tail -n 1 /var/log/emerge.log 2>/dev/null | cut -d: -f2- | sed 's/^ *//' | cut -c1-60)
-    printf 'bunny: %s / emerge.log: %s' "${said:-nothing yet}" "${emerged:-nothing}"
+    emerged=$(doas tail -n "+$((log_start + 1))" /var/log/emerge.log 2>/dev/null | tail -n 1 | cut -d: -f2- | sed 's/^ *//' | cut -c1-60)
+    printf 'bunny: %s / emerge.log: %s' "${said:-nothing yet}" "${emerged:-nothing from this apply yet}"
+}
+
+# How long an apply of this kind took when one ran to its end: adding Go
+# (ADD_SECS) or taking it out (REMOVE_SECS), the other kind if this one
+# hasn't been seen, or FIRST_LIMIT. Kept apart because adding takes far
+# longer: one limit for both put every cut in the first seconds of an add
+# (the PR's first run, December 25: all three in "Asking Portage").
+limit_now() {
+    if has_go; then echo "${ADD_SECS:-${REMOVE_SECS:-$FIRST_LIMIT}}"
+    else echo "${REMOVE_SECS:-${ADD_SECS:-$FIRST_LIMIT}}"; fi
 }
 
 # Words that can go into the script the runner keeps: no quotes, no
@@ -112,12 +124,13 @@ plain() { printf '%s' "$1" | tr -d "'\"\\\\\`\$" | tr '\n' ' '; }
 
 # Starts the same apply and cuts the power $1 (1 to 3) at a random second
 # of it. An apply that ends first is noted, Go is toggled, and it tries
-# again (twice at most), its moment now within the time the apply took.
+# again (twice at most), its moment now within the time an apply of that
+# kind took.
 apply_and_cut() {
     n=$1
-    limit=${SHORTEST:-$FIRST_LIMIT}
     try=1
     while :; do
+        limit=$(limit_now)
         at=$(moment_for "$n" "$limit")
         apply_in_background
         s=0
@@ -127,7 +140,7 @@ apply_and_cut() {
         done
         if [ ! -s /var/tmp/apply.code ]; then
             doing=$(doing_now)
-            look "Cut $n comes $at seconds into bunny apply ($doing)"
+            look "Cut $n comes $at seconds into bunny apply (picked from 1 to $limit; $doing)"
             doas test -f "$NOTE" && note="the note was there" || note="no note yet"
             CUTS="${CUTS:+$CUTS; }cut $n at ${at}s, $note ($(plain "$doing"))"
             cut_power "$((n + 1))"
@@ -141,12 +154,9 @@ apply_and_cut() {
             finish
         fi
         look "bunny apply finished after about $s seconds, before cut $n's moment ($at s): Go is toggled and it starts again"
-        # The shortest apply seen so far: a moment within it lands inside
-        # the next apply too, whichever way Go is toggled.
-        if [ "$s" -gt 1 ] && { [ -z "${SHORTEST:-}" ] || [ "$s" -lt "$SHORTEST" ]; }; then
-            SHORTEST=$s
+        if [ "$s" -gt 1 ]; then
+            if has_go; then ADD_SECS=$s; else REMOVE_SECS=$s; fi
         fi
-        limit=${SHORTEST:-$FIRST_LIMIT}
         CUT_AT=""
         try=$((try + 1))
         if [ "$try" -gt 3 ]; then
@@ -162,7 +172,7 @@ apply_and_cut() {
 # the runner keeps, each setting in single quotes.
 cut_power() {
     next=$1
-    settings="BOOT_BEFORE='$(boot_id)' SNAPS_BEFORE='$SNAPS_BEFORE' TOML_SUM='$(sum "$HOME/bunny.toml")' SHORTEST='${SHORTEST:-}' CUT_AT='$(plain "${CUT_AT:-}")' MOMENTS='${MOMENTS:+$MOMENTS }$at' CUTS='$CUTS'"
+    settings="BOOT_BEFORE='$(boot_id)' SNAPS_BEFORE='$SNAPS_BEFORE' TOML_SUM='$(sum "$HOME/bunny.toml")' ADD_SECS='${ADD_SECS:-}' REMOVE_SECS='${REMOVE_SECS:-}' CUT_AT='$(plain "${CUT_AT:-}")' MOMENTS='${MOMENTS:+$MOMENTS }$at' CUTS='$CUTS'"
     if [ -e "$HOME/.bunny-runner-cuts-power" ]; then
         # shellcheck disable=SC2016 # $HOME is for the script, not now
         printf '%s PHASE=%s exec sh "$HOME/power-cuts-random.sh"\n' "$settings" "$next" >"$HOME/after-power-cut.sh"
