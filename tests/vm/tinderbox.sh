@@ -91,10 +91,12 @@ shuffled_pool() {
 # The package's USE flags, one per line, without the + or - that marks
 # their default, and with "+" in front of those on by default. Empty when
 # Portage doesn't know the package.
+# What portageq said when it couldn't tell (in ~/portageq.txt), so a round
+# that tried no flag changes says why.
 flags_of() {
-    best=$(portageq best_visible / "$1" 2>/dev/null)
+    best=$(portageq best_visible / "$1" 2>>"$HOME/portageq.txt")
     [ -n "$best" ] || return 0
-    portageq metadata / ebuild "$best" IUSE 2>/dev/null | tr ' ' '\n' | grep -v '^$' |
+    portageq metadata / ebuild "$best" IUSE 2>>"$HOME/portageq.txt" | tr ' ' '\n' | grep -v '^$' |
         sed 's/^-//' | grep -v '^+\{0,1\}test$'
 }
 
@@ -167,6 +169,8 @@ config
 cp bunny.toml bunny.toml.good
 started=$(date +%s)
 tries=0
+flags_read=0
+: >"$HOME/portageq.txt"
 tried=""
 for pkg in $(shuffled_pool); do
     [ "$tries" -lt "$max_tries" ] || break
@@ -176,6 +180,15 @@ for pkg in $(shuffled_pool); do
     what="$pkg${flags:+ (USE: $flags)}"
     echo
     echo "-- Try $tries: $what"
+    # How many flags the package offered: a round where no package offered
+    # any tested no flag changes at all, and the end says so.
+    case "$pkg" in
+        */*)
+            offered=$(flags_of "$pkg" | wc -l)
+            echo "    : (portageq lists $offered USE flags for $pkg)"
+            [ "$offered" -gt 0 ] && flags_read=$((flags_read + 1))
+            ;;
+    esac
     # Each try starts from the last config that worked: a failed one never
     # carries over into the next.
     cp bunny.toml.good bunny.toml
@@ -239,5 +252,8 @@ for pkg in $(shuffled_pool); do
 done
 
 section "What this round tried"
+if [ "$tries" -gt 0 ] && [ "$flags_read" = 0 ]; then
+    look "portageq listed no USE flags for any package, so this round changed no flags (it only added packages as they are). portageq said: $(sort -u "$HOME/portageq.txt" | head -n 5 | tr '\n' ' ')"
+fi
 look "$tries tries in $((($(date +%s) - started) / 60)) minutes, seed $seed (to replay it: SEED=$seed sh tinderbox.sh)$tried"
 finish
