@@ -27,6 +27,11 @@ a minor version can change how things work).
   one is on the disk before it goes on. Before, on the EFI partition, a new
   boot menu could wait in memory for up to half a minute, and a computer
   that lost power then could start to an empty GRUB or Limine menu.
+- A new daytime VM test cuts the power at random seconds of `bunny apply`,
+  three times in a row, and checks each time that the computer starts with
+  its disk whole and that `bunny status` says whether the switch finished;
+  then the same command must finish it. Over many days the cuts land in
+  every part of a switch, not only the two the nightly test picks.
 - A new nightly VM test cuts the power in the middle of `bunny apply`
   (twice: while emerge installs, then while the boot menu is written) and
   checks the computer starts again, `bunny status` says the switch didn't

@@ -264,6 +264,13 @@ aside the moment the computer is in use.
     users.
   - `undo-cycles` adds a small package, undoes it and restarts, again and
     again for 50 minutes.
+  - `power-cuts-random` cuts the power at a random second of `bunny apply`,
+    three times in a row (see "A test that cuts the power" below); after
+    each cut the system must start with no btrfs errors and `bunny status`
+    must agree with bunny's note, and in the end the same command must
+    finish the switch. Its last LOOK line says when each cut came and
+    gives the moments as `CUT_AT='…'`, which repeats them when the test is
+    run by hand in the VM (bunny is killed there instead).
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`
@@ -478,7 +485,9 @@ on the PR looks for that line.
 ### A test that cuts the power
 
 A test can ask the runner to cut the VM's power and start it again, to see
-what a power cut does to a switch (`tests/vm/power-cut-switch.sh`): it
+what a power cut does to a switch (`tests/vm/power-cut-switch.sh` at two
+chosen moments every night, `tests/vm/power-cuts-random.sh` at random ones
+in the daytime): it
 leaves `~/after-power-cut.sh` and ends. The runner reads that script, ends
 the VM's QEMU with `kill -9` (no shutdown: whatever the VM still held in
 memory is lost, as when the power goes), starts the same disk again, puts
