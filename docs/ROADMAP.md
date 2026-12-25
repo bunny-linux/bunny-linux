@@ -493,6 +493,25 @@ after 28 and 29.
     its checksums; the test machine checks them, downloads once more, and
     otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
     unchanged. (42 is `daily/start-without-network`.)
+44. [ ] **A power cut while a switch removes a package leaves it half
+    done, and the same command can't finish it** (found by
+    `power-cuts-random`, #558's run of December 25, 12:53 UTC; serious:
+    the promise is "run the same command again"). The cut came during
+    step 6 (`emerge --depclean`, taking Go out). Started again, `doas
+    bunny apply` said the system already matches and exited 0, but Go was
+    still installed, the note (`/var/lib/bunny/unfinished.toml`) stayed,
+    and `bunny status` kept saying "a switch didn't finish … doas bunny
+    switch", which does nothing. Why, read in the code: step 3 writes the
+    world file (Go gone) before step 6 removes anything; the plan's
+    `remove_packages` is the world file minus the config, so it's empty
+    after the cut; `commands/switch.rs` returns `NothingToDo` for an empty
+    plan without looking at the note (`plan.is_empty()`, line 94), and
+    `bunny diff` agrees. Fix: an empty plan with a note still finishes
+    what's left (at least the removal: `emerge --depclean`, which asks,
+    and the services of removed packages), then clears the note; and
+    `bunny plan` / `bunny diff` say a switch didn't finish. A unit test
+    with a note and an empty plan; the VM test is `power-cuts-random`
+    (`CUT_AT` with a cut during the depclean).
 45. [~] **"VM didn't start": the VM's software TPM wasn't ready in time**
     (`daily/swtpm-ready`; the runs of main, six times up to December 25,
     10:20 UTC, boot-tools-first that time). `tools/bunny-vm.sh run`
