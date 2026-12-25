@@ -780,10 +780,19 @@ are bunny's. For an unclosed list the reader points at the line *after* the
 mistake, so bunny says which line to look at instead. A misspelled setting
 or choice gets the closest real name ("The closest one is `undo_entry`").
 
+A line longer than 200 characters is cut short in the message, with `…`
+where it was cut, so one enormous line can't fill the screen.
+
+**No config makes bunny crash.** Every day, GitHub's machines spend an hour
+feeding bunny millions of broken and random configs and host files (this
+is called *fuzzing*), and check that each one gets a message naming the
+file instead of a crash. A config that ever made it crash is kept and
+checked again by bunny's tests.
+
 **What isn't covered yet:** bunny explains the slips it knows (an unclosed
 list or quote, a missing comma or `=`, a value of the wrong kind, a setting
-or section it doesn't know, the same section twice). For a rarer one you
-get the reader's message and the line only. Check any file yourself, without
+or section it doesn't know, the same section twice, brackets nested far too
+deep). For a rarer one you get the reader's message and the line only. Check any file yourself, without
 changing anything:
 
 ```sh
@@ -841,3 +850,5 @@ mistake and tells you how to fix it.
   apps themselves are in [`[flatpak]`](#flatpak))
 
 These are planned. Until then, manage them the usual Gentoo way.
+
+*Last checked with bunny 0.2.0.*

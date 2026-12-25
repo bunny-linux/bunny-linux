@@ -2118,3 +2118,11 @@ testing and decisions.
 - Snapshot before every test; restore afterwards.
 - Unit tests for everything that doesn't touch the system. Anything that writes
   to a system takes a `--root` so it can be tested against a fake root.
+- Fuzzing (fix 18, December 25): reading a config and a host file must
+  never panic, whatever the bytes. `bunny` is a library (`lib.rs`) with a
+  three-line `main.rs`, because `cargo fuzz` can only call a library; the
+  library exposes only `main` and `config_fuzz::check_bytes`.
+  `.github/workflows/fuzz.yml` runs `crates/bunny/fuzz/` an hour a day on
+  GitHub's machines (never the desktop), keeps the corpus in GitHub's
+  cache, and opens an issue labelled `fuzz` on a crash. A crash's input
+  goes in `crates/bunny/fuzz-cases/`, which `cargo test` reads again.

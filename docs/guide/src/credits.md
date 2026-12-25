@@ -77,6 +77,10 @@ Wayne Davison.
 libraries (crates): anyhow, clap, libc, png, roxmltree, serde, serde_json,
 toml, toml_edit, and [Slint](https://slint.dev) for the graphical
 installer. Their licences are checked on every change (cargo-deny).
+Every day, [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and
+LLVM's [libFuzzer](https://llvm.org/docs/LibFuzzer.html) (through the
+libfuzzer-sys crate) throw random configs at bunny to make sure none makes
+it crash.
 
 ## The Guide and the website
 
