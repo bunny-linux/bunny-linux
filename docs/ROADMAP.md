@@ -227,8 +227,10 @@ it finds becomes its own fix here.
     anything that looks flaky, and puts what's real on this list as a fix.
     It doesn't open fix PRs (the night sessions do).
 
-21. [ ] **`bunny status`: a long label pushes its text out of line**
-    (seen reviewing #478, December 19): "Your services" is wider than the
+21. [~] **`bunny status`: a long label pushes its text out of line**
+    (`daily/status-labels-line-up`: on `main` the column is already wide
+    enough; now one width for every row, and the unit test and the VM test
+    check every label) (seen reviewing #478, December 19): "Your services" is wider than the
     other labels, so its text starts a column later than every other row.
     Give the label column the width of the longest label, or shorten it
     ("Services (you)"). A unit test with the full set of labels.
