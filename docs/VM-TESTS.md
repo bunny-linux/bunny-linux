@@ -270,7 +270,8 @@ aside the moment the computer is in use.
     must agree with bunny's note, and in the end the same command must
     finish the switch. Its last LOOK line says when each cut came and
     gives the moments as `CUT_AT='…'`, which repeats them when the test is
-    run by hand in the VM (bunny is killed there instead).
+    run by hand in the VM (bunny is killed there instead). If six applies
+    in a row end before their moment, it says NOT TESTED instead of FAIL.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`

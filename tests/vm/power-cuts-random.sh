@@ -124,8 +124,12 @@ plain() { printf '%s' "$1" | tr -d "'\"\\\\\`\$" | tr '\n' ' '; }
 
 # Starts the same apply and cuts the power $1 (1 to 3) at a random second
 # of it. An apply that ends first is noted, Go is toggled, and it tries
-# again (twice at most), its moment now within the time an apply of that
-# kind took.
+# again, its moment now within the time the last apply of that kind took.
+# The first apply that adds Go also downloads it, so the next one is much
+# shorter (50 s, then 14 s on the test machine, December 25): that's why
+# it learns from every apply and tries up to six times. When none is long
+# enough, nothing was tested: a NOT TESTED line, not a FAIL, because bunny
+# did nothing wrong.
 apply_and_cut() {
     n=$1
     try=1
@@ -149,7 +153,7 @@ apply_and_cut() {
         out=$(cat /var/tmp/apply.out)
         code=$(cat /var/tmp/apply.code)
         if [ "$code" != 0 ]; then
-            fail "bunny apply was still running when cut $n came" "it ended with exit $code after about $s seconds"
+            fail "bunny apply works (before cut $n came)" "it ended with exit $code after about $s seconds"
             show
             finish
         fi
@@ -159,8 +163,8 @@ apply_and_cut() {
         fi
         CUT_AT=""
         try=$((try + 1))
-        if [ "$try" -gt 3 ]; then
-            fail "bunny apply was still running when cut $n came" "three applies in a row ended before their moment"
+        if [ "$try" -gt 6 ]; then
+            look "NOT TESTED: six applies in a row ended before their moment, so cut $n never came (the last took about $s seconds)"
             finish
         fi
         toggle_go
