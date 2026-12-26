@@ -1,0 +1,27 @@
+# The fuzzer for bunny's config reader (see src/config_fuzz.rs). Built and
+# run by `cargo fuzz run config`, which needs Rust nightly; it's kept out of
+# the main workspace (the empty [workspace] below) so that `cargo build` and
+# `cargo test` never need nightly. GitHub runs it an hour a day:
+# .github/workflows/fuzz.yml.
+[package]
+name = "bunny-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "GPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bunny = { path = ".." }
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

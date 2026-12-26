@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A config with brackets nested thousands deep no longer gets only the TOML
+  reader's "recursion limit exceeded" under a 100,000-character line: bunny
+  cuts long lines short (with …) and says in plain words what's wrong and
+  what to look for. Found by the new daily fuzz run, which throws millions
+  of random configs at bunny on GitHub's machines to make sure none makes
+  it crash.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now

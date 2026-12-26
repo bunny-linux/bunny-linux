@@ -213,11 +213,16 @@ it finds becomes its own fix here.
     words what happened and what to do (a ✗ line and a next step, never
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
-18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
+18. [~] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
     `cargo fuzz` target for reading a config (and a host file), run an
     hour a day by a scheduled workflow; a crash is saved as a test case
     and opens an issue. Any panic is a bug: a broken config gets a
-    message naming the file and line.
+    message naming the file and line. PR: `daily/fuzz-config`
+    (`.github/workflows/fuzz.yml`, `crates/bunny/fuzz/`,
+    `crates/bunny/fuzz-cases/`; bunny became a library with a three-line
+    `main.rs` so the fuzzer can call it). Half a million mutated configs
+    before the PR: no panic; one message fixed (brackets nested 100,000
+    deep got only "recursion limit exceeded" under the whole line).
 19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
     VM killed at a random second during `bunny apply`, then started; it
     must start, and the same command must finish the switch. Each round
