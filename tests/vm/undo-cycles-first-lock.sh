@@ -33,6 +33,12 @@ b diff bunny.toml
 refuse "right after bunny lock, bunny diff finds no version differences" "Versions (bunny.lock)"
 refuse "bunny diff: no panic" "panicked at"
 look "bunny diff's exit status on the fresh VM: $code (1 means it found something else to show; its Versions part is what this test checks)"
+# What else it found matters to the daytime round: after an undo the system
+# is back to this fresh state, and the round wants bunny diff to exit 0.
+if [ "$code" != 0 ]; then
+    look "what bunny diff found on the fresh VM (if this is still there after an undo, the round's check fails for it):"
+    printf '%s\n' "$out" | head -n 25 | sed 's/^/      | /'
+fi
 
 section "Failure case: the lock left over from an add"
 # What happened on issue #499: the lock written by `bunny add` names what
