@@ -206,13 +206,26 @@ it finds becomes its own fix here.
     on the issue "Daytime tests". The first two rounds: the same config
     installed twice must give the same system (`same-config-twice`), and
     add, undo, restart, again and again (`undo-cycles`).
-17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+17. [~] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox;
+    `daily/tinderbox`, `tests/vm/tinderbox.sh`):
     in a VM, `bunny add` random packages with random USE flag changes, one
     at a time, and keep every failure's output. The point is bunny's
     messages, not Gentoo's broken builds: each failure must say in plain
     words what happened and what to do (a ✗ line and a next step, never
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
+    Found by its first two runs (December 24), for a fix of their own:
+    - **A USE flag the profile doesn't allow is dropped without a word.**
+      `[pkg."sys-apps/lm-sensors"] use = ["abi_s390_64"]` (a flag the
+      amd64 profile masks): the switch said "✓ This system now matches
+      bunny.toml", but the flag isn't on the package. `use_check.rs`
+      only catches flags a package doesn't have; a flag in the profile's
+      `use.mask` or `package.use.mask` (or forced on, for a `-flag`) needs
+      the same ⚠ in `bunny check` and the plan, saying the profile decides
+      it and how to see why (`portageq` or `emerge -pv`).
+    - `dev-libs/glib 2.88.2` failed to build once in the clean test VM
+      (bunny explained it well); not seen again in the second run. Watch
+      the next rounds before calling it anything.
 18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
     `cargo fuzz` target for reading a config (and a host file), run an
     hour a day by a scheduled workflow; a crash is saved as a test case
