@@ -38,6 +38,11 @@ look "bunny diff's exit status on the fresh VM: $code (1 means it found somethin
 if [ "$code" != 0 ]; then
     look "what bunny diff found on the fresh VM (if this is still there after an undo, the round's check fails for it):"
     printf '%s\n' "$out" | head -n 25 | sed 's/^/      | /'
+    # bunny diff counts some changes it doesn't list (roadmap fix 47);
+    # bunny plan lists every change, so it names the one diff left out.
+    b plan bunny.toml
+    look "what bunny plan says a switch would change on the fresh VM (names what bunny diff counted but didn't list):"
+    printf '%s\n' "$out" | head -n 25 | sed 's/^/      | /'
 fi
 
 section "Failure case: the lock left over from an add"

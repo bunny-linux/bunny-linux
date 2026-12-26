@@ -512,6 +512,19 @@ after 28 and 29.
     round runs `bunny lock` before the first cycle and puts that lock back
     after each undo; the FAIL shows the start of `bunny diff`, not its end.
     bunny is unchanged. (44 is in #560.)
+47. [ ] **`bunny diff` says the system doesn't match, but lists nothing**
+    (found by #562's VM test, December 26). On a fresh test VM, `bunny
+    diff bunny.toml` prints only "Comparing bunny.toml with this system."
+    and "To make the system match your config: bunny switch", and exits 1.
+    `Diff::is_empty` uses `Plan::is_empty`, which counts changes that
+    `Diff::render` never shows: the check after a sync, firewall rules, the
+    console font, waiting for udev, the start check, microcode, dark mode,
+    the DNS cache, Flatpak, bunny's own copy, Secure Boot keys and the
+    profile. Fix: every change that counts gets a line in `bunny diff`
+    (a unit test that builds a plan with each one and checks the output
+    isn't just the header), and the Guide's diff page says so. It also
+    keeps the daytime undo cycles red after fix 46: the undo brings the
+    fresh state back, with the same unlisted change.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
