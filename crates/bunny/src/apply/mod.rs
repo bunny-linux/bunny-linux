@@ -32,7 +32,7 @@ pub mod services;
 mod tests;
 
 pub use boot_menu::{limine_after_undo, refresh_earlier, save_kernels};
-pub use package_use::foreign_package_use_files;
+pub use package_use::{foreign_package_use_files, WORLD_BACKUP};
 pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 
 use admin::apply_security;
@@ -767,7 +767,11 @@ fn remove_unused(
     opts: &Options,
     outcome: &mut Outcome,
 ) -> Result<()> {
+    // A switch that stopped part-way may have stopped in this very step:
+    // finishing it runs the cleanup again, even when its backup couldn't
+    // say what was left (then emerge's cleanup asks first).
     let cleanup = !plan.remove_packages.is_empty()
+        || plan.unfinished.is_some()
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()
         || plan.build_changes.iter().any(|c| c.setting.rebuilds())

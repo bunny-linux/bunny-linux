@@ -100,7 +100,9 @@ are in and some aren't. The lines under it say what it was doing and both
 ways on, each command on a line of its own: run the same command again
 (`bunny switch` or `bunny update`) to finish it, or `bunny rollback`, then
 restart, to go back to just before it. The line goes once one of them is
-done. See [If you press Ctrl+C](../tasks/when-things-go-wrong.md#if-you-press-ctrlc).
+done. Running the switch again always finishes it, even when nothing else
+differs from your config (then the Config line says it matches, and only
+this line is left until you do). See [If you press Ctrl+C](../tasks/when-things-go-wrong.md#if-you-press-ctrlc).
 
 ### Undo
 

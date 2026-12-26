@@ -8,6 +8,9 @@ use crate::config::Config;
 use crate::import;
 use crate::portage;
 
+/// The world file's copy in a switch's backup folder, as it was before
+/// the switch (read again by [`crate::unfinished::removals_left`]).
+pub const WORLD_BACKUP: &str = "world";
 /// The copy of package.use taken before the takeover, inside the backup folder.
 pub(super) const USE_BEFORE: &str = "package.use.before";
 /// The same for package.accept_keywords.
@@ -152,7 +155,7 @@ pub(super) fn restore_files(root: &Path, backup: &Path) -> Result<()> {
     crate::profile::restore(root, backup)?;
     crate::make_conf::restore(root, backup)?;
     let world = portage::world_path(root);
-    let saved = backup.join("world");
+    let saved = backup.join(WORLD_BACKUP);
     if saved.exists() {
         // Left alone when it's already the same (a write that failed left
         // it as it was): nothing to put back, and nothing to fill a full
@@ -190,7 +193,7 @@ pub(super) fn back_up_package_files(root: &Path, backup: &Path) -> Result<()> {
         (portage::PACKAGE_USE_DIR, USE_BEFORE),
         (portage::KEYWORDS_DIR, KEYWORDS_BEFORE),
         (portage::LICENSE_DIR, LICENSE_BEFORE),
-        (portage::WORLD_FILE, "world"),
+        (portage::WORLD_FILE, WORLD_BACKUP),
     ];
     for (from, to) in copies {
         let (from, to) = (root.join(from), backup.join(to));
