@@ -73,19 +73,30 @@ app-text/hunspell
 jqq
 app-misc/no-such-package'
 
-# A number from 0 to $1 - 1: the next draw from one stream of random
-# numbers that starts at the seed (awk forgets between calls, so it skips
-# the draws already made), so the same seed gives the same round.
-draws=0
+# Random numbers that come out the same for the same seed. Not awk's
+# rand(): mawk gives different numbers for the same srand() on every run,
+# so a round couldn't be replayed. A plain linear congruential generator
+# (the classic C library constants) in shell arithmetic does. Its state
+# lives in a file, not a variable: random_flags runs in a subshell
+# ($(...)), which would forget it after every try and make each try draw
+# the same numbers (seen on December 26: every try got the same flags).
+random_state="$HOME/tinderbox-random"
+echo $((seed % 2147483648)) >"$random_state"
+
+# A number from 0 to $1 - 1.
 random_below() {
-    draws=$((draws + 1))
-    awk -v s="$seed" -v i="$draws" -v n="$1" \
-        'BEGIN { srand(s + 1); for (k = 1; k < i; k++) rand(); print int(rand() * n) }'
+    state=$((($(cat "$random_state") * 1103515245 + 12345) % 2147483648))
+    echo "$state" >"$random_state"
+    # The high bits are the random ones in this kind of generator.
+    echo $(((state / 65536) % $1))
 }
 
-# The pool in a random order (the same order for the same seed).
+# The pool in a random order (the same order for the same seed): each
+# package gets a random number, and they're sorted by it.
 shuffled_pool() {
-    printf '%s\n' "$pool" | awk -v s="$seed" 'BEGIN { srand(s) } { print rand() "\t" $0 }' | sort -n | cut -f2
+    printf '%s\n' "$pool" | while read -r name; do
+        printf '%s\t%s\n' "$(random_below 1000000)" "$name"
+    done | sort -n | cut -f2
 }
 
 # The package's USE flags, one per line, without the + or - that marks
