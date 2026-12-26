@@ -491,6 +491,16 @@ after 28 and 29.
     its checksums; the test machine checks them, downloads once more, and
     otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
     unchanged. (42 is `daily/start-without-network`.)
+46. [~] **The daytime undo cycles fail the same 12 checks every time**
+    (`daily/undo-cycles-first-lock`; issue "Daytime tests", December 19,
+    21 and 25). After each undo, `bunny diff` found packages "locked, not
+    installed" (`net-libs/nghttp3`, `net-libs/ngtcp2`). The test's mistake,
+    not bunny's: `bunny import` writes no lock, so #507's "put bunny.lock
+    back too" had nothing to put back, and the lock the first `bunny add`
+    wrote (with what that add brought in) stayed after the undo. Fix: the
+    round runs `bunny lock` before the first cycle and puts that lock back
+    after each undo; the FAIL shows the start of `bunny diff`, not its end.
+    bunny is unchanged. (44 and 45 are in #560 and #561.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
