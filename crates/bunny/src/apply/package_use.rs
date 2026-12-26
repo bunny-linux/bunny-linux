@@ -8,10 +8,10 @@ use crate::config::Config;
 use crate::import;
 use crate::portage;
 
-/// The copy of package.use taken before the takeover, inside the backup folder.
 /// The world file's copy in a switch's backup folder, as it was before
 /// the switch (read again by [`crate::unfinished::removals_left`]).
 pub const WORLD_BACKUP: &str = "world";
+/// The copy of package.use taken before the takeover, inside the backup folder.
 pub(super) const USE_BEFORE: &str = "package.use.before";
 /// The same for package.accept_keywords.
 pub(super) const KEYWORDS_BEFORE: &str = "package.accept_keywords.before";
