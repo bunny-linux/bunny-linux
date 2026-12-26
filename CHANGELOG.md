@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Fixed: if the power went off while `bunny apply` (or `bunny switch`) was
+  removing a package, running the same command again said the system
+  already matched, left the package installed, and `bunny status` kept
+  saying the switch didn't finish. Now the same command finishes it: its
+  preview says "A switch didn't finish" and lists what's left to remove,
+  and the Unfinished line goes once it's done.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
