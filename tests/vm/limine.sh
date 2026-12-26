@@ -1,6 +1,7 @@
 #!/bin/sh
 # needs: spare-disk
 # needs: file tests/vm/helpers/limine-start.sh
+# needs: file tests/vm/helpers/start-network.sh
 # Limine as the boot menu: a dry run, then one real install onto the
 # runner's spare disk (/dev/vdb) with --loader limine; the menu and the
 # kernel-install hook are checked on the disk, and then the runner starts
@@ -9,6 +10,8 @@
 . "$HOME/lib.sh"
 # Shows how far a start that stops got (tests/vm/helpers/limine-start.sh).
 . "$HOME/limine-start.sh"
+# The network at the end of the start (tests/vm/helpers/start-network.sh).
+. "$HOME/start-network.sh"
 
 # Like b, as root: a real install needs it. Sets out and code.
 broot() {
@@ -133,6 +136,7 @@ info=$(cat /sys/firmware/efi/efivars/LoaderInfo-* 2>/dev/null | tr -d '\000' | t
 case "$info" in *imine*) ok "Limine started it ($info)" ;; *) no "Limine started it" "LoaderInfo: ${info:-not set}" ;; esac
 out=$(bunny status 2>&1); echo "$out" | grep -q 'Last change' && ok "bunny status works" || no "bunny status works" "$(echo "$out" | tail -3)"
 CHECK
+    network_boot_check >> "$HOME/boot-check.sh"
     pass "the installed system is ready to be started by the runner"
 else
     fail "the installed system is ready to be started by the runner" "couldn't mount @home"

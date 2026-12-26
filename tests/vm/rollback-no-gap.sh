@@ -1,5 +1,6 @@
 #!/bin/sh
 # needs: spare-disk
+# needs: file tests/vm/helpers/start-network.sh
 # Rollback with no moment where the disk has no @ (fix 28): the swap is one
 # exchange (mv --exchange) where mv has it, and the startup image mends a
 # disk an older mv left without @. A real install onto the spare disk, then
@@ -10,6 +11,8 @@
 # next start must put the system back as it was, not stop in a rescue shell
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
+# What the start needs for its network, and what it found (helpers/).
+. "$HOME/start-network.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -99,20 +102,11 @@ section "Cut the power between the two renames (made by hand)"
 stamp=20261221-000000
 gen=$(doas sh -c "ls -d $top/@snapshots/bunny-* 2>/dev/null" | grep -v '\.toml$' | grep -v 'before-rollback' | tail -n 1)
 doas sh -c "echo 'the system as it was before the cut' > $top/@/etc/bunny-cut-marker"
-# Test only: at the end of the start, write the network's state to the
-# serial port. One run started fine after the mend (runlevel 3, sshd up)
-# but dhcpcd said "no valid interfaces found", so SSH never answered; this
-# shows whether the network card was there at all.
-doas sh -c "mkdir -p $top/@/etc/local.d && cat > $top/@/etc/local.d/bunny-test-net.start" <<'NET'
-#!/bin/sh
-{
-    echo "bunny test: network cards: $(ls /sys/class/net 2>&1 | tr '\n' ' ')"
-    ip -br addr 2>&1 | sed 's/^/bunny test: /'
-    echo "bunny test: virtio modules: $(lsmod 2>/dev/null | grep -o '^virtio[a-z_]*' | tr '\n' ' ')"
-    dmesg 2>/dev/null | grep -i -E 'virtio_net|eth0|enp' | tail -n 3 | sed 's/^/bunny test: /'
-} > /dev/ttyS0 2>&1
-NET
-doas chmod 755 "$top/@/etc/local.d/bunny-test-net.start"
+# The start sometimes came up with no network card (dhcpcd: "no valid
+# interfaces found"; December 22 to 24). Check what the network needs on
+# the disk now, and have the start write what it found to the serial port.
+start_needs "$root" "$efi"
+network_to_serial "$root"
 if [ -n "$gen" ] && doas btrfs subvolume snapshot "$gen" "$top/@restoring-$stamp" >/dev/null; then
     pass "the copy of $(basename "$gen") is made, as @restoring-$stamp"
 else
@@ -145,6 +139,7 @@ doas sync
 
 cat > "$HOME/boot-check.sh" <<'CHECK'
 # user: tester
+# starts: 3
 ok() { echo "PASS  $1"; }
 no() { echo "FAIL  $1"; [ -n "${2:-}" ] && echo "      $2"; }
 ok "the system started, although the disk had no @"
@@ -167,5 +162,6 @@ else
 fi
 out=$(bunny status 2>&1); echo "--- bunny status:"; echo "$out" | head -14
 CHECK
-look "The runner starts the installed system after this test (its PASS/FAIL lines follow): it must start, from @, with /etc/bunny-cut-marker"
+network_boot_check >> "$HOME/boot-check.sh"
+look "The runner starts the installed system three times after this test (its PASS/FAIL lines follow): the first start mends the disk, and every start must come up from @, with /etc/bunny-cut-marker and its network card"
 finish

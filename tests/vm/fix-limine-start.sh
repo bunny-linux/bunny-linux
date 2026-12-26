@@ -1,6 +1,7 @@
 #!/bin/sh
 # needs: spare-disk
 # needs: file tests/vm/helpers/limine-start.sh
+# needs: file tests/vm/helpers/start-network.sh
 # Why a system installed with Limine doesn't answer in the runner's boot VM
 # (main-test, December 21 and 22: limine-undo and boot-tools-first; limine
 # itself passed on the 22nd). Not a fix yet: this shows more. A real install
@@ -15,6 +16,8 @@
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 . "$HOME/limine-start.sh"
+# The network at the end of the start (tests/vm/helpers/start-network.sh).
+. "$HOME/start-network.sh"
 
 broot() {
     # shellcheck disable=SC2034
@@ -100,6 +103,7 @@ grep -q 'Bunny Linux' /etc/os-release && ok "it says Bunny Linux (/etc/os-releas
 echo "  It started with: $(cat /proc/cmdline)"
 echo "  The firmware's settings store now: $(df -k /sys/firmware/efi/efivars 2>/dev/null | awk 'NR == 2 { print $3 " KiB used of " $2 " KiB, " $4 " KiB free" }')"
 CHECK
+    network_boot_check >> "$HOME/boot-check.sh"
     pass "the installed system is ready to be started by the runner"
 else
     fail "the installed system is ready to be started by the runner" "couldn't mount @home"

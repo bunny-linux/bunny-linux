@@ -204,6 +204,40 @@ start_vm() {
     return 0
 }
 
+# One start of the installed system (inside boot_installed's subshell):
+# waits for SSH, runs the checks $1 there, or says why it never answered.
+# $2 is the start's number, for the screenshot's name.
+boot_once() {
+    stop_vm
+    "$vm" run >"$lane_dir/installed.log" 2>&1 &
+    if wait_vm $! "$lane_dir/installed.log" 420; then
+        echo "PASS  the installed system starts and answers SSH" >>"$out_file"
+        "$vm" put "$1" >/dev/null 2>&1
+        "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
+    else
+        shot="$results/${pr:-boot}-installed.png"
+        [ "$2" -gt 1 ] && shot="$results/${pr:-boot}-installed-$2.png"
+        "$vm" screenshot "$shot" >/dev/null 2>&1 || shot=""
+        {
+            echo "FAIL  the installed system starts and answers SSH"
+            echo "      $vm_problem"
+            [ -n "$shot" ] && echo "      the screen at that moment: $(basename "$shot") in the run's vm-test-results files"
+            if [ -s "$VM_DIR/serial.log" ]; then
+                echo "      the last lines on its serial port (firmware, GRUB, kernel):"
+                # Without the colour and cursor codes, printable text only.
+                sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r/\n/g' "$VM_DIR/serial.log" \
+                    | tr -cd '[:print:]\n' | grep -v '^[[:space:]]*$' | tail -n 40 \
+                    | sed 's/^/      | /'
+            else
+                echo "      nothing came out of its serial port"
+            fi
+        } >>"$out_file"
+    fi
+    # Ended even when it never answered: left running, it would keep its
+    # memory until the job ends.
+    stop_vm
+}
+
 # Starts the system a real install put on the spare disk, as its own VM, and
 # runs the test's checks there (as the user the test made, with the test
 # key it put in). Its result lines go into the PR's output.
@@ -225,6 +259,11 @@ boot_installed() {
     cp -R "$from/tpm" "$boot/tpm" && rm -f "$boot/tpm/sock"
     head -n 1 "$1" | sed -n 's/^# user: //p' >"$boot/user"
     [ -s "$boot/user" ] || echo tester >"$boot/user"
+    # "# starts: <n>" (1 to 9) under "# user:" starts it n times, each time
+    # from the disk as the last start left it, with the checks run after
+    # each start. A failure that comes and goes (a start with no network
+    # card, December 22 to 24) only shows over several starts.
+    starts=$(head -n 3 "$1" | sed -n 's/^# starts: \([1-9]\)$/\1/p' | head -n 1)
     (
         # What the firmware, GRUB and (with console=ttyS0) the kernel write
         # to the serial port, and a monitor socket for a screenshot, so a
@@ -233,33 +272,15 @@ boot_installed() {
             PORT=$((${PORT:-2222} + 30 + ${lane:-0})) \
             SERIAL_LOG="$boot/serial.log" MONITOR_SOCK="$boot/monitor.sock"
         unset HOME_DISK
-        stop_vm
-        "$vm" run >"$lane_dir/installed.log" 2>&1 &
-        if wait_vm $! "$lane_dir/installed.log" 420; then
-            echo "PASS  the installed system starts and answers SSH" >>"$out_file"
-            "$vm" put "$1" >/dev/null 2>&1
-            "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
-        else
-            shot="$results/${pr:-boot}-installed.png"
-            "$vm" screenshot "$shot" >/dev/null 2>&1 || shot=""
-            {
-                echo "FAIL  the installed system starts and answers SSH"
-                echo "      $vm_problem"
-                [ -n "$shot" ] && echo "      the screen at that moment: $(basename "$shot") in the run's vm-test-results files"
-                if [ -s "$boot/serial.log" ]; then
-                    echo "      the last lines on its serial port (firmware, GRUB, kernel):"
-                    # Without the colour and cursor codes, printable text only.
-                    sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r/\n/g' "$boot/serial.log" \
-                        | tr -cd '[:print:]\n' | grep -v '^[[:space:]]*$' | tail -n 40 \
-                        | sed 's/^/      | /'
-                else
-                    echo "      nothing came out of its serial port"
-                fi
-            } >>"$out_file"
-        fi
-        # Ended even when it never answered: left running, it would keep
-        # its memory until the job ends.
-        stop_vm
+        n=1
+        while [ "$n" -le "${starts:-1}" ]; do
+            if [ -n "$starts" ]; then
+                say "  → start $n of $starts"
+                echo "--- start $n of $starts" >>"$out_file"
+            fi
+            boot_once "$1" "$n"
+            n=$((n + 1))
+        done
     )
     rm -rf "$boot"
 }
