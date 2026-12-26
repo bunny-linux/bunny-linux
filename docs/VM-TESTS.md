@@ -263,7 +263,10 @@ aside the moment the computer is in use.
     the two systems: packages, USE flags, what bunny writes, services,
     users.
   - `undo-cycles` adds a small package, undoes it and restarts, again and
-    again for 50 minutes.
+    again for 50 minutes. It starts from a `bunny.lock` (`bunny lock`, as
+    an installed system always has one) and puts that lock back with the
+    config after each undo, so `bunny diff` afterwards also checks the exact
+    versions came back.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`
