@@ -363,7 +363,16 @@ isolated = false       # compile inside a clean container
   (`⚠`, or `·` "is running right now" while another bunny holds
   `/run/bunny.lock`), with what it was doing and both ways on: the same
   command again, or `bunny rollback`. Hidden while a rollback waits for a
-  restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
+  restart. A switch's note makes the plan non-empty (fix 44, December 26),
+  so "the same command again" always runs: a switch writes the world file
+  (step 3) before it removes anything (step 6), and after a cut in between
+  the usual world-file-minus-config comparison found nothing, so the
+  switch said "nothing to do" and the note never went. The plan now also
+  removes what the world file in the switch's backup folder listed and
+  neither the config nor today's world file does, if it's still installed
+  (`unfinished::removals_left`); with no backup, emerge's cleanup runs and
+  asks first. An update's note is left to `bunny update`, which always
+  runs everything. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
   (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` and `@restoring-*` leftovers (the latter from a

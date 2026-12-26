@@ -168,7 +168,9 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                     }
                     match made {
                         Err(_) => ConfigState::Unreadable,
-                        Ok(p) if p.is_empty() => ConfigState::Matches,
+                        // A stopped switch with nothing else left has its
+                        // own line (Unfinished), not "0 changes".
+                        Ok(p) if p.nothing_else() => ConfigState::Matches,
                         // Count what the summary lists, so "2 changes"
                         // never sits next to three of them.
                         Ok(p) => ConfigState::Differs {
