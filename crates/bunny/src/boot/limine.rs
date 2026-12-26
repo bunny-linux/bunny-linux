@@ -336,12 +336,14 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("Couldn't create {}", parent.display()))?;
     }
-    // Written next to it and renamed, so a power cut leaves the old menu or
-    // the new one, never half of one. (FAT's rename isn't atomic the way
-    // btrfs's is, but it's one directory entry.)
-    let tmp = path.with_extension("conf.new");
-    std::fs::write(&tmp, &new).with_context(|| format!("Couldn't write {}", tmp.display()))?;
-    std::fs::rename(&tmp, &path).with_context(|| format!("Couldn't write {}", path.display()))?;
+    // Written next to it, flushed to the disk and renamed (crate::atomic),
+    // so a power cut leaves the old menu or the new one, never half of one
+    // or an empty file. (FAT's rename isn't atomic the way btrfs's is, but
+    // it's one directory entry.) Before December 24 the new file wasn't
+    // flushed before the rename: on FAT, Linux can keep it in memory for
+    // half a minute, so a power cut then could leave Limine with no menu.
+    crate::atomic::write(&path, &new)
+        .with_context(|| format!("Couldn't write {}", path.display()))?;
     Ok(true)
 }
 

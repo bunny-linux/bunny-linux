@@ -674,7 +674,7 @@ pub fn drop_entry_in(system: &Path) -> Result<bool> {
         };
         let without = merge_custom_cfg(&text, "");
         if without != text {
-            std::fs::write(&path, without)
+            crate::atomic::write(&path, without)
                 .with_context(|| format!("Couldn't write {}", path.display()))?;
             dropped = true;
         }
@@ -1301,7 +1301,7 @@ pub fn rebuild_grub_cfg(
             Ok(text) => {
                 let text = match without_replaced_subvol(&text) {
                     Some(fixed) => {
-                        std::fs::write(&cfg, &fixed)?;
+                        crate::atomic::write(&cfg, &fixed)?;
                         fixed
                     }
                     None => text,
@@ -1317,6 +1317,14 @@ pub fn rebuild_grub_cfg(
         } else {
             let _ = std::fs::remove_file(&old);
         }
+    }
+    // The menu that stays (the new one or the old one) is on the disk before
+    // bunny goes on: grub-mkconfig doesn't flush it, and on the EFI partition
+    // (FAT) a power cut in the next half minute could leave it empty, and
+    // GRUB with no menu.
+    if cfg.is_file() {
+        crate::atomic::flush(&cfg)
+            .with_context(|| format!("Couldn't save {} to the disk", cfg.display()))?;
     }
     Ok(problem)
 }

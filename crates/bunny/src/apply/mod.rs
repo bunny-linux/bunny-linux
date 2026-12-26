@@ -459,6 +459,10 @@ fn switch_steps(
             }
         }
     }
+    // Each start waits until udev is ready, so it hears about every device.
+    if plan.udev_ready && !runner.dry() {
+        crate::udev_ready::apply(root, &outcome.backup_dir)?;
+    }
     // 7b'. The processor's microcode: a startup image built before the
     //      microcode was installed (or updated) doesn't have it, and the
     //      processor keeps the firmware's older one. Checked again now that
@@ -1056,7 +1060,7 @@ fn update_boot_menu(
             };
             let text = crate::boot::merge_custom_cfg(&text, "");
             let text = crate::boot::merge_earlier(&text, "");
-            std::fs::write(&path, text)
+            crate::atomic::write(&path, text)
                 .context("Couldn't remove bunny's entries from the boot menu")?;
         }
     }

@@ -83,6 +83,8 @@ pub struct Plan {
     pub boot: crate::boot::Changes,
     /// What's left to set up for the console font that draws ✓ ✗ ⚠.
     pub console_font: Vec<crate::console_font::Step>,
+    /// Whether each start still has to learn to wait for udev.
+    pub udev_ready: bool,
     /// `[boot] check`: the service that checks each start, to add or remove.
     pub boot_check: Option<crate::boot_check::Change>,
     /// `[files]` that are new or different on the system.
@@ -233,6 +235,7 @@ impl Plan {
             && self.security.is_empty()
             && self.boot.is_empty()
             && self.console_font.is_empty()
+            && !self.udev_ready
             && self.boot_check.is_none()
             && self.microcode_images.is_empty()
             && self.files.is_empty()
@@ -333,6 +336,9 @@ impl Plan {
         }
         if !self.console_font.is_empty() {
             parts.push("console font".into());
+        }
+        if self.udev_ready {
+            parts.push("wait for drivers at start".into());
         }
         match self.boot_check {
             Some(crate::boot_check::Change::Add) => parts.push("check each start".into()),
@@ -905,6 +911,9 @@ impl Plan {
                 "    /etc/conf.d/consolefont is backed up first, and undoing this change puts it back.\n\n",
             );
         }
+        if self.udev_ready {
+            out.push_str(&crate::udev_ready::render());
+        }
         if let Some(change) = self.boot_check {
             out.push_str(&crate::boot_check::render(change));
         }
@@ -1415,6 +1424,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         secure_boot_keys: config.boot.secure_boot && !crate::secureboot::has_keys(root),
         boot: crate::boot::changes(&config.boot, root),
         console_font: crate::console_font::needed(root),
+        udev_ready: crate::udev_ready::needed(root),
         boot_check: crate::boot_check::change(config.boot.check, root),
         from_microcode: crate::microcode::wanted(config, root)
             .filter(|m| !config.packages.iter().any(|p| p == m)),

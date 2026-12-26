@@ -52,6 +52,7 @@ for ids in /usr/share/hwdata/pci.ids /usr/share/hwdata/usb.ids; do
     [ -s "$ids" ] || problem "$ids is missing (lspci/lsusb would show only numbers)."
 done
 lspci >/dev/null 2>&1 || problem "\"lspci\" doesn't run."
+grep -q '^start_post()' /etc/conf.d/udev || problem "The start doesn't wait for udev (network drivers could be missed)."
 [ -L /etc/runlevels/default/bunny-usb-watch ] || problem "The USB-removed watcher doesn't start."
 grep -q '^ID=bunny$' /etc/os-release || problem "/etc/os-release doesn't say Bunny Linux."
 grep -q '^VERSION="[^"]' /etc/os-release || problem "/etc/os-release doesn't say which version this is."

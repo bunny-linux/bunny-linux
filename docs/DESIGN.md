@@ -354,7 +354,12 @@ isolated = false       # compile inside a clean container
   everything back, leaves an earlier note as it was. The note is in the
   system, not `/.snapshots`, on purpose: it's written after the snapshot, so
   rolling back to it takes the note away, and a later snapshot of a
-  half-changed system keeps it. `bunny status` shows it as **Unfinished**
+  half-changed system keeps it. The note and everything a switch writes
+  outside the snapshot (the boot menu, startup images, undo copies of
+  kernels on the EFI partition) are flushed to the disk before bunny goes
+  on, so a power cut leaves each one whole, old or new (fix 15, December 24;
+  `tests/vm/power-cut-switch.sh` cuts the power in a VM to show it).
+  `bunny status` shows it as **Unfinished**
   (`⚠`, or `·` "is running right now" while another bunny holds
   `/run/bunny.lock`), with what it was doing and both ways on: the same
   command again, or `bunny rollback`. Hidden while a rollback waits for a
@@ -1616,6 +1621,13 @@ by hand. Following principles 8 and 9:
 - **Today (December 15, 2026):** `bunny status` shows a "Secure Boot" line
   read from the firmware's EFI variables (`SecureBoot`, `SetupMode`) and
   whether sbctl has made keys. Information only: off is never a problem mark.
+  The one exception (fix 14, December 23): with Secure Boot on and your
+  certificate in the firmware's db, a `/boot/vmlinuz-*` not signed with
+  your key makes the line a ⚠ naming each such kernel, with `sbctl sign -s`
+  for each (the firmware won't start it). Off, or with someone else's keys,
+  bunny doesn't look. A Bunny install's /boot is root's only, so as your
+  user the ✓ line says the kernels weren't checked and gives `doas bunny
+  status`, rather than let the ✓ imply they were.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes

@@ -183,16 +183,23 @@ it finds becomes its own fix here.
     and started; `CONFIG=<name>` picks one by hand). Left for later: the
     encrypted one is checked on its disk but not started, since the runner
     can't type the disk password (a QEMU monitor `sendkey`, or TPM unlock).
-14. [ ] **`bunny status` warns about a kernel the firmware won't start**
+14. [~] **`bunny status` warns about a kernel the firmware won't start** (`daily/status-unsigned-kernel`)
     (from 10): with Secure Boot on, a kernel in /boot not signed with your
     key (installed by plain `emerge`, or a signing that failed) gets a ⚠
     line saying it won't start and the command that signs it. A fix, with
     a unit test and a VM test (copy an unsigned kernel in, status warns).
-15. [ ] **Power cut in the middle of a switch.** The VM killed (not shut
+15. [~] **Power cut in the middle of a switch.** The VM killed (not shut
     down) while `bunny apply` is installing, then started: it starts, status
     says the switch didn't finish, and the same command finishes it.
     `# failure case:` killed while the boot menu is being written (a
     hotspot: the menu must still start the system).
+    PR: `daily/power-cut-switch` (`tests/vm/power-cut-switch.sh`; the runner
+    cuts the power when a test leaves `~/after-power-cut.sh`, a change to
+    `tools/test-prs.sh` that only counts once merged). Found reading the
+    code and fixed: nothing flushed the boot menu, the startup images or
+    the undo copies of kernels to the EFI partition (FAT) before going on,
+    so a cut in the next half minute could leave them empty; bunny's own
+    files were flushed but not their new names.
 16. [~] **Daytime tests** (the maintainer, December 19: "my PC is almost
     always not doing anything"; `daily/daytime-tests`). One round an hour
     through the day, stepping aside whenever the desktop is in use, results
@@ -465,31 +472,25 @@ after 28 and 29.
     three minutes and runs the update again, up to four tries in all, and
     prints a "NOT TESTED" LOOK line instead of FAILs when the mirror never
     settles (`tests/vm/helpers/update-retry.sh`). bunny is unchanged.
-42. [~] **Some starts of an installed system come up with no network card**
-    (`daily/start-without-network`; main-test, December 24: rollback-no-gap;
-    PR #524 on December 22 twice, and a Limine install on December 23).
-    OpenRC reaches runlevel 3 and sshd starts, but dhcpcd says "no valid
-    interfaces found": only `lo`, and no virtio module loaded, so SSH never
-    answers. The same code also passes, and an unmended Limine install did
-    it too, so the undo's mend is unlikely to be the cause, but the cause
-    isn't proven. Not fixed yet: the tests now check, before the start, that
-    every kernel on the EFI partition has its modules (and the card's
-    driver) in the system and that udev starts in sysinit; the start writes
-    the running kernel, its modules, the PCI and virtio devices with their
-    drivers, udev's state and what `modprobe virtio_net` says to the serial
-    port; and the runner starts rollback-no-gap and the new
-    start-without-network (a plain install) three times each. The fix
-    follows from what that shows. First result (December 24, 11:36 UTC):
-    a plain install, never mended, came up with no card too, and loading
-    virtio_net by hand brought it up, with the kernel matching its modules.
-    So it isn't the undo's mend, and the driver is there: udev didn't load
-    it at the start. The report is now also shown when the runner logs in.
-    Second result (18:42 UTC): udev and udev-trigger were started and udevd
-    running, the card's alias leads to virtio_net, and modprobe loads it
-    fine, yet neither the card nor the graphics device got a driver: udev
-    loaded nothing for the devices already there at the start. Next: the
-    report asks udev again (udevadm trigger) before loading it by hand, to
-    tell a lost start-up event (timing) from udev failing to load drivers.
+42. [~] **Some starts have no network card** (`daily/wait-for-udev`; found
+    by rollback-no-gap from December 22, narrowed down by
+    `daily/start-without-network` and `daily/drivers-at-start`). Gentoo's
+    `udev` service (udev-init-scripts 35) starts udev with
+    `command_background=yes` and doesn't wait until it listens, so
+    `udev-trigger`'s request for the devices already there can be lost: no
+    module is loaded, network and graphics drivers included. Seen only with
+    several VMs busy at once; sixteen quiet starts in a row were fine. Fix:
+    a `start_post` in `/etc/conf.d/udev` that waits for
+    `udevadm control --ping` (`udev_ready.rs`), on new installs, by a switch
+    and on the live USB. Worth reporting to Gentoo (the maintainer decides).
+43. [~] **Tests ran half a bunny** (`daily/whole-builds`; PR tests,
+    December 24, 12:55 UTC). Four of five builds were cut short on their
+    way to the test machine, the download step still said "success", and
+    every bunny command crashed ("Segmentation fault"), #298's included,
+    whose same commit had passed 80 minutes earlier. Fix: each build carries
+    its checksums; the test machine checks them, downloads once more, and
+    otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
+    unchanged. (42 is `daily/start-without-network`.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

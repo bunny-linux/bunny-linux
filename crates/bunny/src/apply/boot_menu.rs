@@ -96,8 +96,16 @@ pub(super) fn rebuild_images(
             std::fs::copy(&image, backup.join(image.file_name().unwrap_or_default()))
                 .with_context(|| format!("Couldn't back up {}", image.display()))?;
         }
+        // dracut doesn't flush what it wrote: on the EFI partition (FAT) a
+        // power cut in the next half minute could leave a startup image of
+        // the right size full of nothing, and a system that doesn't start.
+        // So the new image is on the disk before it takes the old one's name.
+        crate::atomic::flush(&staged)
+            .with_context(|| format!("Couldn't save {} to the disk", staged.display()))?;
         std::fs::rename(&staged, &image)
             .with_context(|| format!("Couldn't put the new {} in place", image.display()))?;
+        crate::atomic::flush(&image)
+            .with_context(|| format!("Couldn't save {} to the disk", image.display()))?;
     }
     Ok(Ok(()))
 }
@@ -369,14 +377,17 @@ pub(super) fn write_menu(
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(&path, text).with_context(|| format!("Couldn't write {}", path.display()))?;
+    // Whole or not at all, and on the disk before bunny goes on (a power
+    // cut part-way leaves the menu from before): crate::atomic.
+    crate::atomic::write(&path, text)
+        .with_context(|| format!("Couldn't write {}", path.display()))?;
     // Older versions of bunny put the undo entry in custom.cfg, at the
     // bottom of the menu: it's in bunny.cfg now.
     let custom = root.join(boot::CUSTOM_CFG);
     if let Ok(old) = std::fs::read_to_string(&custom) {
         let without = boot::merge_custom_cfg(&old, "");
         if without != old {
-            std::fs::write(&custom, without)
+            crate::atomic::write(&custom, without)
                 .with_context(|| format!("Couldn't write {}", custom.display()))?;
         }
     }
