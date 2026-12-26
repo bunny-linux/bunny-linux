@@ -491,6 +491,17 @@ after 28 and 29.
     its checksums; the test machine checks them, downloads once more, and
     otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
     unchanged. (42 is `daily/start-without-network`.)
+45. [~] **"VM didn't start": the VM's software TPM wasn't ready in time**
+    (`daily/swtpm-ready`; the runs of main, six times up to December 25,
+    10:20 UTC, boot-tools-first that time). `tools/bunny-vm.sh run`
+    started swtpm and waited one fixed second; on the busy test machine
+    QEMU sometimes came first and stopped at once ("Failed to connect to
+    …/tpm/sock: No such file or directory"), so nothing of the test ran.
+    Fix: wait until the socket is there (up to 30 seconds), stop with what
+    swtpm said when it doesn't come, and end an swtpm left from the same
+    VM's last start. Not a hotspot; the runner uses main's bunny-vm.sh, so
+    it shows only after the merge. The other "VM didn't start" lines of
+    those runs (no answer on SSH within 5 minutes) aren't this.
 46. [~] **The daytime undo cycles fail the same 12 checks every time**
     (`daily/undo-cycles-first-lock`; issue "Daytime tests", December 19,
     21 and 25). After each undo, `bunny diff` found packages "locked, not
@@ -500,7 +511,7 @@ after 28 and 29.
     wrote (with what that add brought in) stayed after the undo. Fix: the
     round runs `bunny lock` before the first cycle and puts that lock back
     after each undo; the FAIL shows the start of `bunny diff`, not its end.
-    bunny is unchanged. (44 and 45 are in #560 and #561.)
+    bunny is unchanged. (44 is in #560.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
