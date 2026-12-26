@@ -502,6 +502,16 @@ after 28 and 29.
     VM's last start. Not a hotspot; the runner uses main's bunny-vm.sh, so
     it shows only after the merge. The other "VM didn't start" lines of
     those runs (no answer on SSH within 5 minutes) aren't this.
+48. [~] **"It didn't answer on SSH": say why** (`daily/failed-start-picture`).
+    From December 23 to 26 a fresh test VM didn't answer six times, always
+    in a test with a spare disk (those run first, three installs side by
+    side), never in the others. Likely cause, not proven: fix 42's udev
+    race, because the test VM's saved starting point was made before that
+    fix. The runner only said "no answer". Now it also says which drivers
+    run and keeps a picture of the screen. If the next one says "network:
+    no driver", the starting point needs fix 42 too (a `bunny switch` in
+    it, then `--setup` and `send-vm.sh` again); if not, the picture says
+    where to look. (46 and 47 are in #562.)
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

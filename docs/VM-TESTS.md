@@ -105,6 +105,11 @@ says nothing about the code.
   of main, with why (QEMU's last words, or no SSH answer in time) and the
   end of what QEMU printed: nothing of that PR ran, so it isn't a pass. It's
   the test machine's problem, not the PR's; the next run tries again.
+  When the VM runs but doesn't answer, the report also says which of its
+  devices have a driver running (`tools/bunny-vm.sh drivers`, asked from
+  QEMU, so it needs no SSH) and names a picture of its screen in the run's
+  results files. "network: no driver" means the system started without its
+  network driver (fix 42's kind).
 
 ### On a computer that already has the test VM (the desktop)
 
