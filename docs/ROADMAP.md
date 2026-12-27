@@ -2966,6 +2966,40 @@ to-do list. Appearance work comes last and a little at a time.
       binary packages). `bunny update` moves to the latest published
       baseline instead of whatever the tree had that morning. Off-baseline
       setups still work; they just aren't tested by us.
+- [ ] **Catching up after a long break** (the maintainer, December 27). A
+      laptop left in a drawer for a year, or a server nobody updated for
+      five: it should still be possible to go from something really old to
+      something current, and get its fixes. It doesn't have to work the way
+      Windows does it. Today bunny updates Portage first and saves the
+      system, so you can go back; nothing more, and a jump that big has
+      never been tested.
+      - **First, say it:** `bunny update` notices how old the system is and
+        says what to expect, before anything changes. (How old is too old:
+        measure it.)
+      - **Months to about a year: in steps.** Move the package tree forward
+        a few months at a time, Portage and the build tools first at each
+        step, with a saved system per step. Gentoo's history is in git, so
+        this can start before the tested baseline exists; with it, every
+        step is a baseline known to work. Prebuilt packages for old steps
+        may be gone, so expect compiling.
+      - **Years: build it fresh, beside the old one.** Your `bunny.toml`
+        already says what the system should be. bunny builds a new system
+        from it (today's versions, not the old lock's), next to the one you
+        have, brings the settings it doesn't cover to look over, and
+        switches at the next restart. `/home` isn't touched and the old
+        system stays in the boot menu. Close to "Reset the system, keep my
+        files" (DESIGN.md), but with your own config. Needs free disk space.
+        A database or website in `/var` or `/srv` needs its own plan: list
+        them and stop, never guess.
+      - **Also breaks with age:** Gentoo's signing keys expire, package
+        names and USE flags in `bunny.toml` change, the profile is retired,
+        and bunny itself is too old to know any of this. So an old bunny has
+        to be able to fetch a new bunny first.
+      - **Tested by keeping old systems.** Save the disk of a real install
+        with every release and, once a month, update each saved one to
+        today. Bunny's oldest promise is then a number in the Guide ("we
+        test systems up to N months old"), not a hope. **Start saving from
+        0.2:** that part is cheap now and can't be done later.
 
 ### Phase 7: installing Bunny Linux
 - [x] **Tidier generations** (the maintainer, December 15): after each
