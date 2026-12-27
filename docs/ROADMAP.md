@@ -535,6 +535,12 @@ after 28 and 29.
     no driver", the starting point needs fix 42 too (a `bunny switch` in
     it, then `--setup` and `send-vm.sh` again); if not, the picture says
     where to look.
+49. [ ] **NVIDIA's `kernel-open` flag is gone from Gentoo** (seen December
+    27). Every driver from 595 on (the stable one included) always uses the
+    open module, and the flag was removed. `bunny hardware` and the Guide's
+    "Set up your graphics card" still tell people to add it, so they get a
+    warning about a flag that doesn't exist. Suggest it only where the
+    driver still has it.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1414,6 +1420,22 @@ go into 0.2:
    - **Before sending: the logo's licence.** fastfetch would ship a copy
      with its program, so `branding/logo/LICENSE.md` has to allow that. The
      maintainer decides; Nataliia Fedorova stays credited.
+22. [~] **Fortnite on Bunny Linux, by hand first** (the maintainer, December
+   27; `daily/fortnite-guide`; after 0.2). Epic opened Fortnite on Linux on
+   December 2, and
+   [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
+   (MIT) runs it on Gentoo with OpenRC, next to the normal start, with
+   CachyOS's signed kernel.
+   - **Now:** a Guide page for NVIDIA, and a VM test of everything that
+     needs neither an NVIDIA card nor Epic's own files. The page is merged
+     only after the maintainer has gone through it on the laptop and played.
+   - **Then:** AMD, on the desktop's free drive, as its own page.
+   - **Found on the way, needs a fix:** `bunny status` takes the
+     `-cachyos-eac` kernel for a newer kernel of Bunny's and asks for a
+     restart forever (`restart.rs`, `newest_kernel`).
+   - **Later, only if it keeps working by hand:** the OpenRC helper as a
+     package in Bunny's repository, one line in bunny.toml, a check that says
+     what's missing. The installer last, if ever.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)

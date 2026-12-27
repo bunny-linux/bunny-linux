@@ -90,6 +90,15 @@ installer. Their licences are checked on every change (cargo-deny).
   [NixOS manual](https://nixos.org/manual/nixos/stable/): what worked, and
   what left the maintainer stuck.
 
+## Games
+
+- [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
+  by firesand (MIT licence): the scripts behind
+  [Play Fortnite](tasks/fortnite.md), and the helper that runs Epic's
+  anti-cheat service on OpenRC.
+- [CachyOS](https://cachyos.org): the signed kernel, NVIDIA modules and boot
+  manager that page uses.
+
 ## How it was made
 
 Bunny Linux is designed by its maintainer. Most of the code, tests and

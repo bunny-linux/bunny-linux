@@ -46,6 +46,8 @@
   - [Set up your graphics card](tasks/graphics-card.md)
   - [Graphics drivers and processor updates, in detail](tasks/hardware.md)
   - [Sound](tasks/sound.md)
+- [Games]()
+  - [Play Fortnite (NVIDIA, by hand)](tasks/fortnite.md)
 - [System and security]()
   - [Start a program at boot (services)](tasks/services.md)
   - [Turn on the firewall](tasks/firewall.md)

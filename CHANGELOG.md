@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- A new Guide page: "Play Fortnite (NVIDIA, by hand)". It adds a second way
+  to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
+  the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
+  project and CachyOS's signed kernel.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
