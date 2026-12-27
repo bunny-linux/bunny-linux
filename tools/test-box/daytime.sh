@@ -42,8 +42,17 @@ undo_cycles() {
     "$vm" run >"$work/vm.log" 2>&1 &
     "$vm" wait-ssh 300 >/dev/null || { echo "FAIL  the test VM starts"; return; }
     "$vm" put "$bin" >/dev/null || { echo "FAIL  bunny is copied into the VM"; return; }
-    "$vm" exec 'chmod +x ~/bunny && ~/bunny import -o ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.toml ~/bunny.toml.before && { [ ! -f ~/bunny.lock ] || cp ~/bunny.lock ~/bunny.lock.before; }' ||
+    "$vm" exec 'chmod +x ~/bunny && ~/bunny import -o ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.toml ~/bunny.toml.before' ||
         { echo "FAIL  bunny import writes a config"; return; }
+    # bunny import writes no bunny.lock, and without one to put back, the lock
+    # the first `bunny add` writes (with everything that add brought in)
+    # stayed after each undo, so `bunny diff` rightly found packages "locked,
+    # not installed" (issue #499, December 19 to 25). An installed Bunny
+    # system always has a lock, so the round starts from one too: the check
+    # after each undo then also proves the exact versions came back.
+    "$vm" exec '~/bunny lock ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.lock ~/bunny.lock.before' ||
+        { echo "FAIL  bunny lock writes the lock the round starts from"; return; }
+    echo "PASS  bunny lock writes the lock the round starts from"
     start=$(date +%s)
     first_free=$("$vm" exec "df --output=avail -m / | tail -n 1" 2>/dev/null | tr -d ' ')
     i=0
@@ -75,8 +84,11 @@ undo_cycles() {
             return
         fi
         # The config and its lock in the home folder aren't rolled back (only
-        # /etc/bunny is), so they go back by hand, as the Guide says.
-        "$vm" exec 'cp ~/bunny.toml.before ~/bunny.toml; [ ! -f ~/bunny.lock.before ] || cp ~/bunny.lock.before ~/bunny.lock; doas reboot' >/dev/null 2>&1
+        # /etc/bunny is), so they go back by hand, as the Guide says. The lock
+        # is removed first: `bunny add` runs as root and may leave it owned
+        # by root, which the user can't write over but can remove from their
+        # own home folder.
+        "$vm" exec 'cp ~/bunny.toml.before ~/bunny.toml; rm -f ~/bunny.lock; cp ~/bunny.lock.before ~/bunny.lock; doas reboot' >/dev/null 2>&1
         sleep 20
         if "$vm" wait-ssh 300 >/dev/null; then
             echo "PASS  cycle $i: it starts again after the undo"
@@ -95,7 +107,10 @@ undo_cycles() {
             echo "PASS  cycle $i: the system matches the config from before"
         else
             echo "FAIL  cycle $i: the system matches the config from before"
-            printf '%s\n' "$said" | tail -n 12 | sed 's/^/      | /'
+            # The start of what differs, not its end: the end is the same
+            # "To make the system match" advice every time.
+            printf '%s\n' "$said" | head -n 20 | sed 's/^/      | /'
+            printf '%s\n' "$said" | tail -n 1 | sed 's/^/      | /'
         fi
         state=$("$vm" exec "df --output=avail -m / | tail -n 1; ls /.snapshots 2>/dev/null | grep -c '^bunny-'" 2>/dev/null | tr '\n' ' ')
         echo "      (free on /: $(echo "$state" | cut -d' ' -f1) MB, saved generations: $(echo "$state" | cut -d' ' -f2))"
