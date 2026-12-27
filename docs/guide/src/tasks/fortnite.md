@@ -56,7 +56,7 @@ signed kernel and Epic's own service.
 > system on it, not only Bunny Linux.
 >
 > - **Windows with BitLocker** will ask for its recovery key. Find it
->   first: <https://aka.ms/myrecoverykey>.
+>   first: `aka.ms/myrecoverykey` in a browser.
 > - A disk that unlocks **by itself through the TPM** will ask for its
 >   password once. (Bunny Linux doesn't set this up, so this is only about
 >   other systems, or if you did it yourself.)
