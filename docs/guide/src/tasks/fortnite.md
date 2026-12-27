@@ -38,8 +38,19 @@ kernel signed for this. A project by firesand,
 [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite),
 puts that kernel next to a normal Gentoo system, and has a small helper that
 runs Epic's anti-cheat service on OpenRC. Bunny Linux is Gentoo underneath,
-so this page uses their scripts. Nothing is faked: the game sees a real
-signed kernel and Epic's own service.
+so this page uses their scripts.
+
+**This doesn't get around the anti-cheat, and Bunny Linux never will.** The
+game sees a kernel that really is signed and Epic's own service, unchanged,
+and every check runs in full. If a check fails, the answer is to fix the
+computer or not to play, never to hide something from it. The only thing
+adapted is how Epic's service is *started*, because Epic wrote that part for
+systemd and Bunny Linux uses OpenRC.
+
+To do that, the helper answers when Epic's setup program looks for systemd's
+commands, and gives it a systemd version number. Only Epic's setup and
+service can see those answers, and they are about starting the service, not
+about anything the anti-cheat checks. You should know it's there.
 
 ## What to know before you start
 

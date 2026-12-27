@@ -1426,6 +1426,14 @@ go into 0.2:
    [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
    (MIT) runs it on Gentoo with OpenRC, next to the normal start, with
    CachyOS's signed kernel.
+   - **The line (the maintainer): never bypass the anti-cheat.** Only make
+     what already works elsewhere work on OpenRC (CLAUDE.md, "Never work
+     around an anti-cheat").
+   - **Check before relying on it:** the helper gives Epic's setup program a
+     systemd version number so it will install. That's about starting the
+     service, not a check of the game's, but the clean end is Epic
+     supporting OpenRC, or saying it's fine with this. Raise it when Bunny
+     Linux writes to Epic.
    - **Now:** a Guide page for NVIDIA, and a VM test of everything that
      needs neither an NVIDIA card nor Epic's own files. The page is merged
      only after the maintainer has gone through it on the laptop and played.
