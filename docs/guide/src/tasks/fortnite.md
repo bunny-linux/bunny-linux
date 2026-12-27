@@ -40,17 +40,23 @@ puts that kernel next to a normal Gentoo system, and has a small helper that
 runs Epic's anti-cheat service on OpenRC. Bunny Linux is Gentoo underneath,
 so this page uses their scripts.
 
-**This doesn't get around the anti-cheat, and Bunny Linux never will.** The
-game sees a kernel that really is signed and Epic's own service, unchanged,
-and every check runs in full. If a check fails, the answer is to fix the
-computer or not to play, never to hide something from it. The only thing
-adapted is how Epic's service is *started*, because Epic wrote that part for
-systemd and Bunny Linux uses OpenRC.
+## Where Bunny Linux stands on anti-cheat
+
+**We don't get around it, and we never will.** We won't hide anything from
+it, change what it checks, or touch the game. Fortnite already runs on Linux.
+All we want is for that to work on a system with OpenRC too.
+
+So the game sees a kernel that really is signed and Epic's own service,
+unchanged, and every check runs in full. If a check fails, the answer is to
+fix the computer or not to play. The only thing adapted is how Epic's service
+is *started*, because Epic wrote that part for systemd and Bunny Linux uses
+OpenRC.
 
 To do that, the helper answers when Epic's setup program looks for systemd's
 commands, and gives it a systemd version number. Only Epic's setup and
-service can see those answers, and they are about starting the service, not
-about anything the anti-cheat checks. You should know it's there.
+service can see those answers, and as far as we can tell they are about
+starting the service, not about anything the anti-cheat checks. You should
+know it's there.
 
 ## What to know before you start
 
