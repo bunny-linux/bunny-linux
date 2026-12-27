@@ -272,6 +272,9 @@ aside the moment the computer is in use.
     an installed system always has one) and puts that lock back with the
     config after each undo, so `bunny diff` afterwards also checks the exact
     versions came back.
+  - `hyprland-install` (by hand for now, not in the turns) installs the
+    Hyprland config on the spare disk, whatever day it is. When the first
+    switch stops, it prints why: hyproverlay changes any day.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`

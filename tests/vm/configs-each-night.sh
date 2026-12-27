@@ -111,6 +111,15 @@ expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
 # The install says "installed" even when its first switch didn't apply the
 # config (the system still starts): for this test that's the failure.
 refuse "the first switch applied the config" "The first bunny switch didn't finish"
+# refuse shows the end of the output, but the reason is printed before the
+# switch stops, a page further up. Without it the report can't say why.
+if printf '%s' "$out" | grep -q "The first bunny switch didn't finish"; then
+    echo "      What bunny printed before it stopped:"
+    printf '%s\n' "$out" | sed "/The first bunny switch didn't finish/q" | tail -n 45 | sed 's/^/      | /'
+    log=$(doas sh -c 'ls -t /var/log/bunny/*-install.log 2>/dev/null' | head -n 1)
+    echo "      The end of what the tools printed (${log:-no install log}):"
+    [ -z "$log" ] || doas tail -n 45 "$log" | sed 's/^/      | /'
+fi
 refuse "the config lists what this computer needs to start" "Your config doesn't list some packages this computer needs to start"
 refuse "bunny.lock was written" "Couldn't write bunny.lock"
 refuse "no panic" "panicked at"
