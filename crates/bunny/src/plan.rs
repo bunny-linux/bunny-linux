@@ -217,6 +217,9 @@ impl Plan {
             || self.check_after_sync
     }
 
+    /// Nothing for a switch to do. Each change counted here also needs a
+    /// line in `bunny diff` (`diff.rs`; its test `one_change_each` lists
+    /// them all), or diff says "they differ" without saying where.
     pub fn is_empty(&self) -> bool {
         self.add_packages.is_empty()
             && self.remove_packages.is_empty()

@@ -719,7 +719,12 @@ commands are only printed.
   `bunny switch`, or the config edits (and `bunny lock`) that keep the system
   as it is. It suggests edits rather than `bunny add`/`remove`, because those
   switch and would apply the other differences too. Exit status: 0 when
-  there are no differences, 1 when there are.
+  there are no differences, 1 when there are. Every change a switch counts
+  (`Plan::is_empty`) has a line in `diff`: settings outside Portage under
+  "Other settings", and what every Bunny system gets whatever the config
+  says (console font, waiting for udev, microcode, boot menu tidying) under
+  "Still to set up by bunny". A unit test builds a plan with each kind of
+  change on its own and checks that diff lists it (fix 47, December 27).
 - `bunny status` is read-only and needs no root. One line each, marked
   ✓/⚠/✗ with what to do underneath:
   - **Config:** applied or not (anything added outside bunny, like `emerge

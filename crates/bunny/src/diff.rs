@@ -47,6 +47,16 @@ impl Diff<'_> {
         }
         let _ = writeln!(out, "Comparing {} with this system.\n", self.config);
 
+        // Gentoo profile
+        if let crate::profile::Wanted::Change(c) = &p.profile {
+            let _ = writeln!(
+                out,
+                "Gentoo profile ([system] profile)\n  config: {}, system: {}\n",
+                c.to.name(),
+                c.from.name()
+            );
+        }
+
         // Packages
         if !p.add_packages.is_empty() || !p.remove_packages.is_empty() {
             out.push_str("Packages\n");
@@ -292,6 +302,9 @@ impl Diff<'_> {
             out.push_str("Boot menu\n  system only   bunny's entries (Undo, Earlier versions)   (turned off in your config)\n\n");
         }
 
+        out.push_str(&other_settings(p));
+        out.push_str(&bunny_setup(p));
+
         // Versions
         if let Some(drift) = self.drift.filter(|d| !d.is_empty()) {
             out.push_str("Versions (bunny.lock)\n");
@@ -487,6 +500,15 @@ impl Diff<'_> {
         if p.boot.remove_entry {
             edits.push_str("    • set `undo_entry = true` under [boot]\n");
         }
+        match p.boot_check {
+            Some(crate::boot_check::Change::Add) => {
+                edits.push_str("    • set `check = false` under [boot]\n");
+            }
+            Some(crate::boot_check::Change::Remove) => {
+                edits.push_str("    • set `check = true` under [boot]\n");
+            }
+            None => {}
+        }
         if !p.security.is_empty() {
             edits.push_str(
                 "    • remove the [security] section (bunny then leaves admin rights as they are)\n",
@@ -504,6 +526,172 @@ impl Diff<'_> {
         }
         out
     }
+}
+
+/// One difference, wrapped for an 80-column console: `config only` or
+/// `system only`, what it is, and why in brackets.
+fn side_line(out: &mut String, side: &str, what: &str, why: &str) {
+    let first = format!("  {side}   {what}   ");
+    // Wrapped lines start under `what`, as the other lines of diff do.
+    let under = " ".repeat(format!("  {side}   ").chars().count());
+    let why = format!("({why})");
+    let _ = writeln!(
+        out,
+        "{}",
+        crate::progress::wrap(&why, &first, &under, crate::progress::MESSAGE_WIDTH)
+    );
+}
+
+/// Settings from the config that bunny keeps outside Portage: Flatpak,
+/// the firewall, dark mode, the DNS cache, Secure Boot keys and the start
+/// check. Each change a switch would make gets a line, so `bunny diff`
+/// never says "they differ" without saying where.
+fn other_settings(p: &Plan) -> String {
+    let mut lines = String::new();
+    if p.check_after_sync && p.add_repositories.is_empty() {
+        side_line(
+            &mut lines,
+            "config only",
+            "repositories not downloaded yet",
+            "a switch downloads them, then checks their packages",
+        );
+    }
+    for (name, _) in &p.flatpak.add_remotes {
+        side_line(
+            &mut lines,
+            "config only",
+            &format!("Flatpak remote {name}"),
+            "not added yet",
+        );
+    }
+    for app in &p.flatpak.install {
+        side_line(
+            &mut lines,
+            "config only",
+            &format!("Flatpak app {app}"),
+            "not installed yet",
+        );
+    }
+    for app in &p.flatpak.remove {
+        side_line(
+            &mut lines,
+            "system only",
+            &format!("Flatpak app {app}"),
+            "bunny installed it, your config no longer lists it; a switch removes it",
+        );
+    }
+    for rule in &p.firewall_rules {
+        side_line(
+            &mut lines,
+            "config only",
+            &format!("the firewall allows {}", rule.what),
+            "not set up yet",
+        );
+    }
+    for path in &p.dark.write {
+        side_line(
+            &mut lines,
+            "config only",
+            &format!("/{path}"),
+            "dark by default, not written yet",
+        );
+    }
+    for path in &p.dark.remove {
+        side_line(
+            &mut lines,
+            "system only",
+            &format!("/{path}"),
+            "dark by default is off in your config; a switch removes it",
+        );
+    }
+    match p.dns_cache {
+        Some(true) => side_line(
+            &mut lines,
+            "config only",
+            &format!("/{}", crate::network::CONF),
+            "the DNS cache, not set up yet",
+        ),
+        Some(false) => side_line(
+            &mut lines,
+            "system only",
+            &format!("/{}", crate::network::CONF),
+            "the DNS cache is off in your config; a switch removes it",
+        ),
+        None => {}
+    }
+    if p.secure_boot_keys {
+        side_line(
+            &mut lines,
+            "config only",
+            "your own Secure Boot keys",
+            "not made yet",
+        );
+    }
+    match p.boot_check {
+        Some(crate::boot_check::Change::Add) => side_line(
+            &mut lines,
+            "config only",
+            &format!("the {} service", crate::boot_check::SERVICE),
+            "checks each start; not set up yet",
+        ),
+        Some(crate::boot_check::Change::Remove) => side_line(
+            &mut lines,
+            "system only",
+            &format!("the {} service", crate::boot_check::SERVICE),
+            "check = false in your config; a switch removes it",
+        ),
+        None => {}
+    }
+    if lines.is_empty() {
+        return lines;
+    }
+    format!("Other settings\n{lines}\n")
+}
+
+/// What every Bunny system gets whatever the config says, and this one
+/// doesn't have yet: a switch sets it up. Worded as `bunny plan` words it.
+fn bunny_setup(p: &Plan) -> String {
+    // (mark, what): + added, ~ changed, - taken away, as in `bunny plan`.
+    let mut steps: Vec<(&str, String)> = Vec::new();
+    for step in &p.console_font {
+        steps.push(("+", format!("console font: {}", step.describe())));
+    }
+    if p.udev_ready {
+        steps.push((
+            "+",
+            "each start waits until udev, which loads the drivers, is ready".into(),
+        ));
+    }
+    for version in &p.microcode_images {
+        steps.push((
+            "~",
+            format!("the startup image of kernel {version}, so the newest microcode loads"),
+        ));
+    }
+    for item in &p.boot.tidy {
+        steps.push(("~", format!("boot menu: {}", item.describe())));
+    }
+    if p.bunny_copy {
+        let what = format!(
+            "/{}, the installer's copy of bunny: it runs from its package now",
+            crate::bunny_copy::COPY
+        );
+        steps.push(("-", what));
+    }
+    if steps.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("Still to set up by bunny (on every Bunny system)\n");
+    for (mark, what) in &steps {
+        let first = format!("  {mark} ");
+        let _ = writeln!(
+            out,
+            "{}",
+            crate::progress::wrap(what, &first, "    ", crate::progress::MESSAGE_WIDTH)
+        );
+    }
+    out.push('\n');
+    out
 }
 
 /// Flags set only in the config, and only on the system.
@@ -631,6 +819,190 @@ mod tests {
             init_name: "OpenRC",
             ..Plan::default()
         }
+    }
+
+    /// One plan for each kind of change a switch counts (every condition in
+    /// `Plan::is_empty`), with only that change in it. A new kind of change
+    /// goes here too.
+    fn one_change_each() -> Vec<(&'static str, Plan)> {
+        use crate::boot_check::Change as Check;
+        let mut each: Vec<(&'static str, Plan)> = Vec::new();
+        let mut add = |name, change: &dyn Fn(&mut Plan)| {
+            let mut p = plan();
+            change(&mut p);
+            each.push((name, p));
+        };
+        add("add_packages", &|p| {
+            p.add_packages = vec!["app-misc/tmux".into()]
+        });
+        add("remove_packages", &|p| {
+            p.remove_packages = vec!["app-text/tree".into()]
+        });
+        add("use_changes", &|p| {
+            p.use_changes = vec![UseChange {
+                atom: "media-video/mpv".into(),
+                from: vec![],
+                to: vec!["lua".into()],
+            }]
+        });
+        add("keyword_changes", &|p| {
+            p.keyword_changes = vec![UseChange {
+                atom: "app-misc/tmux".into(),
+                from: vec![],
+                to: vec!["~amd64".into()],
+            }]
+        });
+        add("license_changes", &|p| {
+            p.license_changes = vec![UseChange {
+                atom: "*/*".into(),
+                from: vec![],
+                to: vec!["@BINARY-REDISTRIBUTABLE".into()],
+            }]
+        });
+        add("hardware_changes", &|p| {
+            p.hardware_changes = vec![crate::hardware::Change {
+                group: crate::hardware::Group::CpuFlags,
+                from: vec![],
+                to: Some(vec!["aes".into()]),
+            }]
+        });
+        add("build_changes", &|p| {
+            p.build_changes = vec![crate::make_conf::Change {
+                setting: crate::make_conf::Setting::Makeopts,
+                from: None,
+                to: Some(crate::make_conf::Value::Is("-j8".into())),
+                dropped: false,
+                added: Vec::new(),
+            }]
+        });
+        add("add_repositories", &|p| {
+            p.add_repositories = vec!["guru".into()]
+        });
+        add("remove_repositories", &|p| {
+            p.remove_repositories = vec!["guru".into()]
+        });
+        add("move_own_repository", &|p| {
+            p.move_own_repository = vec!["/etc/portage/repos.conf/bunny.conf".into()]
+        });
+        add("check_after_sync", &|p| p.check_after_sync = true);
+        add("enable_services", &|p| {
+            p.enable_services = vec!["sshd".into()]
+        });
+        add("network_stops", &|p| {
+            p.network_stops = vec!["dhcpcd".into()]
+        });
+        add("firewall_rules", &|p| {
+            p.firewall_rules = vec![crate::firewall::Rule {
+                args: &["allow", "ssh"],
+                port: "22",
+                what: "SSH",
+                why: "sshd starts at boot",
+            }]
+        });
+        add("security", &|p| {
+            p.security.privilege = Some(crate::security::Privilege::Doas);
+            p.security.add_to_wheel = vec!["you".into()];
+        });
+        add("boot.install_module", &|p| {
+            p.boot.install_module = Some(vec!["6.12.1".into()])
+        });
+        add("boot.remove_entry", &|p| p.boot.remove_entry = true);
+        add("boot.tidy", &|p| {
+            p.boot.tidy = vec![crate::boot::tidy::Tidy::Theme]
+        });
+        add("boot.kernel_options", &|p| {
+            p.boot.kernel_options.add = vec!["quiet".into()]
+        });
+        add("console_font", &|p| {
+            p.console_font = vec![crate::console_font::Step::Font]
+        });
+        add("udev_ready", &|p| p.udev_ready = true);
+        add("boot_check add", &|p| p.boot_check = Some(Check::Add));
+        add("boot_check remove", &|p| p.boot_check = Some(Check::Remove));
+        add("microcode_images", &|p| {
+            p.microcode_images = vec!["6.12.1".into()]
+        });
+        add("files", &|p| {
+            p.files = vec![crate::files::Change {
+                target: "/etc/motd".into(),
+                source: "motd".into(),
+                mode: 0o644,
+                kind: crate::files::Kind::New,
+            }]
+        });
+        add("dark.write", &|p| {
+            p.dark.write = vec!["etc/dconf/db/local.d/bunny-dark"]
+        });
+        add("dark.remove", &|p| {
+            p.dark.remove = vec!["etc/dconf/db/local.d/bunny-dark"]
+        });
+        add("dns_cache on", &|p| p.dns_cache = Some(true));
+        add("dns_cache off", &|p| p.dns_cache = Some(false));
+        add("flatpak.add_remotes", &|p| {
+            p.flatpak.add_remotes = vec![("flathub".into(), "https://dl.flathub.org".into())]
+        });
+        add("flatpak.install", &|p| {
+            p.flatpak.install = vec!["org.mozilla.firefox".into()]
+        });
+        add("flatpak.remove", &|p| {
+            p.flatpak.remove = vec!["org.mozilla.firefox".into()]
+        });
+        add("bunny_copy", &|p| p.bunny_copy = true);
+        add("secure_boot_keys", &|p| p.secure_boot_keys = true);
+        add("profile", &|p| {
+            p.profile = crate::profile::Wanted::Change(crate::profile::Change {
+                from: crate::profile::Profile::Minimal,
+                to: crate::profile::Profile::Desktop,
+                target: String::new(),
+            })
+        });
+        each
+    }
+
+    #[test]
+    fn every_change_a_switch_counts_gets_a_line() {
+        // Fix 47: on a fresh system diff said the system didn't match, but
+        // printed only its first and last lines, because a change it counts
+        // (waiting for udev, the console font, …) had no line of its own.
+        for (name, p) in one_change_each() {
+            assert!(!p.is_empty(), "{name}: the plan should count it");
+            let d = Diff {
+                config: "bunny.toml",
+                plan: &p,
+                drift: None,
+            };
+            assert!(!d.is_empty(), "{name}");
+            let text = d.render();
+            let between = text
+                .split_once("with this system.\n")
+                .and_then(|(_, rest)| rest.split_once("To make the system match"))
+                .map(|(middle, _)| middle.trim())
+                .unwrap_or_default();
+            assert!(!between.is_empty(), "{name} has no line:\n{text}");
+        }
+    }
+
+    #[test]
+    fn a_fresh_system_says_what_bunny_still_sets_up() {
+        let mut p = plan();
+        p.udev_ready = true;
+        p.boot_check = Some(crate::boot_check::Change::Add);
+        let text = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        for line in [
+            "Still to set up by bunny (on every Bunny system)\n",
+            "  + each start waits until udev, which loads the drivers, is ready\n",
+            "Other settings\n",
+            "  config only   the bunny-boot-check service   (checks each start; not set up\n",
+            "    • set `check = false` under [boot]\n",
+        ] {
+            assert!(text.contains(line), "{line}\n---\n{text}");
+        }
+        assert!(text.lines().all(|l| l.chars().count() <= 80), "{text}");
     }
 
     #[test]
