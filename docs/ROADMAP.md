@@ -223,6 +223,14 @@ it finds becomes its own fix here.
       `use.mask` or `package.use.mask` (or forced on, for a `-flag`) needs
       the same ⚠ in `bunny check` and the plan, saying the profile decides
       it and how to see why (`portageq` or `emerge -pv`).
+    - **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
+      (December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
+      sys-apps/systemd, which blocks systemd-utils; bunny suggested turning
+      `systemd` on for dbus too, then quoted emerge's "Conflict: 2 blocks"
+      wall ("Even with these, emerge still can't work out a plan"). The
+      plain answer: the `systemd` flag needs systemd, and Bunny runs
+      OpenRC, so leave it off. That last-resort message could also run its
+      text through `bunny explain` itself rather than asking you to.
     - `dev-libs/glib 2.88.2` failed to build once in the clean test VM
       (bunny explained it well); not seen again in the second run. Watch
       the next rounds before calling it anything.

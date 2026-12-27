@@ -37,6 +37,12 @@ judge_failure() {
         # bunny is honest about it, but this is exactly what the tinderbox is
         # for: a message bunny should learn to explain.
         echo "bunny doesn't explain this emerge message yet"
+    elif printf '%s\n' "$text" | grep -q "emerge still can't work out a plan"; then
+        # The switch's last resort (commands/switch.rs): emerge's own text,
+        # quoted, with only "add the settings yourself" or `bunny explain`
+        # after it. It passed the check until December 27, when a tmux with
+        # USE="systemd" got this on an OpenRC system and nothing said why.
+        echo "bunny quotes emerge's message instead of explaining it"
     elif ! printf '%s\n' "$text" | sed -n '/^ *✗ /,$p' | grep -Eq "$judge_next_step"; then
         echo "a ✗ line, but no next step after it (no Fix:, no command to run)"
     fi
@@ -80,6 +86,13 @@ bunny doesn't recognise emerge's message yet. The end of it:
 !!! Problem resolving dependencies for app-misc/foo
 
 Paste the full message into \`bunny explain\`, or run with --verbose to see it all."
+    check refuse "✗ Even with these, emerge still can't work out a plan, so nothing was changed.
+  What it says is wrong:
+
+    Conflict: 2 blocks (2 unsatisfied)
+
+  You can add the settings above to bunny.toml yourself and run the switch
+  again, or have bunny explain emerge's message: bunny explain /var/log/bunny/x-resolve.txt"
     check refuse "!!! Multiple package instances within a single package slot have been pulled
 !!! into the dependency graph, resulting in a slot conflict:"
     check refuse "thread 'main' panicked at crates/bunny/src/apply/mod.rs:10:5:

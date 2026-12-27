@@ -278,7 +278,8 @@ aside the moment the computer is in use.
     minutes or 10 tries. It checks bunny's words, not Gentoo's builds:
     when a try fails, bunny must print a ✗ line saying what went wrong and,
     after it, a next step (a `Fix:` line or a command to run). A message
-    without them, or one bunny says it doesn't recognise yet, is a LOOK
+    without them, one bunny says it doesn't recognise yet, or one that
+    only quotes emerge's own text ("emerge still can't work out a plan"), is a LOOK
     line with the end of what bunny printed: a message to improve. A crash
     (a Rust panic), or "done" without the package installed, is a FAIL. The
     check is `tests/vm/helpers/tinderbox-judge.sh` (`sh
