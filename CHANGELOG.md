@@ -12,6 +12,13 @@ a minor version can change how things work).
 
 ### Fixed
 
+- `bunny diff` could say the system didn't match your config, and
+  exit with 1, without listing anything. That happened when the only
+  differences were things bunny sets up itself (the console font, waiting
+  for udev at every start, the start check, microcode, a tidier boot menu)
+  or settings outside Portage (Flatpak, the firewall, dark by default, the
+  DNS cache, Secure Boot keys, the Gentoo profile). Each now has its own
+  line, under "Other settings" or "Still to set up by bunny".
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
@@ -79,13 +86,6 @@ walks through it.
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
   project and CachyOS's signed kernel.
-- Fixed: `bunny diff` could say the system didn't match your config, and
-  exit with 1, without listing anything. That happened when the only
-  differences were things bunny sets up itself (the console font, waiting
-  for udev at every start, the start check, microcode, a tidier boot menu)
-  or settings outside Portage (Flatpak, the firewall, dark by default, the
-  DNS cache, Secure Boot keys, the Gentoo profile). Each now has its own
-  line, under "Other settings" or "Still to set up by bunny".
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
