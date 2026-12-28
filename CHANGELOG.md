@@ -10,6 +10,10 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- The website has a News page, <https://bunnylinux.org/news.html>: releases
+  and stories from the project, newest first.
+- A new Guide page, "Privacy": what bunny and the website contact, what the
+  other side sees, and how to check. bunny has no telemetry.
 - A new Guide page: "Play Fortnite (NVIDIA, by hand)". It adds a second way
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite

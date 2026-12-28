@@ -38,6 +38,11 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - **No personal information** in the repo: no real usernames, hostnames, emails
   or paths from the maintainer's machines, even as examples. Use `you`,
   `desktop`, `laptop`.
+- **The privacy page is a promise** (`docs/guide/src/privacy.md`). A PR that
+  makes bunny, an ISO or the website contact a new server, send something
+  new, or load something from elsewhere updates that page in the same PR.
+  Nothing about a person or their computer is ever sent unless they turned
+  it on.
 - **Licence:** GPL-3.0 for this repo. Ebuilds in the overlay are GPL-2.
 - **Credit where it's due:** when Bunny Linux starts using something new (a
   program it sets up, a library, a font, a file or an idea taken from
