@@ -3193,6 +3193,29 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] Dual-boot helpers (BitLocker check, clock, boot order)
 - [ ] TPM disk unlock
 
+- [ ] **NVK, the open NVIDIA driver, as a tested choice** (the maintainer,
+      December 27: "not that I would want to rely on it", but having it could
+      appeal to people who test machines). NVK is Mesa's Vulkan driver for
+      NVIDIA cards, on top of the kernel's own nouveau driver, with nothing
+      closed on the processor's side. Not the default, not in the installer.
+      - **What Gentoo has** (checked December 27, Mesa 26.3.1): it's there.
+        `VIDEO_CARDS` needs both `nouveau` and `nvk`, and Mesa needs its
+        `vulkan` flag. The card's own firmware comes from `linux-firmware`.
+      - **First a try on the laptop**, one evening, in its own saved system:
+        take `nvidia-drivers` out (it blocks nouveau), add the two values,
+        restart, note the desktop, a game, battery and sleep, then go back
+        with "Undo the last change". Going back is part of the test.
+      - **Then a Guide page of its own**, a fork from "Set up your graphics
+        card" ("NVIDIA's driver? this page. NVK? that page."), marked
+        experimental, with what it can't do: slower than NVIDIA's driver in
+        most games, no CUDA (Blender uses it), and no Fortnite, because that
+        kernel comes with NVIDIA's own modules.
+      - **Same visit, clear up the names.** "Open" means two things: NVIDIA's
+        *kernel part* is open source now, and the only one Gentoo has from
+        driver 595 on; the rest of NVIDIA's driver is still closed. NVK is
+        open all the way. A small table on the graphics card page. Goes with
+        fix 49 (`kernel-open`).
+
 ### Phase 9: the look (design work, done together, a little at a time)
 - [ ] Bunny Linux logo (hired designer) and the palette from DESIGN.md "Look and feel".
       **Reminder:** hire once Bunny Linux is a working OS (installs, starts
