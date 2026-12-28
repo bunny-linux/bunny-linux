@@ -1188,6 +1188,20 @@ go into 0.2:
      itself), so NVIDIA's unsigned module may load anyway (tainting the
      kernel). Try it before building module signing; the Guide's NVIDIA
      row says "don't" until then.
+     **Checked on the laptop, December 28** (its own compiled kernel,
+     6.18.68): the driver isn't signed, and the kernel's config has neither
+     `MODULE_SIG_FORCE` nor `LOCK_DOWN`. So this kernel doesn't check
+     drivers' signatures, and NVIDIA's should load with Secure Boot on. Not
+     tried yet, and it's the weaker way: any driver root installs loads.
+   - **A kernel compiled here, with `secure_boot = true`, is untested and
+     probably stops** (December 28, from reading Gentoo's
+     `kernel-build.eclass`): its `secureboot` flag now needs `modules-sign`
+     too, and bunny only sets `secureboot`. The VM tests use the ready-made
+     kernel, so they don't see it. Test it, then turn `modules-sign` on with
+     it. That flag also makes the kernel refuse unsigned drivers, so it has
+     to go on for `nvidia-drivers` as well, which can sign itself with the
+     same key. That may be all "signing NVIDIA's driver" needs. Until then
+     the Guide's Secure Boot page should say "ready-made kernel only".
    - **Don't advise what bunny then refuses** (December 28, from the
      laptop): `bunny status` says how to turn Secure Boot on, also on a
      computer that starts with Limine or has an NVIDIA card. `bunny apply`
