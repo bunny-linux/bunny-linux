@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+### Fixed
+
+- `bunny status` no longer asks you to restart into the Fortnite start's
+  kernel, over and over. That kernel has its own start entry; it isn't a
+  newer one of Bunny's.
+
 ## [0.3.0] - 2026-12-28
 
 **Bunny Linux 0.2 alpha**, with version 0.3.0 of its tool, bunny.

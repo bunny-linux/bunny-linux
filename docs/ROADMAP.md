@@ -1452,9 +1452,9 @@ go into 0.2:
      the laptop on December 27** (NVIDIA, encrypted, Limine): all checks
      passed and the game runs well. The page is marked experimental.
    - **Then:** AMD, on the desktop's free drive, as its own page.
-   - **Found on the way, needs a fix:** `bunny status` takes the
-     `-cachyos-eac` kernel for a newer kernel of Bunny's and asks for a
-     restart forever (`restart.rs`, `newest_kernel`).
+   - [~] **Found on the way:** `bunny status` took the `-cachyos-eac` kernel
+     for a newer kernel of Bunny's and asked for a restart forever
+     (`daily/status-gaming-kernel`).
    - **Later, only if it keeps working by hand:** the OpenRC helper as a
      package in Bunny's repository, one line in bunny.toml, a check that says
      what's missing. The installer last, if ever.
