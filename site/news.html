@@ -29,38 +29,19 @@
 <p class="lead" style="font-size:18px;max-width:640px">Releases and stories from the project, newest first. Only when something real happens, so it can be quiet for a while.</p>
 </div>
 
-<article class="card story stack" id="v0.2">
-<span class="num mono">December 28, 2026 · Release</span>
-<h2>Bunny Linux 0.2: Build it your way. Break it. Go back.</h2>
-<p>I started Bunny Linux for myself. I love Gentoo because I can build my system exactly the way I want. But that freedom came with a fear of touching anything, in case an update or my own mistake broke it.</p>
-<p>Bunny saves your system before every change. Try something new, break it, and go back to the last version that worked, even from the boot menu if it won't start. On a laptop that means you can experiment. On a server it means an update can't leave you stuck.</p>
-<p>Every change to Bunny is tested on a real install before it reaches you, and the Guide walks through every step in plain words.</p>
-<p>Bunny Linux 0.2 is an alpha. It's one person's project, and it gets more stable with every person who tries it. If you like Gentoo, or have always wanted to try it, I'd love your help.</p>
-<p>– sudonikki</p>
-<h3>What's new</h3>
-<ul class="soft">
-<li><b>Write your config first, then install from it.</b> Your new computer starts the way you described it.</li>
-<li><b>Limine</b> as a second boot menu, next to GRUB. Both can undo the last change.</li>
-<li><b>An update keeps going</b> when one package fails. bunny tells you which one was held back, and why.</li>
-<li><b>Every start is checked.</b> <code>bunny status</code> says what went wrong and what to do about it.</li>
-<li><b>Flatpak apps</b> can go in <code>bunny.toml</code>, next to everything else.</li>
-</ul>
-<h3>Known problems</h3>
-<ul class="soft">
-<li>If the power goes out while bunny is removing a program, the removal can stay unfinished.</li>
-<li><code>bunny diff</code> can miss some changes.</li>
-</ul>
-<p>Both are being fixed next.</p>
-<div class="links"><a href="download.html">Download it</a><a href="guide/start/installing.html">How to install it</a><a href="https://github.com/bunny-linux/bunny-linux/blob/main/CHANGELOG.md">Every change</a></div>
-</article>
-
 <article class="card story stack" id="fortnite">
 <span class="num mono">December 27, 2026 · Story</span>
 <h2>I got Fortnite running on Bunny Linux</h2>
 <p>It's my own laptop, an ASUS ROG Zephyrus G16 with an RTX 5060, running OpenRC on an encrypted disk. Every anti-cheat check passes. Nothing is bypassed, and that's how it stays: Fortnite already runs on Linux, and all I wanted was for it to work with OpenRC too.</p>
+<!-- The picture isn't GPL: the game in it belongs to Epic Games, used under its Fan Content Policy. -->
+<figure>
+<img src="news-fortnite.jpg" width="1440" height="900" loading="lazy" alt="A Fortnite match on Bunny Linux: a character in a grassy field looks out over a bay and mountains under a purple sky. Other players' names are blurred.">
+<figcaption>Playing on Bunny Linux. Other players' names are blurred.</figcaption>
+</figure>
 <p>The credit goes to firesand's <a href="https://github.com/firesand/Gentoo-EAC-v2-Fortnite">Gentoo-EAC-v2-Fortnite</a> and the <a href="https://cachyos.org">CachyOS</a> team. I followed their work and wrote down how to do it on Bunny.</p>
 <p>It's an experiment. Epic doesn't list Bunny Linux, it could stop working any day, and your account is your own risk. I've only tried it with an NVIDIA card so far. If you try AMD, tell me how it went.</p>
 <p>– sudonikki</p>
+<p class="fine">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</p>
 <div class="links"><a href="guide/tasks/fortnite.html">Every step, in the Guide</a></div>
 </article>
 
