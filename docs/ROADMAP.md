@@ -1421,7 +1421,8 @@ go into 0.2:
      with its program, so `branding/logo/LICENSE.md` has to allow that. The
      maintainer decides; Nataliia Fedorova stays credited.
 22. [~] **Fortnite on Bunny Linux, by hand first** (the maintainer, December
-   27; `daily/fortnite-guide`; after 0.2). Epic opened Fortnite on Linux on
+   27; the page first, `docs/fortnite-page`; the VM test in
+   `daily/fortnite-guide`, after 0.2). Epic opened Fortnite on Linux on
    December 2, and
    [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
    (MIT) runs it on Gentoo with OpenRC, next to the normal start, with
@@ -1434,10 +1435,11 @@ go into 0.2:
      service, not a check of the game's, but the clean end is Epic
      supporting OpenRC, or saying it's fine with this. Raise it when Bunny
      Linux writes to Epic.
-   - **Now:** a Guide page for NVIDIA, and a VM test of everything that
-     needs neither an NVIDIA card nor Epic's own files. **It worked on
+   - **Now:** a Guide page for NVIDIA (out on December 27), and a VM test of
+     everything that needs neither an NVIDIA card nor Epic's own files (not
+     passing yet, so it isn't on `main`). **It worked on
      the laptop on December 27** (NVIDIA, encrypted, Limine): all checks
-     passed and the game runs well. The page goes out marked experimental.
+     passed and the game runs well. The page is marked experimental.
    - **Then:** AMD, on the desktop's free drive, as its own page.
    - **Found on the way, needs a fix:** `bunny status` takes the
      `-cachyos-eac` kernel for a newer kernel of Bunny's and asks for a

@@ -134,7 +134,19 @@ already; step 6 checks it.
 bunny add app-crypt/sbctl app-crypt/sbsigntools app-crypt/tpm2-tools app-arch/libarchive sys-fs/fuse:0
 ```
 
-Press Enter at the questions. What they're for: `sbctl` manages Secure Boot
+Or write them in yourself. In `/etc/bunny/bunny.toml`, add these to your
+`packages` list, then run `bunny switch`:
+
+```toml
+"app-crypt/sbctl",
+"app-crypt/sbsigntools",
+"app-crypt/tpm2-tools",
+"app-arch/libarchive",
+"sys-fs/fuse:0",
+```
+
+It's the same thing: `bunny add` writes those lines for you. Press Enter at
+the questions. What they're for: `sbctl` manages Secure Boot
 keys, `sbsigntools` checks signatures, `tpm2-tools` reads what the TPM wrote
 down, `libarchive` unpacks CachyOS's files, and `fuse` runs Epic's launcher
 (an [AppImage](outside-software.md#3-an-appimage)).
@@ -167,9 +179,22 @@ that's fine.
 
 **Keep this folder.** You need it to repair or update the Fortnite start.
 
-> **Three of these scripts run as root.** That means they can change
-> anything. They're short and full of comments; have a look before you run
-> them, as with any script from the internet.
+You do everything on this page yourself, one step at a time. There's no
+script of ours that does it for you. Four jobs are left to firesand's
+scripts, because by hand they're long and easy to get wrong:
+
+| Script | What it does | What it changes on your system |
+|---|---|---|
+| `eac-boot/fetch-cachyos-eac` | Downloads CachyOS's kernel and checks its signatures | Nothing. It only writes in this folder, and doesn't run as root |
+| `eac-openrc/install.sh` | Installs the helper that starts Epic's service on OpenRC | New files in `/usr/local/libexec/eac-openrc`, plus `/etc/init.d/easyanticheat_eos` and `/etc/conf.d/easyanticheat_eos` |
+| `eac-boot/install-eac-boot` | Adds the second way to start | New files: the kernel's drivers in `/usr/lib/modules`, its start files and entry in `/boot`, a note in `/var/lib/eac-gentoo`, CachyOS's certificate in `/usr/share/cachyos-eac` and `/var/lib/sbctl`, and one entry in the firmware's list. If you use `eclean-kernel` and it has no settings file yet, it adds `/etc/xdg/eclean-kernel.rc`. `--dry-run` shows it all first |
+| `eac-boot/eac-entry` | Starts that entry once, or adds it to the firmware's menu | The firmware's list of what to start |
+
+`eac-boot/eac-check` only looks, and changes nothing.
+
+> **Most of these run as root**, so they could change anything. They're
+> full of comments: read them before you run them, as with any script from
+> the internet. For example: `less eac-openrc/install.sh` (`q` closes it).
 
 Stay in this folder: every step below runs from `~/fortnite`.
 
@@ -604,6 +629,32 @@ Fortnite one.
 
 **Check:** `bunny status` is all ✓, and `doas efibootmgr` no longer lists
 "Gentoo EAC".
+
+## Who made this possible
+
+Bunny Linux didn't solve this. We followed other people's work, step by
+step, tested it on a Bunny Linux laptop and wrote down what we had to do
+differently. The credit is theirs:
+
+- **firesand**, for
+  [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite):
+  the scripts on this page, and the helper that starts Epic's service on
+  OpenRC.
+- **The CachyOS team**, for the signed kernel, NVIDIA's modules for it, the
+  signed boot manager and
+  [their guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+- **The people firesand thanks:**
+  [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux) for the
+  idea of starting Epic's service without systemd,
+  [cachy-arch](https://github.com/vylness/cachy-arch) and
+  [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx/pull/4034) for the same
+  approach on Arch Linux and NixOS, and the person on r/Gentoo who first
+  reported Fortnite running on Gentoo with OpenRC.
+- **Epic Games**, for bringing Fortnite to Linux.
+
+None of them are part of Bunny Linux or answer for this page. If something
+here is wrong, [tell us](https://github.com/bunny-linux/bunny-linux/issues),
+not them.
 
 The project's own page goes deeper (controllers, a small window for updates):
 [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite).

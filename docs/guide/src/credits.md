@@ -98,6 +98,10 @@ installer. Their licences are checked on every change (cargo-deny).
   anti-cheat service on OpenRC.
 - [CachyOS](https://cachyos.org): the signed kernel, NVIDIA modules and boot
   manager that page uses.
+- The projects firesand's work builds on:
+  [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux),
+  [cachy-arch](https://github.com/vylness/cachy-arch) and
+  [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx).
 
 ## How it was made
 
