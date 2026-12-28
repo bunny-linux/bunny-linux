@@ -122,20 +122,66 @@ else fail "every file Bunny had in /boot is still there, unchanged" "$changed"; 
 
 in_root "sbctl create-keys"
 status_is "your own keys are made" 0
+# Why this VM's firmware may refuse the page's command, while a real laptop
+# took it on December 27: the test machine uses OVMF's 2 MB build (its
+# store is 56 KB), which takes at most 10 KB (0x2800, PcdMaxAuthVariableSize)
+# in one authenticated variable such as db, the list of allowed keys, and
+# answers a longer one with "invalid argument". Microsoft's keys and yours
+# fit (secure-boot-vm.sh, bunny secure-boot enroll); CachyOS's is one more.
+# So the list is measured first, without writing anything to the firmware.
+db_limit=10240
+in_root "cd /tmp && rm -f db.esl && sbctl enroll-keys --microsoft --custom --export esl >/dev/null && wc -c < db.esl"
+db_size=$(printf '%s\n' "$out" | tail -n 1 | tr -dc '0-9')
+if [ "$code" = 0 ] && [ -n "$db_size" ]; then
+    look "The list of allowed keys (db) the page's command writes: $db_size bytes; this VM's firmware takes at most $db_limit"
+else
+    db_size=""
+    look "Couldn't measure the list of allowed keys before it went in: $(printf '%s\n' "$out" | tail -n 1)"
+fi
+
 in_root "sbctl enroll-keys --microsoft --custom"
 keys=in
 case "$code:$out" in
     0:*) pass "your keys, Microsoft's and CachyOS's go into the firmware"
         in_root "sbctl list-enrolled-keys"
         expect "CachyOS's key is in the firmware" "CachyOS EAC CA" ;;
-    # This VM's firmware refused the list on December 27, while a real laptop
-    # took the same command. Probably the list is too long for it (not
-    # proven): Microsoft's keys alone went in (secure-boot-vm.sh).
-    *"invalid argument"*) keys=refused; show
-        look "NOT TESTED: Secure Boot, because this VM's firmware refused the list of keys. Test it on a real computer" ;;
+    *"invalid argument"*) keys=too-long; show
+        if [ -n "$db_size" ] && [ "$db_size" -le "$db_limit" ]; then
+            # The list fits, so size isn't why: that needs a person.
+            fail "the firmware refused a list of keys that fits it" "$db_size bytes of at most $db_limit"
+        else
+            look "NOT TESTED in this VM: the page's own command, with Microsoft's keys. The list is too long for this VM's firmware (see above). The page's \"If you see this\" box covers it; test it on a real computer"
+        fi ;;
     *) keys=refused; show
         fail "your keys, Microsoft's and CachyOS's go into the firmware" "exit status $code" ;;
 esac
+
+# VM only, so Secure Boot with CachyOS's kernel is still tested here: yours
+# and CachyOS's keys, without Microsoft's. This VM's firmware shows a
+# picture without Microsoft's keys; a real computer may not, so the page
+# keeps --microsoft and this never goes on the page. sbctl asks for the long
+# flag because, on a real computer, leaving Microsoft's keys out can leave
+# the screen black. On December 28 the refused write left PK, KEK and db
+# all empty, so the firmware should still be in Setup Mode: checked first.
+if [ "$keys" = too-long ]; then
+    keys=refused
+    in_root "sbctl status"
+    if printf '%s\n' "$out" | grep 'Setup Mode' | grep -q 'Enabled'; then
+        pass "after the refusal, nothing went in (still in Setup Mode)"
+    else
+        fail "after the refusal, nothing went in (still in Setup Mode)" "$out"
+    fi
+    in_root "sbctl enroll-keys --custom --yes-this-might-brick-my-machine"
+    case "$code" in
+        0) keys=in
+            pass "VM only: your keys and CachyOS's go in, without Microsoft's"
+            in_root "sbctl list-enrolled-keys"
+            expect "CachyOS's key is in the firmware" "CachyOS EAC CA"
+            look "Secure Boot below is tested with your keys and CachyOS's only (no Microsoft keys), because this VM's firmware is too small for all three" ;;
+        *) show
+            look "NOT TESTED: Secure Boot, because this VM's firmware refused even the shorter list. Test it on a real computer" ;;
+    esac
+fi
 
 # First in the firmware's order, and next: with only "next" the entry was
 # gone after the restart on December 27, and Bunny's own kernel started.
