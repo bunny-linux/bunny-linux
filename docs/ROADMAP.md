@@ -1452,9 +1452,9 @@ go into 0.2:
      the laptop on December 27** (NVIDIA, encrypted, Limine): all checks
      passed and the game runs well. The page is marked experimental.
    - **Then:** AMD, on the desktop's free drive, as its own page.
-   - **Found on the way, needs a fix:** `bunny status` takes the
-     `-cachyos-eac` kernel for a newer kernel of Bunny's and asks for a
-     restart forever (`restart.rs`, `newest_kernel`).
+   - [~] **Found on the way:** `bunny status` took the `-cachyos-eac` kernel
+     for a newer kernel of Bunny's and asked for a restart forever
+     (`daily/status-gaming-kernel`).
    - **Later, only if it keeps working by hand:** the OpenRC helper as a
      package in Bunny's repository, one line in bunny.toml, a check that says
      what's missing. The installer last, if ever.
@@ -3334,6 +3334,13 @@ instead of assuming. btrfs stays required for undo.
         sign kernels with sbctl (that changes them and breaks the hashes).
         Both copies of Limine's EFI file (its own and the fallback
         `BOOTX64.EFI`) need the enrolled hash.
+        - [~] First, the by-hand way for a computer that has both Bunny's
+          start and the Fortnite one (the maintainer, December 28: switching
+          Secure Boot on and off each time is the annoying part): only sign
+          Limine, with no hashes. `tests/vm/limine-signed-by-hand.sh` checks
+          that it starts, and whether the kernel then loads an unsigned
+          driver like NVIDIA's. It's for comfort, not protection: without
+          the hashes, nothing checks the menu or the kernels.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).
