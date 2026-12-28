@@ -20,6 +20,13 @@ a minor version can change how things work).
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
   project and CachyOS's signed kernel.
+- Fixed: when a package repository's server answered with an error (Codeberg
+  gave hyproverlay, where Hyprland comes from, a "504" one night), bunny told
+  you to check that your computer was online. Now it tries again twice, 30
+  seconds apart, and if the server still fails it says the problem is on the
+  server's side. Running the same command again also downloads the
+  repository again: a failed download used to leave an empty folder that
+  bunny took for a finished one.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now

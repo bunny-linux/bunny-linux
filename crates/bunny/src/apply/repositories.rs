@@ -25,7 +25,7 @@ pub(super) fn set_up_repositories(
     let to_sync: Vec<&String> = config
         .repositories
         .iter()
-        .filter(|r| !root.join("var/db/repos").join(r).is_dir())
+        .filter(|r| !portage::repo_downloaded(root, r))
         .collect();
     move_own_repository(plan, outcome)?;
     if plan.add_repositories.is_empty() && plan.remove_repositories.is_empty() && to_sync.is_empty()
@@ -110,7 +110,7 @@ pub(super) fn set_up_repositories(
     let to_sync: Vec<&String> = config
         .repositories
         .iter()
-        .filter(|r| !root.join("var/db/repos").join(r).is_dir())
+        .filter(|r| !portage::repo_downloaded(root, r))
         .collect();
     if !to_sync.is_empty()
         && !runner.dry()
@@ -203,11 +203,30 @@ fn download(root: &Path, name: &str, runner: &mut dyn super::Runner, opts: &Opti
         return Ok(());
     }
 
-    let mut progress = crate::progress::Ticker::new();
-    progress.step(&format!("Downloading {name}…"), None, None);
-    let (ok, said) = runner.run_quiet(&sync, &mut |_| {})?;
-    progress.finish();
-    let said = crate::explain::strip_ansi(&said);
+    // A server that answers with an error (git: "The requested URL returned
+    // error: 504") is often busy for a moment, not gone: codeberg.org did
+    // this during a nightly test. So that one failure is tried again after
+    // a wait; any other failure (no network, a wrong address) stops at once.
+    let mut try_number = 1;
+    let (ok, said) = loop {
+        let mut progress = crate::progress::Ticker::new();
+        progress.step(&format!("Downloading {name}…"), None, None);
+        let (ok, said) = runner.run_quiet(&sync, &mut |_| {})?;
+        progress.finish();
+        let said = crate::explain::strip_ansi(&said);
+        let failed = !ok || sync_failed(&said);
+        match server_error(&said) {
+            Some(error) if failed && try_number < SERVER_TRIES => {
+                println!(
+                    "  The server of {name} answered with an error ({error}). \
+                     Trying again in {SERVER_WAIT_SECONDS} seconds ({try_number} of {SERVER_TRIES})…"
+                );
+                wait_for_server();
+                try_number += 1;
+            }
+            _ => break (ok, said),
+        }
+    };
     let log = super::install::save_log(
         root,
         &opts.stamp,
@@ -215,9 +234,22 @@ fn download(root: &Path, name: &str, runner: &mut dyn super::Runner, opts: &Opti
         &format!("$ {}\n{said}", sync.join(" ")),
     );
     if !ok || sync_failed(&said) {
+        // A server error isn't this computer's fault: saying "check that
+        // this computer is online" would send the person looking in the
+        // wrong place.
+        let what_to_do = match server_error(&said) {
+            Some(error) => format!(
+                "Its server answered with an error ({error}) on all {SERVER_TRIES} tries: the problem is\n  \
+                 on the server's side, not this computer's connection. Wait a while, then\n  \
+                 run this again. Nothing was installed."
+            ),
+            None => "Check that this computer is online, then run this again. \
+                     Nothing was installed."
+                .to_string(),
+        };
         let mut text = format!(
             "Couldn't download the {name} repository. The end of emaint's message:\n\n{}\n\n  \
-             Check that this computer is online, then run this again. Nothing was installed.",
+             {what_to_do}",
             crate::emerge::tail(&said, 10)
         );
         if let Some(log) = &log {
@@ -233,6 +265,31 @@ fn download(root: &Path, name: &str, runner: &mut dyn super::Runner, opts: &Opti
         size(folder_size(&root.join("var/db/repos").join(name)))
     );
     Ok(())
+}
+
+/// How many times a repository is downloaded when its server answers with
+/// an error, and how long bunny waits between tries.
+const SERVER_TRIES: u32 = 3;
+const SERVER_WAIT_SECONDS: u64 = 30;
+
+fn wait_for_server() {
+    // Unit tests go through the same tries without waiting.
+    if !cfg!(test) {
+        std::thread::sleep(std::time::Duration::from_secs(SERVER_WAIT_SECONDS));
+    }
+}
+
+/// The error a server answered with, when git or rsync says so: git's
+/// `The requested URL returned error: 504` gives `504`. Only server errors
+/// (5xx) count: a 404 means the address is wrong, and trying again won't
+/// help.
+pub(super) fn server_error(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (_, code) = line.split_once("The requested URL returned error: ")?;
+        let code = code.trim();
+        (code.len() == 3 && code.starts_with('5') && code.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| code.to_string())
+    })
 }
 
 /// emaint can exit 0 even when a repository's sync failed; its summary line
