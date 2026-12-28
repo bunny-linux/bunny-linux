@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+### Added
+
+- The Guide has a **Computer Hardware** section: laptops by model, PC hardware
+  by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
+  for its screen brightness and its keyboard light.
+
 ## [0.3.0] - 2026-12-28
 
 **Bunny Linux 0.2 alpha**, with version 0.3.0 of its tool, bunny.
