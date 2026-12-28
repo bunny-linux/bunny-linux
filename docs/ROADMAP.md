@@ -1188,6 +1188,21 @@ go into 0.2:
      itself), so NVIDIA's unsigned module may load anyway (tainting the
      kernel). Try it before building module signing; the Guide's NVIDIA
      row says "don't" until then.
+   - **Don't advise what bunny then refuses** (December 28, from the
+     laptop): `bunny status` says how to turn Secure Boot on, also on a
+     computer that starts with Limine or has an NVIDIA card. `bunny apply`
+     refuses Limine, and nothing at all warns about the card. Say "not yet
+     on this computer, because …" in its place, and have `apply` and `enroll`
+     warn about NVIDIA too.
+   - **Keep keys you added yourself.** `bunny secure-boot enroll` runs
+     `sbctl enroll-keys --microsoft`, which leaves out sbctl's custom keys.
+     Someone who followed the Fortnite page has CachyOS's key there, and
+     that start would stop working. Add `--custom` when there are any, and
+     show them in the list. Never sign the files in `EFI/cachyos-eac`.
+   - **How Limine gets tested:** in a VM with your own keys and Secure Boot
+     on: it starts; after a kernel update it still starts; and with one
+     changed letter in `limine.conf`, or a swapped kernel, it must refuse.
+     Then one evening on the laptop, together with the NVIDIA try above.
    - **A unified kernel image** (kernel, options and startup image signed as
      one file) so GRUB's menu, `init=` and the initramfs can't be changed
      unnoticed; the Guide's warning box says what isn't checked until then.
