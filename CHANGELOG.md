@@ -10,6 +10,8 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+- Bunny Linux is on X too, as [@bunnylinuxorg](https://x.com/bunnylinuxorg). The README, the Guide
+  and the bottom of every page of the website link to it.
 - The website has a News page, <https://bunnylinux.org/news.html>: releases
   and stories from the project, newest first.
 - A new Guide page, "Privacy": what bunny and the website contact, what the

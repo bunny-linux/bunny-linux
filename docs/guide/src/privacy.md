@@ -85,7 +85,7 @@ Release USBs record nothing.
 
 - **GitHub issues are public**, and stay public. Take passwords and personal
   things out of what you paste.
-- **Fluxer, Mastodon and Bluesky** are run by others, with their own rules.
+- **Fluxer, Mastodon, Bluesky and X** are run by others, with their own rules.
 - **Email** to `hello@bunnylinux.org` is kept in a mailbox at Tuta, a provider
   that encrypts it. It's used to answer you, and for nothing else.
 
