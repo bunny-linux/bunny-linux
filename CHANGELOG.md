@@ -12,6 +12,12 @@ a minor version can change how things work).
 
 ### Fixed
 
+- If the power went off while `bunny apply` (or `bunny switch`) was
+  removing a package, running the same command again said the system
+  already matched, left the package installed, and `bunny status` kept
+  saying the switch didn't finish. Now the same command finishes it: its
+  preview says "A switch didn't finish" and lists what's left to remove,
+  and the Unfinished line goes once it's done.
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
@@ -79,12 +85,6 @@ walks through it.
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
   project and CachyOS's signed kernel.
-- Fixed: if the power went off while `bunny apply` (or `bunny switch`) was
-  removing a package, running the same command again said the system
-  already matched, left the package installed, and `bunny status` kept
-  saying the switch didn't finish. Now the same command finishes it: its
-  preview says "A switch didn't finish" and lists what's left to remove,
-  and the Unfinished line goes once it's done.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
