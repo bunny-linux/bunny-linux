@@ -339,6 +339,26 @@ pub(crate) fn tree_synced(root: &Path) -> Option<i64> {
         .max()
 }
 
+/// How wide the label column of `bunny status` is: the longest label
+/// ("Your services", 13 letters) and at least one space after it, so every
+/// row's text starts in the same column (fixes-only week 21: a label as
+/// wide as the column ran into its text). A new, longer label needs a
+/// wider column; the test `every_row_lines_up` says so.
+const LABEL_WIDTH: usize = 14;
+
+/// The column where every row's text starts: the mark (✓ ⚠ ✗ ·), a space,
+/// then the label column. Lines that carry on a row start here too.
+const TEXT_COLUMN: usize = 2 + LABEL_WIDTH;
+
+/// Commands to copy start two columns further in than the text above them.
+const COMMAND_COLUMN: usize = TEXT_COLUMN + 2;
+
+/// The start of a row: its mark, then its label padded to the label
+/// column, so the text that follows lines up with every other row's.
+fn row_start(mark: &str, label: &str) -> String {
+    format!("{mark} {label:<LABEL_WIDTH$}")
+}
+
 impl Status {
     /// True when nothing needs attention.
     pub fn all_good(&self) -> bool {
@@ -376,8 +396,8 @@ impl Status {
     /// like the rest of `render`; commands on a line of their own.
     fn render_boot_log(&self, log: &crate::boot_log::BootLog, out: &mut String) {
         fn say(out: &mut String, mark: &str, label: &str, text: &str) {
-            let first = format!("{mark} {label:<14}");
-            let under = " ".repeat(16);
+            let first = row_start(mark, label);
+            let under = " ".repeat(TEXT_COLUMN);
             let _ = writeln!(
                 out,
                 "{}",
@@ -385,7 +405,7 @@ impl Status {
             );
         }
         fn command(out: &mut String, command: &str) {
-            let _ = writeln!(out, "{:<16}  {command}", "");
+            let _ = writeln!(out, "{:<COMMAND_COLUMN$}{command}", "");
         }
         if let Some(newest) = log.crashes.first() {
             let what = match newest.kind {
@@ -516,28 +536,28 @@ impl Status {
     pub fn render(&self) -> String {
         let mut out = String::new();
         let line = |out: &mut String, mark: &str, label: &str, text: &str| {
-            let _ = writeln!(out, "{mark} {label:<14}{text}");
+            let _ = writeln!(out, "{}{text}", row_start(mark, label));
         };
         let more = |out: &mut String, text: &str| {
-            let _ = writeln!(out, "  {:<14}{text}", "");
+            let _ = writeln!(out, "{:<TEXT_COLUMN$}{text}", "");
         };
         // For text that can be wider than an 80-column console (kernel
         // names): wrapped at word breaks, lined up under the text. Not for
         // commands, which should stay on one line to copy.
-        const UNDER: &str = "                ";
+        let under: &str = &" ".repeat(TEXT_COLUMN);
         let line_wrapped = |out: &mut String, mark: &str, label: &str, text: &str| {
-            let first = format!("{mark} {label:<14}");
+            let first = row_start(mark, label);
             let _ = writeln!(
                 out,
                 "{}",
-                crate::progress::wrap(text, &first, UNDER, crate::progress::MESSAGE_WIDTH)
+                crate::progress::wrap(text, &first, under, crate::progress::MESSAGE_WIDTH)
             );
         };
         let more_wrapped = |out: &mut String, text: &str| {
             let _ = writeln!(
                 out,
                 "{}",
-                crate::progress::wrap(text, UNDER, UNDER, crate::progress::MESSAGE_WIDTH)
+                crate::progress::wrap(text, under, under, crate::progress::MESSAGE_WIDTH)
             );
         };
         // A command to copy, on a line of its own (see `command_lines`).
@@ -722,14 +742,14 @@ impl Status {
                 "{}",
                 crate::progress::wrap(
                     &text,
-                    &format!("{UNDER}⚠ "),
-                    &format!("{UNDER}  "),
+                    &format!("{under}⚠ "),
+                    &format!("{under}  "),
                     crate::progress::MESSAGE_WIDTH
                 )
             );
             if let (Some(to_run), false) = (to_run, same_next) {
                 // Two in from the sentence, as everywhere else.
-                out.push_str(&command_lines_at(to_run, UNDER.len() + 4));
+                out.push_str(&command_lines_at(to_run, TEXT_COLUMN + 4));
             }
         }
 
@@ -942,7 +962,7 @@ impl Status {
                 const SHOWN: usize = 5;
                 for a in found.iter().take(SHOWN) {
                     // A long title wraps under itself, after the number.
-                    let first = format!("{UNDER}  {}  ", a.id);
+                    let first = format!("{under}  {}  ", a.id);
                     let rest = " ".repeat(first.chars().count());
                     let _ = writeln!(
                         out,
@@ -1392,7 +1412,7 @@ impl notes::State {
 /// reads them as one command, so it still pastes whole. A single word
 /// wider than a line is left whole.
 pub(crate) fn command_lines(command: &str) -> String {
-    command_lines_at(command, 18)
+    command_lines_at(command, COMMAND_COLUMN)
 }
 
 /// [`command_lines`], starting `indent` columns in (lines that go on, two
@@ -2623,7 +2643,8 @@ mod tests {
         assert!(text.contains("(it had 6.12.60-gentoo-dist"), "{text}");
     }
 
-    /// Every line of `text` fits an 80-column console.
+    /// Every line of `text` fits an 80-column console, and every row's
+    /// text starts in the same column (see [`lines_up`]).
     fn fits(text: &str) {
         for l in text.lines() {
             assert!(
@@ -2632,6 +2653,97 @@ mod tests {
                 l.chars().count()
             );
         }
+        lines_up(text);
+    }
+
+    /// Every label `bunny status` can show. A new label goes here too, so
+    /// the tests check that it fits the label column (fixes-only week 21).
+    const LABELS: &[&str] = &[
+        "Config",
+        "Versions",
+        "Last change",
+        "Unfinished",
+        "Undo",
+        "Updates",
+        "Security",
+        "Kernel",
+        "Last start",
+        "Your services",
+        "Crash",
+        "Hardware",
+        "Firmware",
+        "Microcode",
+        "Start check",
+        "Repositories",
+        "Flatpak",
+        "bunny",
+        "Secure Boot",
+    ];
+
+    /// Every row of `text` (a line starting with a mark: ✓ ⚠ ✗ ·) has a
+    /// label from [`LABELS`], and its text starts in column
+    /// [`TEXT_COLUMN`], after at least one space.
+    fn lines_up(text: &str) {
+        for l in text.lines() {
+            let chars: Vec<char> = l.chars().collect();
+            let is_row = chars.len() > 2 && "✓⚠✗·".contains(chars[0]) && chars[1] == ' ';
+            if !is_row {
+                continue;
+            }
+            assert!(
+                chars.len() > TEXT_COLUMN,
+                "a row with no text after its label: {l}\n{text}"
+            );
+            let label: String = chars[2..TEXT_COLUMN].iter().collect();
+            let label = label.trim_end();
+            assert!(
+                LABELS.contains(&label),
+                "a label that isn't in LABELS, or that runs into its text: {l}\n{text}"
+            );
+            assert!(
+                chars[TEXT_COLUMN - 1] == ' ' && chars[TEXT_COLUMN] != ' ',
+                "this row's text doesn't start in column {TEXT_COLUMN}: {l}\n{text}"
+            );
+        }
+    }
+
+    /// Fixes-only week 21: a label as wide as the label column pushed its
+    /// row's text a column further than every other row's. Every label
+    /// leaves at least one space, and the rows of a healthy system and of
+    /// one with a problem on every line all start their text in one column.
+    #[test]
+    fn every_row_lines_up() {
+        for label in LABELS {
+            assert!(
+                label.chars().count() < LABEL_WIDTH,
+                "\"{label}\" needs a wider label column than {LABEL_WIDTH}"
+            );
+        }
+        let healthy = good().render();
+        lines_up(&healthy);
+        assert!(
+            healthy.contains("✓ Config        the system matches"),
+            "{healthy}"
+        );
+
+        let mut s = good();
+        s.last_start = Some(crate::last_start::LastStart {
+            failed: vec!["NetworkManager".into()],
+            user_services: vec!["user.you".into()],
+            microcode: None,
+            boot_log: Default::default(),
+        });
+        let text = s.render();
+        lines_up(&text);
+        // The longest label and a short one: their text starts in one column.
+        let text_column = |start: &str| {
+            let row = text.lines().find(|l| l.starts_with(start)).unwrap();
+            let after_label = &row[start.len()..];
+            let spaces = after_label.len() - after_label.trim_start().len();
+            start.chars().count() + spaces
+        };
+        assert_eq!(text_column("· Your services"), TEXT_COLUMN, "{text}");
+        assert_eq!(text_column("✓ Config"), TEXT_COLUMN, "{text}");
     }
 
     /// `text` with every run of spaces and line breaks made one space, to
