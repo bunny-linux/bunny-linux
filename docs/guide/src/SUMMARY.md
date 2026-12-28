@@ -84,6 +84,8 @@
 
 ---
 
+[Privacy](privacy.md)
+
 [Glossary](glossary.md)
 
 [Credits](credits.md)
