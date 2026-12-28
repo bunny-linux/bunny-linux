@@ -26,6 +26,10 @@
 #   ./bunny-vm.sh blank-settings   show the file of the firmware's blank settings
 #                                  (what reset-keys copies; never the VM's own)
 #   ./bunny-vm.sh screenshot <png> save a picture of the VM's screen (MONITOR_SOCK)
+#   ./bunny-vm.sh drivers          say which of the VM's devices (disks, network,
+#                                  screen) its system has a driver running for
+#                                  (MONITOR_SOCK); needs no SSH, so it works on
+#                                  a VM that doesn't answer
 #   ./bunny-vm.sh start-tpm        start only the VM's software TPM and wait until
 #                                  it's ready (run does this first)
 #
@@ -45,7 +49,7 @@
 #                   in the VM's folder), for testing /home on another disk
 #   SERIAL_LOG=file  also save everything the VM writes to its serial port
 #                    (the firmware, GRUB, and the kernel with console=ttyS0)
-#   MONITOR_SOCK=file  a QEMU monitor socket, for screenshots:
+#   MONITOR_SOCK=file  a QEMU monitor socket, for screenshots and drivers:
 #                    ./bunny-vm.sh screenshot out.png
 #
 # SSH ports: the main VM uses 2222. Each named VM gets its own port the
@@ -383,6 +387,50 @@ PY
     fi
 }
 
+# Which of the VM's virtio devices its system runs a driver for, asked from
+# QEMU, not from the VM. "network: no driver" on a VM that doesn't answer
+# means its system started without its network driver (fix 42's kind).
+drivers() {
+    [ -n "${MONITOR_SOCK:-}" ] && [ -S "$MONITOR_SOCK" ] \
+        || { echo "✗ No monitor socket: start the VM with MONITOR_SOCK=..."; exit 1; }
+    python3 - "$MONITOR_SOCK" <<'PY'
+import re, socket, sys
+
+NAMES = {"virtio-net": "network", "virtio-blk": "disk", "virtio-gpu": "screen"}
+
+monitor = socket.socket(socket.AF_UNIX)
+monitor.settimeout(10)
+
+def answer():
+    text = b""
+    while not text.endswith(b"(qemu) "):
+        part = monitor.recv(4096)
+        if not part:
+            sys.exit("✗ QEMU closed its monitor, so the VM has ended.")
+        text += part
+    return text.decode(errors="replace")
+
+def ask(command):
+    monitor.sendall((command + "\n").encode())
+    return answer()
+
+found = 0
+try:
+    monitor.connect(sys.argv[1])
+    answer()  # QEMU's greeting
+    # One line per device: /machine/.../virtio-backend [virtio-net]
+    for path, kind in re.findall(r"^(/machine\S+) \[(\S+)\]", ask("info virtio"), re.M):
+        if kind in NAMES:
+            found += 1
+            running = "DRIVER_OK" in ask("info virtio-status " + path)
+            print(NAMES[kind] + ": " + ("driver running" if running else "no driver"))
+except OSError as error:
+    sys.exit("✗ QEMU's monitor didn't answer: %s" % error)
+if not found:
+    sys.exit("✗ QEMU listed no devices to ask about (this needs QEMU 7.2 or newer).")
+PY
+}
+
 # ssh and scp with this VM's own known_hosts file. A new key is saved the
 # first time; a different one later is refused (see forget-key). The quotes
 # inside the option keep a folder name with spaces in one piece.
@@ -557,6 +605,7 @@ case "$CMD" in
     firmware)   find_firmware; echo "$CODE" ;;
     blank-settings) blank_settings; echo "$BLANK" ;;
     screenshot) screenshot "${2:?say where to save it, e.g. screen.png}" ;;
+    drivers)    drivers ;;
     start-tpm)  start_tpm; echo "✓ The VM's software TPM is ready: $TPM_DIR/sock" ;;
-    *)          sed -n '2,55p' "$0" ;;
+    *)          sed -n '2,59p' "$0" ;;
 esac

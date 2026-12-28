@@ -112,7 +112,7 @@ pub(crate) fn resolve_all(
     // until the switch downloads them.
     let pending: Vec<&str> = repositories
         .iter()
-        .filter(|r| !root.join("var/db/repos").join(r).is_dir())
+        .filter(|r| !crate::portage::repo_downloaded(root, r))
         .map(String::as_str)
         .collect();
     let mut resolved = Resolved::default();

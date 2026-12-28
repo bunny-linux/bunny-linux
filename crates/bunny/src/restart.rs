@@ -63,8 +63,13 @@ pub fn words(reasons: &[Reason]) -> Vec<String> {
         .collect()
 }
 
+/// How the version of the Fortnite start's kernel ends (the Guide's "Play
+/// Fortnite" page). It has its own start entry next to Bunny's, so it's
+/// never "the new kernel" to restart into, however high its number is.
+const FORTNITE_KERNEL: &str = "-cachyos-eac";
+
 /// The newest kernel with drivers in `/lib/modules` that is still
-/// installed. A folder alone isn't enough: `depmod` writes `modules.dep`
+/// installed, leaving out the Fortnite start's own. A folder alone isn't enough: `depmod` writes `modules.dep`
 /// and no package owns it, so it stays behind when a kernel is removed
 /// (going back to an older one), and the reminder would never go away. So
 /// a version counts when its kernel is there too: Gentoo's distribution
@@ -78,6 +83,7 @@ fn newest_kernel(root: &Path) -> Option<String> {
         .flatten()
         .filter(|e| e.path().join("modules.dep").is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|version| !version.ends_with(FORTNITE_KERNEL))
         .collect();
     let boot: Vec<String> = std::fs::read_dir(root.join("boot"))
         .map(|d| {
@@ -219,6 +225,22 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         kernel(dir.path(), "6.12.58-gentoo-dist");
         assert!(check(dir.path(), "6.18.67-gentoo-dist").is_empty());
+    }
+
+    /// Seen on a laptop on December 28: status asked for a restart into the
+    /// Fortnite kernel at every look, and restarting never made it go away.
+    #[test]
+    fn the_fortnite_starts_kernel_is_not_a_newer_kernel() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        kernel(r, "6.18.67-gentoo-dist");
+        kernel(r, "7.4.0-5-cachyos-eac");
+        assert!(check(r, "6.18.67-gentoo-dist").is_empty());
+        // In the Fortnite start itself, there's nothing to say either.
+        assert!(check(r, "7.4.0-5-cachyos-eac").is_empty());
+        // A new kernel of Bunny's own still gets its reminder.
+        kernel(r, "6.18.68-gentoo-dist");
+        assert_eq!(check(r, "6.18.67-gentoo-dist").len(), 1);
     }
 
     #[test]

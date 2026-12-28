@@ -105,6 +105,11 @@ says nothing about the code.
   of main, with why (QEMU's last words, or no SSH answer in time) and the
   end of what QEMU printed: nothing of that PR ran, so it isn't a pass. It's
   the test machine's problem, not the PR's; the next run tries again.
+  When the VM runs but doesn't answer, the report also says which of its
+  devices have a driver running (`tools/bunny-vm.sh drivers`, asked from
+  QEMU, so it needs no SSH) and names a picture of its screen in the run's
+  results files. "network: no driver" means the system started without its
+  network driver (fix 42's kind).
 
 ### On a computer that already has the test VM (the desktop)
 
@@ -263,7 +268,13 @@ aside the moment the computer is in use.
     the two systems: packages, USE flags, what bunny writes, services,
     users.
   - `undo-cycles` adds a small package, undoes it and restarts, again and
-    again for 50 minutes.
+    again for 50 minutes. It starts from a `bunny.lock` (`bunny lock`, as
+    an installed system always has one) and puts that lock back with the
+    config after each undo, so `bunny diff` afterwards also checks the exact
+    versions came back.
+  - `hyprland-install` (by hand for now, not in the turns) installs the
+    Hyprland config on the spare disk, whatever day it is. When the first
+    switch stops, it prints why: hyproverlay changes any day.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`

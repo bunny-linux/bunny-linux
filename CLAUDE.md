@@ -24,12 +24,25 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   (`tools/root-path-check.sh --checklist` prints it), and the label
   `root-path`. The "Root paths" check says what's missing. Never weaken the
   list or the check on a daily branch without saying so plainly in the PR.
+- **Never work around an anti-cheat** (the maintainer, December 27).
+  Bunny Linux makes the supported way work on OpenRC: it may adapt how a
+  company's own, unchanged program is started, nothing more. Never hide,
+  change or fake anything the anti-cheat checks (the kernel, its
+  signatures, Secure Boot, the TPM, the IOMMU, loaded drivers), never patch
+  the game or its anti-cheat, and never word code, messages or pages as if
+  we did. If a check fails, say so and stop. When it isn't clear which side
+  of the line something is on, ask the maintainer first.
 - **Plain English:** user-facing messages explain what happened and what to do.
   Never print raw tool output as the only explanation.
 - **Commands for the maintainer use `doas`, not `sudo`.**
 - **No personal information** in the repo: no real usernames, hostnames, emails
   or paths from the maintainer's machines, even as examples. Use `you`,
   `desktop`, `laptop`.
+- **The privacy page is a promise** (`docs/guide/src/privacy.md`). A PR that
+  makes bunny, an ISO or the website contact a new server, send something
+  new, or load something from elsewhere updates that page in the same PR.
+  Nothing about a person or their computer is ever sent unless they turned
+  it on.
 - **Licence:** GPL-3.0 for this repo. Ebuilds in the overlay are GPL-2.
 - **Credit where it's due:** when Bunny Linux starts using something new (a
   program it sets up, a library, a font, a file or an idea taken from

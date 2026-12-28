@@ -502,6 +502,56 @@ after 28 and 29.
     VM's last start. Not a hotspot; the runner uses main's bunny-vm.sh, so
     it shows only after the merge. The other "VM didn't start" lines of
     those runs (no answer on SSH within 5 minutes) aren't this.
+46. [~] **The daytime undo cycles fail the same 12 checks every time**
+    (`daily/undo-cycles-first-lock`; issue "Daytime tests", December 19,
+    21 and 25). After each undo, `bunny diff` found packages "locked, not
+    installed" (`net-libs/nghttp3`, `net-libs/ngtcp2`). The test's mistake,
+    not bunny's: `bunny import` writes no lock, so #507's "put bunny.lock
+    back too" had nothing to put back, and the lock the first `bunny add`
+    wrote (with what that add brought in) stayed after the undo. Fix: the
+    round runs `bunny lock` before the first cycle and puts that lock back
+    after each undo; the FAIL shows the start of `bunny diff`, not its end.
+    bunny is unchanged. (44 is in #560.)
+47. [ ] **`bunny diff` says the system doesn't match, but lists nothing**
+    (found by #562's VM test, December 26). On a fresh test VM, `bunny
+    diff bunny.toml` prints only "Comparing bunny.toml with this system."
+    and "To make the system match your config: bunny switch", and exits 1.
+    `Diff::is_empty` uses `Plan::is_empty`, which counts changes that
+    `Diff::render` never shows: the check after a sync, firewall rules, the
+    console font, waiting for udev, the start check, microcode, dark mode,
+    the DNS cache, Flatpak, bunny's own copy, Secure Boot keys and the
+    profile. Fix: every change that counts gets a line in `bunny diff`
+    (a unit test that builds a plan with each one and checks the output
+    isn't just the header), and the Guide's diff page says so. It also
+    keeps the daytime undo cycles red after fix 46: the undo brings the
+    fresh state back, with the same unlisted change.
+48. [~] **"It didn't answer on SSH": say why** (`daily/failed-start-picture`).
+    From December 23 to 26 a fresh test VM didn't answer six times, always
+    in a test with a spare disk (those run first, three installs side by
+    side), never in the others. Likely cause, not proven: fix 42's udev
+    race, because the test VM's saved starting point was made before that
+    fix. The runner only said "no answer". Now it also says which drivers
+    run and keeps a picture of the screen. If the next one says "network:
+    no driver", the starting point needs fix 42 too (a `bunny switch` in
+    it, then `--setup` and `send-vm.sh` again); if not, the picture says
+    where to look.
+49. [ ] **NVIDIA's `kernel-open` flag is gone from Gentoo** (seen December
+    27). Every driver from 595 on (the stable one included) always uses the
+    open module, and the flag was removed. `bunny hardware` and the Guide's
+    "Set up your graphics card" still tell people to add it, so they get a
+    warning about a flag that doesn't exist. Suggest it only where the
+    driver still has it.
+50. [~] **A repository's server error stops Hyprland's install, and bunny
+    blames your connection** (#566's run of December 28, `daily/hyprland-install`;
+    likely also the `configs-each-night` FAIL on main of December 27).
+    Codeberg answered hyproverlay's download with a 504. bunny said "Check
+    that this computer is online", tried once, and the first switch
+    stopped. Worse: the failed download left an empty
+    `/var/db/repos/hyproverlay`, which bunny took for a finished one, so
+    "run this again" skipped it. Now a 5xx answer is tried three times,
+    30 seconds apart, and blamed on the server; an empty folder is
+    downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
+    when the server never answers.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1381,6 +1431,33 @@ go into 0.2:
    - **Before sending: the logo's licence.** fastfetch would ship a copy
      with its program, so `branding/logo/LICENSE.md` has to allow that. The
      maintainer decides; Nataliia Fedorova stays credited.
+22. [~] **Fortnite on Bunny Linux, by hand first** (the maintainer, December
+   27; the page first, `docs/fortnite-page`; the VM test in
+   `daily/fortnite-guide`, after 0.2). Epic opened Fortnite on Linux on
+   December 2, and
+   [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
+   (MIT) runs it on Gentoo with OpenRC, next to the normal start, with
+   CachyOS's signed kernel.
+   - **The line (the maintainer): never bypass the anti-cheat.** Only make
+     what already works elsewhere work on OpenRC (CLAUDE.md, "Never work
+     around an anti-cheat").
+   - **Check before relying on it:** the helper gives Epic's setup program a
+     systemd version number so it will install. That's about starting the
+     service, not a check of the game's, but the clean end is Epic
+     supporting OpenRC, or saying it's fine with this. Raise it when Bunny
+     Linux writes to Epic.
+   - **Now:** a Guide page for NVIDIA (out on December 27), and a VM test of
+     everything that needs neither an NVIDIA card nor Epic's own files (not
+     passing yet, so it isn't on `main`). **It worked on
+     the laptop on December 27** (NVIDIA, encrypted, Limine): all checks
+     passed and the game runs well. The page is marked experimental.
+   - **Then:** AMD, on the desktop's free drive, as its own page.
+   - [~] **Found on the way:** `bunny status` took the `-cachyos-eac` kernel
+     for a newer kernel of Bunny's and asked for a restart forever
+     (`daily/status-gaming-kernel`).
+   - **Later, only if it keeps working by hand:** the OpenRC helper as a
+     package in Bunny's repository, one line in bunny.toml, a check that says
+     what's missing. The installer last, if ever.
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
@@ -3257,6 +3334,13 @@ instead of assuming. btrfs stays required for undo.
         sign kernels with sbctl (that changes them and breaks the hashes).
         Both copies of Limine's EFI file (its own and the fallback
         `BOOTX64.EFI`) need the enrolled hash.
+        - [~] First, the by-hand way for a computer that has both Bunny's
+          start and the Fortnite one (the maintainer, December 28: switching
+          Secure Boot on and off each time is the annoying part): only sign
+          Limine, with no hashes. `tests/vm/limine-signed-by-hand.sh` checks
+          that it starts, and whether the kernel then loads an unsigned
+          driver like NVIDIA's. It's for comfort, not protection: without
+          the hashes, nothing checks the menu or the kernels.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

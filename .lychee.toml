@@ -16,6 +16,9 @@ accept_timeouts = true
 exclude = [
     # The Guide's "edit this page" links: GitHub's editor, needs a login.
     "^https://github\\.com/bunny-linux/bunny-linux/edit/",
+    # The project's X account: X answers 403 (refused) to anything that isn't
+    # a person's browser, so this one is checked by hand.
+    "^https://x\\.com/bunnylinuxorg$",
     # Examples of local addresses in the Guide, not real pages.
     "^https?://localhost",
     "^https?://127\\.0\\.0\\.1",
