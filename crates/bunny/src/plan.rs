@@ -1301,7 +1301,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     let wanted_repos: BTreeSet<String> = config.repositories.iter().cloned().collect();
     let check_after_sync = wanted_repos
         .iter()
-        .any(|r| !root.join("var/db/repos").join(r).is_dir());
+        .any(|r| !portage::repo_downloaded(root, r));
     let to_add: Vec<String> = wanted_world.difference(&current_world).cloned().collect();
     let from_desktop: BTreeSet<String> = wanted_world
         .iter()

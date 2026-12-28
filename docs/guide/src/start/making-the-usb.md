@@ -34,9 +34,9 @@ Each step, what it does and what you should see, is below.
 
 ## 1. Download the image
 
-Get **Bunny Linux 0.1 alpha** from the
+Get **Bunny Linux 0.2 alpha** from the
 [Releases page](https://github.com/bunny-linux/bunny-linux/releases/latest):
-`bunny-linux-0.1-alpha-x86_64.iso`. Download the `.iso` file **and** the
+`bunny-linux-0.2-alpha-x86_64.iso`. Download the `.iso` file **and** the
 `.sha256` file next to it, into the same folder.
 
 > **Warning:** it's an alpha. Try it in a virtual machine or on a spare
@@ -46,7 +46,7 @@ Get **Bunny Linux 0.1 alpha** from the
 The [Preview](https://github.com/bunny-linux/bunny-linux/releases/tag/preview)
 is the newest image between releases, rebuilt whenever a change touches it,
 for testing what's coming next. Releases are named after Bunny Linux's
-version (`bunny-linux-0.1-alpha-x86_64.iso`), previews after the day they
+version (`bunny-linux-0.2-alpha-x86_64.iso`), previews after the day they
 were built (`bunny-linux-preview-<date>-x86_64.iso`), so several on one USB
 stick (with Ventoy, say) are easy to tell apart. The live system says the
 same: `cat /etc/os-release`.
@@ -59,7 +59,7 @@ In the folder you downloaded to:
 sha256sum -c bunny-linux-*.iso.sha256
 ```
 
-It should say `bunny-linux-0.1-alpha-x86_64.iso: OK`.
+It should say `bunny-linux-0.2-alpha-x86_64.iso: OK`.
 
 **Why:** a **checksum** is a long number worked out from every byte of the
 file. If one byte got lost or changed on the way, the number doesn't match
