@@ -525,7 +525,8 @@ after 28 and 29.
     round runs `bunny lock` before the first cycle and puts that lock back
     after each undo; the FAIL shows the start of `bunny diff`, not its end.
     bunny is unchanged. (44 is in #560.)
-47. [ ] **`bunny diff` says the system doesn't match, but lists nothing**
+47. [~] **`bunny diff` says the system doesn't match, but lists nothing**
+    (`daily/diff-lists-everything`)
     (found by #562's VM test, December 26). On a fresh test VM, `bunny
     diff bunny.toml` prints only "Comparing bunny.toml with this system."
     and "To make the system match your config: bunny switch", and exits 1.

@@ -18,6 +18,13 @@ a minor version can change how things work).
 
 ### Fixed
 
+- `bunny diff` could say the system didn't match your config, and
+  exit with 1, without listing anything. That happened when the only
+  differences were things bunny sets up itself (the console font, waiting
+  for udev at every start, the start check, microcode, a tidier boot menu)
+  or settings outside Portage (Flatpak, the firewall, dark by default, the
+  DNS cache, Secure Boot keys, the Gentoo profile). Each now has its own
+  line, under "Other settings" or "Still to set up by bunny".
 - If the power went off while `bunny apply` (or `bunny switch`) was
   removing a package, running the same command again said the system
   already matched, left the package installed, and `bunny status` kept
