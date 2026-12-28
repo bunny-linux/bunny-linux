@@ -46,6 +46,17 @@ impl Diff<'_> {
             return out;
         }
         let _ = writeln!(out, "Comparing {} with this system.\n", self.config);
+        if let Some(note) = &p.unfinished {
+            let _ = writeln!(
+                out,
+                "A switch didn't finish{}: a switch finishes it.\n",
+                if note.summary.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (it was doing: {})", note.summary)
+                }
+            );
+        }
 
         // Gentoo profile
         if let crate::profile::Wanted::Change(c) = &p.profile {
@@ -69,10 +80,12 @@ impl Diff<'_> {
                 let _ = writeln!(out, "  config only   {}   ({why})", p.label(atom));
             }
             for atom in &p.remove_packages {
-                let _ = writeln!(
-                    out,
-                    "  system only   {atom}   (installed outside bunny; a switch would remove it)"
-                );
+                let why = if p.removals_left.contains(atom) {
+                    "a switch that stopped was removing it; a switch finishes that"
+                } else {
+                    "installed outside bunny; a switch would remove it"
+                };
+                let _ = writeln!(out, "  system only   {atom}   ({why})");
             }
             out.push('\n');
         }

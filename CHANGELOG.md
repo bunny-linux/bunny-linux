@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+### Added
+
+- The Guide has a **Computer Hardware** section: laptops by model, PC hardware
+  by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
+  for its screen brightness and its keyboard light, in any colour.
+
 ### Fixed
 
 - `bunny diff` could say the system didn't match your config, and
@@ -19,6 +25,12 @@ a minor version can change how things work).
   or settings outside Portage (Flatpak, the firewall, dark by default, the
   DNS cache, Secure Boot keys, the Gentoo profile). Each now has its own
   line, under "Other settings" or "Still to set up by bunny".
+- If the power went off while `bunny apply` (or `bunny switch`) was
+  removing a package, running the same command again said the system
+  already matched, left the package installed, and `bunny status` kept
+  saying the switch didn't finish. Now the same command finishes it: its
+  preview says "A switch didn't finish" and lists what's left to remove,
+  and the Unfinished line goes once it's done.
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.

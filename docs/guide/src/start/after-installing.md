@@ -385,6 +385,12 @@ add `greetd` to `services` in `bunny.toml`. greetd takes over the terminal
 named there (tty1 by default), so take `agetty.tty1` out of what starts at
 boot: `sudo rc-update del agetty.tty1 default`.
 
+## Your computer's hardware
+
+Something doesn't light up, or a key does nothing? Some computers need one
+more step. [Computer Hardware](../hardware/find-your-computer.md) has them, by laptop
+model and by part.
+
 Next: the rest of [Everyday tasks](../tasks/status.md).
 
 *Last checked with bunny 0.2.0.*

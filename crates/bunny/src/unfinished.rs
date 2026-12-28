@@ -16,6 +16,7 @@
 //! A switch that stops before changing anything (or puts everything back)
 //! leaves whatever note was there before it, untouched.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -132,6 +133,45 @@ pub fn put_back(root: &Path, earlier: Option<&Unfinished>) -> Result<()> {
         None => finished(root),
     }
 }
+
+/// Packages the stopped switch was taking out and hadn't removed yet.
+///
+/// A switch writes the new world file (the list of what you asked for) in
+/// its step 3 and only removes packages in step 6. Stopped in between (the
+/// power going off during the removal, say), the world file no longer lists
+/// them, so comparing it with the config finds nothing to remove, and the
+/// same command again would say there's nothing to do. The world file as it
+/// was before the switch is in the switch's backup folder: what it listed
+/// that neither the config (`wanted`) nor the world file now (`current`)
+/// does, and that is still installed, is what's left to remove.
+///
+/// A backup that can't be read gives none: the switch that finishes still
+/// runs emerge's cleanup, which then asks before it removes anything.
+pub fn removals_left(
+    root: &Path,
+    note: &Unfinished,
+    wanted: &BTreeSet<String>,
+    current: &BTreeSet<String>,
+) -> Vec<String> {
+    let before = root
+        .join(BACKUPS)
+        .join(&note.at)
+        .join(crate::apply::WORLD_BACKUP);
+    let Ok(text) = std::fs::read_to_string(before) else {
+        return Vec::new();
+    };
+    text.lines()
+        .map(str::trim)
+        .filter(|atom| !atom.is_empty() && !atom.starts_with('#'))
+        .filter(|atom| !wanted.contains(*atom) && !current.contains(*atom))
+        .filter(|atom| crate::portage::is_installed(root, atom) == Some(true))
+        .map(String::from)
+        .collect()
+}
+
+/// Where switches keep their backups, one folder per switch named by its
+/// stamp (the note's `at`).
+const BACKUPS: &str = "var/lib/bunny/backups";
 
 /// Whether another bunny command holds `/run/bunny.lock` right now (only
 /// asked on the real system). Then a note is a switch still running, not
@@ -312,5 +352,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn removals_left_are_what_the_old_world_file_had_and_is_still_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        let n = note();
+        let put = |path: &str, text: &str| {
+            let path = r.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        put(
+            &format!("var/lib/bunny/backups/{}/world", n.at),
+            "# a comment\napp-editors/neovim\napp-misc/tmux\ndev-lang/go\napp-misc/gone\n\n",
+        );
+        for pkg in [
+            "app-editors/neovim-0.10.2",
+            "app-misc/tmux-3.5",
+            "dev-lang/go-1.23.4",
+        ] {
+            put(&format!("var/db/pkg/{pkg}/CONTENTS"), "");
+        }
+        let set = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>();
+        let wanted = set(&["app-editors/neovim"]);
+        // tmux is still in the world file: the plan's usual comparison finds it.
+        let current = set(&["app-editors/neovim", "app-misc/tmux"]);
+        // gone isn't installed any more: nothing left to do for it.
+        assert_eq!(removals_left(r, &n, &wanted, &current), ["dev-lang/go"]);
+
+        // Your config lists go again: it stays.
+        let wanted = set(&["app-editors/neovim", "dev-lang/go"]);
+        assert!(removals_left(r, &n, &wanted, &current).is_empty());
+
+        // No backup to read: none (emerge's cleanup asks instead).
+        let other = Unfinished {
+            at: "20261218-999999".into(),
+            ..note()
+        };
+        assert!(removals_left(r, &other, &BTreeSet::new(), &current).is_empty());
     }
 }

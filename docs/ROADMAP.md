@@ -227,8 +227,10 @@ it finds becomes its own fix here.
     anything that looks flaky, and puts what's real on this list as a fix.
     It doesn't open fix PRs (the night sessions do).
 
-21. [ ] **`bunny status`: a long label pushes its text out of line**
-    (seen reviewing #478, December 19): "Your services" is wider than the
+21. [~] **`bunny status`: a long label pushes its text out of line**
+    (`daily/status-labels-line-up`: on `main` the column is already wide
+    enough; now one width for every row, and the unit test and the VM test
+    check every label) (seen reviewing #478, December 19): "Your services" is wider than the
     other labels, so its text starts a column later than every other row.
     Give the label column the width of the longest label, or shorten it
     ("Services (you)"). A unit test with the full set of labels.
@@ -491,6 +493,17 @@ after 28 and 29.
     its checksums; the test machine checks them, downloads once more, and
     otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
     unchanged. (42 is `daily/start-without-network`.)
+44. [~] **A power cut while a switch removes a package leaves it half
+    done, and the same command can't finish it** (found by
+    `power-cuts-random`, #558's run of December 25, 12:53 UTC; serious:
+    the promise is "run the same command again"). Step 3 writes the world
+    file (Go gone) before step 6 removes anything, so after the cut the
+    plan was empty, `bunny apply` said the system matches, and the note
+    (`/var/lib/bunny/unfinished.toml`) stayed. PR:
+    `daily/finish-unfinished-removal`: a switch's note makes the plan
+    non-empty, the plan removes what the backup's world file still had
+    installed, and `bunny plan` / `bunny diff` say a switch didn't finish.
+    (#558's copy of this list has the same item as `[ ]`.)
 45. [~] **"VM didn't start": the VM's software TPM wasn't ready in time**
     (`daily/swtpm-ready`; the runs of main, six times up to December 25,
     10:20 UTC, boot-tools-first that time). `tools/bunny-vm.sh run`
