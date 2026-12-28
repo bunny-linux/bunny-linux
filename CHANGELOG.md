@@ -56,6 +56,13 @@ walks through it.
 <details>
 <summary><b>All changes since Bunny Linux 0.1 (bunny 0.2.0)</b></summary>
 
+- Fixed: when a package repository's server answered with an error (Codeberg
+  gave hyproverlay, where Hyprland comes from, a "504" one night), bunny told
+  you to check that your computer was online. Now it tries again twice, 30
+  seconds apart, and if the server still fails it says the problem is on the
+  server's side. Running the same command again also downloads the
+  repository again: a failed download used to leave an empty folder that
+  bunny took for a finished one.
 - Bunny Linux is on X too, as [@bunnylinuxorg](https://x.com/bunnylinuxorg). The README, the Guide
   and the bottom of every page of the website link to it.
 - The website has a News page, <https://bunnylinux.org/news.html>: releases
