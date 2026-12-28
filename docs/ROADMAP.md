@@ -1435,8 +1435,9 @@ go into 0.2:
      supporting OpenRC, or saying it's fine with this. Raise it when Bunny
      Linux writes to Epic.
    - **Now:** a Guide page for NVIDIA, and a VM test of everything that
-     needs neither an NVIDIA card nor Epic's own files. The page is merged
-     only after the maintainer has gone through it on the laptop and played.
+     needs neither an NVIDIA card nor Epic's own files. **It worked on
+     the laptop on December 27** (NVIDIA, encrypted, Limine): all checks
+     passed and the game runs well. The page goes out marked experimental.
    - **Then:** AMD, on the desktop's free drive, as its own page.
    - **Found on the way, needs a fix:** `bunny status` takes the
      `-cachyos-eac` kernel for a newer kernel of Bunny's and asks for a

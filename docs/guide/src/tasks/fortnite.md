@@ -5,18 +5,31 @@ wants to play Fortnite on Bunny Linux and doesn't mind doing it by hand.
 Before this: [Set up your graphics card](graphics-card.md). After this:
 nothing you need.*
 
-> **Warning: not tested on Bunny Linux yet.** Every step below was checked
-> against the scripts it runs and against how Bunny Linux works, but nobody
-> has gone through the page on a real computer. That test is next. Until
-> this box is gone, use it only on a computer you can afford to reinstall.
+> **Experimental, at your own risk.** This works: on December 27, 2026 we
+> followed it on one laptop and played Fortnite. But that's one computer,
+> and one evening.
+>
+> - Epic doesn't list Bunny Linux. This can stop working any day.
+> - Your Epic account is your own risk. Try it with a spare one first.
+> - It's more fiddly than the rest of the Guide. If you only want to play,
+>   use a system Epic has tested.
+
+**Where it has worked:**
+
+| Computer | Graphics | Normal start | Result | Date |
+|---|---|---|---|---|
+| A gaming laptop (ASUS), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well | December 27, 2026 |
+
+Not tried yet: a desktop computer, GRUB as the normal start, a fresh
+install without Steam.
 
 **What you'll have at the end:** a second way to start the same computer,
 called **Gentoo EAC**. Same files, same programs, same desktop, but with a
 kernel Fortnite accepts. Your normal Bunny Linux start stays as it is, and
 you use it for everything else.
 
-Set aside an evening. You'll restart about five times, and two of those go
-into the firmware's settings.
+Set aside an evening. You'll restart about five times, and one or two of
+those go into the firmware's settings.
 
 ## How it works
 
@@ -199,30 +212,40 @@ echo '>x11-drivers/nvidia-drivers-<version>' | doas tee /etc/portage/package.mas
 
 It prints the line back. bunny leaves this file alone.
 
-**Allow testing versions of the driver.** CachyOS often uses one Gentoo still
-calls "testing". Open your computer's host file:
+**Allow it.** CachyOS often uses a version Gentoo still calls "testing", and
+`bunny.lock` holds the version you have now. These two lines let the new one
+in. Put the same version in place of both `<version>`:
 
 ```sh
-doas nano /etc/bunny/hosts/$(hostname).toml
+echo '=x11-drivers/nvidia-drivers-<version>* ~amd64' | doas tee /etc/portage/package.accept_keywords/eac-nvidia
 ```
-
-Find `[pkg."x11-drivers/nvidia-drivers"]` and add the `keywords` line under
-it, keeping what's there:
-
-```toml
-[pkg."x11-drivers/nvidia-drivers"]
-keywords = ["~amd64"]
-```
-
-Save (Ctrl+O, Enter) and close (Ctrl+X). (If that block is in
-`/etc/bunny/bunny.toml` on your computer, add the line there.)
-
-**Move to it.** `bunny update` is the only command that changes versions, and
-it updates everything else too, so give it time:
 
 ```sh
-bunny update
+doas mkdir -p /etc/portage/package.unmask && echo '=x11-drivers/nvidia-drivers-<version>*' | doas tee /etc/portage/package.unmask/eac-nvidia-once
 ```
+
+**Install it.** This moves only the driver, and nothing else you have:
+
+```sh
+doas emerge --ask --oneshot --verbose '=x11-drivers/nvidia-drivers-<version>*'
+```
+
+> **Read the list before you answer.** It should have the driver, and at most
+> a few small packages. If it wants many more, or wants to remove something,
+> type `No`. Pressing Enter means **yes**.
+
+**Take the one-time exception away, and tell bunny about the new version:**
+
+```sh
+doas rm /etc/portage/package.unmask/eac-nvidia-once
+```
+
+```sh
+doas bunny lock
+```
+
+Don't skip the last one: without it, bunny's next change puts the old driver
+back.
 
 ```sh
 doas reboot
@@ -239,7 +262,9 @@ cd ~/fortnite
 ```
 
 It should now say `Result: this kernel fits this system and can be
-installed.` Also check your desktop works as usual before you go on.
+installed.` Also check your desktop works as usual before you go on. If it
+doesn't come back, choose "Undo the last change" in the boot menu: that's
+the system from before step 2.
 
 ## 5. Set up Epic's anti-cheat service
 
@@ -357,19 +382,19 @@ doas ./eac-boot/eac-entry add-to-order
 Read the warning at the top of the page again first: this is the step it's
 about.
 
-**In the firmware.** Restart (`doas reboot`) and open its settings, often with
-F2 or Del. In the Secure Boot part, choose "Reset to Setup Mode", "Clear
-Secure Boot keys" or "Delete all keys"; the name differs. **Leave Secure Boot
-off.** Save, and start Bunny Linux the normal way.
-
-**Check it worked:**
+**Is the firmware ready for new keys?**
 
 ```sh
 doas sbctl status
 ```
 
-You should see `Setup Mode: ✗ Enabled`. The cross looks bad, but it's what
-you want here.
+- `Setup Mode: ✗ Enabled` means yes. The cross looks bad, but it's what you
+  want here. Go on to "Make your own keys".
+- `Setup Mode: ✓ Disabled` means there are keys in it that have to go first.
+  Restart (`doas reboot`) and open the firmware's settings, often with F2 or
+  Del. In the Secure Boot part, choose "Reset to Setup Mode", "Clear Secure
+  Boot keys" or "Delete all keys"; the name differs. Save, start Bunny Linux
+  the normal way, and run the command again.
 
 **Make your own keys:**
 
@@ -408,9 +433,19 @@ doas sbctl list-enrolled-keys
 > file. (If it happens: `doas ./eac-boot/install-eac-boot` puts the right
 > files back.)
 
-**Turn Secure Boot on.** Restart into the firmware's settings, turn it on and
-save. Then open the firmware's **boot menu** (often F8, F11, F12 or Esc) and
-choose **Gentoo EAC**.
+If `sbctl status` still says `Setup Mode: ✗ Enabled` right after this, don't
+worry: some firmware only notices after a restart.
+
+**Turn Secure Boot on.** Restart into the firmware's settings and set Secure
+Boot to on. It may say so already: without keys it had nothing to check with.
+**Say no if it offers to install or restore default keys**, because that
+removes the ones you just put in. Save.
+
+**Start it.** You may now see a red box, **Secure Boot Violation**. That's the
+firmware refusing your normal start, as it should. Press **Enter**, and it
+goes on to **Gentoo EAC**. If it doesn't, open the firmware's **boot menu**
+(often Esc, F8, F11 or F12) while the computer starts, and choose
+**Gentoo EAC** there.
 
 **Check**, from `~/fortnite`:
 
@@ -443,11 +478,29 @@ download Proton (what runs Windows games on Linux): say yes.
 
 **It worked if** you get past the anti-cheat's loading window into the lobby.
 
+**Check it uses the NVIDIA card**, while the game runs:
+
+```sh
+nvidia-smi
+```
+
+`...niteClient-Win64-Shipping.exe` should be in the list at the bottom.
+
+**If it's choppy:** the first minutes stutter while the game prepares its
+graphics. After that, on a laptop, plug it in and try its fast mode, which is
+louder and warmer:
+
+```sh
+echo performance | doas tee /sys/firmware/acpi/platform_profile
+```
+
+The same line with `balanced` puts it back.
+
 ## Every day after that
 
 | To | Secure Boot | Then |
 |---|---|---|
-| Play Fortnite | turn it on | choose **Gentoo EAC** in the firmware's boot menu |
+| Play Fortnite | turn it on | press Enter at the red box, or choose **Gentoo EAC** in the firmware's boot menu |
 | Do anything else | turn it off | Bunny Linux starts by itself |
 
 Install programs and run `bunny update` from the **normal** start, not the
@@ -471,8 +524,8 @@ Fortnite one.
   `doas ./eac-boot/install-eac-boot`, then step 7 without `create-keys`.
 - **Keep a copy of your keys** (`/var/lib/sbctl`) somewhere safe and
   private: anyone who has them can sign files your computer trusts.
-- **None of this is in `bunny.toml`** except the tools and the driver line.
-  On a new computer, do the page again.
+- **None of this is in `bunny.toml`** except the tools. On a new computer, do
+  the page again.
 
 ## If you see this
 
@@ -494,7 +547,8 @@ Fortnite one.
 > your own user.
 
 > **`Secure Boot Violation`** (or "Access denied") when you start normally.
-> Secure Boot is still on. Turn it off in the firmware.
+> Secure Boot is still on. Turn it off in the firmware, or press Enter to go
+> on to the Fortnite start.
 > If you see it when you choose **Gentoo EAC**, the keys didn't go in: clear
 > them in the firmware and do step 7 again, without `create-keys`.
 
@@ -542,11 +596,11 @@ Fortnite one.
 5. Let the driver move again, and update:
 
    ```sh
-   doas rm /etc/portage/package.mask/eac-nvidia
+   doas rm /etc/portage/package.mask/eac-nvidia /etc/portage/package.accept_keywords/eac-nvidia
    ```
 
-   Take the `keywords` line out of the driver's block too, if you want
-   Gentoo's stable driver back when it catches up. Then `bunny update`.
+   Then `bunny update`. It may put Gentoo's older, stable driver back: that's
+   fine.
 
 **Check:** `bunny status` is all ✓, and `doas efibootmgr` no longer lists
 "Gentoo EAC".
@@ -555,4 +609,4 @@ The project's own page goes deeper (controllers, a small window for updates):
 [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite).
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
-Written against bunny 0.3.0; not yet checked on a real computer.
+Written against bunny 0.3.0. Followed on one laptop on December 27, 2026.
