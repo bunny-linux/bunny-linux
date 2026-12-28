@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| A gaming laptop (ASUS), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well | December 27, 2026 |
+| ASUS ROG Zephyrus G16 (2025), model GU605CM, encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well | December 27, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
