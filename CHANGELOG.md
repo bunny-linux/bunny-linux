@@ -10,6 +10,59 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+**Bunny Linux 0.2 alpha**, with version 0.3.0 of its tool, bunny.
+
+**Build it your way. Break it. Go back.** Every change saves your system
+first, so you can try something new and still go back to what worked, even
+from the boot menu.
+
+It's an alpha and one person's project: try it in a VM or on a spare computer
+first, and tell us what confused you, on GitHub or the
+[Fluxer server](https://fluxer.gg/lsOH4EAo).
+
+The live USB image is `bunny-linux-0.2-alpha-x86_64.iso`, attached below. It
+starts at the terminal: connect with `bunny wifi` (or a cable), then run
+`bunny install`. The [Guide](https://bunnylinux.org/guide/start/installing.html)
+walks through it.
+
+**Already on Bunny Linux 0.1?** Its installer copied bunny in by hand, so
+`bunny update` doesn't bring you the new one. It takes a few commands, once:
+[Coming from Bunny Linux 0.1](https://bunnylinux.org/guide/start/getting-bunny.html#coming-from-bunny-linux-01).
+
+**What's new, in short:**
+
+- **Write your config first, then install from it.** The new computer starts
+  the way you described it.
+- **Limine** as a second boot menu, next to GRUB. Both can undo the last
+  change.
+- **An update keeps going** when one package fails, and bunny says which one
+  was held back and why.
+- **Every start is checked.** `bunny status` says what went wrong and what to
+  do about it.
+- **Flatpak apps** can go in `bunny.toml`, next to everything else.
+
+**Known problems:**
+
+- If the power goes out while bunny is removing a program, the removal can
+  stay unfinished.
+- `bunny diff` can miss some changes.
+- Secure Boot with your own keys works with GRUB only, not yet with Limine or
+  an NVIDIA card, and has only been tested in a VM. The USB itself needs
+  Secure Boot turned off.
+- The installer runs in the terminal. The graphical one comes back later.
+
+<details>
+<summary><b>All changes since Bunny Linux 0.1 (bunny 0.2.0)</b></summary>
+
+- Fixed: when a package repository's server answered with an error (Codeberg
+  gave hyproverlay, where Hyprland comes from, a "504" one night), bunny told
+  you to check that your computer was online. Now it tries again twice, 30
+  seconds apart, and if the server still fails it says the problem is on the
+  server's side. Running the same command again also downloads the
+  repository again: a failed download used to leave an empty folder that
+  bunny took for a finished one.
 - Bunny Linux is on X too, as [@bunnylinuxorg](https://x.com/bunnylinuxorg). The README, the Guide
   and the bottom of every page of the website link to it.
 - The website has a News page, <https://bunnylinux.org/news.html>: releases
@@ -20,13 +73,6 @@ a minor version can change how things work).
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
   project and CachyOS's signed kernel.
-- Fixed: when a package repository's server answered with an error (Codeberg
-  gave hyproverlay, where Hyprland comes from, a "504" one night), bunny told
-  you to check that your computer was online. Now it tries again twice, 30
-  seconds apart, and if the server still fails it says the problem is on the
-  server's side. Running the same command again also downloads the
-  repository again: a failed download used to leave an empty folder that
-  bunny took for a finished one.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
@@ -297,7 +343,6 @@ a minor version can change how things work).
   no longer pushes every `compile` label to the far edge, and when
   everything compiles (or everything is ready-made) the first line says so
   instead of every row.
-
 - Secure Boot, from the milestone's outside review: `bunny status` says
   "with your own keys" only when the firmware's list of trusted keys has
   your certificate (also as your user, from a public copy bunny keeps),
@@ -306,7 +351,6 @@ a minor version can change how things work).
   your certificate can't be read. The Guide says plainly what Secure Boot
   doesn't check (GRUB's menu, the kernel's options, the startup image) and
   why disk encryption matters.
-
 - A computer installed from a **preview USB** gets bunny compiled from its
   newest code, the same code as the USB, instead of the last release. The
   release could be older than the USB and unable to read what the install
@@ -326,7 +370,6 @@ a minor version can change how things work).
   the desktops, the libraries bunny uses, and how Bunny Linux was made.
 - With Secure Boot on, the boot menu's "Undo the last change" entries start
   too: `bunny apply` signs their kernel copies with your key.
-
 - Secure Boot with your own keys (new, VM-tested, GRUB only):
   `secure_boot = true` under `[boot]` makes the keys, signs the kernel and
   GRUB, and `bunny secure-boot enroll` puts the keys into the firmware. A
@@ -398,7 +441,6 @@ a minor version can change how things work).
   don't need it; `bunny status` lists repositories added outside bunny.
   Guide: "Add a repository" and "Bunny on plain Gentoo" (no
   eselect-repository needed).
-
 - Limine as a boot menu, chosen at install: `bunny install --loader limine`.
   bunny writes Limine's menu itself (the newest kernel, older ones under
   "Other kernels", your `[boot] kernel_options`) after every switch and every
@@ -412,7 +454,6 @@ a minor version can change how things work).
 - `bunny status` shows whether Secure Boot is on (read from the firmware),
   as information. New Guide page "Secure Boot": where it stands and what's
   planned.
-
 - `bunny install` checks the answers given as options (`--user`,
   `--hostname`, `--timezone`, `--keymap`, and what `--yes` needs) before
   showing the disks, so a name like `--user sudo` is refused at the start,
@@ -445,13 +486,11 @@ a minor version can change how things work).
   bunny.toml` follows it from the very first package (licences, compiling
   everything, the kernel). `--edit` now opens the config before anything is
   installed. `--editor nano|vim` picks the editor.
-
 - `bunny install` asks two more questions: which software may be installed
   (free software only, free software and firmware, or everything) and
   whether to download ready-made programs or compile everything on this
   computer. Both are one line to change later. `--licenses` and
   `--compile-all` answer them ahead of time. New Guide page: Licences.
-
 - The website has a home page and a download page, in the same look, with
   no scripts. The Guide moved to `/guide/`; old Guide links still work and
   move you to the new address.
@@ -507,6 +546,9 @@ a minor version can change how things work).
   other repositories first, then Flatpak, AppImages, vendor downloads in
   `/opt`, Ubuntu or Arch tools with distrobox, and Python and Node tools in
   your home folder, with a way to keep a note of what isn't in bunny.toml.
+
+</details>
+
 ## [0.2.0] - 2026-12-13
 
 **Bunny Linux 0.1 alpha.** The first alpha of Bunny Linux, the distribution,

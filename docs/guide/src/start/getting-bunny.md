@@ -117,6 +117,50 @@ doas emerge --oneshot =app-admin/bunny-9999
 > removes the old copy (keeping a backup) once the package's bunny is in
 > place. `bunny --version` then shows the newest release.
 
+## Coming from Bunny Linux 0.1
+
+*Only for a system installed from the 0.1 alpha USB. Everyone else:
+`bunny update` is enough.*
+
+The 0.1 installer copied bunny to `/usr/local/bin` instead of installing its
+package, so updates never reach it. You put the new bunny there once, by
+hand; after that, `bunny update` keeps it up to date.
+
+**On your 0.1 system, as your user:**
+
+```sh
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux
+curl -LO https://github.com/bunny-linux/bunny-linux/releases/latest/download/bunny-x86_64-linux.sha256
+sha256sum -c bunny-x86_64-linux.sha256
+```
+
+The last line should say `bunny-x86_64-linux: OK`. If it says `FAILED`,
+download both files again.
+
+```sh
+sudo install -m 755 bunny-x86_64-linux /usr/local/bin/bunny
+bunny --version
+```
+
+You should see `bunny 0.3.0` or newer. Now let it bring your system up to
+date with your config. It shows the plan and asks first:
+
+```sh
+bunny switch
+```
+
+Last, install bunny's package, so from now on it updates by itself:
+
+```sh
+bunny add app-admin/bunny-bin
+```
+
+The plan says `bunny itself: - /usr/local/bin/bunny`: that's the copy you
+just put there, no longer needed.
+
+**Check it worked:** `bunny status` has no "not a package" line, and
+`bunny --version` still says 0.3.0 or newer.
+
 ## Other ways to get bunny
 
 **The same release, compiled on your computer** (needs Rust, which Portage
