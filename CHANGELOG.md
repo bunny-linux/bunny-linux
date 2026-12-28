@@ -10,6 +10,12 @@ a minor version can change how things work).
 
 ## [Unreleased]
 
+### Added
+
+- The Guide has a **Computer Hardware** section: laptops by model, PC hardware
+  by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
+  for its screen brightness and its keyboard light, in any colour.
+
 ### Fixed
 
 - `bunny status` no longer asks you to restart into the Fortnite start's

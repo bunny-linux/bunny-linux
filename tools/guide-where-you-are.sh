@@ -1,6 +1,7 @@
 #!/bin/sh
 # The Guide's "where you are" rule (CLAUDE.md, "Every page starts with where
-# you are"): every page in Start here, Your desktop and Everyday tasks opens,
+# you are"): every page in Start here, Your desktop, Everyday tasks and
+# Computer Hardware opens,
 # right under its title, with one italic line that starts "*For" and says
 # who the page is for, what comes before it ("Before this:") and what comes
 # after it ("After this:").
@@ -11,7 +12,7 @@
 set -eu
 src=${1:-docs/guide/src}
 bad=0
-for page in "$src"/start/*.md "$src"/desktops/*.md "$src"/tasks/*.md; do
+for page in "$src"/start/*.md "$src"/desktops/*.md "$src"/tasks/*.md "$src"/hardware/*.md; do
 	[ -e "$page" ] || continue
 	# The paragraph right after the "# Title" line, joined into one line.
 	para=$(awk '
@@ -30,6 +31,6 @@ for page in "$src"/start/*.md "$src"/desktops/*.md "$src"/tasks/*.md; do
 	esac
 done
 if [ "$bad" = 0 ]; then
-	echo "Every page in Start here, Your desktop and Everyday tasks says where you are."
+	echo "Every page in Start here, Your desktop, Everyday tasks and Computer Hardware says where you are."
 fi
 exit "$bad"
