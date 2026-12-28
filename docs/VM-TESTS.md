@@ -47,6 +47,17 @@ machine's snapshot copy held an old install's boot entry and a full store;
 `test-prs.sh` replaces that copy once, by itself, and leaves a mark,
 `OVMF_VARS.<snapshot>.fd.blank`, next to a copy made from the blank file.)
 
+Each VM has its own software TPM (swtpm), started by `tools/bunny-vm.sh
+run` just before QEMU. QEMU stops at once if swtpm's socket isn't there
+yet, so `run` waits until it is (up to 30 seconds, `TPM_WAIT=<seconds>`
+for another limit) and otherwise stops with what swtpm said, without
+starting QEMU. An swtpm left from the same VM's last start (its QEMU
+stopped before connecting) gets five seconds to end by itself and is then
+ended, but never while a QEMU of that VM runs. `tools/bunny-vm.sh
+start-tpm` does only this part, for checking swtpm on its own. (Until
+December 26 `run` waited one fixed second, and on the busy test machine
+some tests ended with "Failed to connect to …/tpm/sock".)
+
 ## On the test machine (every night, nobody needed)
 
 A self-hosted runner with the label `bunny-vm` runs the same tests on its
@@ -94,6 +105,11 @@ says nothing about the code.
   of main, with why (QEMU's last words, or no SSH answer in time) and the
   end of what QEMU printed: nothing of that PR ran, so it isn't a pass. It's
   the test machine's problem, not the PR's; the next run tries again.
+  When the VM runs but doesn't answer, the report also says which of its
+  devices have a driver running (`tools/bunny-vm.sh drivers`, asked from
+  QEMU, so it needs no SSH) and names a picture of its screen in the run's
+  results files. "network: no driver" means the system started without its
+  network driver (fix 42's kind).
 
 ### On a computer that already has the test VM (the desktop)
 
@@ -252,7 +268,10 @@ aside the moment the computer is in use.
     the two systems: packages, USE flags, what bunny writes, services,
     users.
   - `undo-cycles` adds a small package, undoes it and restarts, again and
-    again for 50 minutes.
+    again for 50 minutes. It starts from a `bunny.lock` (`bunny lock`, as
+    an installed system always has one) and puts that lock back with the
+    config after each undo, so `bunny diff` afterwards also checks the exact
+    versions came back.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`

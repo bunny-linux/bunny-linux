@@ -26,6 +26,12 @@
 #   ./bunny-vm.sh blank-settings   show the file of the firmware's blank settings
 #                                  (what reset-keys copies; never the VM's own)
 #   ./bunny-vm.sh screenshot <png> save a picture of the VM's screen (MONITOR_SOCK)
+#   ./bunny-vm.sh drivers          say which of the VM's devices (disks, network,
+#                                  screen) its system has a driver running for
+#                                  (MONITOR_SOCK); needs no SSH, so it works on
+#                                  a VM that doesn't answer
+#   ./bunny-vm.sh start-tpm        start only the VM's software TPM and wait until
+#                                  it's ready (run does this first)
 #
 # Options (environment variables):
 #   MEM=8G CPUS=4 DISK_SIZE=60G GL=1   (GL=0 if 3D graphics won't start)
@@ -43,7 +49,7 @@
 #                   in the VM's folder), for testing /home on another disk
 #   SERIAL_LOG=file  also save everything the VM writes to its serial port
 #                    (the firmware, GRUB, and the kernel with console=ttyS0)
-#   MONITOR_SOCK=file  a QEMU monitor socket, for screenshots:
+#   MONITOR_SOCK=file  a QEMU monitor socket, for screenshots and drivers:
 #                    ./bunny-vm.sh screenshot out.png
 #
 # SSH ports: the main VM uses 2222. Each named VM gets its own port the
@@ -258,15 +264,63 @@ check_off() {
     fi
 }
 
+# The VM's software TPM 2.0. QEMU gives up at once when swtpm's socket isn't
+# there yet ("Failed to connect to …/tpm/sock: No such file or directory"),
+# so this waits until the socket is there instead of a fixed second: on a
+# busy test machine one second wasn't always enough (fix 45 in the roadmap).
+# swtpm ends by itself when the VM shuts down (--terminate).
+TPM_WAIT="${TPM_WAIT:-30}"
+start_tpm() {
+    sock="$TPM_DIR/sock"
+    tpm_log="$VM_DIR/swtpm.log"
+    mkdir -p "$TPM_DIR"
+    end_lone_tpm "$sock"
+    rm -f "$sock"
+    swtpm socket --tpm2 --tpmstate dir="$TPM_DIR" \
+        --ctrl type=unixio,path="$sock" --terminate >"$tpm_log" 2>&1 &
+    tpm_pid=$!
+    tenths=0
+    until [ -S "$sock" ]; do
+        if ! kill -0 "$tpm_pid" 2>/dev/null; then
+            echo "✗ The VM's software TPM (swtpm) stopped as it started, so the VM wasn't started."
+            if [ -s "$tpm_log" ]; then
+                echo "  What swtpm said:"
+                sed 's/^/    /' "$tpm_log"
+            fi
+            echo "  To try again: tools/bunny-vm.sh run"
+            exit 1
+        fi
+        if [ "$tenths" -ge $((TPM_WAIT * 10)) ]; then
+            kill "$tpm_pid" 2>/dev/null || true
+            echo "✗ The VM's software TPM (swtpm) wasn't ready after $TPM_WAIT seconds, so the VM wasn't started."
+            echo "  The computer may be very busy. To try again: tools/bunny-vm.sh run"
+            exit 1
+        fi
+        sleep 0.1
+        tenths=$((tenths + 1))
+    done
+}
+
+# An swtpm left from this VM's last start keeps running when its QEMU never
+# connected (QEMU stopped at once), and it may still hold the TPM's files.
+# It gets a few seconds to end by itself, then it's ended, but only while no
+# QEMU of this VM is running: a running VM still needs its swtpm.
+end_lone_tpm() {
+    pgrep -f "qemu-system-x86_64 -name $NAME " >/dev/null && return 0
+    for _ in 1 2 3 4 5; do
+        pgrep -f "swtpm socket .*path=$1( |$)" >/dev/null || return 0
+        sleep 1
+    done
+    echo "→ Ending a software TPM (swtpm) left from this VM's last start"
+    pkill -f "swtpm socket .*path=$1( |$)" || true
+    sleep 1
+}
+
 run() {
     setup
     [ -e /dev/kvm ] || { echo "✗ /dev/kvm missing: KVM isn't enabled in your kernel."; exit 1; }
 
-    # Software TPM 2.0 (exits automatically when the VM shuts down)
-    rm -f "$TPM_DIR/sock"
-    swtpm socket --tpm2 --tpmstate dir="$TPM_DIR" \
-        --ctrl type=unixio,path="$TPM_DIR/sock" --terminate &
-    sleep 1
+    start_tpm
 
     if [ "${HEADLESS:-0}" = "1" ]; then
         GFX="-device virtio-vga -display none"
@@ -331,6 +385,50 @@ PY
     else
         echo "✗ QEMU didn't save a screenshot"; exit 1
     fi
+}
+
+# Which of the VM's virtio devices its system runs a driver for, asked from
+# QEMU, not from the VM. "network: no driver" on a VM that doesn't answer
+# means its system started without its network driver (fix 42's kind).
+drivers() {
+    [ -n "${MONITOR_SOCK:-}" ] && [ -S "$MONITOR_SOCK" ] \
+        || { echo "✗ No monitor socket: start the VM with MONITOR_SOCK=..."; exit 1; }
+    python3 - "$MONITOR_SOCK" <<'PY'
+import re, socket, sys
+
+NAMES = {"virtio-net": "network", "virtio-blk": "disk", "virtio-gpu": "screen"}
+
+monitor = socket.socket(socket.AF_UNIX)
+monitor.settimeout(10)
+
+def answer():
+    text = b""
+    while not text.endswith(b"(qemu) "):
+        part = monitor.recv(4096)
+        if not part:
+            sys.exit("✗ QEMU closed its monitor, so the VM has ended.")
+        text += part
+    return text.decode(errors="replace")
+
+def ask(command):
+    monitor.sendall((command + "\n").encode())
+    return answer()
+
+found = 0
+try:
+    monitor.connect(sys.argv[1])
+    answer()  # QEMU's greeting
+    # One line per device: /machine/.../virtio-backend [virtio-net]
+    for path, kind in re.findall(r"^(/machine\S+) \[(\S+)\]", ask("info virtio"), re.M):
+        if kind in NAMES:
+            found += 1
+            running = "DRIVER_OK" in ask("info virtio-status " + path)
+            print(NAMES[kind] + ": " + ("driver running" if running else "no driver"))
+except OSError as error:
+    sys.exit("✗ QEMU's monitor didn't answer: %s" % error)
+if not found:
+    sys.exit("✗ QEMU listed no devices to ask about (this needs QEMU 7.2 or newer).")
+PY
 }
 
 # ssh and scp with this VM's own known_hosts file. A new key is saved the
@@ -507,5 +605,7 @@ case "$CMD" in
     firmware)   find_firmware; echo "$CODE" ;;
     blank-settings) blank_settings; echo "$BLANK" ;;
     screenshot) screenshot "${2:?say where to save it, e.g. screen.png}" ;;
-    *)          sed -n '2,53p' "$0" ;;
+    drivers)    drivers ;;
+    start-tpm)  start_tpm; echo "✓ The VM's software TPM is ready: $TPM_DIR/sock" ;;
+    *)          sed -n '2,59p' "$0" ;;
 esac
