@@ -541,6 +541,17 @@ after 28 and 29.
     "Set up your graphics card" still tell people to add it, so they get a
     warning about a flag that doesn't exist. Suggest it only where the
     driver still has it.
+50. [~] **A repository's server error stops Hyprland's install, and bunny
+    blames your connection** (#566's run of December 28, `daily/hyprland-install`;
+    likely also the `configs-each-night` FAIL on main of December 27).
+    Codeberg answered hyproverlay's download with a 504. bunny said "Check
+    that this computer is online", tried once, and the first switch
+    stopped. Worse: the failed download left an empty
+    `/var/db/repos/hyproverlay`, which bunny took for a finished one, so
+    "run this again" skipped it. Now a 5xx answer is tried three times,
+    30 seconds apart, and blamed on the server; an empty folder is
+    downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
+    when the server never answers.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.

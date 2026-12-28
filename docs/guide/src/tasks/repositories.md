@@ -283,7 +283,19 @@ switch, `bunny rollback` undoes it.
 > **"Couldn't download the … repository"**: bunny shows the end of git's
 > message and where the full log is (`/var/log/bunny/…-download-<name>.log`).
 > Usually the network: check you're online (`ping -c 3 gentoo.org`) and try
-> again.
+> again. Running the same command again downloads it again, even when the
+> failed try left an empty folder in `/var/db/repos/<name>`.
+>
+> When the repository's server answers with an error (git says `The
+> requested URL returned error: 502`, `503` or `504`), the server is busy or
+> down for a moment. bunny says "The server of hyproverlay answered with an
+> error (504). Trying again in 30 seconds (1 of 3)…" and tries three times
+> in all. If it still fails, the message ends "the problem is on the
+> server's side, not this computer's connection. Wait a while, then run
+> this again." Your connection is fine; nothing was installed. Codeberg,
+> where some repositories live (hyproverlay, for Hyprland), has days like
+> this: wait an hour and run the same command. A `404` is different: the
+> address is wrong or the repository moved, and trying again won't help.
 
 Every setting on this page, exactly: [`repositories`](../reference/config.md#repositories)
 and [`[pkg]`](../reference/config.md#pkgcategoryname).
