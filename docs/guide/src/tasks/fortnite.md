@@ -555,9 +555,9 @@ Fortnite one.
 ## If you see this
 
 > **`Restart to use the new kernel (…-cachyos-eac; this one is …)`** from
-> `bunny status` in your normal start. bunny takes the Fortnite kernel for a
-> newer one of its own. Ignore it; restarting won't make it go away. We're
-> fixing it.
+> `bunny status` in your normal start. bunny 0.3.0 and older take the Fortnite
+> kernel for a newer one of their own. Ignore it; restarting won't make it go
+> away. The next version of bunny doesn't say it any more.
 
 > **`error while loading shared libraries: libsystemd.so.0`** from Epic's
 > setup. The `LD_LIBRARY_PATH=…` part was left out, or step 5's first command
