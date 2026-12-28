@@ -46,6 +46,9 @@ alpha (bunny 0.2.1)".
      (week 2) is done. For a bigger version (0.2, 0.3…), also the
      maintainer's newcomer read-through and a review by a separate agent
      that hasn't seen the code.
+   - **The News page has its entry** (`site/news.html`, newest first): the
+     maintainer's words, up to five new things, and the known problems. It
+     goes live after the release is out, not before.
    - **The VM tests of main pass** on the build being released: the
      latest comment on the issue "Automated VM tests of main" is for that
      commit and has no FAIL. If main moved since, run it by hand (Actions →

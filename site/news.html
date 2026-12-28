@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunny Linux news</title>
+<meta name="description" content="What happened in Bunny Linux: releases and stories from the project, newest first.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"></span>Bunny Linux</a>
+<nav class="site" aria-label="Main">
+<a href="guide/">Guide</a>
+<a href="download.html">Download</a>
+<a href="news.html" aria-current="page">News</a>
+<a href="help.html">Help</a>
+<a href="https://github.com/bunny-linux/bunny-linux">GitHub</a>
+</nav>
+</header>
+</div>
+<main class="wrap narrow stack" style="gap:40px;padding-top:72px;padding-bottom:96px">
+<div class="stack" style="gap:16px">
+<h1 class="hero" style="font-size:52px">News</h1>
+<p class="lead" style="font-size:18px;max-width:640px">Releases and stories from the project, newest first. Only when something real happens, so it can be quiet for a while.</p>
+</div>
+
+<article class="card story stack" id="fortnite">
+<span class="num mono">December 27, 2026 · Story</span>
+<h2>I got Fortnite running on Bunny Linux</h2>
+<p>It's my own laptop, an ASUS ROG Zephyrus G16 with an RTX 5060, running OpenRC on an encrypted disk. Every anti-cheat check passes. Nothing is bypassed, and that's how it stays: Fortnite already runs on Linux, and all I wanted was for it to work with OpenRC too.</p>
+<!-- The pictures aren't GPL: the game in them belongs to Epic Games, used under its Fan Content Policy. -->
+<div class="shots" role="group" aria-label="Pictures of Fortnite on Bunny Linux">
+<div class="track" tabindex="0">
+<figure>
+<img src="news-fortnite.jpg" width="1440" height="900" alt="A Fortnite match on Bunny Linux: a character in a grassy field looks out over a bay and mountains under a purple sky. Other players' names are blurred.">
+<figcaption>In a match. Other players' names are blurred.</figcaption>
+</figure>
+<figure>
+<img src="news-fortnite-2.jpg" width="1440" height="900" loading="lazy" alt="Fortnite's locker screen, with the default character standing on the right.">
+<figcaption>The locker screen.</figcaption>
+</figure>
+</div>
+</div>
+<p>The credit goes to firesand's <a href="https://github.com/firesand/Gentoo-EAC-v2-Fortnite">Gentoo-EAC-v2-Fortnite</a> and the <a href="https://cachyos.org">CachyOS</a> team. I followed their work and wrote down how to do it on Bunny.</p>
+<p>It's an experiment. Epic doesn't list Bunny Linux, it could stop working any day, and your account is your own risk. I've only tried it with an NVIDIA card so far. If you try AMD, tell me how it went.</p>
+<p>– sudonikki</p>
+<p class="fine">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</p>
+<div class="links"><a href="guide/tasks/fortnite.html">Every step, in the Guide</a></div>
+</article>
+
+<div class="links"><a href="https://mastodon.social/@bunnylinux">Mastodon</a><a href="https://bsky.app/profile/bunnylinux.org">Bluesky</a><a href="https://fluxer.gg/lsOH4EAo">Fluxer</a></div>
+</main>
+<footer class="bottom"><div class="wrap mono"><span>Bunny Linux · GPL-3.0 · <a href="https://mastodon.social/@bunnylinux">Mastodon</a> · <a href="https://bsky.app/profile/bunnylinux.org">Bluesky</a> · <a href="guide/privacy.html">Privacy</a></span><span>Not affiliated with Gentoo. Built on its work, with thanks.</span></div></footer>
+<script src="shots.js"></script>
+</body>
+</html>
