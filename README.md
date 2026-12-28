@@ -19,10 +19,11 @@ polished, quiet experience from power button to desktop.
 **Community:** come say hi on the
 **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**. Help,
 questions, sharing setups, and working on Bunny together. News and progress
-are on [Mastodon](https://mastodon.social/@bunnylinux) and
-[Bluesky](https://bsky.app/profile/bunnylinux.org).
+are on [Mastodon](https://mastodon.social/@bunnylinux),
+[Bluesky](https://bsky.app/profile/bunnylinux.org) and
+[X](https://x.com/bunnylinuxorg).
 
-> **Status: 0.1 alpha** (December 13, 2026), with bunny 0.2.0. It installs
+> **Status: 0.2 alpha** (December 28, 2026), with bunny 0.3.0. It installs
 > from its own USB (in the terminal; a graphical installer comes back
 > later) and runs day to day on the maintainer's laptop. It's young: try it
 > in a VM or on a spare computer first. Download it from the
@@ -94,13 +95,13 @@ If that sounds like you, come say hi.
 | 5. Understandable errors | ✅ Done |
 | 6. Fast installs (package cache) | 🟨 Gentoo's ready-made packages are used by default (minutes, not hours); Bunny's own cache and `bunny serve` (share one machine's builds with another) are next |
 | 7. Installing Bunny Linux (installer, ISO) | 🟨 Works in the VM and on real hardware: live USB with the terminal installer (the graphical one comes back later) |
-| 8. Security | 🟨 Private security reports, a dependency check on every change, a Secure Boot plan; signed releases and Secure Boot in the VM are next |
+| 8. Security | 🟨 Private security reports, a dependency check on every change, signed downloads, and Secure Boot with your own keys (GRUB only, tested in a VM so far) |
 | 9. The look (boot animation, GRUB, login) | ⬜ |
 
-Version 1 (phases 1–5) is done. 0.1 alpha came out on December 13, 2026:
-the live USB with its terminal installer works in the VM and on real
-hardware. Next is 0.2 (around January 10, 2027): a refined manual install,
-then the graphical installer in 0.3. The plan is in
+Version 1 (phases 1–5) is done. 0.2 alpha came out on December 28, 2026:
+write your config first and install from it, Limine next to GRUB, and a check
+at every start ([what's new](https://bunnylinux.org/news.html)). Next are
+fixes, then copies of your own files, and the graphical installer in 0.3. The plan is in
 [issue #321](https://github.com/bunny-linux/bunny-linux/issues/321) and the
 full to-do list in the [roadmap](docs/ROADMAP.md).
 

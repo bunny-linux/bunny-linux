@@ -2030,6 +2030,145 @@ fn a_failed_repository_download_shows_the_end_and_where_the_log_is() {
     assert!(!runner.commands.iter().any(|l| l.starts_with("emerge")));
 }
 
+/// What `emaint sync --repo guru` prints when the server answers with an
+/// error (codeberg.org did this to hyproverlay in a nightly test).
+const EMAINT_SERVER_ERROR: &str = "Cloning into '.'...\n\
+     fatal: unable to access 'https://anongit.gentoo.org/git/repo/proj/guru.git/': \
+     The requested URL returned error: 504\n\
+     !!! git clone error in /var/db/repos/guru\n\
+     Action: sync for repo: guru, returned code = 128\n";
+
+/// A repository server that answers with an error for its first `busy`
+/// downloads, then works.
+struct BusyServer {
+    repos: WithRepos,
+    busy: usize,
+}
+
+impl Runner for BusyServer {
+    fn run(&mut self, cmd: &[String]) -> Result<bool> {
+        self.repos.run(cmd)
+    }
+    fn run_quiet(&mut self, cmd: &[String], _: &mut dyn FnMut(&str)) -> Result<(bool, String)> {
+        let ok = self.repos.run(cmd)?;
+        if cmd[0] != "emaint" {
+            return Ok((ok, String::new()));
+        }
+        if self.busy > 0 {
+            self.busy -= 1;
+            return Ok((true, EMAINT_SERVER_ERROR.to_string()));
+        }
+        Ok((true, EMAINT_GURU.to_string()))
+    }
+    fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+        self.repos.output(cmd)
+    }
+}
+
+fn busy_server(root: &Path, busy: usize) -> BusyServer {
+    BusyServer {
+        repos: WithRepos {
+            root: root.to_path_buf(),
+            commands: Vec::new(),
+            emaint_says: None,
+        },
+        busy,
+    }
+}
+
+fn downloads(runner: &BusyServer) -> usize {
+    runner
+        .repos
+        .commands
+        .iter()
+        .filter(|l| *l == "emaint sync --repo guru")
+        .count()
+}
+
+#[test]
+fn a_server_error_is_tried_again_and_the_download_goes_on() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/bin/git", "");
+    let config = Config::parse(WITH_GURU).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = busy_server(r, 2);
+    // The rest of the switch (emerge) isn't what this test is about.
+    let result = switch(&config, r, &plan, &mut runner, &quiet(true, true));
+    if let Err(e) = &result {
+        assert!(!e.to_string().contains("Couldn't download"), "{e}");
+    }
+    assert_eq!(downloads(&runner), 3);
+}
+
+#[test]
+fn a_server_that_keeps_failing_is_blamed_not_this_computer() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/bin/git", "");
+    let config = Config::parse(WITH_GURU).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = busy_server(r, 10);
+    let err = switch(&config, r, &plan, &mut runner, &quiet(true, true))
+        .unwrap_err()
+        .to_string();
+    assert_eq!(downloads(&runner), 3, "three tries, then it stops");
+    assert!(
+        err.contains("Couldn't download the guru repository"),
+        "{err}"
+    );
+    assert!(err.contains("returned error: 504"), "{err}");
+    assert!(
+        err.contains("answered with an error (504) on all 3 tries"),
+        "{err}"
+    );
+    assert!(
+        err.contains("on the server's side, not this computer's connection"),
+        "{err}"
+    );
+    assert!(!err.contains("Check that this computer is online"), "{err}");
+    assert!(!runner
+        .repos
+        .commands
+        .iter()
+        .any(|l| l.starts_with("emerge")));
+}
+
+#[test]
+fn an_empty_folder_left_by_a_failed_download_is_downloaded_again() {
+    let root = fake_system();
+    let r = root.path();
+    write(r, "usr/bin/git", "");
+    // What a failed first download leaves: the repository's settings, and
+    // an empty folder that emaint made before git failed.
+    std::fs::create_dir_all(r.join("var/db/repos/guru")).unwrap();
+    let config = Config::parse(WITH_GURU).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(
+        plan.check_after_sync,
+        "the packages are checked after it arrives"
+    );
+    let mut runner = busy_server(r, 0);
+    let _ = switch(&config, r, &plan, &mut runner, &quiet(true, true));
+    assert_eq!(downloads(&runner), 1);
+}
+
+#[test]
+fn only_server_errors_count_as_a_busy_server() {
+    use super::repositories::server_error;
+    assert_eq!(server_error(EMAINT_SERVER_ERROR), Some("504".to_string()));
+    let not_found = "fatal: unable to access 'https://x/': The requested URL returned error: 404";
+    assert_eq!(
+        server_error(not_found),
+        None,
+        "a wrong address: trying again won't help"
+    );
+    assert_eq!(
+        server_error("Could not resolve host: anongit.gentoo.org"),
+        None
+    );
+}
+
 #[test]
 fn a_misspelled_package_is_caught_after_the_new_repository_arrives() {
     let root = fake_system();

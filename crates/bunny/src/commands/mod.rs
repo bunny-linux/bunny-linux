@@ -336,7 +336,7 @@ pub(crate) fn unknown_packages_note(cfg: &Config, root: &Path) -> Option<String>
     if cfg
         .repositories
         .iter()
-        .any(|r| !root.join("var/db/repos").join(r).is_dir())
+        .any(|r| !crate::portage::repo_downloaded(root, r))
     {
         return None;
     }

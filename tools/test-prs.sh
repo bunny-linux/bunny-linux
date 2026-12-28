@@ -173,6 +173,17 @@ wait_vm() {
     done
 }
 
+# A VM that doesn't answer still shows why from outside: a picture of its
+# screen (kept as $1.png with the results) and which of its drivers run.
+# Needs the VM's MONITOR_SOCK.
+show_vm() {
+    if "$vm" screenshot "$results/$1.png" >/dev/null 2>&1; then
+        echo "      the screen at that moment: $1.png in the run's results files"
+    fi
+    echo "      what its system has drivers running for:"
+    "$vm" drivers 2>&1 | sed 's/^/      | /'
+}
+
 start_vm() {
     vm_problem=""
     stop_vm
@@ -191,7 +202,7 @@ start_vm() {
     else
         "$vm" restore "$1" >/dev/null || return 1
     fi
-    "$vm" run >"$lane_dir/vm.log" 2>&1 &
+    MONITOR_SOCK="$lane_dir/monitor.sock" "$vm" run >"$lane_dir/vm.log" 2>&1 &
     wait_vm $! "$lane_dir/vm.log" 300 || return 1
     # It must be the VM just started, not one an earlier test left running
     # on the same port: a fresh VM doesn't have this file yet.
@@ -240,12 +251,10 @@ boot_installed() {
             "$vm" put "$1" >/dev/null 2>&1
             "$vm" exec 'sh ~/boot-check.sh' >>"$out_file" 2>&1
         else
-            shot="$results/${pr:-boot}-installed.png"
-            "$vm" screenshot "$shot" >/dev/null 2>&1 || shot=""
             {
                 echo "FAIL  the installed system starts and answers SSH"
                 echo "      $vm_problem"
-                [ -n "$shot" ] && echo "      the screen at that moment: $(basename "$shot") in the run's vm-test-results files"
+                show_vm "${pr:-boot}-installed"
                 if [ -s "$boot/serial.log" ]; then
                     echo "      the last lines on its serial port (firmware, GRUB, kernel):"
                     # Without the colour and cursor codes, printable text only.
@@ -528,6 +537,10 @@ test_one() {
             if [ -s "$lane_dir/vm.log" ]; then
                 echo "      the last lines bunny-vm.sh and QEMU printed:"
                 tail -n 15 "$lane_dir/vm.log" | sed 's/^/      | /'
+            fi
+            # Only while it's still running: a QEMU that ended has said why.
+            if [ -n "$(vm_pids "${VM_NAME:-bunnyos-test}")" ]; then
+                (export MONITOR_SOCK="$lane_dir/monitor.sock"; show_vm "$pr-start")
             fi
             echo "      Nothing of this PR ran: this is the test machine's problem, not the PR's."
         } >>"$out_file"
