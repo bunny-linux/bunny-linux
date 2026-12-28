@@ -62,6 +62,23 @@ expect "full brightness" "5d ba c5 c4 03"
 sed 's/^COLOUR = "ffffff"/COLOUR = "ff8c42"/' "$work/fake" >"$work/orange"
 out=$(python3 -I "$work/orange" 2>&1)
 expect "another colour changes only the colour" "5d b3 00 00 ff 8c 42"
+# The page's own "Try one first" line, as the page has it.
+try=$(grep -m1 '^sed "s/^COLOUR' "$page" | sed "s|/usr/local/sbin/kbd-light|$work/fake|; s/sudo //; s/ --send//")
+out=$(sh -c "colour=00a0ff; $try" 2>&1)
+expect "the page's line for trying a colour works" "5d b3 00 00 00 a0 ff"
+out=$(sh -c "colour='#00a0ff'; $try" 2>&1)
+expect "a code with # in front works too" "5d b3 00 00 00 a0 ff"
+# failure case: a name instead of a code
+out=$(sh -c "colour=orange; $try" 2>&1)
+code=$?
+failed_with_error "a colour's name stops it"
+expect "and says what a code looks like" "isn't a colour code. It needs six digits, like ff8c42. Nothing was sent."
+refuse "without a Python traceback" "Traceback"
+if [ "$(printf '%02x%02x%02x\n' 255 140 66)" = ff8c42 ]; then
+    pass "the page's sum for 255, 140, 66 is right"
+else
+    fail "the page's sum for 255, 140, 66 is right"
+fi
 rm "$sys/class/hidraw/hidraw3/device/uevent"
 : >"$sys/class/hidraw/hidraw3/device/uevent"
 # lib.sh's checks read $out and $code

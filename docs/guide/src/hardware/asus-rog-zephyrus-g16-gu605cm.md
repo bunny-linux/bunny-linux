@@ -126,7 +126,12 @@ for device in glob.glob("/sys/class/hidraw/*/device"):
 if len(found) != 1:
     sys.exit(f"Expected one ASUS keyboard and found {len(found)}. Nothing was sent.")
 
-red, green, blue = bytes.fromhex(COLOUR)
+try:
+    red, green, blue = bytes.fromhex(COLOUR.lstrip("#"))
+except ValueError:
+    sys.exit(f"\"{COLOUR}\" isn't a colour code. It needs six digits, like ff8c42. Nothing was sent.")
+if BRIGHTNESS not in (0, 1, 2, 3):
+    sys.exit(f"The brightness is 0, 1, 2 or 3, not {BRIGHTNESS}. Nothing was sent.")
 messages = [
     ("hello", b"\x5dASUS Tech.Inc."),
     ("light on at the start and while awake", bytes([0x5D, 0xBD, 0x01, 0x0F])),
@@ -205,24 +210,85 @@ sudo /etc/local.d/kbd-light.start
 and Fn+F2 and Fn+F3 should make it darker and brighter. Then restart once: the
 light should come on by itself.
 
-### Another colour
+### Pick a colour
 
-The keyboard can show any colour, one at a time for the whole keyboard. Change
-`COLOUR` or `BRIGHTNESS` near the top of your copy:
+The keyboard shows one colour at a time, for all the keys together. Here are
+some to start with:
+
+| | Colour | Code |
+|---|---|---|
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#ffffff;border:1px solid #8886"></span> | White | `ffffff` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#ff8c42;border:1px solid #8886"></span> | Warm orange | `ff8c42` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#ffa000;border:1px solid #8886"></span> | Amber | `ffa000` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#ff0000;border:1px solid #8886"></span> | Red | `ff0000` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#ff2d78;border:1px solid #8886"></span> | Pink | `ff2d78` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#8000ff;border:1px solid #8886"></span> | Purple | `8000ff` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#0000ff;border:1px solid #8886"></span> | Blue | `0000ff` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#00a0ff;border:1px solid #8886"></span> | Sky blue | `00a0ff` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#00ffa0;border:1px solid #8886"></span> | Teal | `00ffa0` |
+| <span style="display:inline-block;width:1.1em;height:1.1em;border-radius:3px;vertical-align:-0.2em;background:#00ff00;border:1px solid #8886"></span> | Green | `00ff00` |
+
+White and warm orange were tried on the real keyboard. The others are the
+same kind of code, but a keyboard's lights never look exactly like a screen.
+
+**Try one first.** This shows it right away and saves nothing. Put any code
+from the list in the first line:
 
 ```sh
-sudo nano /etc/bunny/files/kbd-light
+colour=ff8c42
+sed "s/^COLOUR = \"[^\"]*\"/COLOUR = \"$colour\"/" /usr/local/sbin/kbd-light | sudo python3 -I - --send
 ```
 
-Then put it in place and run it:
+Don't like it? Change the first line and paste both again.
+
+**Keep it.** In the same terminal, once you like what you see:
 
 ```sh
+sudo sed -i "s/^COLOUR = \"[^\"]*\"/COLOUR = \"$colour\"/" /etc/bunny/files/kbd-light
 sudo bunny switch
 sudo /etc/local.d/kbd-light.start
 ```
 
-The script sets this colour and brightness again at every start, whatever you
-picked with the keys before.
+The plan shows one file with a `~`, `/usr/local/sbin/kbd-light`. From then on
+the keyboard starts in that colour every time.
+
+### Make your own colour
+
+A code is three pairs: how much **red**, how much **green** and how much
+**blue**. Each pair goes from `00` (none) through `80` (half) to `ff` (all of
+it). So `ff8c42` is all the red, about half the green and a little blue:
+orange.
+
+| You want | Do this | Example |
+|---|---|---|
+| A pure colour | One pair full, the others `00` | `ff0000` is red |
+| A mix | Two pairs up: red and green make yellow, red and blue make pink, green and blue make teal | `ffff00` is yellow |
+| Softer, closer to white | Raise the lowest pairs | `ff8080` is a soft red |
+| Stronger | Lower the lowest pairs | `ff4000` is a deep orange |
+
+**You have a colour in mind already?** Any colour picker gives you its code:
+search the web for "colour picker", or use the one in a drawing program like
+GIMP or Krita. The code is often called **hex**, and it may start with a `#`,
+which is fine to leave in.
+
+If all you have is three numbers up to 255, like 255, 140, 66, this turns them
+into a code:
+
+```sh
+printf '%02x%02x%02x\n' 255 140 66
+```
+
+It prints `ff8c42`.
+
+**It looks paler than on your screen?** That's common with keyboard lights.
+Lower the smallest pair and try again.
+
+### How bright it starts
+
+`BRIGHTNESS`, near the top of `/etc/bunny/files/kbd-light`, goes from `0`
+(off) to `3` (full). Change it there, then run the last two commands from
+"Keep it" above. The script sets it again at every start, whatever you picked
+with Fn+F2 and Fn+F3 before.
 
 ### If you see this
 
@@ -230,6 +296,11 @@ picked with the keys before.
 >
 > You have another model. The script stops on purpose: many ASUS laptops have
 > a keyboard with the same number, and it would replace their colours.
+
+> **`"…" isn't a colour code. It needs six digits, like ff8c42. Nothing was sent.`**
+>
+> The script takes codes, not names: `ff0000`, not `red`. Only the digits 0 to
+> 9 and the letters a to f are allowed.
 
 > **`Expected one ASUS keyboard and found 0. Nothing was sent.`**
 >

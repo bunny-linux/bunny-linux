@@ -14,7 +14,7 @@ a minor version can change how things work).
 
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
-  for its screen brightness and its keyboard light.
+  for its screen brightness and its keyboard light, in any colour.
 
 ## [0.3.0] - 2026-12-28
 
