@@ -214,6 +214,14 @@ doas btrfs subvolume delete /home/.earlier-versions/*
   drive is nearly full (less than 2 GB or 5% free), no new one is taken
   and the oldest goes each hour instead, so they never fill the drive;
   `bunny status` warns when the newest gets old.
+- **Making a file private later doesn't change its earlier versions.** They
+  keep the permissions the file had at that hour. If other people use this
+  computer and could read the file then, they can still read those
+  versions. The weekly ones stay until the drive is nearly full, so that
+  can be years. To be rid of them now, delete the earlier versions (all of
+  them, for every file) with the last command in
+  [Turn them off](#turn-them-off). It works with the service on too: a new
+  one is taken within the hour.
 - **Only on Bunny's own disk layout,** where `/home` is its own btrfs
   subvolume. Check yours:
 

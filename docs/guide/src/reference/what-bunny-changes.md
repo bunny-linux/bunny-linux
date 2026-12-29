@@ -25,6 +25,8 @@ Everything bunny writes, so nothing is a mystery.
 | `/etc/init.d/bunny-finish-undo` | Added with the undo step, in the `boot` runlevel. After an undo from the boot menu on a system where `/boot` is its own partition, it puts `/boot`'s kernel back early in the first start. Does nothing otherwise. |
 | `/etc/init.d/bunny-boot-check`, `/etc/runlevels/default/bunny-boot-check` | The start check, added by a switch unless `check = false` under `[boot]` (the plan says "Checking each start"). It runs last at each start, and writes what went wrong to `/var/log/bunny/boot-check.log` and what it found to `/var/lib/bunny/boot-check.toml` (to tell new problems from old ones). In developer mode it also leaves a recording in your `~/.local/state/bunny/sessions/` when something is new. It never stops the computer from starting. `check = false` and a switch take the service away; its log stays. See [Every start is checked](status.md#every-start-is-checked). |
 | `/etc/elogind/system-sleep/bunny-boot-check` | Only where elogind is set up (`/etc/elogind` exists), added and removed with the start check above. elogind runs it before and after sleep; after waking, it runs `bunny boot-check --after-sleep` about 15 seconds later in the background, so the log has a block for each wake-up and `bunny status` can say it was checked. See [After waking from sleep](status.md#after-waking-from-sleep). |
+| `/etc/init.d/bunny-earlier-versions`, `/etc/runlevels/default/bunny-earlier-versions` | Only with [`[backup] earlier_versions`](config.md#backup): the service that takes a snapshot of `/home` every hour. Removed when you turn it off. It writes only problems, to `/var/log/bunny/earlier-versions.log`. |
+| `/home/.earlier-versions/` | Those snapshots, read-only, one folder each. bunny deletes the older ones as they age, and the oldest when the drive is nearly full; turning the setting off keeps them. See [Get back an earlier version of a file](../tasks/earlier-versions.md). |
 | `/var/lib/bunny/boot-undo`, `boot-undo-done.toml` | The note an undo from the boot menu leaves for that service, and what the service did (for `bunny status`). |
 | `/boot/grub/custom.cfg` | The boot menu's undo entry, between `### BEGIN bunny` and `### END bunny`. The rest of the file is kept. |
 | `/var/lib/bunny/last-sync` | Touched after each sync `bunny update` runs; its time is when this computer last asked Gentoo's mirror, so the next update within a day can skip the sync. |
@@ -73,6 +75,7 @@ config, nothing is lost:
 | Step | Command |
 |---|---|
 | Snapshot | `btrfs subvolume snapshot -r / /.snapshots/bunny-<time>` |
+| Earlier versions of your files, if turned on (every hour, by the service) | `btrfs subvolume create /home/.earlier-versions` (the first time), `btrfs subvolume snapshot -r /home /home/.earlier-versions/<time>`, `btrfs subvolume delete /home/.earlier-versions/<time>` for the ones that go |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |
 | See what's unused | bunny's Portage helper (`bunny-portage.py depclean`); `emerge --depclean --pretend` if it can't answer |
