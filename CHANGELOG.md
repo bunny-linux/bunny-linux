@@ -25,6 +25,12 @@ a minor version can change how things work).
 
 ### Fixed
 
+- A config with brackets nested thousands deep no longer gets only the TOML
+  reader's "recursion limit exceeded" under a 100,000-character line: bunny
+  cuts long lines short (with …) and says in plain words what's wrong and
+  what to look for. Found by the new daily fuzz run, which throws millions
+  of random configs at bunny on GitHub's machines to make sure none makes
+  it crash.
 - `bunny diff` could say the system didn't match your config, and
   exit with 1, without listing anything. That happened when the only
   differences were things bunny sets up itself (the console font, waiting
@@ -105,12 +111,6 @@ walks through it.
   to start the computer, with a kernel Easy Anti-Cheat accepts, and leaves
   the normal start as it is. It uses firesand's Gentoo-EAC-v2-Fortnite
   project and CachyOS's signed kernel.
-- A config with brackets nested thousands deep no longer gets only the TOML
-  reader's "recursion limit exceeded" under a 100,000-character line: bunny
-  cuts long lines short (with …) and says in plain words what's wrong and
-  what to look for. Found by the new daily fuzz run, which throws millions
-  of random configs at bunny on GitHub's machines to make sure none makes
-  it crash.
 - Fixed: some starts came up without a network card, or without the graphics
   card's driver. The computer asked udev (the program that loads drivers) to
   load them before udev was listening, and it never heard. Each start now
