@@ -404,7 +404,7 @@ chmod +x ~/.config/hypr/scripts/power-mode
 ```
 
 **3. The two shortcuts.** Add them to `~/.config/hypr/hyprland.lua`, with your
-launcher's command in place of `<your launcher>` (like `fuzzel`):
+launcher's command in place of `<your launcher>` (like `hyprlauncher`):
 
 ```lua
 hl.bind("code:156", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-mode"))
