@@ -13,6 +13,7 @@ mod boot_check;
 mod boot_log;
 mod bunny_copy;
 mod commands;
+mod completions;
 mod config;
 pub mod config_fuzz;
 mod config_repo;
@@ -74,7 +75,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::commands::{
     add_cmd, add_flatpak_cmd, clean_cmd, diff_cmd, explain_cmd, generations, lock_cmd, remove_cmd,
@@ -535,6 +536,12 @@ enum Command {
         #[arg(long, hide = true)]
         findmnt: Option<PathBuf>,
     },
+    /// Print the script your shell needs so Tab finishes bunny's commands and options
+    Completions {
+        /// Your shell: bash, zsh or fish
+        #[arg(value_enum)]
+        shell: completions::Shell,
+    },
     /// Write a bunny.toml that describes this system as it is now (changes nothing)
     Import {
         /// Save to this file instead of printing it
@@ -824,5 +831,40 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        Command::Completions { shell } => {
+            completions::write(shell, Cli::command(), &mut std::io::stdout());
+            // Someone who typed it to see what it does gets told how to use
+            // it. A shell's start-up file reads it through a pipe and sees
+            // only the script.
+            if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+                eprintln!("\n{}", shell.how_to_turn_on());
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// bunny's real command list: every command completes, and the options
+    /// bunny passes to itself (`--in-session`, `--elevated`) don't.
+    #[test]
+    fn completions_cover_bunny_s_own_commands() {
+        let mut out = Vec::new();
+        completions::write(completions::Shell::Bash, Cli::command(), &mut out);
+        let script = String::from_utf8(out).unwrap();
+        for word in [
+            "status",
+            "generations",
+            "rollback",
+            "completions",
+            "--config",
+        ] {
+            assert!(script.contains(word), "missing {word}");
+        }
+        assert!(!script.contains("in-session"));
+        assert!(!script.contains("elevated"));
     }
 }

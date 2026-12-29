@@ -244,7 +244,9 @@ it finds becomes its own fix here.
     `main.rs` so the fuzzer can call it). Half a million mutated configs
     before the PR: no panic; one message fixed (brackets nested 100,000
     deep got only "recursion limit exceeded" under the whole line).
-19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+19. [~] **Power cuts at random moments** (`daily/power-cuts-random`: the
+    daytime round `power-cuts-random`, three cuts a round, each at a random
+    second of `bunny apply`) (a daytime round, after 15): the
     VM killed at a random second during `bunny apply`, then started; it
     must start, and the same command must finish the switch. Each round
     tries a few different moments and notes when each cut came.
@@ -1394,12 +1396,14 @@ go into 0.2:
    management for laptops (power-profiles-daemon or TLP), a fixed IP
    address, file indexing (plocate), Portage's distcc and ccache, your
    own kernel configuration, and the Guide pages that go with them.
-18. [ ] **Tab completion for bunny** (the maintainer, December 22: "I
+18. [~] **Tab completion for bunny** (the maintainer, December 22: "I
    definitely use that a lot"; right after 0.2, next to 19). Part 1: commands and
    options, generated with `clap_complete` from bunny's own command list
    (`bunny completions bash|zsh|fish`), installed by the `app-admin/bunny`
    ebuild so it works with no setup, with a Guide line and a VM test that
-   presses Tab in bash. Part 2, after: package names for `bunny add` and
+   presses Tab in bash. (Part 1 in `daily/tab-completion`: the command,
+   the Guide pages and the VM test; the ebuilds' lines come with the next
+   release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
 19. [~] **Your files, back in time** (the maintainer, December 23: Time

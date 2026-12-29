@@ -677,6 +677,7 @@ makes either one work.
 | `bunny search <term>` | Fast search from a prebuilt index |
 | `bunny add <name>` / `bunny remove <name>` | Edit `bunny.toml` for you (keeps comments), then switch |
 | `bunny explain [file]` | Explain an emerge message in plain English |
+| `bunny completions <shell>` | The script that makes Tab finish bunny's commands (bash, zsh, fish), made by `clap_complete` from bunny's own command list without the hidden options; turned on by a line in the shell's start-up file that runs it each time, so it never goes stale. The ebuilds install the files from the first release that has it |
 | `bunny news` | Gentoo news items, translated, marked if they affect you |
 | `bunny adopt <file>` | Bring a hand-edited config file under bunny's management |
 | `bunny doctor [topic]` | Checklists (e.g. `secureboot`, `gaming`) |

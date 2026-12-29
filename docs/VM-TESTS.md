@@ -203,6 +203,12 @@ main") does the same:
   after the first PR run (the runner takes one job at a time, so it waits
   until that one is done), and by hand: Actions tab → "VM tests of main" → Run
   workflow, optionally with test names (`limine flatpak-apps`).
+- **When GitHub is late:** its timer often starts this hours late. The
+  night's 1 AM work session starts the test by hand if it isn't there yet.
+  When the late run arrives, its first job ("Is it still needed?") sees that
+  the full test already started since midnight in Toronto, and the run stops
+  there. A run by hand always goes on, and a run of only some tests doesn't
+  count as the full test.
 - **How long:** all of them take about three and a half hours with three
   lanes: eleven real installs of 20–40 minutes each, and about fifty quick
   tests of a few minutes.
@@ -272,6 +278,14 @@ aside the moment the computer is in use.
     an installed system always has one) and puts that lock back with the
     config after each undo, so `bunny diff` afterwards also checks the exact
     versions came back.
+  - `power-cuts-random` cuts the power at a random second of `bunny apply`,
+    three times in a row (see "A test that cuts the power" below); after
+    each cut the system must start with no btrfs errors and `bunny status`
+    must agree with bunny's note, and in the end the same command must
+    finish the switch. Its last LOOK line says when each cut came and
+    gives the moments as `CUT_AT='…'`, which repeats them when the test is
+    run by hand in the VM (bunny is killed there instead). If six applies
+    in a row end before their moment, it says NOT TESTED instead of FAIL.
   - `tinderbox` (after Gentoo's tinderbox) runs `bunny add` on small
     packages picked at random, often with one or two USE flags changed at
     random, and now and then a flag or a name that doesn't exist, for 45
@@ -505,7 +519,9 @@ on the PR looks for that line.
 ### A test that cuts the power
 
 A test can ask the runner to cut the VM's power and start it again, to see
-what a power cut does to a switch (`tests/vm/power-cut-switch.sh`): it
+what a power cut does to a switch (`tests/vm/power-cut-switch.sh` at two
+chosen moments every night, `tests/vm/power-cuts-random.sh` at random ones
+in the daytime): it
 leaves `~/after-power-cut.sh` and ends. The runner reads that script, ends
 the VM's QEMU with `kill -9` (no shutdown: whatever the VM still held in
 memory is lost, as when the power goes), starts the same disk again, puts
