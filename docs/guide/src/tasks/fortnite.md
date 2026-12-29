@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9) | December 27 and 28, 2026 |
+| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). One known crash, when you [leave a match from the settings](#if-you-see-this) | December 27 and 28, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
@@ -521,6 +521,44 @@ echo performance | doas tee /sys/firmware/acpi/platform_profile
 
 The same line with `balanced` puts it back.
 
+**Optional: Heroic instead of Epic's launcher.** Epic's launcher picks the
+Proton version for you and has no setting for it.
+[Heroic](https://heroicgameslauncher.com/fortnite-linux), another launcher,
+lets you choose. On the G16, a newer one (GE-Proton11-20) stuttered less than
+the one Epic's launcher brought (GE-Proton11-14). Skip this and you lose
+nothing else: the game is the same.
+
+1. Download Heroic's **AppImage** (a program in one file) from its website.
+   The Flatpak version needs an extra step we haven't tried.
+2. In the folder you downloaded it to, as your user:
+
+   ```sh
+   chmod +x Heroic-*.AppImage
+   ```
+
+   ```sh
+   ./Heroic-*.AppImage
+   ```
+
+3. Log in with your Epic account. Under Settings, Advanced, turn on "Allow
+   installation of games with broken or denied anticheat". Heroic's list can
+   still call Fortnite unsupported, and this only lets you install it: the
+   anti-cheat still checks everything.
+4. You don't have to download the game again. Find its folder:
+
+   ```sh
+   find ~ -maxdepth 7 -type d -name FortniteGame 2>/dev/null
+   ```
+
+   In Heroic, open Fortnite, press Install, then **Import Game**, and choose
+   the folder that `FortniteGame` is in (the line above without its last
+   part).
+5. In Heroic's Wine Manager, download the GE-Proton version you want, then
+   choose it in Fortnite's settings.
+
+The first start takes longer: Heroic sets the game up from scratch. **It
+worked if** you get into the lobby, as before.
+
 ## 9. Leave Secure Boot on (Limine only)
 
 Until now, you turn Secure Boot on to play and off for everything else,
@@ -644,6 +682,18 @@ Fortnite one.
 
 ## If you see this
 
+> **The game crashes when you go back to the lobby from the settings, in the
+> middle of a match.** A known problem on the G16, the only laptop we've
+> tested so far (NVIDIA RTX 5060, driver 620.85.02). Everything else in the
+> match works, and going back from the island where you wait for the bus works
+> too. We don't know the cause yet. Turning off Global Illumination and
+> Reflections didn't help, and neither did a newer Proton (GE-Proton11-14 and
+> 11-20 both crash). It didn't happen on a computer with an AMD card and
+> Fedora, so it may be the NVIDIA side, but that's a guess. For now, finish
+> the match instead of leaving it that way. If you have another card and it
+> does or doesn't happen to you, [tell
+> us](https://github.com/bunny-linux/bunny-linux/issues).
+
 > **`Restart to use the new kernel (…-cachyos-eac; this one is …)`** from
 > `bunny status` in your normal start. bunny 0.3.0 and older take the Fortnite
 > kernel for a newer one of their own. Ignore it; restarting won't make it go
@@ -752,4 +802,4 @@ The project's own page goes deeper (controllers, a small window for updates):
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
 Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
-and step 9 on the same one on December 28.
+and step 9, Heroic and the crash above on the same one on December 28.
