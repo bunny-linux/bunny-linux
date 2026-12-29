@@ -577,7 +577,11 @@ after 28 and 29.
     no driver", the starting point needs fix 42 too (a `bunny switch` in
     it, then `--setup` and `send-vm.sh` again); if not, the picture says
     where to look.
-49. [ ] **NVIDIA's `kernel-open` flag is gone from Gentoo** (seen December
+49. [~] **NVIDIA's `kernel-open` flag is gone from Gentoo**
+    (`daily/nvidia-kernel-open`: the flag is out of `bunny hardware` and the
+    Guide. Worse than the flag: the newest drivers don't work with cards
+    from before the GTX 16 series, so those are told to stay on 580. Later:
+    a setting in bunny.toml for that instead of a file by hand) (seen December
     27). Every driver from 595 on (the stable one included) always uses the
     open module, and the flag was removed. `bunny hardware` and the Guide's
     "Set up your graphics card" still tell people to add it, so they get a

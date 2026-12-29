@@ -866,9 +866,12 @@ cpu_flags = ["aes", "avx", "avx2"]  # Gentoo's CPU_FLAGS_X86
   everything they set. The resolver ignores `*/*` lines (they aren't one
   package's flags).
 - `bunny hardware` (read only) suggests values: graphics from `lspci -nn`
-  (falling back to `/sys/class/drm/card*/device/vendor`), CPU features from
+  (falling back to `/sys/class/drm/card*/device/`), CPU features from
   `cpuid2cpuflags` if installed. `bunny import` reads the package.use lines
   into `[hardware]` and suggests make.conf's as comments.
+  An NVIDIA card's PCI id also says which driver still works with it (580
+  is the last for cards from before the GTX 16 series); the Guide has the
+  steps, because bunny.toml has no setting to hold back a version yet.
 - Cost, said in the plan and the Guide: these are USE flags, so values that
   differ from what Gentoo's binary packages were built with make those
   packages compile.

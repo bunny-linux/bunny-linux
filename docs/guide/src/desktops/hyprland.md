@@ -293,8 +293,7 @@ What does matter, for NVIDIA cards in general:
 
 1. **The driver.** Follow
    [Graphics cards: an NVIDIA laptop](../tasks/hardware.md#example-an-nvidia-laptop):
-   `x11-drivers/nvidia-drivers` with `kernel-open` (RTX 50-series and newer
-   need it), and `video_cards = ["intel", "nvidia"]`, in your computer's own
+   `x11-drivers/nvidia-drivers` and `video_cards = ["intel", "nvidia"]`, in your computer's own
    file, `/etc/bunny/hosts/<name>.toml`.
 2. **Kernel options** in the same host file, so the NVIDIA driver can drive
    a Wayland screen (an external monitor plugged into the NVIDIA card's
