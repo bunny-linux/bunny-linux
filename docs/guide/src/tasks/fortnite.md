@@ -621,6 +621,12 @@ loads those itself, without asking the firmware.
 **Turn Secure Boot on** in the firmware's settings, if it isn't on now.
 Don't touch the keys, and say no if it offers to restore the default ones.
 
+**You only do this once.** When Limine gets an update, bunny puts the new
+one in both places and signs it like the old one ([more
+here](update.md#when-limine-itself-has-an-update)). bunny 0.3.0 and older
+leave the Limine you signed where it is, so with those there's nothing to
+sign again either.
+
 **Check it.** There should be no red box any more, and your normal Bunny
 Linux starts. There:
 

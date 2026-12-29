@@ -498,7 +498,7 @@ fn find(root: &Path, mountinfo: &str) -> Found {
 
 /// FAT filesystems mounted where an EFI partition goes, most specific
 /// first, from `/proc/self/mountinfo`.
-fn efi_mounts(mountinfo: &str) -> Vec<String> {
+pub(super) fn efi_mounts(mountinfo: &str) -> Vec<String> {
     let mut found = Vec::new();
     for line in mountinfo.lines() {
         let fields: Vec<&str> = line.split_whitespace().collect();
@@ -518,7 +518,7 @@ fn efi_mounts(mountinfo: &str) -> Vec<String> {
 }
 
 /// Where `/etc/fstab` mounts a FAT filesystem in an EFI partition's place.
-fn efi_in_fstab(root: &Path) -> Option<String> {
+pub(super) fn efi_in_fstab(root: &Path) -> Option<String> {
     let fstab = std::fs::read_to_string(root.join("etc/fstab")).ok()?;
     let mut found: Vec<String> = fstab
         .lines()

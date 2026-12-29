@@ -3398,9 +3398,10 @@ instead of assuming. btrfs stays required for undo.
           VM and on the laptop** (December 28: NVIDIA, encrypted disk, both
           starts with Secure Boot on); the steps are in the Guide's Fortnite
           page. Found on the way:
-          - [ ] bunny copies Limine's EFI file only at install, so a Limine
+          - [~] bunny copies Limine's EFI file only at install, so a Limine
                 update never reaches the start. Copy it (and sign it again,
-                if it was signed) when the package changes.
+                if it was signed) when the package changes
+                (`daily/limine-updates`, `apply/limine_code.rs`).
           - [ ] `bunny status` suggests `secure_boot = true` with Limine,
                 which bunny then refuses, and root's status asks to sign the
                 kernels, which Limine doesn't need.

@@ -12,6 +12,11 @@ a minor version can change how things work).
 
 ### Added
 
+- With Limine as the boot menu, **an update of Limine now reaches the
+  start.** Until now bunny copied Limine to the EFI partition only when you
+  installed, so a newer one never got there. If you signed Limine with your
+  own Secure Boot keys, bunny signs the new one too, before it goes in
+  place. If anything goes wrong, the old one stays and still starts.
 - **Your other systems in Bunny's boot menu** (Limine only, for now):
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works
@@ -25,6 +30,9 @@ a minor version can change how things work).
 
 ### Fixed
 
+- The graphical installer opens at the right size for the screen: twice as
+  big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
+  and as before on ordinary monitors and in VMs.
 - A config with brackets nested thousands deep no longer gets only the TOML
   reader's "recursion limit exceeded" under a 100,000-character line: bunny
   cuts long lines short (with …) and says in plain words what's wrong and
@@ -415,9 +423,6 @@ walks through it.
   your key too, and enroll checks for your key, not just any signature. It
   needs a TPM, and enroll refuses without one. Not yet with Limine or an
   NVIDIA card. See the Guide's Secure Boot page.
-- The graphical installer opens at the right size for the screen: twice as
-  big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
-  and as before on ordinary monitors and in VMs.
 - `bunny install` checks Gentoo's signature on the base system (stage3) it
   downloads, with Gentoo's key from the USB, before using it, and says which
   key signed it. A checksum from the same mirror could be changed along with

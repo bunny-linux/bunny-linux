@@ -446,7 +446,8 @@ What changes:
   partition, so everything it starts lives there: its program in
   `/boot/EFI/limine/BOOTX64.EFI` (and at the fallback path
   `/boot/EFI/BOOT/BOOTX64.EFI`, for computers that forget their boot
-  entries), its menu in `/boot/limine/limine.conf`, and the kernels, which
+  entries; an update of Limine [replaces both](../tasks/update.md#when-limine-itself-has-an-update)),
+  its menu in `/boot/limine/limine.conf`, and the kernels, which
   Gentoo already puts in `/boot`. Your system stays on btrfs as usual.
 - **Who writes the menu.** bunny does, after every switch, and after every
   kernel install through a small hook, `/etc/kernel/postinst.d/91-bunny-limine.install`

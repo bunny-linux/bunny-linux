@@ -1660,7 +1660,8 @@ by hand. Following principles 8 and 9:
   `sbctl sign -s`. `bunny secure-boot enroll` checks Setup Mode and that
   GRUB and the newest kernel are signed, previews, asks, and runs `sbctl
   enroll-keys --microsoft` (with `--root`, inside that system). Limine is
-  refused for now; older kernels, the undo copies and NVIDIA's module
+  refused for now (one signed by hand is kept signed when Limine is
+  updated: `apply/limine_code.rs`); older kernels, the undo copies and NVIDIA's module
   aren't signed yet (part 2).
 - **Plan for turning it on** (researched December 15). Turning
   Secure Boot on can leave a computer that won't start, so each step is

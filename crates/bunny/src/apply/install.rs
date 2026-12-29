@@ -292,6 +292,14 @@ fn show_and_confirm(
              partition with grub-install (the old boot code goes to the backup folder)."
         );
     }
+    if list.iter().any(|m| m.name == super::limine_code::LIMINE)
+        && super::limine_code::has_copies(root)
+    {
+        println!(
+            "  Limine itself is updated, so bunny then puts the new one on the EFI\n  \
+             partition (the old one goes to the backup folder)."
+        );
+    }
     // A big compile when a prebuilt version exists: say so before it starts.
     let available: std::collections::BTreeSet<String> =
         crate::repo::all(root).into_iter().map(|p| p.name).collect();
