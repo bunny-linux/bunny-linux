@@ -1443,6 +1443,21 @@ go into 0.2:
      btrfs quotas cost in speed first); on other drives bunny keeps count
      and deletes the oldest copies. Making room by shrinking a partition
      that's in use isn't planned: it can lose data.
+   - [ ] **Which `note.txt`?** (the maintainer, December 29: "How does it
+     know which is which that I want to pull?") Right after part 1 (#588)
+     is merged, before the drive steps, in one small PR:
+     - **The Guide page** ("Get back an earlier version of a file") says
+       that you name the folder as part of the path
+       (`bunny rewind ~/Documents/note.txt`), that only a name means the
+       folder your terminal is in, that the first line of the answer
+       gives the full path, and that a file you moved keeps its older
+       versions under its old path.
+     - **When `bunny rewind <file>` finds nothing,** it looks in the newest
+       earlier version for the same name in your other folders and lists
+       a few, each as a command to paste. Only in your own home folder,
+       it stops looking after a second or two, and it never picks one for
+       you.
+     - The VM test: the same name in two folders, asked for from a third.
    - **Always:** going back never mixes the two. Undoing an update leaves
      your files alone, and bringing back a file leaves the system alone.
    - **Order: first after 0.2, ahead of Binky** (the maintainer, December
