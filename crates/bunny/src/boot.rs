@@ -26,6 +26,7 @@ use serde::Deserialize;
 
 pub mod limine;
 pub mod options;
+pub mod other_starts;
 pub mod tidy;
 
 #[cfg(test)]
@@ -42,6 +43,10 @@ pub struct Boot {
     /// `/etc/default/grub` ([`options`]).
     #[serde(default)]
     pub kernel_options: Vec<String>,
+    /// Other ways to start this computer, as entries in Limine's menu
+    /// ([`other_starts`]).
+    #[serde(default)]
+    pub other_starts: other_starts::Starts,
     /// Which boot menu starts the system: GRUB (the default) or Limine
     /// ([`limine`]). Chosen at install; bunny doesn't switch an installed
     /// system from one to the other.
@@ -68,6 +73,7 @@ impl Default for Boot {
         Boot {
             undo_entry: false,
             kernel_options: Vec::new(),
+            other_starts: Default::default(),
             loader: Loader::default(),
             secure_boot: false,
             check: true,
@@ -142,6 +148,8 @@ pub struct Changes {
     pub needs_root: bool,
     /// `[boot] kernel_options` to add or take out.
     pub kernel_options: options::Change,
+    /// `[boot] other_starts` to add or take out.
+    pub other_starts: other_starts::Change,
     /// The system starts with Limine: the kernel options go in its menu.
     pub limine: bool,
 }
@@ -152,6 +160,7 @@ impl Changes {
             && !self.remove_entry
             && self.tidy.is_empty()
             && self.kernel_options.is_empty()
+            && self.other_starts.is_empty()
     }
 }
 
@@ -216,9 +225,9 @@ fn limine_changes(boot: &Boot, root: &Path, needs_root: bool) -> Changes {
         out.needs_root = true;
         return out;
     }
-    let have = std::fs::read_to_string(root.join(limine::CONF))
-        .map(|t| limine::current_options(&t))
-        .unwrap_or_default();
+    let menu = std::fs::read_to_string(root.join(limine::CONF)).unwrap_or_default();
+    out.other_starts = other_starts::change(&boot.other_starts, &menu, root);
+    let have = limine::current_options(&menu);
     out.kernel_options = options::Change {
         add: boot
             .kernel_options
@@ -1438,6 +1447,7 @@ mod unlock_check_tests {
                 root_options: Some("root=UUID=ab ro"),
                 kernel_options: &["quiet".into()],
                 going_back: None,
+                other_starts: None,
             },
         )
         .unwrap();

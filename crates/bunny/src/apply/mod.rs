@@ -1015,7 +1015,7 @@ fn update_boot_menu(
                 .is_some_and(|b| b.contains("Undo the last change"));
             outcome.notes.extend(crate::boot::limine::refresh(
                 root,
-                &config.boot.kernel_options,
+                &config.boot,
                 back.as_deref(),
             ));
             if had_undo {

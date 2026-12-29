@@ -3215,6 +3215,11 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] `bunny doctor secureboot` / `gaming` checklists
 - [ ] Gaming kernel boot entry (lockdown, IOMMU, BPF LSM)
 - [ ] Dual-boot helpers (BitLocker check, clock, boot order)
+- [~] **Other starts in Limine's menu** (the maintainer, December 28: "what
+      if I just wanted to reboot into the boot manager and just select the
+      thing for Fortnite?"): `[boot] other_starts = { Fortnite = "Gentoo EAC" }`
+      (`daily/other-starts`). For Windows too. With GRUB: not possible the
+      same way; look again if someone asks.
 - [ ] TPM disk unlock
 
 ### Phase 9: the look (design work, done together, a little at a time)

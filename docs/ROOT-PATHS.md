@@ -140,6 +140,7 @@ EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
 | **What it writes** | `/boot/grub/bunny.cfg` and `/etc/grub.d/11_bunny`; the dracut module in `/usr/lib/dracut/modules.d/90bunny-rollback/` and a rebuild of the startup images; `/etc/init.d/bunny-finish-undo` in the boot runlevel; when `/boot` is its own partition, `/boot/bunny/files/` and `/boot/bunny/generations/`. An older `custom.cfg` entry is moved. |
 | **Safety net** | Old startup images go to the backup folder before a rebuild. bunny checks the image really has the undo step (`lsinitrd`). Identical kernel files are stored once; `bunny clean` removes only copies no generation uses. **`/boot` on its own partition isn't in the snapshot**, which is why `kernels.rs` exists. |
 | **Look at first** | `kernels.rs`'s bookkeeping (a generation that points at a missing file can't put its kernel back) and space on `/boot` (a full EFI partition halfway through a copy). |
+| `[boot] other_starts`: entries in Limine's menu that restart into another of the firmware's starts (`efi_boot_entry`) | `boot/other_starts.rs`, written by `boot/limine.rs` | bunny only reads the firmware's list (efivarfs), never changes it; a name that isn't in it is left out of the menu; names that could break the menu file are refused by `bunny check`; the menu is written beside and swapped in, as above |
 
 ## Wi-Fi: iwd password files
 

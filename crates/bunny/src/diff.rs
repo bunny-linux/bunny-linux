@@ -155,6 +155,19 @@ impl Diff<'_> {
             out.push('\n');
         }
 
+        // Other starts in the boot menu
+        let starts = &p.boot.other_starts;
+        if !starts.is_empty() {
+            out.push_str("Other starts in the boot menu ([boot] other_starts)\n");
+            for (title, name) in &starts.add {
+                let _ = writeln!(out, "  {title} = \"{name}\"   config: yes, system: no");
+            }
+            for (title, name) in &starts.remove {
+                let _ = writeln!(out, "  {title} = \"{name}\"   config: no, system: yes");
+            }
+            out.push('\n');
+        }
+
         // Files
         if !p.files.is_empty() {
             out.push_str("Files ([files])\n");
@@ -506,6 +519,15 @@ impl Diff<'_> {
         }
         for option in &p.boot.kernel_options.remove {
             let _ = writeln!(edits, "    • add \"{option}\" to [boot] kernel_options");
+        }
+        for title in p.boot.other_starts.add.keys() {
+            let _ = writeln!(edits, "    • take {title} out of [boot] other_starts");
+        }
+        for (title, name) in &p.boot.other_starts.remove {
+            let _ = writeln!(
+                edits,
+                "    • add {title} = \"{name}\" to [boot] other_starts"
+            );
         }
         if p.boot.install_module.is_some() {
             edits.push_str("    • set `undo_entry = false` under [boot]\n");
@@ -925,6 +947,9 @@ mod tests {
         });
         add("boot.kernel_options", &|p| {
             p.boot.kernel_options.add = vec!["quiet".into()]
+        });
+        add("boot.other_starts", &|p| {
+            p.boot.other_starts.add = [("Fortnite".into(), "Gentoo EAC".into())].into()
         });
         add("console_font", &|p| {
             p.console_font = vec![crate::console_font::Step::Font]
