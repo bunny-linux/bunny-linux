@@ -15,6 +15,9 @@ a minor version can change how things work).
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
   for its screen brightness and its keyboard light, in any colour.
+- The Guide's **Play Fortnite** page has a step for Limine: sign it once, and
+  Secure Boot stays on for your normal start and the Fortnite one, instead of
+  switching it in the firmware each time.
 
 ### Fixed
 
