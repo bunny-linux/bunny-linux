@@ -219,12 +219,13 @@ pub struct Meta {
 }
 
 /// Commands that are never recorded: reporting itself, bunny's internal
-/// helper, and the start check (it saves its own recording when there's
-/// something new, see `boot_check.rs`).
+/// helper, the start check (it saves its own recording when there's
+/// something new, see `boot_check.rs`), and `completions`, which a shell's
+/// start-up file runs every time a terminal opens.
 fn recordable(subcommand: Option<&str>) -> bool {
     !matches!(
         subcommand,
-        None | Some("report" | "helper" | "help" | "boot-check")
+        None | Some("report" | "helper" | "help" | "boot-check" | "completions")
     )
 }
 
@@ -1252,6 +1253,7 @@ mod tests {
         assert!(recordable(Some("add")));
         assert!(!recordable(Some("report")));
         assert!(!recordable(Some("helper")));
+        assert!(!recordable(Some("completions")));
         assert!(!recordable(None));
     }
 
