@@ -16,13 +16,19 @@
 # MAIN_TESTS_NIGHTLY to "off" (Settings → Secrets and variables → Actions
 # → Variables). Running it by hand still works.
 name: VM tests of main
+# A run of only some tests says which, so it doesn't count as the full test
+# (the "Is it still needed?" job below).
+run-name: ${{ inputs.tests && format('VM tests of main ({0})', inputs.tests) || 'VM tests of main' }}
 
 on:
   schedule:
     # Every night at 5:40 UTC (12:40 AM in Toronto in winter), right after
     # the first PR test run (5:30 UTC): the desktop is free from 12:30 AM
     # (the maintainer, December 18). The runner takes one job at a time, so
-    # this waits until that run is done.
+    # this waits until that run is done. GitHub often starts it hours late
+    # (December 20 to 28: between 6 AM and 1 PM), so the night's 1 AM work
+    # session starts the test by hand when it isn't there yet, and the late
+    # run stops at "Is it still needed?" below.
     - cron: "40 5 * * *"
   workflow_dispatch:
     inputs:
@@ -34,9 +40,45 @@ permissions:
   contents: read
 
 jobs:
+  # The full test takes hours and doesn't step aside for the desktop's owner,
+  # so a night gets one: a scheduled run stops here when the full test already
+  # started since midnight in Toronto. Runs started by hand always go on.
+  needed:
+    name: Is it still needed?
+    if: ${{ github.event_name != 'schedule' || vars.MAIN_TESTS_NIGHTLY != 'off' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          THIS_RUN: ${{ github.run_id }}
+        run: |
+          run=yes
+          if [ "$EVENT" = schedule ]; then
+            since=$(date -u -d 'TZ="America/Toronto" today 00:00' +%FT%TZ)
+            # If the list can't be read, test: twice is better than never.
+            earlier=$(gh api -X GET "repos/$REPO/actions/workflows/main-tests.yml/runs" \
+              -f per_page=100 -f created=">=$since" \
+              --jq ".workflow_runs[] | select(.id != $THIS_RUN and .display_title == \"VM tests of main\") | .html_url") \
+              || earlier=
+            if [ -n "$earlier" ]; then
+              run=no
+              echo "The full test of main already started since midnight, so this late run stops here:" >> "$GITHUB_STEP_SUMMARY"
+              echo "$earlier" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build bunny from main
-    if: ${{ github.event_name != 'schedule' || vars.MAIN_TESTS_NIGHTLY != 'off' }}
+    needs: needed
+    if: ${{ needs.needed.outputs.run == 'yes' }}
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.pack.outputs.sha }}
