@@ -3354,7 +3354,16 @@ instead of assuming. btrfs stays required for undo.
           Limine, with no hashes. `tests/vm/limine-signed-by-hand.sh` checks
           that it starts, and whether the kernel then loads an unsigned
           driver like NVIDIA's. It's for comfort, not protection: without
-          the hashes, nothing checks the menu or the kernels.
+          the hashes, nothing checks the menu or the kernels. **Works in the
+          VM and on the laptop** (December 28: NVIDIA, encrypted disk, both
+          starts with Secure Boot on); the steps are in the Guide's Fortnite
+          page. Found on the way:
+          - [ ] bunny copies Limine's EFI file only at install, so a Limine
+                update never reaches the start. Copy it (and sign it again,
+                if it was signed) when the package changes.
+          - [ ] `bunny status` suggests `secure_boot = true` with Limine,
+                which bunny then refuses, and root's status asks to sign the
+                kernels, which Limine doesn't need.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

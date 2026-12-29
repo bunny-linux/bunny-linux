@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well | December 27, 2026 |
+| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9) | December 27 and 28, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
@@ -79,7 +79,7 @@ know it's there.
 | Tournaments | Not on Linux, for anyone, for now. |
 | AMD and Intel graphics | Not on this page. The scripts have a route for them that nobody has reported testing. It gets its own page once we have. |
 | Your NVIDIA driver | It must be exactly the version CachyOS built for, in your normal start too. You wait for CachyOS before you move to a newer one. |
-| Secure Boot | On to play, off for your normal start. bunny can't sign NVIDIA's driver yet, so Bunny Linux itself won't run properly with it on. |
+| Secure Boot | On to play. With **Limine** as your boot menu, it can stay on for your normal start too: that's [step 9](#9-leave-secure-boot-on-limine-only). With **GRUB**, you turn it off for your normal start. |
 | In the Fortnite start | Hibernation doesn't work, and neither do drivers you added yourself (VirtualBox, xpadneo). |
 
 > **Warning: this replaces your computer's Secure Boot keys**, for every
@@ -521,7 +521,97 @@ echo performance | doas tee /sys/firmware/acpi/platform_profile
 
 The same line with `balanced` puts it back.
 
+## 9. Leave Secure Boot on (Limine only)
+
+Until now, you turn Secure Boot on to play and off for everything else,
+because the firmware refuses your normal boot menu. This step signs that
+boot menu, Limine, with the keys you made in step 7. Then Secure Boot stays
+on for both.
+
+It's optional. Skip it, and everything works as before, but you go into the
+firmware's settings each time you switch.
+
+**Is this you?** Run this in your normal start:
+
+```sh
+doas ls /boot/limine/limine.conf
+```
+
+If it prints the name back, you have Limine. If it says `No such file or
+directory`, you have GRUB, and this step isn't for you: go on to [Every day
+after that](#every-day-after-that).
+
+> **This is for comfort, not protection.** Only Limine itself is signed.
+> Nothing checks its menu, your kernels or the startup image, so someone
+> with your computer in their hands could still change those. bunny doing
+> all of it is planned.
+
+**Will your kernel load NVIDIA's driver?** It isn't signed, and some kernels
+refuse that. This only reads a setting:
+
+```sh
+doas grep MODULE_SIG_FORCE "/boot/config-$(uname -r)"
+```
+
+Nothing at all, or `# CONFIG_MODULE_SIG_FORCE is not set`, is good. If it
+says `CONFIG_MODULE_SIG_FORCE=y`, stop here: your normal start would come up
+without graphics.
+
+**Sign Limine.** It's in two places, and the firmware may use either:
+
+```sh
+doas sbctl sign -s /boot/EFI/limine/BOOTX64.EFI
+```
+
+```sh
+doas sbctl sign -s /boot/EFI/BOOT/BOOTX64.EFI
+```
+
+Each should say `✓ Signed`. Then:
+
+```sh
+doas sbctl verify
+```
+
+Those two files should have a ✓. A ✗ next to your kernels is fine: Limine
+loads those itself, without asking the firmware.
+
+> **Warning:** the two files in `/boot/EFI/cachyos-eac` have a ✗ here too.
+> Leave them. They're signed by CachyOS, and a second signature makes the
+> anti-cheat refuse them.
+
+**Turn Secure Boot on** in the firmware's settings, if it isn't on now.
+Don't touch the keys, and say no if it offers to restore the default ones.
+
+**Check it.** There should be no red box any more, and your normal Bunny
+Linux starts. There:
+
+```sh
+doas sbctl status; cat /sys/module/nvidia/version
+```
+
+`Secure Boot: ✓ Enabled` and your driver's version mean it worked. If the
+red box is still there, or you get no picture, turn Secure Boot off again in
+the firmware: you're back to how it was.
+
+> **Leave these two alone:** don't add `secure_boot = true` to your config,
+> even when `bunny status` suggests it (bunny's own Secure Boot is only for
+> GRUB so far). And if `doas bunny status` tells you to sign your kernels,
+> you don't need to with Limine.
+
 ## Every day after that
+
+**With Limine, after step 9:** Secure Boot stays on, and Bunny Linux starts
+by itself. To play, run this from your normal start:
+
+```sh
+cd ~/fortnite && doas ./eac-boot/eac-entry reboot
+```
+
+It restarts into the Fortnite start after 5 seconds, this one time. When
+you're done playing, restart, and you're back.
+
+**With GRUB, or without step 9:**
 
 | To | Secure Boot | Then |
 |---|---|---|
@@ -572,8 +662,9 @@ Fortnite one.
 > your own user.
 
 > **`Secure Boot Violation`** (or "Access denied") when you start normally.
-> Secure Boot is still on. Turn it off in the firmware, or press Enter to go
-> on to the Fortnite start.
+> Secure Boot is on, and your boot menu isn't signed. Turn it off in the
+> firmware, or press Enter to go on to the Fortnite start. With Limine,
+> [step 9](#9-leave-secure-boot-on-limine-only) makes the box go away.
 > If you see it when you choose **Gentoo EAC**, the keys didn't go in: clear
 > them in the firmware and do step 7 again, without `create-keys`.
 
@@ -660,4 +751,5 @@ The project's own page goes deeper (controllers, a small window for updates):
 [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite).
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
-Written against bunny 0.3.0. Followed on one laptop on December 27, 2026.
+Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
+and step 9 on the same one on December 28.
