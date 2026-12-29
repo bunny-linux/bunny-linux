@@ -203,6 +203,12 @@ main") does the same:
   after the first PR run (the runner takes one job at a time, so it waits
   until that one is done), and by hand: Actions tab → "VM tests of main" → Run
   workflow, optionally with test names (`limine flatpak-apps`).
+- **When GitHub is late:** its timer often starts this hours late. The
+  night's 1 AM work session starts the test by hand if it isn't there yet.
+  When the late run arrives, its first job ("Is it still needed?") sees that
+  the full test already started since midnight in Toronto, and the run stops
+  there. A run by hand always goes on, and a run of only some tests doesn't
+  count as the full test.
 - **How long:** all of them take about three and a half hours with three
   lanes: eleven real installs of 20–40 minutes each, and about fifty quick
   tests of a few minutes.
