@@ -259,6 +259,16 @@ pub fn render_repo_conf(name: &str, sync_uri: &str) -> String {
     )
 }
 
+/// Whether a repository has been downloaded into /var/db/repos/<name>. An
+/// empty folder doesn't count: when a download fails (a server error, no
+/// network), emaint has already made the folder and git leaves it empty.
+/// Counting that as downloaded made "run this again" skip the download, and
+/// the packages from that repository were then missing.
+pub fn repo_downloaded(root: &Path, name: &str) -> bool {
+    std::fs::read_dir(root.join("var/db/repos").join(name))
+        .is_ok_and(|mut entries| entries.next().is_some())
+}
+
 pub fn repo_conf_path(root: &Path, name: &str) -> PathBuf {
     root.join(REPOS_CONF_DIR)
         .join(format!("{BUNNY_REPO_PREFIX}{name}.conf"))

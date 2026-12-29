@@ -109,7 +109,7 @@ pub(crate) fn repo_list(config: &Path, root: &Path) -> anyhow::Result<ExitCode> 
     println!("Package repositories in {}:", config.display());
     println!("  gentoo (Gentoo's own, always there)");
     for name in &names {
-        let state = if root.join("var/db/repos").join(name).is_dir() {
+        let state = if crate::portage::repo_downloaded(root, name) {
             "downloaded"
         } else {
             "not downloaded yet: the next switch gets it"

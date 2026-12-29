@@ -106,6 +106,11 @@ it crash.
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux),
   [cachy-arch](https://github.com/vylness/cachy-arch) and
   [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx).
+- [asus-linux](https://gitlab.com/asus-linux/asusctl) (asusctl) and the Linux
+  kernel's ASUS keyboard driver: they worked out how these keyboards are
+  spoken to, which the
+  [Zephyrus G16's keyboard light fix](hardware/asus-rog-zephyrus-g16-gu605cm.md)
+  relies on.
 
 ## How it was made
 

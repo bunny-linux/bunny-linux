@@ -17,8 +17,17 @@ pub struct Plan {
     pub init_name: &'static str,
     /// Packages in the config but not in the world set.
     pub add_packages: Vec<String>,
-    /// Packages in the world set but not in the config.
+    /// Packages in the world set but not in the config, and
+    /// `removals_left`.
     pub remove_packages: Vec<String>,
+    /// Packages a switch that stopped part-way was taking out and hadn't
+    /// removed yet ([`crate::unfinished::removals_left`]). Also in
+    /// `remove_packages`.
+    pub removals_left: Vec<String>,
+    /// A switch that stopped part-way ([`crate::unfinished`]). Running a
+    /// switch finishes it, even when nothing else differs, and its note goes
+    /// at the end. (An update's note is `bunny update`'s to finish.)
+    pub unfinished: Option<crate::unfinished::Unfinished>,
     /// Packages whose USE flags would change.
     pub use_changes: Vec<UseChange>,
     /// Packages in `use_changes` that aren't installed and aren't being
@@ -132,6 +141,24 @@ pub struct Plan {
     pub microcode_images: Vec<String>,
 }
 
+/// What `bunny plan` (and the switch's preview) says first when a switch
+/// stopped part-way: that this one finishes it. `nothing_else`: everything
+/// else already matches the config.
+fn finish_words(note: &crate::unfinished::Unfinished, nothing_else: bool) -> String {
+    let doing = if note.summary.is_empty() {
+        String::new()
+    } else {
+        format!(" (it was doing: {})", note.summary)
+    };
+    let rest = if nothing_else {
+        "Everything else already matches your config, so a switch only runs its\n  \
+         last steps again (services, the boot menu) and clears the note."
+    } else {
+        "A switch finishes it: what it hadn't done yet is listed below."
+    };
+    format!("A switch didn't finish{doing}.\n  {rest}\n\n")
+}
+
 /// The note shown after something `[desktop]` adds.
 pub const FROM_DESKTOP: &str = "(from [desktop])";
 pub const FROM_HARDWARE: &str = "(from [hardware]: video decoding)";
@@ -217,7 +244,16 @@ impl Plan {
             || self.check_after_sync
     }
 
+    /// Nothing for a switch to do. Each change counted here also needs a
+    /// line in `bunny diff` (`diff.rs`; its test `one_change_each` lists
+    /// them all), or diff says "they differ" without saying where.
     pub fn is_empty(&self) -> bool {
+        self.unfinished.is_none() && self.nothing_else()
+    }
+
+    /// Whether nothing differs from the config, a stopped switch aside
+    /// (`bunny status` says that one on its own line).
+    pub fn nothing_else(&self) -> bool {
         self.add_packages.is_empty()
             && self.remove_packages.is_empty()
             && self.use_changes.is_empty()
@@ -328,6 +364,9 @@ impl Plan {
         if !self.boot.kernel_options.is_empty() {
             parts.push("kernel options".into());
         }
+        if !self.boot.other_starts.is_empty() {
+            parts.push("other starts in the boot menu".into());
+        }
         if self.boot.install_module.is_some() {
             parts.push("boot menu undo".into());
         }
@@ -396,6 +435,11 @@ impl Plan {
     /// A one-line summary, e.g. "+ tmux, + cronie, start cronie".
     pub fn summary(&self) -> String {
         let mut parts = self.summary_parts();
+        if parts.is_empty() && self.unfinished.is_some() {
+            // Only a stopped switch's last steps are left (its note says what
+            // it was doing).
+            return "finishing the switch that stopped".into();
+        }
         const MAX: usize = 6;
         let extra = parts.len().saturating_sub(MAX);
         parts.truncate(MAX);
@@ -447,6 +491,9 @@ impl Plan {
         let mut out = String::new();
         if self.is_empty() {
             out.push_str("✓ This system already matches your config. Nothing to do.\n");
+        }
+        if let Some(note) = &self.unfinished {
+            out.push_str(&finish_words(note, self.nothing_else()));
         }
 
         match &self.profile {
@@ -881,6 +928,20 @@ impl Plan {
                  undoing this change puts it back.\n\n"
             });
         }
+        let starts = &self.boot.other_starts;
+        if !starts.is_empty() {
+            out.push_str("Other starts in the boot menu ([boot] other_starts):\n");
+            for (title, name) in &starts.add {
+                let _ = writeln!(out, "  + {title} (the firmware's \"{name}\")");
+            }
+            for (title, name) in &starts.remove {
+                let _ = writeln!(out, "  - {title} (the firmware's \"{name}\")");
+            }
+            out.push_str(
+                "    Picking one restarts the computer once, straight into it.\n    \
+                 The restart after that is Bunny Linux again.\n\n",
+            );
+        }
         if !self.boot.tidy.is_empty() {
             out.push_str("Boot menu, tidied:\n");
             for item in &self.boot.tidy {
@@ -1024,6 +1085,16 @@ impl Plan {
                  To check it too, run with {}: {} bunny plan\n",
                 crate::security::admin(),
                 crate::security::admin()
+            );
+        }
+        let starts = &self.boot.other_starts;
+        for (title, name) in &starts.missing {
+            let _ = writeln!(
+                out,
+                "Note: {title} isn't in the boot menu, because the firmware has no start called \
+                 \"{name}\".\n  It has: {}.\n  Write one of those names in [boot] \
+                 other_starts, exactly as it is here.\n",
+                starts.firmware.join(", ")
             );
         }
         if !self.boot.problems.is_empty() {
@@ -1260,7 +1331,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     let wanted_repos: BTreeSet<String> = config.repositories.iter().cloned().collect();
     let check_after_sync = wanted_repos
         .iter()
-        .any(|r| !root.join("var/db/repos").join(r).is_dir());
+        .any(|r| !portage::repo_downloaded(root, r));
     let to_add: Vec<String> = wanted_world.difference(&current_world).cloned().collect();
     let from_desktop: BTreeSet<String> = wanted_world
         .iter()
@@ -1303,7 +1374,15 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .collect()
     };
 
-    let remove_packages: Vec<String> = current_world.difference(&wanted_world).cloned().collect();
+    let unfinished =
+        crate::unfinished::read(root).filter(|n| n.what == crate::unfinished::What::Switch);
+    let removals_left = match &unfinished {
+        Some(note) => crate::unfinished::removals_left(root, note, &wanted_world, &current_world),
+        None => Vec::new(),
+    };
+    let mut remove_packages: Vec<String> =
+        current_world.difference(&wanted_world).cloned().collect();
+    remove_packages.extend(removals_left.iter().cloned());
     let stop_services = services_of_removed(
         &*init,
         root,
@@ -1392,6 +1471,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             .cloned()
             .collect(),
         remove_packages,
+        removals_left,
+        unfinished,
         use_changes,
         enable_services,
         missing_services: wanted_services

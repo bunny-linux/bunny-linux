@@ -307,6 +307,135 @@ fn a_finished_switch_leaves_no_note() {
     assert!(!snapshot(r).join(crate::unfinished::FILE).exists());
 }
 
+/// The power went off while a switch was removing a package (fix 44, found
+/// by the power-cuts-random VM test): the world file already left it out
+/// (step 3), emerge hadn't removed it yet (step 6), and the note stayed.
+/// Returns the stopped switch's note.
+fn cut_during_the_removal(r: &Path) -> crate::unfinished::Unfinished {
+    let at = "20261116-110000";
+    // Before the switch: neovim and old. The backup has that world file.
+    write(
+        r,
+        &format!("var/lib/bunny/backups/{at}/world"),
+        "app-editors/neovim\napp-misc/old\n",
+    );
+    // Step 3 wrote the new one; both packages are still installed.
+    write(r, portage::WORLD_FILE, "app-editors/neovim\n");
+    write(r, "var/db/pkg/app-editors/neovim-0.10.2/CONTENTS", "");
+    write(r, "var/db/pkg/app-misc/old-1.0/CONTENTS", "");
+    let note = crate::unfinished::Unfinished {
+        what: crate::unfinished::What::Switch,
+        at: at.into(),
+        summary: "- old".into(),
+        generation: Some(format!("bunny-{at}")),
+        stopped: None,
+    };
+    crate::unfinished::start(r, &note).unwrap();
+    note
+}
+
+#[test]
+fn a_cut_during_the_removal_is_finished_by_the_same_switch() {
+    let root = fake_system();
+    let r = root.path();
+    let note = cut_during_the_removal(r);
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+
+    // Before the fix the plan was empty here ("Nothing to do"), so the
+    // package stayed and so did the note.
+    let plan = plan::make(&config, r).unwrap();
+    assert!(!plan.is_empty());
+    assert_eq!(plan.remove_packages, ["app-misc/old"]);
+    assert_eq!(plan.removals_left, ["app-misc/old"]);
+    assert_eq!(plan.unfinished, Some(note));
+    let shown = plan.render();
+    assert!(
+        shown.starts_with("A switch didn't finish (it was doing: - old).\n"),
+        "{shown}"
+    );
+    assert!(shown.contains("  - app-misc/old"), "{shown}");
+
+    // The removal is what the plan showed, so it isn't asked again (the
+    // answer here would be no).
+    let mut runner = Scripted {
+        replies: vec![(
+            "--depclean --pretend",
+            true,
+            "All selected packages: =app-misc/old-1.0\n\nNumber to remove:     1\n".into(),
+        )],
+        ..Scripted::default()
+    };
+    let opts = Options {
+        stamp: "20261116-130000".into(),
+        ..quiet(false, false)
+    };
+    let outcome = switch(&config, r, &plan, &mut runner, &opts).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c == "emerge --depclean --color=n --ask=n"),
+        "{:#?}",
+        runner.commands
+    );
+    assert!(!outcome.notes.iter().any(|n| n.contains("weren't removed")));
+    // Finished: the note goes, and the switch is recorded.
+    assert_eq!(crate::unfinished::read(r), None);
+    let state = crate::notes::read_state(r).expect("the finishing switch is recorded");
+    assert_eq!(state.at, "20261116-130000");
+}
+
+#[test]
+fn a_stopped_switch_with_nothing_left_still_runs_its_last_steps() {
+    // The removal had finished; the cut came after it (services, the boot
+    // menu). The plan has nothing else, but the switch runs, so the note goes.
+    let root = fake_system();
+    let r = root.path();
+    cut_during_the_removal(r);
+    std::fs::remove_dir_all(r.join("var/db/pkg/app-misc")).unwrap();
+    // The switch had written package.use too (step 3).
+    std::fs::remove_file(r.join("etc/portage/package.use/mine")).unwrap();
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.removals_left.is_empty() && plan.remove_packages.is_empty());
+    assert!(plan.nothing_else(), "{}", plan.render());
+    assert!(!plan.is_empty());
+    assert_eq!(plan.summary(), "finishing the switch that stopped");
+    let shown = plan.render();
+    assert!(!shown.contains("Nothing to do"), "{shown}");
+    assert!(
+        shown.contains("Everything else already matches your config"),
+        "{shown}"
+    );
+
+    let mut runner = Scripted::default();
+    switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    // emerge's cleanup runs again (it may have been cut in the middle).
+    assert!(
+        runner.commands.iter().any(|c| c.contains("--depclean")),
+        "{:#?}",
+        runner.commands
+    );
+    assert_eq!(crate::unfinished::read(r), None);
+}
+
+#[test]
+fn an_update_that_stopped_is_left_to_bunny_update() {
+    // `bunny update` always runs everything again; a switch with nothing
+    // to do mustn't clear its note and pretend the update finished.
+    let root = fake_system();
+    let r = root.path();
+    let note = crate::unfinished::Unfinished {
+        what: crate::unfinished::What::Update,
+        ..cut_during_the_removal(r)
+    };
+    crate::unfinished::start(r, &note).unwrap();
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert_eq!(plan.unfinished, None);
+    assert!(plan.removals_left.is_empty());
+}
+
 // 2 and 3. A write that fails: a full disk, a read-only disk.
 
 /// No `.name.bunny-new` left anywhere under `dir`.
