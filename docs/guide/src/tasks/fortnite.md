@@ -638,10 +638,10 @@ doas sbctl status; cat /sys/module/nvidia/version
 red box is still there, or you get no picture, turn Secure Boot off again in
 the firmware: you're back to how it was.
 
-> **Leave these two alone:** don't add `secure_boot = true` to your config,
-> even when `bunny status` suggests it (bunny's own Secure Boot is only for
-> GRUB so far). And if `doas bunny status` tells you to sign your kernels,
-> you don't need to with Limine.
+> **Leave these two alone:** don't add `secure_boot = true` to your config
+> (bunny's own Secure Boot is only for GRUB so far), and don't sign your
+> kernels: Limine doesn't need it. `bunny status` in bunny 0.3.0 and older
+> suggests both. The next version doesn't any more.
 
 ## Every day after that
 
