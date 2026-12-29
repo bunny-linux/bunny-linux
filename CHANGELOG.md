@@ -12,6 +12,11 @@ a minor version can change how things work).
 
 ### Added
 
+- With Limine as the boot menu, **an update of Limine now reaches the
+  start.** Until now bunny copied Limine to the EFI partition only when you
+  installed, so a newer one never got there. If you signed Limine with your
+  own Secure Boot keys, bunny signs the new one too, before it goes in
+  place. If anything goes wrong, the old one stays and still starts.
 - **Your other systems in Bunny's boot menu** (Limine only, for now):
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works

@@ -182,6 +182,44 @@ Good to know:
   commands for the new files: with Secure Boot on, run them before
   restarting.
 
+## When Limine itself has an update
+
+*Only if you chose Limine as the boot menu when you installed.*
+
+The same as with GRUB: the package puts the new Limine in `/usr`, but the
+computer starts a copy of it on the EFI partition. When an update (or a
+switch) installs a new `sys-boot/limine`, bunny puts it in both places
+`bunny install` made: `/boot/EFI/limine/BOOTX64.EFI`, and the fallback
+`/boot/EFI/BOOT/BOOTX64.EFI`. Before the update starts, the list says so:
+
+```text
+  Limine itself is updated, so bunny then puts the new one on the EFI
+  partition (the old one goes to the backup folder).
+```
+
+and after it, a note says where it went. If you signed Limine with your own
+Secure Boot keys ([how](fortnite.md#9-leave-secure-boot-on-limine-only)),
+bunny signs the new one before it goes in place, and the note says that too.
+You don't have to do anything.
+
+Good to know:
+
+- **If something goes wrong** (the EFI partition is full, or signing
+  fails), the old Limine stays where it is and the computer starts with it.
+  The note says why, with the commands to run once it's fixed.
+- **Only those two files.** Other programs on the EFI partition, like
+  Windows' or the Fortnite start's, are never changed or signed.
+- **If Limine there is signed by someone else**, or your keys are gone,
+  bunny leaves it alone: an unsigned one might not start with Secure Boot on.
+- **Undoing the update doesn't put the old Limine back.** The EFI partition
+  isn't part of the snapshot. The new one starts the older system too; the
+  old one is in the backup folder the note names.
+- bunny 0.3.0 and older don't do this yet: with those, the Limine that
+  starts your computer is the one from the day you installed.
+
+To check: `doas ls -l /boot/EFI/limine/` shows the date the file was put
+there. If you signed it, `doas sbctl verify` shows a ✓ next to both.
+
 ## How long it takes
 
 Most packages come prebuilt from Gentoo, so an update is usually a few

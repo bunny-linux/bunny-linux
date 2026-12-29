@@ -21,16 +21,32 @@ use std::path::{Path, PathBuf};
 /// keeps its permissions; a link is followed, so the file it points at is
 /// the one replaced (as a plain write would).
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
-    replace(&follow_link(path), contents.as_ref(), None)
+    replace(&follow_link(path), contents.as_ref(), None, |_| Ok(()))
+}
+
+/// The same, with a last step on the new file before it goes in place
+/// (signing a boot file). `finish` gets the temporary file's path; when it
+/// fails, the old file stays and the temporary one is removed.
+pub fn write_then(
+    path: &Path,
+    contents: impl AsRef<[u8]>,
+    finish: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    replace(&follow_link(path), contents.as_ref(), None, finish)
 }
 
 /// The same, with `mode` as the new file's permissions. Whatever is at
 /// `path` is replaced, a link included (`[files]` puts its own file there).
 pub fn write_with_mode(path: &Path, contents: impl AsRef<[u8]>, mode: u32) -> std::io::Result<()> {
-    replace(path, contents.as_ref(), Some(mode))
+    replace(path, contents.as_ref(), Some(mode), |_| Ok(()))
 }
 
-fn replace(path: &Path, contents: &[u8], mode: Option<u32>) -> std::io::Result<()> {
+fn replace(
+    path: &Path,
+    contents: &[u8],
+    mode: Option<u32>,
+    finish: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let staged = staged_name(path);
     let result = (|| {
@@ -49,6 +65,9 @@ fn replace(path: &Path, contents: &[u8], mode: Option<u32>) -> std::io::Result<(
         if let Some(mode) = mode {
             std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(mode))?;
         }
+        finish(&staged)?;
+        // Whatever `finish` changed has to be on the disk too.
+        std::fs::File::open(&staged)?.sync_all()?;
         std::fs::rename(&staged, path)?;
         flush_folder(path);
         Ok(())
@@ -178,6 +197,24 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "new\n");
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777;
         assert_eq!(mode, 0o640);
+        assert!(!staged_name(&path).exists());
+    }
+
+    #[test]
+    fn the_last_step_runs_before_the_new_file_is_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("BOOTX64.EFI");
+        std::fs::write(&path, "old").unwrap();
+        write_then(&path, "new", |staged| {
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
+            std::fs::write(staged, "new, signed")
+        })
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new, signed");
+
+        let err = write_then(&path, "newer", |_| Err(std::io::Error::other("no key")));
+        assert_eq!(err.unwrap_err().to_string(), "no key");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new, signed");
         assert!(!staged_name(&path).exists());
     }
 

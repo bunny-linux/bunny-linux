@@ -22,6 +22,7 @@ mod boot_menu;
 mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
+mod limine_code;
 mod package_use;
 mod portage_first;
 mod repositories;
@@ -327,6 +328,8 @@ fn switch_steps(
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
     //     boot menu is rebuilt with the new GRUB in step 8).
     let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
+    //     The same for Limine: its program there is a plain copy.
+    limine_code::refresh(root, runner, &mut outcome)?;
     //     Secure Boot: kernels the firmware wouldn't start (unsigned, or
     //     signed by whoever built a ready-made package) get your signature,
     //     before the boot menu's undo copies are made from them.
@@ -723,9 +726,9 @@ fn install_and_update(
     Ok(())
 }
 
-/// emerge stopped, but may have installed GRUB before it did: then its boot
-/// code is refreshed (and the menu rebuilt) anyway, since running the same
-/// command again wouldn't install GRUB again. Returns `text` (the
+/// emerge stopped, but may have installed GRUB (or Limine) before it did:
+/// then its boot code is refreshed (and GRUB's menu rebuilt) anyway, since
+/// running the same command again wouldn't install it again. Returns `text` (the
 /// explanation of why emerge stopped) with what happened added.
 pub(super) fn refresh_after_failure(
     root: &Path,
@@ -743,13 +746,11 @@ pub(super) fn refresh_after_failure(
             text.push_str(&note);
         }
     }
-    if !boot_code::grub_installed(outcome) {
-        return Ok(text);
-    }
     let before = outcome.notes.len();
-    if boot_code::refresh(root, runner, outcome)? {
+    if boot_code::grub_installed(outcome) && boot_code::refresh(root, runner, outcome)? {
         outcome.notes.extend(rebuild_menu(root, runner)?);
     }
+    limine_code::refresh(root, runner, outcome)?;
     for note in outcome.notes.drain(before..) {
         text.push_str("\n\n");
         text.push_str(&note);
