@@ -3499,6 +3499,17 @@ instead of assuming. btrfs stays required for undo.
         sign kernels with sbctl (that changes them and breaks the hashes).
         Both copies of Limine's EFI file (its own and the fallback
         `BOOTX64.EFI`) need the enrolled hash.
+        - [~] The hashes (`daily/limine-hashes`, `boot/limine_hashes.rs`):
+              with `secure_boot = true`, `bunny boot-menu`, the kernel hook
+              and an undo write them. A switch still refuses the setting.
+        - [ ] Then `limine enroll-config`, and the switch stops refusing.
+              To solve first: the menu and Limine's two copies are three
+              files, and a power cut between them leaves a Limine that
+              refuses its menu. Limine reads a `limine.conf` next to its own
+              program first, so each copy can have its own menu and be
+              replaced one after the other. Every rewrite of the menu (hook,
+              undo, clean) must then lock and sign again, and `bunny switch`
+              must not sign kernels after the hashes are made.
         - [~] First, the by-hand way for a computer that has both Bunny's
           start and the Fortnite one (the maintainer, December 28: switching
           Secure Boot on and off each time is the annoying part): only sign

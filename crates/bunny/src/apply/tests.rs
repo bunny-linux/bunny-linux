@@ -4147,7 +4147,7 @@ fn secure_boot_signs_the_undo_kernel_copies() {
     );
 }
 
-/// Limine needs a hash of every file in its menu first: refused, plainly.
+/// Limine's menu has to be locked into Limine first: refused, plainly.
 #[test]
 fn secure_boot_with_limine_is_refused_for_now() {
     let root = installed_with_grub();

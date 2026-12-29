@@ -656,6 +656,7 @@ pub fn limine_menu(
             root_options: Some(root_options.trim()),
             kernel_options: &[],
             other_starts: None,
+            hashes: None,
             going_back: None,
         },
     )
