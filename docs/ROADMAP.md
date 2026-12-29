@@ -1266,6 +1266,35 @@ go into 0.2:
      itself), so NVIDIA's unsigned module may load anyway (tainting the
      kernel). Try it before building module signing; the Guide's NVIDIA
      row says "don't" until then.
+     **Checked on the laptop, December 28** (its own compiled kernel,
+     6.18.68): the driver isn't signed, and the kernel's config has neither
+     `MODULE_SIG_FORCE` nor `LOCK_DOWN`. So this kernel doesn't check
+     drivers' signatures, and NVIDIA's should load with Secure Boot on. Not
+     tried yet, and it's the weaker way: any driver root installs loads.
+   - **A kernel compiled here, with `secure_boot = true`, is untested and
+     probably stops** (December 28, from reading Gentoo's
+     `kernel-build.eclass`): its `secureboot` flag now needs `modules-sign`
+     too, and bunny only sets `secureboot`. The VM tests use the ready-made
+     kernel, so they don't see it. Test it, then turn `modules-sign` on with
+     it. That flag also makes the kernel refuse unsigned drivers, so it has
+     to go on for `nvidia-drivers` as well, which can sign itself with the
+     same key. That may be all "signing NVIDIA's driver" needs. Until then
+     the Guide's Secure Boot page should say "ready-made kernel only".
+   - **Don't advise what bunny then refuses** (December 28, from the
+     laptop): `bunny status` says how to turn Secure Boot on, also on a
+     computer that starts with Limine or has an NVIDIA card. `bunny apply`
+     refuses Limine, and nothing at all warns about the card. Say "not yet
+     on this computer, because …" in its place, and have `apply` and `enroll`
+     warn about NVIDIA too.
+   - **Keep keys you added yourself.** `bunny secure-boot enroll` runs
+     `sbctl enroll-keys --microsoft`, which leaves out sbctl's custom keys.
+     Someone who followed the Fortnite page has CachyOS's key there, and
+     that start would stop working. Add `--custom` when there are any, and
+     show them in the list. Never sign the files in `EFI/cachyos-eac`.
+   - **How Limine gets tested:** in a VM with your own keys and Secure Boot
+     on: it starts; after a kernel update it still starts; and with one
+     changed letter in `limine.conf`, or a swapped kernel, it must refuse.
+     Then one evening on the laptop, together with the NVIDIA try above.
    - **A unified kernel image** (kernel, options and startup image signed as
      one file) so GRUB's menu, `init=` and the initramfs can't be changed
      unnoticed; the Guide's warning box says what isn't checked until then.
@@ -3080,6 +3109,40 @@ to-do list. Appearance work comes last and a little at a time.
       binary packages). `bunny update` moves to the latest published
       baseline instead of whatever the tree had that morning. Off-baseline
       setups still work; they just aren't tested by us.
+- [ ] **Catching up after a long break** (the maintainer, December 27). A
+      laptop left in a drawer for a year, or a server nobody updated for
+      five: it should still be possible to go from something really old to
+      something current, and get its fixes. It doesn't have to work the way
+      Windows does it. Today bunny updates Portage first and saves the
+      system, so you can go back; nothing more, and a jump that big has
+      never been tested.
+      - **First, say it:** `bunny update` notices how old the system is and
+        says what to expect, before anything changes. (How old is too old:
+        measure it.)
+      - **Months to about a year: in steps.** Move the package tree forward
+        a few months at a time, Portage and the build tools first at each
+        step, with a saved system per step. Gentoo's history is in git, so
+        this can start before the tested baseline exists; with it, every
+        step is a baseline known to work. Prebuilt packages for old steps
+        may be gone, so expect compiling.
+      - **Years: build it fresh, beside the old one.** Your `bunny.toml`
+        already says what the system should be. bunny builds a new system
+        from it (today's versions, not the old lock's), next to the one you
+        have, brings the settings it doesn't cover to look over, and
+        switches at the next restart. `/home` isn't touched and the old
+        system stays in the boot menu. Close to "Reset the system, keep my
+        files" (DESIGN.md), but with your own config. Needs free disk space.
+        A database or website in `/var` or `/srv` needs its own plan: list
+        them and stop, never guess.
+      - **Also breaks with age:** Gentoo's signing keys expire, package
+        names and USE flags in `bunny.toml` change, the profile is retired,
+        and bunny itself is too old to know any of this. So an old bunny has
+        to be able to fetch a new bunny first.
+      - **Tested by keeping old systems.** Save the disk of a real install
+        with every release and, once a month, update each saved one to
+        today. Bunny's oldest promise is then a number in the Guide ("we
+        test systems up to N months old"), not a hope. **Start saving from
+        0.2:** that part is cheap now and can't be done later.
 
 ### Phase 7: installing Bunny Linux
 - [x] **Tidier generations** (the maintainer, December 15): after each
@@ -3277,6 +3340,29 @@ to-do list. Appearance work comes last and a little at a time.
       (`daily/other-starts`). For Windows too. With GRUB: not possible the
       same way; look again if someone asks.
 - [ ] TPM disk unlock
+
+- [ ] **NVK, the open NVIDIA driver, as a tested choice** (the maintainer,
+      December 27: "not that I would want to rely on it", but having it could
+      appeal to people who test machines). NVK is Mesa's Vulkan driver for
+      NVIDIA cards, on top of the kernel's own nouveau driver, with nothing
+      closed on the processor's side. Not the default, not in the installer.
+      - **What Gentoo has** (checked December 27, Mesa 26.3.1): it's there.
+        `VIDEO_CARDS` needs both `nouveau` and `nvk`, and Mesa needs its
+        `vulkan` flag. The card's own firmware comes from `linux-firmware`.
+      - **First a try on the laptop**, one evening, in its own saved system:
+        take `nvidia-drivers` out (it blocks nouveau), add the two values,
+        restart, note the desktop, a game, battery and sleep, then go back
+        with "Undo the last change". Going back is part of the test.
+      - **Then a Guide page of its own**, a fork from "Set up your graphics
+        card" ("NVIDIA's driver? this page. NVK? that page."), marked
+        experimental, with what it can't do: slower than NVIDIA's driver in
+        most games, no CUDA (Blender uses it), and no Fortnite, because that
+        kernel comes with NVIDIA's own modules.
+      - **Same visit, clear up the names.** "Open" means two things: NVIDIA's
+        *kernel part* is open source now, and the only one Gentoo has from
+        driver 595 on; the rest of NVIDIA's driver is still closed. NVK is
+        open all the way. A small table on the graphics card page. Goes with
+        fix 49 (`kernel-open`).
 
 ### Phase 9: the look (design work, done together, a little at a time)
 - [ ] Bunny Linux logo (hired designer) and the palette from DESIGN.md "Look and feel".
