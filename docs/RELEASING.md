@@ -49,6 +49,8 @@ alpha (bunny 0.2.1)".
    - **The News page has its entry** (`site/news.html`, newest first): the
      maintainer's words, up to five new things, and the known problems. It
      goes live after the release is out, not before.
+     Something new always gets its own story there; an older story is only
+     changed to correct it.
    - **The VM tests of main pass** on the build being released: the
      latest comment on the issue "Automated VM tests of main" is for that
      commit and has no FAIL. If main moved since, run it by hand (Actions →
