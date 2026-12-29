@@ -73,7 +73,12 @@ menu_lacks() { if menu | grep -qF "$2"; then fail "$1" "it's there"; else pass "
 menu_lacks "a start the firmware doesn't have isn't in the menu" "Other system"
 menu_has "the system's own entry is" "/Bunny Linux"
 broot plan "$m/etc/bunny/bunny.toml" --root "$m"
-expect "the plan says why" "the firmware has no start called"
+# The note wraps to fit the screen: compare the words, wherever lines break.
+if printf '%s' "$out" | tr -s ' \n' '  ' | grep -qF 'the firmware has no start called "Test Start"'; then
+    pass "the plan says why"
+else
+    fail "the plan says why" "$(printf '%s' "$out" | grep -A2 '^Note')"
+fi
 
 section "The firmware gets a second start"
 kernel=$(doas sh -c "ls $m/boot/vmlinuz-*" | grep -v '\.old$' | sort -V | tail -n 1 | sed 's|.*/vmlinuz-||')
