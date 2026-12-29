@@ -88,8 +88,10 @@ fn firmware_starts(root: &Path) -> Option<Vec<String>> {
     let order = read("BootOrder")?;
     Some(
         order
-            .chunks_exact(2)
-            .map(|b| u16::from_le_bytes([b[0], b[1]]))
+            .as_chunks()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
             .filter_map(|number| start_name(&read(&format!("Boot{number:04X}"))?))
             .collect(),
     )
@@ -100,8 +102,10 @@ fn firmware_starts(root: &Path) -> Option<Vec<String>> {
 fn start_name(entry: &[u8]) -> Option<String> {
     let text: Vec<u16> = entry
         .get(6..)?
-        .chunks_exact(2)
-        .map(|b| u16::from_le_bytes([b[0], b[1]]))
+        .as_chunks()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
         .take_while(|c| *c != 0)
         .collect();
     String::from_utf16(&text).ok()
