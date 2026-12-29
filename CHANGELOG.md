@@ -27,6 +27,11 @@ a minor version can change how things work).
 - The Guide's **Play Fortnite** page has a step for Limine: sign it once, and
   Secure Boot stays on for your normal start and the Fortnite one, instead of
   switching it in the firmware each time.
+- A new daytime VM test cuts the power at random seconds of `bunny apply`,
+  three times in a row, and checks each time that the computer starts with
+  its disk whole and that `bunny status` says whether the switch finished;
+  then the same command must finish it. Over many days the cuts land in
+  every part of a switch, not only the two the nightly test picks.
 
 ### Fixed
 

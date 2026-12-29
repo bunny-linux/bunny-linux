@@ -244,7 +244,9 @@ it finds becomes its own fix here.
     `main.rs` so the fuzzer can call it). Half a million mutated configs
     before the PR: no panic; one message fixed (brackets nested 100,000
     deep got only "recursion limit exceeded" under the whole line).
-19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+19. [~] **Power cuts at random moments** (`daily/power-cuts-random`: the
+    daytime round `power-cuts-random`, three cuts a round, each at a random
+    second of `bunny apply`) (a daytime round, after 15): the
     VM killed at a random second during `bunny apply`, then started; it
     must start, and the same command must finish the switch. Each round
     tries a few different moments and notes when each cut came.

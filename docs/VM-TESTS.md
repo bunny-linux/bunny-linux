@@ -272,6 +272,14 @@ aside the moment the computer is in use.
     an installed system always has one) and puts that lock back with the
     config after each undo, so `bunny diff` afterwards also checks the exact
     versions came back.
+  - `power-cuts-random` cuts the power at a random second of `bunny apply`,
+    three times in a row (see "A test that cuts the power" below); after
+    each cut the system must start with no btrfs errors and `bunny status`
+    must agree with bunny's note, and in the end the same command must
+    finish the switch. Its last LOOK line says when each cut came and
+    gives the moments as `CUT_AT='…'`, which repeats them when the test is
+    run by hand in the VM (bunny is killed there instead). If six applies
+    in a row end before their moment, it says NOT TESTED instead of FAIL.
   - `tinderbox` (after Gentoo's tinderbox) runs `bunny add` on small
     packages picked at random, often with one or two USE flags changed at
     random, and now and then a flag or a name that doesn't exist, for 45
@@ -505,7 +513,9 @@ on the PR looks for that line.
 ### A test that cuts the power
 
 A test can ask the runner to cut the VM's power and start it again, to see
-what a power cut does to a switch (`tests/vm/power-cut-switch.sh`): it
+what a power cut does to a switch (`tests/vm/power-cut-switch.sh` at two
+chosen moments every night, `tests/vm/power-cuts-random.sh` at random ones
+in the daytime): it
 leaves `~/after-power-cut.sh` and ends. The runner reads that script, ends
 the VM's QEMU with `kill -9` (no shutdown: whatever the VM still held in
 memory is lost, as when the power goes), starts the same disk again, puts
