@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). One known crash, when you [leave a match from the settings](#if-you-see-this) | December 27 and 28, 2026 |
+| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). Leaving a match crashed it until we [raised a memory limit](#raise-the-memory-limit) | December 27 to 29, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
@@ -158,6 +158,62 @@ sbctl --version
 ```
 
 You should see a version number.
+
+### Raise the memory limit
+
+Without this, Fortnite can close without a message when you leave a match
+for the lobby. Linux limits how many separate pieces of memory one program
+may use. The kernel's own number, 65530, is from long before games like this
+one, and Gentoo leaves it as it is. Fedora, Ubuntu and Arch Linux raised it
+to the number below. It's only a limit: programs that don't need more never
+notice.
+
+Make a small file with the new number, in your config's folder:
+
+```sh
+doas mkdir -p /etc/bunny/files
+```
+
+```sh
+echo 'vm.max_map_count = 1048576' | doas tee /etc/bunny/files/games.conf
+```
+
+It prints the line back. Then tell bunny where the file goes, so it's part of
+your config. Open it:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add this at the end. If there's a `[files]` section already, put only the
+second line under it:
+
+```toml
+[files]
+"/etc/sysctl.d/80-games.conf" = "files/games.conf"
+```
+
+Save with Ctrl+O and Enter, close with Ctrl+X, then:
+
+```sh
+doas bunny switch
+```
+
+The plan shows the file with a `+`. It counts from the next restart on; this
+makes it count now too:
+
+```sh
+doas sysctl --system
+```
+
+**Check:**
+
+```sh
+cat /proc/sys/vm/max_map_count
+```
+
+You should see `1048576`. The Fortnite start uses the same files, so it has
+the new limit too.
 
 ## 3. Get the scripts
 
@@ -688,16 +744,24 @@ Fortnite one.
 
 ## If you see this
 
-> **The game crashes when you go back to the lobby from the settings, in the
-> middle of a match.** A known problem on the G16, the only laptop we've
-> tested so far (NVIDIA RTX 5060, driver 620.85.02). Everything else in the
-> match works, and going back from the island where you wait for the bus works
-> too. We don't know the cause yet. Turning off Global Illumination and
-> Reflections didn't help, and neither did a newer Proton (GE-Proton11-14 and
-> 11-20 both crash). It didn't happen on a computer with an AMD card and
-> Fedora, so it may be the NVIDIA side, but that's a guess. For now, finish
-> the match instead of leaving it that way. If you have another card and it
-> does or doesn't happen to you, [tell
+> **The game closes without a message when you leave a match for the
+> lobby.** Linux limits how many separate pieces of memory one program may
+> use, and leaving a match goes over it. Look at the limit, in the Fortnite
+> start:
+>
+> ```sh
+> cat /proc/sys/vm/max_map_count
+> ```
+>
+> If it says less than `1048576`, do [Raise the memory
+> limit](#raise-the-memory-limit) in step 2. To try it before you change
+> anything for good, this lasts until the next restart:
+>
+> ```sh
+> doas sysctl vm.max_map_count=1048576
+> ```
+>
+> If it already says `1048576` or more and the game still closes, [tell
 > us](https://github.com/bunny-linux/bunny-linux/issues).
 
 > **`Restart to use the new kernel (…-cachyos-eac; this one is …)`** from
@@ -790,6 +854,9 @@ differently. The credit is theirs:
 - **The CachyOS team**, for the signed kernel, NVIDIA's modules for it, the
   signed boot manager and
   [their guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+- **rizitis**, who made the same thing work on Slackware and
+  [found why the game closed](https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3)
+  when leaving a match. We had looked in the wrong places.
 - **The people firesand thanks:**
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux) for the
   idea of starting Epic's service without systemd,
@@ -808,4 +875,5 @@ The project's own page goes deeper (controllers, a small window for updates):
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
 Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
-and step 9, Heroic and the crash above on the same one on December 28.
+step 9 and Heroic on the same one on December 28, and the memory limit on
+December 29.
