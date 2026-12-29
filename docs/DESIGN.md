@@ -1660,7 +1660,9 @@ by hand. Following principles 8 and 9:
   get `grub-install --disable-shim-lock --modules="…"` (`GRUB_MODULES`) and
   `sbctl sign -s`. `bunny secure-boot enroll` checks Setup Mode and that
   GRUB and the newest kernel are signed, previews, asks, and runs `sbctl
-  enroll-keys --microsoft` (with `--root`, inside that system). Limine is
+  enroll-keys --microsoft` (with `--root`, inside that system), with
+  `--custom` when you added certificates of your own to sbctl (the Fortnite
+  page adds CachyOS's; without it that start would stop working). Limine is
   refused for now (one signed by hand is kept signed when Limine is
   updated: `apply/limine_code.rs`); older kernels, the undo copies and NVIDIA's module
   aren't signed yet (part 2).
