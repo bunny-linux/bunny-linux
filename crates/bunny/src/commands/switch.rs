@@ -79,6 +79,13 @@ fn switch_with(
         );
         return Ok(Switched::NotApplied(super::your_input()));
     }
+    if let Some(crate::earlier::Change::CantHere(_)) = plan.earlier_versions {
+        eprintln!(
+            "{}",
+            crate::progress::say(&crate::earlier::stop_message(config))
+        );
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
+    }
     if !plan.security.problems.is_empty() {
         eprintln!(
             "{}",

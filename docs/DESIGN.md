@@ -473,6 +473,45 @@ isolated = false       # compile inside a clean container
   Through the `Runner`, so `--root` prints the commands (with
   `--boot-directory` inside the root).
 
+### Earlier versions of your files (current behaviour, part 1 of "Your files, back in time")
+
+Going back never mixes the system and your files: a rollback swaps `@`
+and never touches `@home`; bringing back a file never touches the system.
+
+- `[backup] earlier_versions = true` (off by default) sets up the
+  `bunny-earlier-versions` OpenRC service (`supervise-daemon`, default
+  runlevel; module `earlier`). It runs `bunny earlier --keep-taking`: a
+  read-only snapshot of `/home` into `/home/.earlier-versions/<YYYYMMDD-
+  HHMMSS>` (UTC) when the newest is an hour old, looking at the clock
+  every minute (a plain hour-long wait doesn't count time asleep). A
+  failed try waits an hour too. It writes only problems, to
+  `/var/log/bunny/earlier-versions.log`.
+- `.earlier-versions` is a subvolume of its own (made on the first turn),
+  so a snapshot of `/home` doesn't hold the ones before it.
+- Kept: every one from the last day (hourly, plus any taken by hand),
+  then the newest in each UTC day for 30 days, then in each epoch week
+  (`earlier::keep`). Below 2 GB or 5% free on
+  `/home`'s drive none is taken and the oldest goes, one per turn; the
+  newest always stays.
+- It needs `/home` to be the top of a btrfs subvolume (inode 256 on a
+  btrfs `statfs`). Otherwise the plan shows ✗ with why, `bunny diff` lists
+  it, and `bunny switch` stops before changing anything.
+- They're called "earlier versions", never backups: the same drive.
+- `bunny earlier <path>` (no root: snapshots keep owners and permissions)
+  lists a path's distinct versions newest first, a file by its
+  modification time and size (the same size and time in consecutive
+  snapshots is one version), a folder by snapshot time. `--restore <n>`
+  copies one back next to it, `cp -a --reflink=auto`, as `<name> (from
+  YYYY-MM-DD HH.MM).<ext>` in local time (` 2`… when taken), never over the
+  file there; a path that's gone comes back under its own name. `bunny
+  earlier` alone counts them; `doas bunny earlier --now` takes one.
+- Turning it off stops and removes the service; the versions stay.
+- `bunny status`: `File versions`, ⚠ when the newest is over two hours
+  and ten minutes old or there's none.
+- Next steps (roadmap item 19, in order): a drive that already has files,
+  a blank drive, a NAS, the space limit; the schedule and leave-out list
+  from the maintainer's choices come with them.
+
 ### Explaining and fixing errors
 
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked

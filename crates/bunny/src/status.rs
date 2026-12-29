@@ -100,6 +100,8 @@ pub struct Status {
     /// Whether the start check ran at this start and since the computer
     /// last woke from sleep; `None` where it isn't set up.
     pub start_check: Option<crate::boot_check::Coverage>,
+    /// Earlier versions of your files, where their service is set up.
+    pub file_versions: Option<crate::earlier::Shown>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -283,6 +285,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         // Only the real system's lock says whether bunny is running.
         unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
         start_check: crate::boot_check::coverage(root),
+        file_versions: crate::earlier::shown(root),
         now,
     }
 }
@@ -380,12 +383,73 @@ impl Status {
                 ) if problems > 0
             )
             && !self.tree_stale()
+            && !self.file_versions_late()
             && self.kernels_without_drivers.is_empty()
             && self.kernels_not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
             && self.bunny_unpackaged.is_none()
             && !self.boot_undo.as_ref().is_some_and(|r| r.problem.is_some())
             && !matches!(&self.security, Some(crate::glsa::Check::Done(found)) if !found.is_empty())
+    }
+
+    /// The service that keeps earlier versions of your files is set up,
+    /// and the newest is older than it should be (or there's none yet,
+    /// well after it should have taken one).
+    fn file_versions_late(&self) -> bool {
+        self.file_versions.as_ref().is_some_and(|f| {
+            f.newest
+                .is_none_or(|t| self.now - t > crate::earlier::LATE_AFTER)
+        })
+    }
+
+    /// "File versions": how old the newest earlier version of your files
+    /// is, where the service that keeps them is set up.
+    fn render_file_versions(&self, out: &mut String) {
+        let Some(shown) = &self.file_versions else {
+            return;
+        };
+        let under = " ".repeat(TEXT_COLUMN);
+        let say = |out: &mut String, mark: &str, text: &str| {
+            let first = row_start(mark, "File versions");
+            let wrapped =
+                crate::progress::wrap(text, &first, &under, crate::progress::MESSAGE_WIDTH);
+            let _ = writeln!(out, "{wrapped}");
+        };
+        let more = |out: &mut String, text: &str| {
+            let wrapped =
+                crate::progress::wrap(text, &under, &under, crate::progress::MESSAGE_WIDTH);
+            let _ = writeln!(out, "{wrapped}");
+        };
+        match shown.newest {
+            Some(newest) if !self.file_versions_late() => {
+                say(
+                    out,
+                    "✓",
+                    &format!("newest {}, {} kept", ago(self.now - newest), shown.count),
+                );
+                more(out, "`bunny earlier <file>` lists a file's.");
+            }
+            newest => {
+                let what = match newest {
+                    Some(t) => format!("the newest earlier version is from {}", ago(self.now - t)),
+                    None => "no earlier versions of your files yet".to_string(),
+                };
+                say(out, "⚠", &what);
+                more(
+                    out,
+                    "One should come every hour. Whether its service runs, and what went wrong:",
+                );
+                let admin = crate::security::admin();
+                out.push_str(&command_lines(&format!(
+                    "{admin} rc-service {} status",
+                    crate::earlier::SERVICE
+                )));
+                out.push_str(&command_lines(&format!(
+                    "{admin} tail /{}",
+                    crate::earlier::LOG
+                )));
+            }
+        }
     }
 
     fn tree_stale(&self) -> bool {
@@ -790,6 +854,7 @@ impl Status {
                 more(&mut out, "`bunny rollback list` shows them.");
             }
         }
+        self.render_file_versions(&mut out);
 
         // Kernel (only shown after an undo from the boot menu, or when
         // something's wrong)
@@ -1556,8 +1621,56 @@ mod tests {
             unfinished: None,
             unfinished_running: false,
             start_check: None,
+            file_versions: None,
             now: NOW,
         }
+    }
+
+    /// Earlier versions of your files: how old the newest is, and a
+    /// warning with what to run when one hasn't come for over two hours.
+    #[test]
+    fn file_versions_say_how_old_the_newest_is() {
+        let mut s = good();
+        assert!(!s.render().contains("File versions"));
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: Some(NOW - 20 * 60),
+            count: 31,
+        });
+        let text = s.render();
+        lines_up(&text);
+        assert!(
+            text.contains("✓ File versions newest 20 minutes ago, 31 kept\n"),
+            "{text}"
+        );
+        assert!(text.contains("`bunny earlier <file>` lists a file's."));
+        assert!(s.all_good());
+
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: Some(NOW - 5 * 3_600),
+            count: 31,
+        });
+        let text = s.render();
+        lines_up(&text);
+        assert!(
+            text.contains("⚠ File versions the newest earlier version is from 5 hours ago"),
+            "{text}"
+        );
+        assert!(
+            text.contains("rc-service bunny-earlier-versions status\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("tail /var/log/bunny/earlier-versions.log\n"),
+            "{text}"
+        );
+        assert!(!s.all_good());
+
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: None,
+            count: 0,
+        });
+        assert!(s.render().contains("no earlier versions of your files yet"));
+        assert!(!s.all_good());
     }
 
     /// The Guide's "Check that everything is in order" shows a healthy
@@ -2680,6 +2793,7 @@ mod tests {
         "Flatpak",
         "bunny",
         "Secure Boot",
+        "File versions",
     ];
 
     /// Every row of `text` (a line starting with a mark: ✓ ⚠ ✗ ·) has a

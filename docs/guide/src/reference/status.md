@@ -113,6 +113,23 @@ change" on a new system.
 **⚠** "not available: there's no /.snapshots on btrfs": changes still work,
 but they can't be rolled back. See [The disk layout](disk-layout.md).
 
+### File versions
+
+*Only shown where earlier versions of your files are kept
+([`[backup] earlier_versions`](config.md#backup), after bunny 0.3.0).*
+
+**✓** "newest 20 minutes ago, 31 kept", with "`bunny earlier <file>` lists
+a file's." under it.
+
+**⚠** "the newest earlier version is from 5 hours ago" (more than two
+hours and ten minutes) or "no earlier versions of your files yet": one
+should come every hour, so the service isn't running or something went
+wrong. Under it, on lines of their own, the commands that show whether the
+service runs and what it wrote: `doas rc-service bunny-earlier-versions
+status` and `doas tail /var/log/bunny/earlier-versions.log`. A nearly full
+drive is one reason (none is taken below 2 GB or 5% free). See [Get back
+an earlier version of a file](../tasks/earlier-versions.md).
+
 ### Kernel
 
 *Only shown after an undo from the boot menu, or when there's a problem.*

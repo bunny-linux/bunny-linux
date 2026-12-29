@@ -734,6 +734,33 @@ Not yet: `bunny update` updating them, their versions in `bunny.lock`,
 installed, choosing a remote per app, permission overrides and per-user
 apps (all planned).
 
+## `[backup]`
+
+```toml
+[backup]
+earlier_versions = true
+```
+
+Step by step: [Get back an earlier version of a file](../tasks/earlier-versions.md).
+New after bunny 0.3.0.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `earlier_versions` | `false` | Every hour, a read-only btrfs snapshot of `/home` in `/home/.earlier-versions/<YYYYMMDD-HHMMSS>` (UTC), taken by the `bunny-earlier-versions` service (OpenRC, watched by `supervise-daemon`; it writes only problems, to `/var/log/bunny/earlier-versions.log`). Kept: every one from the last day (one an hour, and any taken by hand), then the newest in each day (UTC) for 30 days, then in each week. With less than 2 GB or 5% free on the drive, none is taken and the oldest one goes each hour instead (the newest always stays). `.earlier-versions` is a subvolume of its own, so a snapshot doesn't hold the ones before it. Needs `/home` to be the top of its own btrfs subvolume (`@home`, as `bunny install` makes it): otherwise `bunny plan` says why and `bunny switch` stops before changing anything. `false` stops and removes the service; the versions already kept stay. |
+
+| | |
+|---|---|
+| `bunny plan` | `+ the bunny-earlier-versions service` with what's kept and where, or `- …` when turned off, or `✗ … can't be kept here` with why. |
+| `bunny switch` | Writes `/etc/init.d/bunny-earlier-versions`, adds it to the `default` runlevel and (re)starts it, which takes the first one at once. Turned off: `rc-service bunny-earlier-versions stop`, then the service file and its runlevel link go. |
+| `bunny earlier` | Lists and brings back a file's versions: [Every command](commands.md#looking-never-change-anything). |
+| `bunny status` | `File versions`: how old the newest is and how many are kept; ⚠ when the newest is more than two hours and ten minutes old, or there's none. |
+| Undo | The service is part of the system, so a rollback can take it away or put it back; the earlier versions are in `/home` and a rollback never touches them. |
+
+Not yet: copies on another drive or a NAS, a schedule other than hourly,
+leaving folders out, a space limit, and a right-click "Earlier versions" in
+the file manager (all planned, in this order of the roadmap's "Your files,
+back in time").
+
 ## Host files
 
 A file named after a computer, in a `hosts/` folder next to `bunny.toml`,

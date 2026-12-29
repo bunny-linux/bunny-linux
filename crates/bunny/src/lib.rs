@@ -22,6 +22,7 @@ mod dark;
 mod desktop;
 mod dev;
 mod diff;
+mod earlier;
 mod edit;
 mod emerge;
 mod explain;
@@ -285,6 +286,23 @@ enum Command {
         #[arg(default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
         /// System root (for testing on a fake system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Earlier versions of a file or folder in /home: list them, or bring one back as a copy next to it (changes nothing else)
+    Earlier {
+        /// The file or folder (one you deleted works too). Without it: how many earlier versions there are
+        path: Option<PathBuf>,
+        /// Bring back this one (its number in the list) as a copy next to it; yours stays as it is
+        #[arg(long, value_name = "NUMBER", requires = "path")]
+        restore: Option<usize>,
+        /// Take one now (and thin out the old ones), as the service does every hour
+        #[arg(long, conflicts_with_all = ["path", "restore"])]
+        now: bool,
+        /// Run by the bunny-earlier-versions service: one every hour, until it's stopped
+        #[arg(long, hide = true, conflicts_with_all = ["path", "restore", "now"])]
+        keep_taking: bool,
+        /// System root (for testing on a fake system; commands are only printed)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -648,6 +666,13 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
+        Command::Earlier {
+            path,
+            restore,
+            now,
+            keep_taking,
+            root,
+        } => commands::earlier_cmd(path.as_deref(), restore, now, keep_taking, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
         Command::BootMenu { config, root } => commands::boot_menu_cmd(&config, &root),
         Command::MakeConsoleFont { from, to } => {

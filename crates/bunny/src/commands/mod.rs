@@ -2,6 +2,7 @@
 //! group, plus what they share: asking questions, running as root, and
 //! printing config problems.
 
+mod earlier;
 mod inspect;
 mod install;
 mod packages;
@@ -13,6 +14,7 @@ mod switch;
 mod undo;
 mod wifi;
 
+pub(crate) use earlier::earlier_cmd;
 pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
 pub(crate) use packages::{add_cmd, add_flatpak_cmd, remove_cmd, search_cmd};
@@ -253,6 +255,11 @@ pub(crate) fn timestamp() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
+    timestamp_at(secs)
+}
+
+/// `YYYYMMDD-HHMMSS` in UTC for `secs` (seconds since 1970).
+pub(crate) fn timestamp_at(secs: i64) -> String {
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
     let z = days + 719_468;

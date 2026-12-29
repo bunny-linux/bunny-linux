@@ -49,6 +49,10 @@ the Nix store ([what that means](start/the-big-idea.md)).
 - [btrfs](https://btrfs.readthedocs.io), whose snapshots make undo work, and
   [cryptsetup](https://gitlab.com/cryptsetup/cryptsetup) (LUKS) for
   encryption.
+- Earlier versions of your files keep one an hour for a day, one a day for
+  a month and one a week after that, as Apple's Time Machine does; keeping
+  them in a subvolume of their own inside `/home` is how
+  [snapper](https://github.com/openSUSE/snapper) does it.
 - [sbctl](https://github.com/Foxboron/sbctl), for your own Secure Boot keys
   (being worked on).
 - Intel's [processor microcode](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files),
