@@ -458,6 +458,33 @@ once Secure Boot is on:
 doas ./eac-boot/eac-entry add-to-order
 ```
 
+**Optional: no countdown.** On the way to the Fortnite start, a second small
+menu counts down from 3. That's CachyOS's boot manager, and it has nothing
+else to offer. Skip this and you only wait those 3 seconds each time.
+
+```sh
+doas sed -i 's/^timeout .*/timeout 0/' /boot/loader/loader.conf
+```
+
+```sh
+doas cat /boot/loader/loader.conf
+```
+
+You should see:
+
+```text
+default gentoo-eac.conf
+timeout 0
+editor no
+```
+
+If the first line names something else, another system on this computer uses
+that menu too: put its number back the same way, with `timeout 3`.
+
+It's a plain text file, not one of the signed ones, and CachyOS's own setup
+uses 0 as well. Updating the Fortnite start leaves it alone. If you ever need
+that menu, hold the Space bar while it starts.
+
 ## 7. Change the Secure Boot keys
 
 Read the warning at the top of the page again first: this is the step it's
@@ -875,5 +902,5 @@ The project's own page goes deeper (controllers, a small window for updates):
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
 Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
-step 9 and Heroic on the same one on December 28, and the memory limit on
-December 29.
+step 9 and Heroic on the same one on December 28, and the memory limit and
+the countdown on December 29.
