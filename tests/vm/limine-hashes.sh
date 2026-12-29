@@ -58,8 +58,9 @@ if ! doas mount -o subvol=@ "$root" "$m" || ! doas mount "$efi" "$m/boot"; then
 fi
 for d in proc sys dev; do doas mount --rbind "/$d" "$m/$d"; doas mount --make-rslave "$m/$d"; done
 inside() { doas chroot "$m" "$@" 2>&1; }
-conf=/boot/limine/limine.conf
-menu() { doas cat "$m$conf"; }
+# (Not called $conf: limine_to_serial, from limine-start.sh, sets that one.)
+menu_file=/boot/limine/limine.conf
+menu() { doas cat "$m$menu_file"; }
 # The files the menu starts, one per line, with their hashes if they have any.
 listed() { menu | sed -n 's|^ *\(module_\)\{0,1\}path: boot():||p'; }
 # Every file in the menu, compared with what b2sum says about it now.
@@ -122,10 +123,11 @@ doas mount "$efi" "$m/boot"
 check_hashes "the hashes are still right"
 said=$(inside sbctl create-keys); code=$?
 status_is "sbctl makes the keys" 0
-sum=$(doas b2sum "$m$conf" | cut -d' ' -f1)
+sum=$(doas b2sum "$m$menu_file" | cut -d' ' -f1)
+locked=yes
 for f in EFI/limine/BOOTX64.EFI EFI/BOOT/BOOTX64.EFI; do
     if said=$(inside limine enroll-config "/boot/$f" "$sum"); then pass "/boot/$f has the menu's hash"
-    else fail "/boot/$f has the menu's hash" "$said"; fi
+    else fail "/boot/$f has the menu's hash" "$said"; locked=no; fi
     if said=$(inside sbctl sign -s "/boot/$f"); then pass "/boot/$f is signed"
     else fail "/boot/$f is signed" "$said"; fi
 done
@@ -134,6 +136,11 @@ else fail "the keys go into this VM's firmware (Microsoft's kept)" "$said"; fi
 firmware_room "after the keys"
 
 section "Start the installed system with Secure Boot on"
+if [ "$locked" = no ]; then
+    # Limine wouldn't check anything, so a start would pass and prove nothing.
+    fail "the start checks the hashes" "not started: the menu isn't locked into Limine"
+    finish
+fi
 for d in proc sys dev; do doas umount -R "$m/$d" 2>/dev/null; done
 uid=$(doas grep '^tester:' "$m/etc/passwd" | cut -d: -f3,4)
 doas umount "$m/boot"
