@@ -1411,7 +1411,7 @@ go into 0.2:
    saves the system, never your files. Three parts, each useful alone:
    - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
      earlier_versions`, the `bunny-earlier-versions` service, `bunny
-     earlier <file>` and `--restore`, the status line; the schedule
+     rewind <file>` and `--restore`, the status line; the schedule
      choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
      already its own btrfs subvolume, `@home`), thinned out as they age:
      hourly for a day, daily for a month, weekly after that, fewer when

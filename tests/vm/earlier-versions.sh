@@ -117,21 +117,21 @@ expect "and how many" "1 kept"
 section "A file saved over, then deleted, comes back"
 sleep 2
 echo "the second version" > "$HOME/notes.txt"
-out=$(doas "$HOME/bunny" earlier --now 2>&1); code=$?
-status_is "bunny earlier --now works" 0
+out=$(doas "$HOME/bunny" rewind --now 2>&1); code=$?
+status_is "bunny rewind --now works" 0
 expect "it took one" "took "
 rm "$HOME/notes.txt"
-b earlier "$HOME/notes.txt"
-status_is "bunny earlier works as your user" 0
+b rewind "$HOME/notes.txt"
+status_is "bunny rewind works as your user" 0
 expect "it lists both versions" "Earlier versions of $HOME/notes.txt (2):"
 expect "and how to get one back" "--restore"
-b earlier "$HOME/notes.txt" --restore 2
+b rewind "$HOME/notes.txt" --restore 2
 status_is "bringing back the first version works" 0
 expect "it comes back where it was" "where it was:"
 if [ "$(cat "$HOME/notes.txt" 2>&1)" = "the first version" ]; then pass "it's the first version"; else
     fail "it's the first version" "notes.txt says: $(cat "$HOME/notes.txt" 2>&1)"
 fi
-b earlier "$HOME/notes.txt" --restore 1
+b rewind "$HOME/notes.txt" --restore 1
 expect "the second comes back as a copy next to it" "as:"
 expect "and yours stays" "Your notes.txt is as it was."
 copy=$(find "$HOME" -maxdepth 1 -name 'notes (from *).txt' | head -n 1)
@@ -143,10 +143,10 @@ fi
 if [ "$(cat "$HOME/notes.txt")" = "the first version" ]; then pass "notes.txt wasn't written over"; else
     fail "notes.txt wasn't written over" "it says: $(cat "$HOME/notes.txt")"
 fi
-b earlier /etc/fstab
+b rewind /etc/fstab
 failed_with_error "a file outside /home is refused"
 expect "it says why" "isn't in /home"
-b earlier "$HOME/notes.txt" --restore 9
+b rewind "$HOME/notes.txt" --restore 9
 failed_with_error "a number that isn't in the list is refused"
 expect "it says how many there are" "the list has 2"
 
@@ -165,8 +165,8 @@ done
 left=$(df --output=avail -BM /home | tail -1 | tr -dc '0-9')
 look "$left MB free on /home's drive after filling it"
 sleep 1
-out=$(doas "$HOME/bunny" earlier --now 2>&1); code=$?
-status_is "bunny earlier --now still works" 0
+out=$(doas "$HOME/bunny" rewind --now 2>&1); code=$?
+status_is "bunny rewind --now still works" 0
 expect "it says the drive is nearly full" "the disk is nearly full"
 refuse "it took no new one" "took "
 after=$(versions)
@@ -189,8 +189,8 @@ fi
 if [ "$(versions)" -ge 1 ]; then pass "the earlier versions are still there"; else
     fail "the earlier versions are still there" "$FOLDER is empty"
 fi
-b earlier "$HOME/notes.txt"
-expect "bunny earlier still finds them" "Earlier versions of $HOME/notes.txt"
+b rewind "$HOME/notes.txt"
+expect "bunny rewind still finds them" "Earlier versions of $HOME/notes.txt"
 b status bunny.toml
 refuse "status has no File versions line any more" "File versions"
 

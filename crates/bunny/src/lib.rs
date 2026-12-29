@@ -291,7 +291,7 @@ enum Command {
         root: PathBuf,
     },
     /// Earlier versions of a file or folder in /home: list them, or bring one back as a copy next to it (changes nothing else)
-    Earlier {
+    Rewind {
         /// The file or folder (one you deleted works too). Without it: how many earlier versions there are
         path: Option<PathBuf>,
         /// Bring back this one (its number in the list) as a copy next to it; yours stays as it is
@@ -673,13 +673,13 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
-        Command::Earlier {
+        Command::Rewind {
             path,
             restore,
             now,
             keep_taking,
             root,
-        } => commands::earlier_cmd(path.as_deref(), restore, now, keep_taking, &root),
+        } => commands::rewind_cmd(path.as_deref(), restore, now, keep_taking, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
         Command::BootMenu { config, root } => commands::boot_menu_cmd(&config, &root),
         Command::MakeConsoleFont { from, to } => {

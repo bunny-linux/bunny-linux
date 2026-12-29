@@ -6,7 +6,7 @@ system, not your files. After this: [Back up your files and your
 config](backup.md), for a copy a dead drive can't take.*
 
 > **New after bunny 0.3.0:** this comes in the next release. With bunny
-> 0.3.0, `bunny earlier` isn't there yet.
+> 0.3.0, `bunny rewind` isn't there yet.
 
 At the end of this page you'll have:
 
@@ -50,7 +50,7 @@ Earlier versions of your files ([backup] earlier_versions):
   + the bunny-earlier-versions service: every hour, a snapshot of /home in
     /home/.earlier-versions. Kept: one an hour for a day, one a day for a month,
     then one a week. They're on the same drive, so a dead drive takes them too.
-    To get a file back: bunny earlier <file>
+    To get a file back: bunny rewind <file>
 ```
 
 Answer `y` and Enter. At the end it says:
@@ -106,7 +106,7 @@ where it says `<your file>`, for example `~/Documents/notes.txt`. A file
 you deleted works too:
 
 ```sh
-bunny earlier <your file>
+bunny rewind <your file>
 ```
 
 You should see each version it found, newest first:
@@ -120,7 +120,7 @@ Earlier versions of /home/you/Documents/notes.txt (3):
 
 The times are when each version was saved.
 To get one back as a copy next to it (yours stays as it is):
-  bunny earlier /home/you/Documents/notes.txt --restore 2
+  bunny rewind /home/you/Documents/notes.txt --restore 2
 ```
 
 The times are when you saved each version, not when the snapshot was
@@ -129,7 +129,7 @@ taken. A file that didn't change for hours is listed once.
 Pick the one you want and put its number where it says `<number>`:
 
 ```sh
-bunny earlier <your file> --restore <number>
+bunny rewind <your file> --restore <number>
 ```
 
 It says where the copy went:
@@ -144,7 +144,7 @@ Open the copy and check it's the one you wanted. If it is and you want it
 in place of yours, rename it yourself. **A file that isn't there any more**
 comes back under its own name, where it was.
 
-**A folder** works the same way (`bunny earlier ~/Photos`): the list shows
+**A folder** works the same way (`bunny rewind ~/Photos`): the list shows
 when each earlier version was taken, and `--restore` copies the whole
 folder back next to yours.
 
@@ -157,18 +157,18 @@ ls -l <your file's folder>
 ## See how many there are
 
 ```sh
-bunny earlier
+bunny rewind
 ```
 
 ```text
 31 earlier versions of the files in /home: the newest from Dec 29, 9:00 AM, the oldest from Dec 1, 11:00 PM.
-  To see a file's: bunny earlier <file>
+  To see a file's: bunny rewind <file>
 ```
 
 To take one right now (before a big change to your files, say):
 
 ```sh
-doas bunny earlier --now
+doas bunny rewind --now
 ```
 
 ## Where they are
@@ -192,7 +192,7 @@ doas bunny switch
 ```
 
 The service stops. The earlier versions already kept **stay**, and
-`bunny earlier <your file>` still finds them. To delete them all and get
+`bunny rewind <your file>` still finds them. To delete them all and get
 their room back (this can't be undone):
 
 ```sh

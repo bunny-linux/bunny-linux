@@ -118,7 +118,7 @@ but they can't be rolled back. See [The disk layout](disk-layout.md).
 *Only shown where earlier versions of your files are kept
 ([`[backup] earlier_versions`](config.md#backup), after bunny 0.3.0).*
 
-**✓** "newest 20 minutes ago, 31 kept", with "`bunny earlier <file>` lists
+**✓** "newest 20 minutes ago, 31 kept", with "`bunny rewind <file>` lists
 a file's." under it.
 
 **⚠** "the newest earlier version is from 5 hours ago" (more than two

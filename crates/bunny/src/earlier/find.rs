@@ -1,6 +1,6 @@
 //! Finding a file's earlier versions, and bringing one back.
 //!
-//! `bunny earlier <file>` lists the versions of a file (or folder) in
+//! `bunny rewind <file>` lists the versions of a file (or folder) in
 //! /home that the earlier versions hold, newest first; `--restore <n>`
 //! copies one back next to it. Nothing is ever copied over the file you
 //! have: the copy gets the date in its name (`notes (from 2026-12-28
@@ -58,7 +58,7 @@ pub fn inside_home(absolute: &Path) -> Result<PathBuf> {
         );
     };
     if rel.as_os_str().is_empty() {
-        bail!("Name a file or folder inside /{HOME}, like: bunny earlier ~/Documents/notes.txt");
+        bail!("Name a file or folder inside /{HOME}, like: bunny rewind ~/Documents/notes.txt");
     }
     if absolute.starts_with(Path::new("/").join(FOLDER)) {
         bail!("That's inside the earlier versions themselves. Name the file where it was.");
@@ -119,7 +119,7 @@ fn size(bytes: u64) -> String {
     format!("{value:.1} {}", UNITS[unit])
 }
 
-/// What `bunny earlier <file>` prints. `shown` is the path as the person
+/// What `bunny rewind <file>` prints. `shown` is the path as the person
 /// should see it; `now` the time, for "today".
 pub fn render_list(shown: &Path, found: &[Found], any_versions: bool, now: i64) -> String {
     let mut out = String::new();
@@ -161,7 +161,7 @@ pub fn render_list(shown: &Path, found: &[Found], any_versions: bool, now: i64) 
     let _ = writeln!(
         out,
         "\nThe times are when each version was saved{}.\nTo get one back as a copy next to \
-         it (yours stays as it is):\n  bunny earlier {} --restore {pick}",
+         it (yours stays as it is):\n  bunny rewind {} --restore {pick}",
         if found.iter().any(|f| f.size.is_none()) {
             " (for a folder: when the earlier version was taken)"
         } else {
@@ -261,7 +261,7 @@ pub fn restore(
         let parent = shown.parent().unwrap_or(Path::new("/"));
         bail!(
             "The folder it was in isn't there any more ({}).\n  Bring that folder back \
-             first: bunny earlier {}",
+             first: bunny rewind {}",
             parent.display(),
             quoted(parent)
         );
@@ -306,14 +306,14 @@ pub fn restore(
     })
 }
 
-/// What `bunny earlier` with no file prints: how many there are.
+/// What `bunny rewind` with no file prints: how many there are.
 pub fn render_summary(versions: &[Version], now: i64) -> String {
     let (Some(oldest), Some(newest)) = (versions.first(), versions.last()) else {
         return no_versions_yet();
     };
     format!(
         "{} of the files in /{HOME}: the newest from {}, the oldest from {}.\n  \
-         To see a file's: bunny earlier <file>\n",
+         To see a file's: bunny rewind <file>\n",
         crate::words::count(versions.len(), "earlier version", "earlier versions"),
         local(newest.taken, now),
         local(oldest.taken, now)
@@ -441,7 +441,7 @@ mod tests {
         assert!(text.contains("6 bytes  the same as now\n"), "{text}");
         // The suggested one is the first that differs from now.
         assert!(
-            text.ends_with("  bunny earlier /home/you/notes.txt --restore 2\n"),
+            text.ends_with("  bunny rewind /home/you/notes.txt --restore 2\n"),
             "{text}"
         );
     }
@@ -538,7 +538,7 @@ mod tests {
         )
         .unwrap_err()
         .to_string();
-        assert!(err.contains("bunny earlier /home/you"), "{err}");
+        assert!(err.contains("bunny rewind /home/you"), "{err}");
     }
 
     #[test]

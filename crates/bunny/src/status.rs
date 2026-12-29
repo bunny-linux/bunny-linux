@@ -427,7 +427,7 @@ impl Status {
                     "✓",
                     &format!("newest {}, {} kept", ago(self.now - newest), shown.count),
                 );
-                more(out, "`bunny earlier <file>` lists a file's.");
+                more(out, "`bunny rewind <file>` lists a file's.");
             }
             newest => {
                 let what = match newest {
@@ -1642,7 +1642,7 @@ mod tests {
             text.contains("✓ File versions newest 20 minutes ago, 31 kept\n"),
             "{text}"
         );
-        assert!(text.contains("`bunny earlier <file>` lists a file's."));
+        assert!(text.contains("`bunny rewind <file>` lists a file's."));
         assert!(s.all_good());
 
         s.file_versions = Some(crate::earlier::Shown {

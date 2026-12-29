@@ -183,13 +183,13 @@ pub fn render(change: &Change) -> String {
             "Earlier versions of your files ([backup] earlier_versions):\n  + the {SERVICE} \
              service: every hour, a snapshot of /home in\n    /{FOLDER}. Kept: one an hour \
              for a day, one a day for a month,\n    then one a week. They're on the same \
-             drive, so a dead drive takes them too.\n    To get a file back: bunny earlier \
+             drive, so a dead drive takes them too.\n    To get a file back: bunny rewind \
              <file>\n\n"
         ),
         Change::Remove => format!(
             "Earlier versions of your files: turned off (earlier_versions = false under \
              [backup]):\n  - the {SERVICE} service. The earlier versions already kept stay \
-             in\n    /{FOLDER}, and `bunny earlier <file>` still finds them.\n\n"
+             in\n    /{FOLDER}, and `bunny rewind <file>` still finds them.\n\n"
         ),
         Change::CantHere(why) => format!(
             "✗ Earlier versions of your files ([backup] earlier_versions): can't be kept \
@@ -230,7 +230,7 @@ pub fn apply(
             let started = services.run(runner, &service("restart"))?;
             Ok(Some(if started {
                 "✓ Earlier versions of your files: the first one is taken now, then one \
-                 every hour.\n    To get a file back: bunny earlier <file>"
+                 every hour.\n    To get a file back: bunny rewind <file>"
                     .to_string()
             } else {
                 format!(
@@ -366,7 +366,7 @@ mod tests {
             "/home/.earlier-versions",
             "one an hour for a day, one a day for a month,",
             "a dead drive takes them too",
-            "bunny earlier <file>",
+            "bunny rewind <file>",
         ] {
             assert!(text.contains(part), "{part} in:\n{text}");
         }

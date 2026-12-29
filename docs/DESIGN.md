@@ -480,7 +480,7 @@ and never touches `@home`; bringing back a file never touches the system.
 
 - `[backup] earlier_versions = true` (off by default) sets up the
   `bunny-earlier-versions` OpenRC service (`supervise-daemon`, default
-  runlevel; module `earlier`). It runs `bunny earlier --keep-taking`: a
+  runlevel; module `earlier`). It runs `bunny rewind --keep-taking`: a
   read-only snapshot of `/home` into `/home/.earlier-versions/<YYYYMMDD-
   HHMMSS>` (UTC) when the newest is an hour old, looking at the clock
   every minute (a plain hour-long wait doesn't count time asleep). A
@@ -497,14 +497,14 @@ and never touches `@home`; bringing back a file never touches the system.
   btrfs `statfs`). Otherwise the plan shows ✗ with why, `bunny diff` lists
   it, and `bunny switch` stops before changing anything.
 - They're called "earlier versions", never backups: the same drive.
-- `bunny earlier <path>` (no root: snapshots keep owners and permissions)
+- `bunny rewind <path>` (no root: snapshots keep owners and permissions)
   lists a path's distinct versions newest first, a file by its
   modification time and size (the same size and time in consecutive
   snapshots is one version), a folder by snapshot time. `--restore <n>`
   copies one back next to it, `cp -a --reflink=auto`, as `<name> (from
   YYYY-MM-DD HH.MM).<ext>` in local time (` 2`… when taken), never over the
   file there; a path that's gone comes back under its own name. `bunny
-  earlier` alone counts them; `doas bunny earlier --now` takes one.
+  rewind` alone counts them; `doas bunny rewind --now` takes one.
 - Turning it off stops and removes the service; the versions stay.
 - `bunny status`: `File versions`, ⚠ when the newest is over two hours
   and ten minutes old or there's none.

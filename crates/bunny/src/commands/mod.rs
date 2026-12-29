@@ -2,25 +2,25 @@
 //! group, plus what they share: asking questions, running as root, and
 //! printing config problems.
 
-mod earlier;
 mod inspect;
 mod install;
 mod packages;
 mod publish;
 mod report;
 mod repos;
+mod rewind;
 mod secure_boot;
 mod switch;
 mod undo;
 mod wifi;
 
-pub(crate) use earlier::earlier_cmd;
 pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
 pub(crate) use packages::{add_cmd, add_flatpak_cmd, remove_cmd, search_cmd};
 pub(crate) use publish::publish;
 pub(crate) use report::report;
 pub(crate) use repos::{repo_add, repo_list, repo_remove};
+pub(crate) use rewind::rewind_cmd;
 pub(crate) use secure_boot::enroll_cmd;
 pub(crate) use switch::{switch, update_cmd};
 pub(crate) use undo::{boot_menu_cmd, clean_cmd, finish_undo_cmd, generations, rollback_cmd};

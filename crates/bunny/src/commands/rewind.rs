@@ -1,4 +1,4 @@
-//! `bunny earlier`: earlier versions of your files ([`crate::earlier`]).
+//! `bunny rewind`: earlier versions of your files ([`crate::earlier`]).
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -14,7 +14,7 @@ fn now() -> i64 {
         .unwrap_or(0)
 }
 
-pub(crate) fn earlier_cmd(
+pub(crate) fn rewind_cmd(
     path: Option<&Path>,
     restore: Option<usize>,
     take_now: bool,
@@ -60,7 +60,7 @@ pub(crate) fn earlier_cmd(
     let Some(version) = number.checked_sub(1).and_then(|i| found.get(i)) else {
         anyhow::bail!(
             "There's no earlier version {number} of {}: the list has {}.\n  To see them: \
-             bunny earlier {}",
+             bunny rewind {}",
             shown.display(),
             found.len(),
             path.display()

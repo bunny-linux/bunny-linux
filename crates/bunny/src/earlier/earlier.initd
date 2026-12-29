@@ -5,7 +5,7 @@
 #
 # Every hour it takes a read-only btrfs snapshot of /home into
 # /home/.earlier-versions and thins out the old ones: one an hour for a
-# day, one a day for a month, then one a week. `bunny earlier <file>` lists
+# day, one a day for a month, then one a week. `bunny rewind <file>` lists
 # a file's earlier versions and brings one back. To turn it off:
 # `earlier_versions = false` under [backup] in bunny.toml, then
 # `doas bunny switch`.
@@ -15,7 +15,7 @@ description="Keeps earlier versions of your files (bunny)"
 supervisor=supervise-daemon
 # start_pre picks the bunny that's there; this is for stopping.
 command="/usr/bin/bunny"
-command_args="earlier --keep-taking"
+command_args="rewind --keep-taking"
 output_log="/var/log/bunny/earlier-versions.log"
 error_log="/var/log/bunny/earlier-versions.log"
 # If it stops by itself, try again after a minute.

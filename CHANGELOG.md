@@ -15,7 +15,7 @@ a minor version can change how things work).
 - **Earlier versions of your files.** With `earlier_versions = true` under
   `[backup]`, bunny keeps a snapshot of `/home` every hour (one an hour for
   a day, one a day for a month, then one a week), on the same drive.
-  `bunny earlier <file>` lists a file's earlier versions, even one you
+  `bunny rewind <file>` lists a file's earlier versions, even one you
   deleted, and `--restore <number>` brings one back as a copy next to it,
   never over yours. `bunny status` says how old the newest is. They aren't
   a backup: a dead drive takes them too.
