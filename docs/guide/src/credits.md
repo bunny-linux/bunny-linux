@@ -74,7 +74,8 @@ Wayne Davison.
 ## The `bunny` tool
 
 `bunny` is written in [Rust](https://www.rust-lang.org) and uses these
-libraries (crates): anyhow, clap, libc, png, roxmltree, serde, serde_json,
+libraries (crates): anyhow, clap, clap_complete (the scripts that make Tab
+finish bunny's commands), libc, png, roxmltree, serde, serde_json,
 toml, toml_edit, and [Slint](https://slint.dev) for the graphical
 installer. Their licences are checked on every change (cargo-deny).
 Every day, [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and

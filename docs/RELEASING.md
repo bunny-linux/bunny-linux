@@ -178,6 +178,25 @@ version (`bunny-bin-0.2.0.ebuild`, `bunny-0.2.0.ebuild`), so a new release
 needs both copied to the new version in `bunny-overlay`, with their
 `Manifest` lines (`DIST <file> <size> BLAKE2B <hash> SHA512 <hash>`).
 
+**Tab completion, from the first release with `bunny completions`:** both
+ebuilds also install the shells' completion files, so Tab works with no
+line in `~/.bashrc` (bash needs `app-shells/bash-completion` to load it;
+zsh and fish load theirs by themselves). Add `inherit shell-completion`
+(next to `cargo` in `app-admin/bunny`) and, at the end of `src_install`:
+
+```sh
+	local bunny="${ED}/usr/bin/bunny"
+	"${bunny}" completions bash > bunny.bash || die
+	"${bunny}" completions zsh > _bunny || die
+	"${bunny}" completions fish > bunny.fish || die
+	newbashcomp bunny.bash bunny
+	dozshcomp _bunny
+	dofishcomp bunny.fish
+```
+
+Then the Guide's three "Finish bunny's commands with Tab" pages change
+their "It isn't set up for you yet" line to say which version does it.
+
 ## Trying the live USB image without releasing
 
 The ISO workflow also runs on pull requests that change the image

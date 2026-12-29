@@ -12,6 +12,11 @@ a minor version can change how things work).
 
 ### Added
 
+- **Tab finishes bunny's commands and options** in bash, zsh and fish.
+  `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
+  in your shell's start-up file turns it on (the Guide's "Finish bunny's
+  commands with Tab" says which). Package names and generation numbers
+  aren't completed yet.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
