@@ -12,13 +12,31 @@ use serde::de::DeserializeOwned;
 /// under it, what it means and a `Fix:` line.
 pub fn parse<T: DeserializeOwned>(text: &str) -> anyhow::Result<T> {
     toml::from_str(text).map_err(|err| {
-        let said = err.to_string();
+        let said = shorten_long_lines(&err.to_string());
         let line = err.span().map(|span| line_at(text, span.start));
         match explain(err.message(), text, line) {
             Some(help) => anyhow::anyhow!("{}\n{help}", said.trim_end()),
             None => anyhow::anyhow!("{}", said.trim_end()),
         }
     })
+}
+
+/// The longest line of the reader's message shown in full. The reader
+/// shows the whole line with the mistake, so a file with one enormous
+/// line (found by the fuzzer: 100,000 brackets) filled the screen.
+const LONGEST_LINE: usize = 200;
+
+/// `message` with each line longer than [`LONGEST_LINE`] cut short, with
+/// "…" where it was cut.
+fn shorten_long_lines(message: &str) -> String {
+    message
+        .lines()
+        .map(|line| match line.char_indices().nth(LONGEST_LINE) {
+            Some((cut, _)) => format!("{}…", &line[..cut]),
+            None => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The line (from 1) that byte `at` is on.
@@ -172,6 +190,14 @@ pub fn explain(message: &str, text: &str, line: Option<usize>) -> Option<String>
             "add the missing }, with a comma between its settings.",
         );
     }
+    if first.contains("recursion limit exceeded") {
+        return words(
+            "brackets [ ] or { } sit inside each other far more times than bunny reads (a real \
+             config needs two or three).",
+            "look for brackets that open and never close, and check that this file really is a \
+             bunny.toml.",
+        );
+    }
     None
 }
 
@@ -275,6 +301,29 @@ mod tests {
 
     fn mistake(text: &str) -> String {
         parse::<Sample>(text).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn very_deep_brackets_in_plain_words_and_short() {
+        // Found by the fuzzer: the reader's own words were only "recursion
+        // limit exceeded", under the whole 100,000-character line.
+        let said = mistake(&format!("packages = {}", "[".repeat(100_000)));
+        assert!(said.contains("sit inside each other"), "{said}");
+        assert!(said.contains("Fix: look for brackets"), "{said}");
+        assert!(said.len() < 2_000, "{} characters", said.len());
+        assert!(said.contains('…'), "{said}");
+    }
+
+    #[test]
+    fn long_lines_are_cut_at_a_character_not_a_byte() {
+        let line = "é".repeat(LONGEST_LINE + 5);
+        let short = shorten_long_lines(&format!("first\n{line}\nlast"));
+        let lines: Vec<&str> = short.lines().collect();
+        assert_eq!(lines[0], "first");
+        assert_eq!(lines[1].chars().count(), LONGEST_LINE + 1);
+        assert!(lines[1].ends_with('…'));
+        assert_eq!(lines[2], "last");
+        assert_eq!(shorten_long_lines("short"), "short");
     }
 
     #[test]

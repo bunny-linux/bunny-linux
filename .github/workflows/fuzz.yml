@@ -1,0 +1,95 @@
+name: Fuzz
+
+# An hour a day, throw random configs at bunny's config reader on GitHub's
+# machines (not the desktop) and look for crashes. A config can be wrong in
+# any way, but bunny must never panic on one: it must say what's wrong and
+# where. What's checked: crates/bunny/src/config_fuzz.rs.
+#
+# A crash opens (or adds to) an issue labelled "fuzz", with the input that
+# caused it in the run's files ("fuzz-crash"). The fix goes with that input
+# in crates/bunny/fuzz-cases/ (its README says how), so `cargo test` keeps
+# checking it.
+#
+# What the fuzzer has learned (its "corpus": the inputs that reach new
+# corners of the code) is kept between runs in GitHub's cache, so each day
+# starts where the last one stopped.
+
+on:
+  schedule:
+    - cron: "41 7 * * *"   # every day, 07:41 UTC (2:41 AM in Toronto)
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "How long to fuzz, in minutes"
+        default: "60"
+  pull_request:
+    paths:
+      - ".github/workflows/fuzz.yml"
+      - "crates/bunny/fuzz/**"
+      - "crates/bunny/src/config_fuzz.rs"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  fuzz:
+    name: random configs, no crashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/bunny/fuzz
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Bring back what earlier runs learned
+        uses: actions/cache@v4
+        with:
+          path: crates/bunny/fuzz/corpus/config
+          # A new key each run (so it's saved again); the newest old one
+          # is brought back.
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Start from real configs too
+        # The configs the VM tests install, and the example: the fuzzer
+        # changes them a little at a time, which finds more than pure noise.
+        run: |
+          mkdir -p crates/bunny/fuzz/corpus/config
+          cp tests/vm/configs/*.toml examples/bunny.toml crates/bunny/fuzz/corpus/config/ 2>/dev/null || true
+          for case in crates/bunny/fuzz-cases/*; do
+            [ "$(basename "$case")" = README.md ] || cp "$case" crates/bunny/fuzz/corpus/config/
+          done
+      - name: Fuzz
+        id: fuzz
+        working-directory: crates/bunny
+        env:
+          # Pull requests that change the fuzzer only check that it runs.
+          MINUTES: ${{ github.event_name == 'pull_request' && '2' || inputs.minutes || '60' }}
+        run: |
+          set -o pipefail
+          cargo fuzz run config -- -max_total_time=$((MINUTES * 60)) -max_len=65536 -timeout=10 2>&1 | tail -n 200 | tee ../../fuzz.txt
+      - name: Keep the input that crashed it
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crash
+          path: crates/bunny/fuzz/artifacts/config/
+          if-no-files-found: ignore
+      - name: Open or update an issue
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="$(printf 'The daily fuzz run found a config that makes bunny crash (or a broken config whose message does not say which file it is in).\n\nThe input is in this run'"'"'s files, "fuzz-crash": %s\nWhat to do with it: crates/bunny/fuzz-cases/README.md.\n\nThe end of what the fuzzer printed:\n\n```\n%s\n```\n' \
+            "$run" "$(tail -c 50000 fuzz.txt)")"
+          gh label create fuzz --color 8E6CEF --description "A crash found by the daily fuzz run" 2>/dev/null || true
+          existing="$(gh issue list --label fuzz --state open --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Fuzz: a config makes bunny crash" --label fuzz --body "$body"
+          fi
