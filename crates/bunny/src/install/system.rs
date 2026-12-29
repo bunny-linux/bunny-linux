@@ -655,6 +655,7 @@ pub fn limine_menu(
         &limine::Inputs {
             root_options: Some(root_options.trim()),
             kernel_options: &[],
+            other_starts: None,
             going_back: None,
         },
     )

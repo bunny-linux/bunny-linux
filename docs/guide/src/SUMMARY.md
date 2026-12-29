@@ -42,10 +42,8 @@
   - [Back up your files and your config](tasks/backup.md)
   - [Free up space](tasks/free-space.md)
   - [When something goes wrong](tasks/when-things-go-wrong.md)
-- [Hardware]()
-  - [Set up your graphics card](tasks/graphics-card.md)
-  - [Graphics drivers and processor updates, in detail](tasks/hardware.md)
-  - [Sound](tasks/sound.md)
+- [Games]()
+  - [Play Fortnite (NVIDIA, by hand)](tasks/fortnite.md)
 - [System and security]()
   - [Start a program at boot (services)](tasks/services.md)
   - [Turn on the firewall](tasks/firewall.md)
@@ -60,6 +58,17 @@
   - [Build programs for your processor (CPU features)](tasks/cpu-features.md)
 - [More than one computer]()
   - [Set up the same system on another computer](tasks/another-computer.md)
+
+# Computer Hardware
+
+- [Find your computer](hardware/find-your-computer.md)
+- [Laptops]()
+  - [ASUS ROG Zephyrus G16 (GU605CM)](hardware/asus-rog-zephyrus-g16-gu605cm.md)
+- [PC hardware]()
+  - [Set up your graphics card](tasks/graphics-card.md)
+  - [Graphics drivers and processor updates, in detail](tasks/hardware.md)
+  - [Sound](tasks/sound.md)
+- [Tested on: computers Bunny Linux has run on](reference/tested-hardware.md)
 
 # Going further
 
@@ -78,9 +87,10 @@
   - [Testing Bunny Linux in a virtual machine](reference/testing-in-a-vm.md)
   - [Helping test: send what confused you](start/helping-test.md)
   - [Developer mode: sending reports](reference/developer-mode.md)
-  - [Tested on: computers Bunny Linux has run on](reference/tested-hardware.md)
 
 ---
+
+[Privacy](privacy.md)
 
 [Glossary](glossary.md)
 

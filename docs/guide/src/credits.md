@@ -90,6 +90,24 @@ installer. Their licences are checked on every change (cargo-deny).
   [NixOS manual](https://nixos.org/manual/nixos/stable/): what worked, and
   what left the maintainer stuck.
 
+## Games
+
+- [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite)
+  by firesand (MIT licence): the scripts behind
+  [Play Fortnite](tasks/fortnite.md), and the helper that runs Epic's
+  anti-cheat service on OpenRC.
+- [CachyOS](https://cachyos.org): the signed kernel, NVIDIA modules and boot
+  manager that page uses.
+- The projects firesand's work builds on:
+  [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux),
+  [cachy-arch](https://github.com/vylness/cachy-arch) and
+  [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx).
+- [asus-linux](https://gitlab.com/asus-linux/asusctl) (asusctl) and the Linux
+  kernel's ASUS keyboard driver: they worked out how these keyboards are
+  spoken to, which the
+  [Zephyrus G16's keyboard light fix](hardware/asus-rog-zephyrus-g16-gu605cm.md)
+  relies on.
+
 ## How it was made
 
 Bunny Linux is designed by its maintainer. Most of the code, tests and

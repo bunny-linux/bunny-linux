@@ -241,6 +241,7 @@ kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 |---|---|---|---|
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
 | `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
+| `other_starts` | menu name = firmware's name | none | Other ways to start this computer (Windows, the Fortnite start) in Limine's menu. Limine only. See below. |
 | `loader` | `"grub"` / `"limine"` | `"grub"` | Which boot menu starts the computer. Chosen at install (`bunny install --loader limine`, written to the host file); bunny doesn't move an installed system to the other one, and says so in `bunny plan` if the config and the system disagree. See [Limine](install.md#limine). |
 | `secure_boot` | `true` / `false` | `false` | Secure Boot with your own keys: installs sbctl, makes the keys before anything is installed, turns on Gentoo's `secureboot` USE flag (the kernel signs itself) and sets GRUB up to start with them. GRUB only for now. Usually in the host file. Then `bunny secure-boot enroll`. See [Secure Boot](../tasks/secure-boot.md). |
 | `check` | `true` / `false` | `true` | After every start, check what went wrong (services that didn't start, microcode that didn't load) and write it to `/var/log/bunny/boot-check.log`; in developer mode, anything new is kept for a report. A switch adds the `bunny-boot-check` service (and, where elogind is set up, a script that checks again after waking from sleep), or with `false` removes them. It doesn't touch the boot menu or the startup image. See [Every start is checked](status.md#every-start-is-checked). |
@@ -274,6 +275,36 @@ menu (`/boot/limine/limine.conf`) instead.
 `bunny import` writes the options already in bunny's block as
 `kernel_options`, and lists any others the system started with as a comment,
 for you to add.
+
+**`other_starts`** puts another start of this computer in Bunny Linux's own
+boot menu, so you don't need the firmware's (the one behind Esc, F8, F11 or
+F12). It works with Limine only, for now. First see what the firmware calls
+your other starts:
+
+```sh
+doas efibootmgr
+```
+
+Each line that starts with `Boot` and a number is one, with its name next to
+it, like `Boot0007* Gentoo EAC`. Only the ones in the `BootOrder` line count.
+Then write the name you want in the menu, and the firmware's name for it. It
+belongs in this computer's host file, `hosts/<host name>.toml`, because
+another computer has other starts:
+
+```toml
+[boot]
+other_starts = { Fortnite = "Gentoo EAC", Windows = "Windows Boot Manager" }
+```
+
+After `doas bunny apply`, they're in the menu right under Bunny Linux.
+Picking one restarts the computer once, straight into the other system, as
+if you had picked it in the firmware's menu. Nothing of Bunny Linux's is in
+between, so Secure Boot and anti-cheats see the other system's own files
+only. The restart after that is Bunny Linux again.
+
+A start the firmware doesn't have is left out of the menu, and `bunny plan`
+says so and lists the names it does have. If a firmware (BIOS) update
+forgets one, `doas bunny boot-menu` takes it out of the menu.
 
 ## `[desktop]`
 

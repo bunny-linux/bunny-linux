@@ -1,7 +1,7 @@
 # Welcome
 
 This is the guide to **Bunny Linux** and its tool, **bunny**. Bunny Linux
-is an **alpha** (0.1, December 2026): it works, it's young, and it gets
+is an **alpha** (0.2, December 2026): it works, it's young, and it gets
 better with every person who tries it.
 
 It has four parts:
@@ -52,5 +52,6 @@ and throws away in [Undo a change](tasks/undo.md).
 Come say hi on the **[Bunny Linux server on Fluxer](https://fluxer.gg/lsOH4EAo)**,
 a chat app a lot like Discord. Ask for help, share your setup, or tell us
 which page of this Guide left you guessing. For news and progress, follow
-Bunny Linux on [Mastodon](https://mastodon.social/@bunnylinux) or
-[Bluesky](https://bsky.app/profile/bunnylinux.org).
+Bunny Linux on [Mastodon](https://mastodon.social/@bunnylinux),
+[Bluesky](https://bsky.app/profile/bunnylinux.org) or
+[X](https://x.com/bunnylinuxorg).

@@ -288,6 +288,9 @@ aside the moment the computer is in use.
     `SEED=<seed> sh tinderbox.sh` in a test VM tries the same packages and
     flags again. The whole output of each failed try is in the round's
     `daytime.txt` (lines starting with `    :`), not on the issue.
+  - `hyprland-install` (by hand for now, not in the turns) installs the
+    Hyprland config on the spare disk, whatever day it is. When the first
+    switch stops, it prints why: hyproverlay changes any day.
 
   `tools/test-box/daytime.sh` runs one round. A test in `tests/vm` with the
   line `# schedule: daytime` is a daytime test: the nightly run of `main`

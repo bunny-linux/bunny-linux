@@ -1,6 +1,7 @@
-/* bunnylinux.org: plain HTML and CSS, no scripts, no requests to other
-   sites. The look from docs/DESIGN.md: true black, warm white text, Geist
-   for words, Geist Mono for anything that is "the system". */
+/* bunnylinux.org: plain HTML and CSS, no requests to other sites. One
+   small script, only for the arrows on the News page (shots.js). The look
+   from docs/DESIGN.md: true black, warm white text, Geist for words,
+   Geist Mono for anything that is "the system". */
 @font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
@@ -80,3 +81,22 @@ pre.term.bunny { color: var(--text); border-color: var(--edge); }
 
 @media (max-width: 620px) { ol.flow li + li::before { display: none; } }
 @media (max-width: 620px) { h1.hero { font-size: 44px; } .quote { padding: 28px; } }
+
+/* News page: one card per story. */
+.story { gap: 18px; padding: 36px; scroll-margin-top: 24px; }
+.story h2 { font-size: 26px; line-height: 1.25; }
+.story h3 { margin: 10px 0 0; font-size: 17px; font-weight: 600; }
+.story p { font-size: 17px; max-width: 680px; }
+.shots { position: relative; margin: 6px 0; }
+.track { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 12px; }
+.track::-webkit-scrollbar { display: none; }
+.track figure { flex: 0 0 100%; margin: 0; scroll-snap-align: start; }
+.shots button { position: absolute; top: calc(50% - 38px); width: 44px; height: 44px; border-radius: 999px; border: 0; background: var(--text); color: #000; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); font: 500 18px Geist, system-ui, sans-serif; cursor: pointer; }
+.shots button:hover { background: #fff; }
+.shots button.back { left: 14px; }
+.shots button.on { right: 14px; }
+.shots button[hidden] { display: none; }
+.story img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.story figcaption, .story p.fine { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--soft); }
+.story code { color: var(--text); font-size: 0.92em; }
+@media (max-width: 620px) { .story { padding: 24px; } nav.site { gap: 14px 20px; } }
