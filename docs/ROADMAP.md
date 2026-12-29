@@ -1215,13 +1215,34 @@ go into 0.2:
    startup image and `quiet splash loglevel=3 vt.global_cursor_default=0`.
    Both GRUB and Limine. VM test: a start with it on, Plymouth ran, Esc
    behaviour as a LOOK line.
-2. [ ] **Limine's look:** its menu in Bunny's palette (black, warm white
-   text, the accent for the selection), "Bunny Linux" branding, the font
-   size right on high-resolution screens, and `[boot] menu = "hidden" |
-   "always" | "timeout"` (DESIGN.md's `[boot]` block).
-3. [ ] **GRUB's look:** a `bunny` GRUB theme in the same palette, the menu
-   hidden by default (Esc shows it), `GRUB_GFXPAYLOAD_LINUX=keep` for a
-   flicker-free handoff to Plymouth.
+2. [ ] **Limine's look and its `menu` setting** (the maintainer, December 28:
+   "the functionality of it, the ease of use matter the most"; after the
+   backups). Tried in a VM with Limine 12.9.3, so all of it is possible:
+   - **Plain black with off-white text.** The logo and "Bunny Linux" are in
+     the background picture (`wallpaper`), with "Up and down to choose ·
+     Enter to start" in place of Limine's help lines
+     (`interface_help_hidden`). `interface_branding` empty. Terminus Bold as
+     the font, with empty rows above and below each letter (`term_font_size:
+     8x24`), so the lines have room; it needs a line in the Credits (OFL).
+   - **Short names**, because one long line pushes the whole list to the left:
+     "Undo the last change" and "Earlier versions", with the date and the
+     reason in the `comment` line at the bottom. "Other kernels" goes last,
+     and at most five earlier versions are listed, or they run into the logo.
+   - The picture is stretched to the screen, so bunny makes it in the
+     screen's own shape. With an enrolled Secure Boot hash, the picture and
+     the font need their hashes in the menu too.
+   - **`[boot] menu`, three choices:** shown (the default: 5 seconds, any key
+     stops the countdown; it's 3 today), quiet (nothing on the screen; a key
+     press in those seconds brings the menu up: Limine's `quiet`), or wait
+     until you choose (`timeout: no`). Waiting is never the default: after a
+     power cut the computer would stay at the menu.
+   - **Undo is never out of reach:** in quiet mode the menu also shows by
+     itself after a start that failed (the start check knows).
+   - This replaces DESIGN.md's "hidden by default" (`[boot]` block and "Boot
+     experience"): change it there in the same PR.
+3. [ ] **GRUB's look:** the same black menu, the same names and the same
+   `[boot] menu` choices (shown by default), after Limine's.
+   `GRUB_GFXPAYLOAD_LINUX=keep` for a flicker-free handoff to Plymouth.
 4. [ ] **The login screen, part 1:** greetd with a Quickshell greeter in
    the look (black, centred clock, the user, a password field, the accent
    on focus), `[desktop] login = "bunny"`; falls back to greetd's text
