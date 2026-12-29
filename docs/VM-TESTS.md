@@ -272,6 +272,22 @@ aside the moment the computer is in use.
     an installed system always has one) and puts that lock back with the
     config after each undo, so `bunny diff` afterwards also checks the exact
     versions came back.
+  - `tinderbox` (after Gentoo's tinderbox) runs `bunny add` on small
+    packages picked at random, often with one or two USE flags changed at
+    random, and now and then a flag or a name that doesn't exist, for 45
+    minutes or 10 tries. It checks bunny's words, not Gentoo's builds:
+    when a try fails, bunny must print a ✗ line saying what went wrong and,
+    after it, a next step (a `Fix:` line or a command to run). A message
+    without them, one bunny says it doesn't recognise yet, or one that
+    only quotes emerge's own text ("emerge still can't work out a plan"), is a LOOK
+    line with the end of what bunny printed: a message to improve. A crash
+    (a Rust panic), or "done" without the package installed, is a FAIL. The
+    check is `tests/vm/helpers/tinderbox-judge.sh` (`sh
+    tests/vm/helpers/tinderbox-judge.sh --self-test` checks it, and so does
+    `cargo test`). The round's last LOOK line lists every try and its seed;
+    `SEED=<seed> sh tinderbox.sh` in a test VM tries the same packages and
+    flags again. The whole output of each failed try is in the round's
+    `daytime.txt` (lines starting with `    :`), not on the issue.
   - `hyprland-install` (by hand for now, not in the turns) installs the
     Hyprland config on the spare disk, whatever day it is. When the first
     switch stops, it prints why: hyproverlay changes any day.
