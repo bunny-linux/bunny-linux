@@ -78,7 +78,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::commands::{
     add_cmd, add_flatpak_cmd, clean_cmd, diff_cmd, explain_cmd, generations, lock_cmd, remove_cmd,
-    report, report_problems, rollback_cmd, search_cmd, switch, update_cmd,
+    report, report_problems, rollback_cmd, runner_for, search_cmd, switch, update_cmd,
 };
 use crate::config::Config;
 
@@ -587,7 +587,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let result = report_problems(&cfg, &config);
             // Flags that do nothing are a warning: the config still works.
             let unknown = use_check::unknown_flags(&cfg, Path::new("/"));
-            if let Some(note) = use_check::note(&unknown) {
+            let decided = use_check::decided_flags(&cfg, runner_for(true).as_mut());
+            for note in [use_check::note(&unknown), use_check::decided_note(&decided)]
+                .into_iter()
+                .flatten()
+            {
                 eprint!("\n{note}");
             }
             Ok(result)
@@ -598,7 +602,9 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 eprintln!("Fix these first, then run `bunny plan` again.");
                 return Ok(ExitCode::FAILURE);
             }
-            let plan = plan::make(&cfg, &root)?;
+            let mut plan = plan::make(&cfg, &root)?;
+            let mut runner = runner_for(root == Path::new("/"));
+            plan.decided_flags = use_check::decided_flags(&cfg, runner.as_mut());
             print!("{}", progress::say(&plan.render()));
             let lock_path = lock::path_for(&config);
             if lock_path.exists() {

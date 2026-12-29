@@ -215,7 +215,9 @@ it finds becomes its own fix here.
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
     Found by its first two runs (December 24), for a fix of their own:
-    - **A USE flag the profile doesn't allow is dropped without a word.**
+    - [~] **A USE flag the profile doesn't allow is dropped without a word**
+      (`daily/flags-the-profile-decides`: the Portage helper says which flags
+      the profile decides).
       `[pkg."sys-apps/lm-sensors"] use = ["abi_s390_64"]` (a flag the
       amd64 profile masks): the switch said "✓ This system now matches
       bunny.toml", but the flag isn't on the package. `use_check.rs`
