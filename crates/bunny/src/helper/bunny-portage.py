@@ -735,7 +735,9 @@ def resolve(args):
                     f.write(cp + " " + " ".join(names) + "\n")
 
         def choose(cp, name, on, reason):
-            if chosen.get(cp, {}).get(name) == on:
+            # systemd can't be installed on an OpenRC system, so turning its
+            # flag on never helps (DESIGN.md, "Init systems").
+            if chosen.get(cp, {}).get(name) == on or (name == "systemd" and on):
                 return False
             chosen.setdefault(cp, {})[name] = on
             why["use"].setdefault(cp, reason)
@@ -791,6 +793,7 @@ def resolve(args):
                     why["licenses"].setdefault(cp, "licence not accepted by default, needed by %s" % (parent or "what you asked for"))
                     changed = True
             for cp, options in _required_use(out):
+                options = [f for f in options if f != "systemd"] or options
                 pick = next((f for f in PREFERRED if f in options), options[0])
                 if not any(chosen.get(cp, {}).get(f) for f in options):
                     changed |= choose(cp, pick, True, "needs one of %s" % " ".join(options))

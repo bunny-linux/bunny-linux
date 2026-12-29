@@ -98,7 +98,7 @@ that writes as root, with its safety net and what to review first):
 |---|---|
 | `helper.rs` + `helper/bunny-portage.py` | Asks Portage's own library what emerge would do (install list, depclean), as JSON. |
 | `emerge.rs` | Reads emerge's output: the install list, progress, messages, build times. |
-| `explain.rs` | Turns emerge's messages into plain English with a fix. One recogniser per kind of message. |
+| `explain.rs` | Turns emerge's messages into plain English with a fix. One recogniser per kind of message; `explain/needs_systemd.rs` for packages that would bring in systemd. |
 | `progress.rs` | The progress line during installs. |
 | `interrupt.rs` | Ctrl+C: safe at questions and during installs. |
 | `dev.rs` | Developer mode: recording commands and sending reports. |

@@ -7,6 +7,8 @@ use std::fmt::Write as _;
 
 use crate::import::strip_version;
 
+mod needs_systemd;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Severity {
     /// emerge stopped because of this.
@@ -92,7 +94,16 @@ enum Kind {
     Use,
     Keywords,
     Masked,
+    Systemd,
     Other,
+}
+
+/// Whether emerge stopped because something would bring in systemd. No USE
+/// flag or testing version bunny could add changes that.
+pub fn needs_systemd(output: &str) -> bool {
+    recognise(output)
+        .iter()
+        .any(|(kind, _)| *kind == Kind::Systemd)
 }
 
 /// Everything recognised in emerge's text, with the kind of each.
@@ -100,6 +111,11 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     // Color codes are invisible on screen but break reading the text.
     let output = strip_ansi(output);
     let lines: Vec<&str> = output.lines().map(str::trim_end).collect();
+    // The cause of everything else in the message, so it's said alone.
+    let systemd = needs_systemd::explain(&lines);
+    if !systemd.is_empty() {
+        return systemd.into_iter().map(|e| (Kind::Systemd, e)).collect();
+    }
     let mut found = Vec::new();
     let mut add = |kind, list: Vec<Explanation>| found.extend(list.into_iter().map(|e| (kind, e)));
     add(Kind::Use, use_changes(&lines));
@@ -132,6 +148,9 @@ pub fn explain_with_problems(
 ) -> Vec<Explanation> {
     let text = recognise(output);
     let mut data = from_problems(problems);
+    if text.iter().any(|(kind, _)| *kind == Kind::Systemd) {
+        data.clear();
+    }
     if text
         .iter()
         .any(|(kind, e)| *kind == Kind::Use && is_rules_conflict(e))

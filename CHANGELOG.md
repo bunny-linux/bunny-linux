@@ -51,6 +51,13 @@ a minor version can change how things work).
   what to look for. Found by the new daily fuzz run, which throws millions
   of random configs at bunny on GitHub's machines to make sure none makes
   it crash.
+- A program that needs systemd, which Bunny Linux doesn't use, now gets a
+  plain answer: which USE flag to turn off, or that it can't be installed
+  here. Before, bunny suggested turning `systemd` on for more packages, then
+  showed emerge's list of blocked packages. Found by the tinderbox, the
+  daytime test that installs random packages with random flags.
+- When the settings bunny finds aren't enough to install something, it now
+  explains what's still in the way itself, instead of quoting emerge.
 - `bunny diff` could say the system didn't match your config, and
   exit with 1, without listing anything. That happened when the only
   differences were things bunny sets up itself (the console font, waiting

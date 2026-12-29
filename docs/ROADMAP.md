@@ -223,8 +223,8 @@ it finds becomes its own fix here.
       `use.mask` or `package.use.mask` (or forced on, for a `-flag`) needs
       the same ⚠ in `bunny check` and the plan, saying the profile decides
       it and how to see why (`portageq` or `emerge -pv`).
-    - **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
-      (December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
+    - [~] **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
+      (`daily/systemd-flag-on-openrc`; December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
       sys-apps/systemd, which blocks systemd-utils; bunny suggested turning
       `systemd` on for dbus too, then quoted emerge's "Conflict: 2 blocks"
       wall ("Even with these, emerge still can't work out a plan"). The
@@ -776,6 +776,9 @@ unattended sessions.
     request still installed. Guide box on "Install a program". Check: a VM
     `bunny add` of a package that hard-needs systemd next to one that
     doesn't; the second installs, the first is explained.
+    (The explanation, the resolver's part and the Guide section are in
+    `daily/systemd-flag-on-openrc`, fixes list 17. Still to do: the mask, so
+    nothing can pull systemd in, and installing the rest of the request.)
 4j. **Use the desktop's idle nights for more testing** (the maintainer,
     December 16: "push my hardware… I barely make use of it"). The PR tests
     already use 15 of the desktop's 16 threads, so more testing comes from

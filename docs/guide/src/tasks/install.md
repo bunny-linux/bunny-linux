@@ -266,8 +266,52 @@ For Spotify it looks like this:
 Saying yes adds `license = ["Spotify"]` to `[pkg."media-sound/spotify"]`
 (see [`license`](../reference/config.md#pkgcategoryname)).
 
-If emerge still can't work it out, bunny says so, shows the end of emerge's
-message, and changes nothing.
+If emerge still can't work it out, bunny says what's in the way and how to
+fix it, and changes nothing. For a message it doesn't know yet, it shows the
+end of emerge's own.
+
+## Software that needs systemd
+
+**systemd** is the program that starts most Linux systems and their
+services. Bunny Linux starts with OpenRC instead, and the two can't be
+installed together. Many programs can use systemd but don't need it: for
+those it's a USE flag called `systemd`, which is off here.
+
+> **If you see this:**
+>
+> ```text
+> ✗ tmux's USE flag `systemd` needs systemd, which this system doesn't use.
+>   Bunny Linux starts with OpenRC, and the two can't be installed together.
+>   The flag is optional: tmux installs without it.
+>   Fix: take "systemd" out of `use` in your bunny.toml. If it isn't there,
+>        the package turns it on by itself, so turn it off:
+>        [pkg."app-misc/tmux"]
+>        use = ["-systemd"]
+> ```
+>
+> Nothing was changed. Open your `bunny.toml`, look for `systemd` under that
+> package (or under `[build]`), and take it out. If it isn't in there, add
+> the two lines at the end of the message.
+
+Then install it again:
+
+```sh
+bunny add <package>
+```
+
+It worked when the end says `✓ This system now matches` and your config's
+name.
+
+> **If you see this:** `✗ <package> needs systemd, which this system doesn't
+> use.` with nothing about a USE flag: the program only works with systemd,
+> so it can't be installed on Bunny Linux. Nothing was changed. `bunny search
+> <what it does>` may find another program for the same job, or the program
+> may exist as a [Flatpak](flatpak.md).
+
+What this can't do yet: when you add several programs at once and one of
+them needs systemd, none is installed. Leave that one out and add the others
+again. The big example is GNOME, which leans on systemd throughout, so it
+isn't offered as a desktop.
 
 ## When bunny.lock holds back something it needs
 
@@ -393,3 +437,6 @@ To remove one: `flatpak uninstall --user org.videolan.VLC`.
 > installs it system-wide (`/var/lib/flatpak`), and every user sees it.
 
 (`bunny update` doesn't update Flatpaks yet.)
+
+*"Software that needs systemd" was last checked with bunny 0.3.0 (a build of
+`main` with this message).*

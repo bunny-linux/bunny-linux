@@ -886,6 +886,33 @@ fn a_refusal_without_settings_to_offer_changes_nothing_and_is_explained() {
 }
 
 #[test]
+fn a_flag_that_needs_systemd_is_explained_before_the_resolver_runs() {
+    // The tinderbox, December 27: tmux with USE="systemd". The resolver
+    // spent minutes and suggested turning it on for dbus as well.
+    let root = fake_system();
+    let world = portage::world_path(root.path());
+    let world_before = std::fs::read_to_string(&world).unwrap();
+    let config = Config::parse(CONFIG).unwrap();
+    let plan = plan::make(&config, root.path()).unwrap();
+    let mut runner = Scripted {
+        replies: vec![("--pretend --update", false, fixture("systemd-flag.txt"))],
+        ..Scripted::default()
+    };
+    let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("so nothing was changed"), "{err}");
+    assert!(err.contains("tmux's USE flag `systemd`"), "{err}");
+    assert!(!err.contains("dbus"), "{err}");
+    assert!(
+        !runner.commands.iter().any(|c| c.contains("resolve")),
+        "the resolver isn't asked: {:?}",
+        runner.commands
+    );
+    assert_eq!(std::fs::read_to_string(&world).unwrap(), world_before);
+}
+
+#[test]
 fn a_refusal_is_explained_from_the_helpers_data() {
     let root = fake_system();
     let world = portage::world_path(root.path());
