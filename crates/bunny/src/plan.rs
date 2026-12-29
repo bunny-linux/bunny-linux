@@ -364,6 +364,9 @@ impl Plan {
         if !self.boot.kernel_options.is_empty() {
             parts.push("kernel options".into());
         }
+        if !self.boot.other_starts.is_empty() {
+            parts.push("other starts in the boot menu".into());
+        }
         if self.boot.install_module.is_some() {
             parts.push("boot menu undo".into());
         }
@@ -925,6 +928,20 @@ impl Plan {
                  undoing this change puts it back.\n\n"
             });
         }
+        let starts = &self.boot.other_starts;
+        if !starts.is_empty() {
+            out.push_str("Other starts in the boot menu ([boot] other_starts):\n");
+            for (title, name) in &starts.add {
+                let _ = writeln!(out, "  + {title} (the firmware's \"{name}\")");
+            }
+            for (title, name) in &starts.remove {
+                let _ = writeln!(out, "  - {title} (the firmware's \"{name}\")");
+            }
+            out.push_str(
+                "    Picking one restarts the computer once, straight into it.\n    \
+                 The restart after that is Bunny Linux again.\n\n",
+            );
+        }
         if !self.boot.tidy.is_empty() {
             out.push_str("Boot menu, tidied:\n");
             for item in &self.boot.tidy {
@@ -1068,6 +1085,16 @@ impl Plan {
                  To check it too, run with {}: {} bunny plan\n",
                 crate::security::admin(),
                 crate::security::admin()
+            );
+        }
+        let starts = &self.boot.other_starts;
+        for (title, name) in &starts.missing {
+            let _ = writeln!(
+                out,
+                "Note: {title} isn't in the boot menu, because the firmware has no start called \
+                 \"{name}\".\n  It has: {}.\n  Write one of those names in [boot] \
+                 other_starts, exactly as it is here.\n",
+                starts.firmware.join(", ")
             );
         }
         if !self.boot.problems.is_empty() {

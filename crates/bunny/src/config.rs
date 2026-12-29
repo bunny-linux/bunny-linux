@@ -117,6 +117,9 @@ pub struct Host {
 pub struct HostBoot {
     #[serde(default)]
     pub kernel_options: Vec<String>,
+    /// Added to the main config's (this computer's wins for the same name).
+    #[serde(default)]
+    pub other_starts: crate::boot::other_starts::Starts,
     /// Set by `bunny install --loader limine`; replaces the main config's.
     #[serde(default)]
     pub loader: Option<crate::boot::Loader>,
@@ -608,6 +611,7 @@ impl Config {
         if let Some(on) = host.boot.secure_boot {
             self.boot.secure_boot = on;
         }
+        self.boot.other_starts.extend(host.boot.other_starts);
         for option in host.boot.kernel_options {
             if !self.boot.kernel_options.contains(&option) {
                 self.boot.kernel_options.push(option);
@@ -816,6 +820,28 @@ impl Config {
             &["boot", "kernel_options"],
             &mut problems,
         );
+        for (title, name) in &self.boot.other_starts {
+            if let Some(why) = crate::boot::other_starts::invalid(title, name) {
+                problems.push(Problem {
+                    what: format!("In [boot] other_starts: {why}."),
+                    fix: "Write the name you want in the menu, then the firmware's name for \
+                          that start, like { Windows = \"Windows Boot Manager\" }."
+                        .into(),
+                    at: Key::item(&["boot", "other_starts"], title),
+                });
+            }
+        }
+        if !self.boot.other_starts.is_empty() && self.boot.loader != crate::boot::Loader::Limine {
+            problems.push(Problem {
+                what: "[boot] other_starts only works with Limine for now, and this computer \
+                       starts with GRUB."
+                    .into(),
+                fix: "Take the line out. The firmware's own boot menu (often Esc, F8, F11 or \
+                      F12 while the computer starts) can start the others."
+                    .into(),
+                at: Key::item(&["boot"], "other_starts"),
+            });
+        }
         problems.extend(self.hardware.problems());
         problems.extend(self.build.problems());
 

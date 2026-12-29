@@ -1478,6 +1478,14 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   rewritten after each switch and, through
   `/etc/kernel/postinst.d/91-bunny-limine.install` (`bunny boot-menu`), after
   each kernel install; a menu with no kernel or no `root=` is never written.
+  `[boot] other_starts` (menu name = firmware's name) adds a marked block
+  under "Bunny Linux" with Limine's `efi_boot_entry` protocol: it sets the
+  firmware's BootNext and restarts, rather than starting the other system's
+  files itself. So that system's measured and signed chain has nothing of
+  ours in it, which anti-cheats and BitLocker look at. bunny reads the
+  firmware's list from efivarfs and leaves out a name that isn't in its
+  order: Limine would only show an error for it. GRUB can't set BootNext, so
+  `bunny check` refuses the setting there.
   "Undo the last change" and "Earlier versions" are a marked block at the
   end of the menu, built from the same generations as GRUB's. They start the
   copies `crates/bunny/src/kernels.rs` already keeps on a separate `/boot`
