@@ -695,7 +695,7 @@ against the code and the Guide):
     doesn't start, the fix comes before anything else on this list.
 
 Added December 30, from #594's VM test (reproduced by hand the same day;
-the fix is in `daily/glibc-never-back`):
+the fix is in `daily/keep-glibc`):
 
 58. [~] **A fresh install's first switch can stop on glibc, on days when
     Gentoo's package list is behind its ready-made packages.** The list is
