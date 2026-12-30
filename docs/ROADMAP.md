@@ -3763,6 +3763,20 @@ instead of assuming. btrfs stays required for undo.
       removed from the config is reported, not removed, since that loses
       their files). Passwords stay out of the config (set with `passwd`, or
       a hashed password file outside the repo, the secrets layer).
+      **Default apps too** (the maintainer, December 30): which app opens a
+      web page, a picture, a PDF, as lines under that user, so the choice
+      follows you to a new computer. bunny writes them to the standard file
+      (`~/.config/mimeapps.list`), so they work on any desktop, with or
+      without Binky; Binky's Settings only edits the same lines. bunny manages
+      only the lines that are in the config and keeps everything else in that
+      file, which stays the user's own (never root's). Some desktops' own
+      settings write to it as well: when the two disagree, `bunny status`
+      says so and how to keep either one, and nothing is overwritten without
+      asking. An app that isn't installed is said, not written. The Guide
+      page says what it can't do: a desktop may have its own file that comes
+      first, and no X11 desktop is tested yet. VM test: a choice in the
+      config opens the right app, your own lines are still there after a
+      switch, and a change made outside bunny is reported, not undone.
 - [ ] **Mounts in bunny.toml instead of hand-editing fstab** (now part of
       `[disk]`, 0.3, decided December 15; the notes below still apply): the installer
       writes fstab today and nothing manages it after. `[mounts."/data"]
