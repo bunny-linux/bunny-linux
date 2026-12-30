@@ -39,13 +39,23 @@ pub(crate) fn switch_inner(
     root: &Path,
     removal_requested: bool,
 ) -> anyhow::Result<Switched> {
-    switch_with(config, yes, root, removal_requested, 0, &[])
+    switch_with(config, yes, root, removal_requested, Tries::default(), &[])
 }
 
 /// How many times a switch may add the resolver's settings and try again.
 /// One normally does it; a second covers what only shows up once the
 /// first set is in (the resolver works from the config as it was).
 const RESOLVE_TRIES: u8 = 4;
+
+/// Where a switch that adds settings and tries again is.
+#[derive(Debug, Clone, Copy, Default)]
+struct Tries<'a> {
+    /// How many times it has added some.
+    done: u8,
+    /// The config as it was before the first ones: if you stop later, all
+    /// of them are taken out again, so all of them are shown.
+    before: Option<&'a str>,
+}
 
 /// `let_in`: packages you chose to let past bunny.lock for this switch
 /// ([`held_by_lock`]).
@@ -54,7 +64,7 @@ fn switch_with(
     yes: bool,
     root: &Path,
     removal_requested: bool,
-    tries: u8,
+    tries: Tries,
     let_in: &[LetIn],
 ) -> anyhow::Result<Switched> {
     let real_system = root == Path::new("/");
@@ -67,6 +77,7 @@ fn switch_with(
     }
     let mut plan = plan::make(&cfg, root).map_err(apply::nothing_changed)?;
     plan.removal_requested = removal_requested;
+    plan.decided_flags = crate::use_check::decided_flags(&cfg, runner_for(real_system).as_mut());
     print!("{}", crate::progress::say(&plan.render()));
     if !plan.unknown_packages.is_empty() {
         eprintln!(
@@ -78,6 +89,13 @@ fn switch_with(
             ))
         );
         return Ok(Switched::NotApplied(super::your_input()));
+    }
+    if let Some(crate::earlier::Change::CantHere(_)) = plan.earlier_versions {
+        eprintln!(
+            "{}",
+            crate::progress::say(&crate::earlier::stop_message(config))
+        );
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
     if !plan.security.problems.is_empty() {
         eprintln!(
@@ -273,16 +291,21 @@ fn add_resolution(
     yes: bool,
     root: &Path,
     removal_requested: bool,
-    tries: u8,
+    tries: Tries,
     let_in: &[LetIn],
     resolution: &crate::helper::Resolution,
 ) -> anyhow::Result<Switched> {
+    use crate::config::NeededSettings;
     let message = resolver_message(root, resolution);
     // Settings don't help when something needs systemd, so they aren't shown.
     let systemd = !resolution.resolved && crate::explain::needs_systemd(&message);
     if !systemd {
         print!("\n{}", render_resolution(resolution));
     }
+    let text = std::fs::read_to_string(config)
+        .with_context(|| format!("Couldn't read {}", config.display()))?;
+    let new = crate::edit::apply_resolution(&text, resolution)?;
+    let lines = crate::lines_to_write::Lines::between(tries.before.unwrap_or(&text), &new)?;
     if !resolution.resolved {
         // What's still in the way may be bunny.lock holding something back:
         // that's a choice to offer, not a dead end. The resolver's settings
@@ -293,38 +316,58 @@ fn add_resolution(
         }
         eprint!(
             "\n{}",
-            crate::progress::say(&still_in_the_way(config, resolution, &message))
-        );
-        return Ok(Switched::NotApplied(ExitCode::FAILURE));
-    }
-    if tries >= RESOLVE_TRIES {
-        eprintln!(
-            "{}",
-            crate::progress::say(&format!(
-                "\n✗ bunny added settings {} times and emerge still wants more, so it \
-             stopped here (nothing was changed). Add the settings above to {} and run the \
-             switch again.",
-                tries,
-                config.display()
+            crate::progress::say(&still_in_the_way(
+                &lines.by_hand(config),
+                resolution,
+                &message
             ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
-    if !yes
-        && !confirm(
-            &format!("\nAdd them to {} and continue?", config.display()),
-            Default::Yes,
-        )?
-    {
-        println!("Nothing was changed.");
-        return Ok(Switched::NotApplied(ExitCode::SUCCESS));
+    if tries.done >= RESOLVE_TRIES {
+        eprintln!(
+            "{}",
+            crate::progress::say(&format!(
+                "\n✗ bunny added settings {} times and emerge still wants more, so it \
+             stopped here (nothing was changed).\n\n{}",
+                tries.done,
+                lines.by_hand(config).trim_end()
+            ))
+        );
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
-    let text = std::fs::read_to_string(config)
-        .with_context(|| format!("Couldn't read {}", config.display()))?;
-    let new = crate::edit::apply_resolution(&text, resolution)?;
+    if !yes {
+        // `needed_settings = "show"`: never asked, only shown.
+        if Config::load(config)?.system.needed_settings == NeededSettings::Show {
+            print!(
+                "\n{}",
+                crate::progress::say(&format!(
+                    "Nothing was changed: bunny only shows needed settings here \
+                     (`needed_settings = \"show\"`).\n\n{}",
+                    lines.by_hand(config)
+                ))
+            );
+            return Ok(Switched::NotApplied(super::your_input()));
+        }
+        print!("\n{}", crate::progress::say(&lines.preview(config)));
+        if !confirm(
+            "\nShould bunny write them for you and continue? (n: write them yourself)",
+            Default::Yes,
+        )? {
+            print!(
+                "{}",
+                crate::progress::say(&format!("Nothing was changed. {}", lines.by_hand(config)))
+            );
+            return Ok(Switched::NotApplied(ExitCode::SUCCESS));
+        }
+    }
     std::fs::write(config, &new).with_context(|| format!("Couldn't write {}", config.display()))?;
     println!("Added them to {}. Trying again…\n", config.display());
-    match switch_with(config, yes, root, removal_requested, tries + 1, let_in)? {
+    let next = Tries {
+        done: tries.done + 1,
+        before: tries.before.or(Some(&text)),
+    };
+    match switch_with(config, yes, root, removal_requested, next, let_in)? {
         Switched::NotApplied(code) => {
             // Keep the config as it was if nothing came of it.
             std::fs::write(config, &text)
@@ -336,9 +379,10 @@ fn add_resolution(
 }
 
 /// Why emerge still has no plan with the resolver's settings: in bunny's
-/// words, or emerge's own when bunny doesn't know the message.
+/// words, or emerge's own when bunny doesn't know the message. `by_hand` is
+/// how to write those settings yourself.
 fn still_in_the_way(
-    config: &Path,
+    by_hand: &str,
     resolution: &crate::helper::Resolution,
     message: &str,
 ) -> String {
@@ -347,32 +391,31 @@ fn still_in_the_way(
         .filter(|e| e.severity != crate::explain::Severity::Info)
         .map(|e| e.render())
         .collect();
-    let config = config.display();
-    let mut text = if crate::explain::needs_systemd(message) {
-        format!("{}\nNothing was changed.\n", causes.join("\n"))
-    } else if causes.is_empty() {
+    let log = match &resolution.log {
+        Some(log) => format!("emerge's whole message is in {log}.\n"),
+        None => String::new(),
+    };
+    if crate::explain::needs_systemd(message) {
+        return format!("{}\nNothing was changed.\n{log}", causes.join("\n"));
+    }
+    if causes.is_empty() {
         let explain = match &resolution.log {
             Some(log) => format!("bunny explain {log}"),
             None => "paste it into `bunny explain`".to_string(),
         };
-        format!(
+        return format!(
             "✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
-             What it says is wrong:\n\n{}\n\n  \
-             You can add the settings above to {config} yourself and run the switch again, \
-             or have bunny explain emerge's message: {explain}\n",
+             What it says is wrong:\n\n{}\n\n{log}\
+             Have bunny explain emerge's message: {explain}\n\n\
+             The settings above may still be needed once that's fixed. {by_hand}",
             indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
-        )
-    } else {
-        format!(
-            "✗ Those settings aren't enough, so nothing was changed. Also in the way:\n\n{}\n\
-             Fix that and add the settings above to {config}, then run the switch again.\n",
-            causes.join("\n")
-        )
-    };
-    if let Some(log) = &resolution.log {
-        text.push_str(&format!("emerge's whole message is in {log}.\n"));
+        );
     }
-    text
+    format!(
+        "✗ Those settings aren't enough, so nothing was changed. Also in the way:\n\n{}\n{log}\n\
+         Fix that first. The settings above are needed too. {by_hand}",
+        causes.join("\n")
+    )
 }
 
 /// emerge's last message from the resolver: the whole one from its log when
@@ -395,7 +438,7 @@ fn held_by_lock(
     yes: bool,
     root: &Path,
     removal_requested: bool,
-    tries: u8,
+    tries: Tries,
     let_in: &[LetIn],
     holds: &[crate::lock_hold::Hold],
 ) -> anyhow::Result<Switched> {
@@ -420,12 +463,13 @@ fn held_by_lock(
             eprint!("{}", crate::progress::say(&choices.without_asking()));
             return Ok(Switched::NotApplied(ExitCode::FAILURE));
         }
-        if tries >= RESOLVE_TRIES {
+        if tries.done >= RESOLVE_TRIES {
             eprintln!(
                 "{}",
                 crate::progress::say(&format!(
-                    "  bunny already tried {tries} times, so it stopped here (nothing was changed).\n  \
+                    "  bunny already tried {} times, so it stopped here (nothing was changed).\n  \
                      {}",
+                    tries.done,
                     choices.without_asking().trim_start()
                 ))
             );
@@ -464,7 +508,11 @@ fn held_by_lock(
         Some(text)
     };
     println!("Trying again…\n");
-    match switch_with(config, yes, root, removal_requested, tries + 1, &let_in)? {
+    let next = Tries {
+        done: tries.done + 1,
+        before: tries.before.or(text.as_deref()),
+    };
+    match switch_with(config, yes, root, removal_requested, next, &let_in)? {
         Switched::NotApplied(code) => {
             // Keep the config as it was if nothing came of it.
             if let Some(text) = text {
@@ -986,7 +1034,11 @@ mod tests {
             log: Some("/var/log/bunny/x-resolve.txt".into()),
             ..Default::default()
         };
-        still_in_the_way("bunny.toml".as_ref(), &resolution, message)
+        still_in_the_way(
+            "Add these lines at the end of bunny.toml:\n",
+            &resolution,
+            message,
+        )
     }
 
     #[test]
@@ -998,6 +1050,7 @@ mod tests {
         );
         assert!(said.contains("Fix: pick one."), "{said}");
         assert!(!said.contains("[blocks"), "{said}");
+        assert!(said.contains("Add these lines at the end of"), "{said}");
     }
 
     #[test]
@@ -1005,6 +1058,7 @@ mod tests {
         let said = stuck_on(include_str!("../../tests/fixtures/systemd-needed.txt"));
         assert!(said.starts_with("✗ needs-systemd needs systemd"), "{said}");
         assert!(!said.contains("settings above"), "{said}");
+        assert!(!said.contains("Add these lines"), "{said}");
     }
 
     #[test]

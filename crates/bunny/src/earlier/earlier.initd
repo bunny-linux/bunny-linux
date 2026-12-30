@@ -1,0 +1,39 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# Bunny Linux: keeps earlier versions of the files in /home (installed by
+# bunny).
+#
+# Every hour it takes a read-only btrfs snapshot of /home into
+# /home/.earlier-versions and thins out the old ones: one an hour for a
+# day, one a day for a month, then one a week. `bunny rewind <file>` lists
+# a file's earlier versions and brings one back. To turn it off:
+# `earlier_versions = false` under [backup] in bunny.toml, then
+# `doas bunny switch`.
+
+# shellcheck disable=SC2034  # read by openrc-run
+description="Keeps earlier versions of your files (bunny)"
+supervisor=supervise-daemon
+# start_pre picks the bunny that's there; this is for stopping.
+command="/usr/bin/bunny"
+command_args="rewind --keep-taking"
+output_log="/var/log/bunny/earlier-versions.log"
+error_log="/var/log/bunny/earlier-versions.log"
+# If it stops by itself, try again after a minute.
+respawn_delay=60
+
+depend() {
+    need localmount
+    after bootmisc
+}
+
+start_pre() {
+    checkpath -d -m 0755 /var/log/bunny
+    for bunny in /usr/bin/bunny /usr/local/bin/bunny; do
+        if [ -x "$bunny" ]; then
+            command="$bunny"
+            return 0
+        fi
+    done
+    eerror "bunny isn't installed, so no earlier versions of your files are kept"
+    return 1
+}

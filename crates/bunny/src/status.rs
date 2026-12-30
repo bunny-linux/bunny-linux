@@ -81,8 +81,11 @@ pub struct Status {
     pub bunny_unpackaged: Option<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
-    /// With Secure Boot on and your keys in the firmware: kernels in /boot
-    /// not signed with your key, which the firmware won't start.
+    /// This computer starts with Limine, where Secure Boot works
+    /// differently: the firmware checks Limine, never the kernels.
+    pub limine: bool,
+    /// With GRUB, Secure Boot on and your keys in the firmware: kernels in
+    /// /boot not signed with your key, which the firmware won't start.
     pub kernels_not_signed: Vec<String>,
     /// That check was wanted (Secure Boot on, your keys) but couldn't be
     /// done: /boot can only be read as root, as a Bunny install's EFI
@@ -100,6 +103,8 @@ pub struct Status {
     /// Whether the start check ran at this start and since the computer
     /// last woke from sleep; `None` where it isn't set up.
     pub start_check: Option<crate::boot_check::Coverage>,
+    /// Earlier versions of your files, where their service is set up.
+    pub file_versions: Option<crate::earlier::Shown>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -149,6 +154,9 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let mut outside_repositories = Vec::new();
     let mut outside_flatpaks = Vec::new();
     let mut flatpak_source = crate::flatpak::FLATHUB.to_string();
+    // The config says which boot menu it is: Limine's own file is in /boot,
+    // which only root can read. Without a config, that file is all there is.
+    let mut limine = crate::boot::limine::in_use(root);
     let config_state = if !config.exists() {
         ConfigState::Missing
     } else {
@@ -158,6 +166,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                 outside_repositories = repositories_outside(root, &cfg.repositories);
                 outside_flatpaks = crate::flatpak::outside(&cfg.flatpak, root);
                 flatpak_source = cfg.flatpak.source();
+                limine = cfg.boot.loader == crate::boot::Loader::Limine;
                 let problems = cfg.problems().len();
                 if problems > 0 {
                     ConfigState::Problems(problems)
@@ -239,7 +248,13 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
 
     let secure_boot = crate::secureboot::read(root);
-    let (kernels_not_signed, kernels_signing_unchecked) = unsigned_kernels(&secure_boot, root);
+    // Limine loads the kernels itself, without asking the firmware, so with
+    // it no kernel needs your signature.
+    let (kernels_not_signed, kernels_signing_unchecked) = if limine {
+        (Vec::new(), false)
+    } else {
+        unsigned_kernels(&secure_boot, root)
+    };
 
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
@@ -265,6 +280,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo,
         boot_undo_waiting,
         secure_boot: Some(secure_boot),
+        limine,
         kernels_not_signed,
         kernels_signing_unchecked,
         outside_repositories,
@@ -283,6 +299,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         // Only the real system's lock says whether bunny is running.
         unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
         start_check: crate::boot_check::coverage(root),
+        file_versions: crate::earlier::shown(root),
         now,
     }
 }
@@ -380,12 +397,73 @@ impl Status {
                 ) if problems > 0
             )
             && !self.tree_stale()
+            && !self.file_versions_late()
             && self.kernels_without_drivers.is_empty()
             && self.kernels_not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
             && self.bunny_unpackaged.is_none()
             && !self.boot_undo.as_ref().is_some_and(|r| r.problem.is_some())
             && !matches!(&self.security, Some(crate::glsa::Check::Done(found)) if !found.is_empty())
+    }
+
+    /// The service that keeps earlier versions of your files is set up,
+    /// and the newest is older than it should be (or there's none yet,
+    /// well after it should have taken one).
+    fn file_versions_late(&self) -> bool {
+        self.file_versions.as_ref().is_some_and(|f| {
+            f.newest
+                .is_none_or(|t| self.now - t > crate::earlier::LATE_AFTER)
+        })
+    }
+
+    /// "File versions": how old the newest earlier version of your files
+    /// is, where the service that keeps them is set up.
+    fn render_file_versions(&self, out: &mut String) {
+        let Some(shown) = &self.file_versions else {
+            return;
+        };
+        let under = " ".repeat(TEXT_COLUMN);
+        let say = |out: &mut String, mark: &str, text: &str| {
+            let first = row_start(mark, "File versions");
+            let wrapped =
+                crate::progress::wrap(text, &first, &under, crate::progress::MESSAGE_WIDTH);
+            let _ = writeln!(out, "{wrapped}");
+        };
+        let more = |out: &mut String, text: &str| {
+            let wrapped =
+                crate::progress::wrap(text, &under, &under, crate::progress::MESSAGE_WIDTH);
+            let _ = writeln!(out, "{wrapped}");
+        };
+        match shown.newest {
+            Some(newest) if !self.file_versions_late() => {
+                say(
+                    out,
+                    "✓",
+                    &format!("newest {}, {} kept", ago(self.now - newest), shown.count),
+                );
+                more(out, "`bunny rewind <file>` lists a file's.");
+            }
+            newest => {
+                let what = match newest {
+                    Some(t) => format!("the newest earlier version is from {}", ago(self.now - t)),
+                    None => "no earlier versions of your files yet".to_string(),
+                };
+                say(out, "⚠", &what);
+                more(
+                    out,
+                    "One should come every hour. Whether its service runs, and what went wrong:",
+                );
+                let admin = crate::security::admin();
+                out.push_str(&command_lines(&format!(
+                    "{admin} rc-service {} status",
+                    crate::earlier::SERVICE
+                )));
+                out.push_str(&command_lines(&format!(
+                    "{admin} tail /{}",
+                    crate::earlier::LOG
+                )));
+            }
+        }
     }
 
     fn tree_stale(&self) -> bool {
@@ -790,6 +868,7 @@ impl Status {
                 more(&mut out, "`bunny rollback list` shows them.");
             }
         }
+        self.render_file_versions(&mut out);
 
         // Kernel (only shown after an undo from the boot menu, or when
         // something's wrong)
@@ -1349,7 +1428,7 @@ impl Status {
                 &format!("Then `{admin} sbctl verify` lists {it} as signed."),
             );
         } else if let Some(sb) = &self.secure_boot {
-            let (mark, text, note) = sb.status_line();
+            let (mark, text, note) = sb.status_line(self.limine);
             line_wrapped(&mut out, mark, "Secure Boot", &text);
             if let Some(note) = note {
                 // Wrapped: on the G16 (December 17) this line ran past the
@@ -1547,6 +1626,7 @@ mod tests {
             kernels_not_signed: vec![],
             kernels_signing_unchecked: false,
             secure_boot: None,
+            limine: false,
             outside_repositories: vec![],
             outside_flatpaks: vec![],
             flatpak_source: "flathub".into(),
@@ -1556,8 +1636,56 @@ mod tests {
             unfinished: None,
             unfinished_running: false,
             start_check: None,
+            file_versions: None,
             now: NOW,
         }
+    }
+
+    /// Earlier versions of your files: how old the newest is, and a
+    /// warning with what to run when one hasn't come for over two hours.
+    #[test]
+    fn file_versions_say_how_old_the_newest_is() {
+        let mut s = good();
+        assert!(!s.render().contains("File versions"));
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: Some(NOW - 20 * 60),
+            count: 31,
+        });
+        let text = s.render();
+        lines_up(&text);
+        assert!(
+            text.contains("✓ File versions newest 20 minutes ago, 31 kept\n"),
+            "{text}"
+        );
+        assert!(text.contains("`bunny rewind <file>` lists a file's."));
+        assert!(s.all_good());
+
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: Some(NOW - 5 * 3_600),
+            count: 31,
+        });
+        let text = s.render();
+        lines_up(&text);
+        assert!(
+            text.contains("⚠ File versions the newest earlier version is from 5 hours ago"),
+            "{text}"
+        );
+        assert!(
+            text.contains("rc-service bunny-earlier-versions status\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("tail /var/log/bunny/earlier-versions.log\n"),
+            "{text}"
+        );
+        assert!(!s.all_good());
+
+        s.file_versions = Some(crate::earlier::Shown {
+            newest: None,
+            count: 0,
+        });
+        assert!(s.render().contains("no earlier versions of your files yet"));
+        assert!(!s.all_good());
     }
 
     /// The Guide's "Check that everything is in order" shows a healthy
@@ -2190,6 +2318,51 @@ mod tests {
         assert!(s.kernels_signing_unchecked);
     }
 
+    /// Limine loads the kernels without asking the firmware, so an unsigned
+    /// one starts, and signing it isn't something to ask for. The config
+    /// says it's Limine: as your user, /boot can't be read.
+    #[test]
+    fn with_limine_no_kernel_needs_signing() {
+        use crate::secureboot::tests::{firmware_with_your_keys, pe};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        firmware_with_your_keys(root);
+        std::fs::create_dir_all(root.join("boot")).unwrap();
+        std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        let config = root.join("bunny.toml");
+        std::fs::write(&config, "[boot]\nloader = \"limine\"\n").unwrap();
+
+        let s = gather(&config, root, NOW);
+        assert!(s.limine);
+        assert!(s.kernels_not_signed.is_empty());
+        let text = s.render();
+        assert!(!text.contains("sbctl sign"), "{text}");
+        assert!(
+            text.contains("✓ Secure Boot   on, with your own keys"),
+            "{text}"
+        );
+        assert!(text.contains("checks only Limine itself"), "{text}");
+        fits(&text);
+
+        // As your user, /boot can't be read. There's nothing to look at in
+        // it, so status doesn't ask for root because of the kernels.
+        std::fs::remove_dir_all(root.join("boot")).unwrap();
+        let s = gather(&config, root, NOW);
+        assert!(!s.kernels_signing_unchecked);
+
+        // The same computer with GRUB: the kernel is still a problem, even
+        // with a menu of Limine's left in /boot.
+        std::fs::create_dir_all(root.join("boot/limine")).unwrap();
+        std::fs::write(root.join("boot/limine/limine.conf"), "").unwrap();
+        std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        std::fs::write(&config, "[boot]\nloader = \"grub\"\n").unwrap();
+        let s = gather(&config, root, NOW);
+        assert_eq!(s.kernels_not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
+        // No config at all: Limine's own menu says which it is.
+        std::fs::remove_file(&config).unwrap();
+        assert!(gather(&config, root, NOW).limine);
+    }
+
     #[test]
     fn a_new_kernel_says_to_restart() {
         let mut s = good();
@@ -2680,6 +2853,7 @@ mod tests {
         "Flatpak",
         "bunny",
         "Secure Boot",
+        "File versions",
     ];
 
     /// Every row of `text` (a line starting with a mark: ✓ ⚠ ✗ ·) has a

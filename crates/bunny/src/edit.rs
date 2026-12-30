@@ -149,6 +149,32 @@ fn pkg_entry<'a>(doc: &'a mut DocumentMut, atom: &str) -> Result<&'a mut dyn tom
     }
 }
 
+/// Each `[pkg]` section of the config as text, comments left out, by
+/// package: for showing how a section is written.
+pub fn pkg_sections(text: &str) -> Result<std::collections::BTreeMap<String, String>> {
+    let doc = parse(text)?;
+    let mut sections = std::collections::BTreeMap::new();
+    let Some(pkg) = doc.get("pkg").and_then(Item::as_table_like) else {
+        return Ok(sections);
+    };
+    for (atom, settings) in pkg.iter() {
+        let Some(settings) = settings.as_table_like() else {
+            continue;
+        };
+        let mut one = DocumentMut::new();
+        let section = pkg_entry(&mut one, atom)?;
+        for (key, value) in settings.iter() {
+            let mut value = value.clone();
+            if let Some(v) = value.as_value_mut() {
+                v.decor_mut().clear();
+            }
+            section.insert(key, value);
+        }
+        sections.insert(atom.to_string(), one.to_string());
+    }
+    Ok(sections)
+}
+
 /// Writes what bunny's resolver found into the config: USE flags merged
 /// into each package's existing `use` list (a flag already there is turned
 /// the new way, not listed twice), testing keywords and licences added, and `prebuilt =
