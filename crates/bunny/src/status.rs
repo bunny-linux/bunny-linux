@@ -44,6 +44,8 @@ pub struct Status {
     pub config_state: ConfigState,
     /// Services that start at boot but aren't in the config (enabled by hand).
     pub extra_services: Vec<String>,
+    /// Where the config's lists are, to show the lines that go in them.
+    pub lists: crate::lines_to_write::Lists,
     pub lock: PathBuf,
     pub lock_state: LockState,
     /// The last thing bunny did, if anything.
@@ -151,6 +153,7 @@ pub fn repositories_outside(root: &Path, listed: &[String]) -> Vec<String> {
 
 pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let mut extra_services = Vec::new();
+    let mut lists = Default::default();
     let mut outside_repositories = Vec::new();
     let mut outside_flatpaks = Vec::new();
     let mut flatpak_source = crate::flatpak::FLATHUB.to_string();
@@ -174,6 +177,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                     let made = plan::make(&cfg, root);
                     if let Ok(p) = &made {
                         extra_services = p.extra_services.clone();
+                        lists = p.lists.clone();
                     }
                     match made {
                         Err(_) => ConfigState::Unreadable,
@@ -266,6 +270,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         config: config.to_path_buf(),
         config_state,
         extra_services,
+        lists,
         lock: lock_path,
         lock_state,
         last,
@@ -704,10 +709,19 @@ impl Status {
                     self.extra_services.join(", ")
                 ),
             );
-            more_wrapped(
-                &mut out,
-                "Add them to `services` to keep them, or turn them off with rc-update.",
-            );
+            let them = if self.extra_services.len() == 1 {
+                "it"
+            } else {
+                "them"
+            };
+            let (place, lines) = self.lists.add_to("services", &self.extra_services);
+            more_wrapped(&mut out, &format!("To keep {them}, {place}"));
+            out.push_str(&crate::lines_to_write::indented(&lines, COMMAND_COLUMN));
+            let left_out = crate::lines_to_write::left_out(self.extra_services.len());
+            if !left_out.is_empty() {
+                more_wrapped(&mut out, &left_out);
+            }
+            more_wrapped(&mut out, &format!("Or turn {them} off with rc-update."));
         }
 
         // The lock
@@ -1604,6 +1618,7 @@ mod tests {
             config: "/etc/bunny/bunny.toml".into(),
             config_state: ConfigState::Matches,
             extra_services: vec![],
+            lists: Default::default(),
             lock: "/etc/bunny/bunny.lock".into(),
             lock_state: LockState::Matches(812),
             last: Some(notes::State {
@@ -2600,6 +2615,15 @@ mod tests {
         assert!(text.contains("⚠ Config        your packages match, but services"));
         assert!(!text.contains("Everything is in order"));
         assert!(text.contains("Also starting at boot, not in your config: tlp"));
+        // The lines to write, not only the name of the list.
+        assert!(
+            text.contains(
+                "To keep it, add these lines at the top of bunny.toml:\n                  \
+                 services = [\n                      \"tlp\",\n                  ]\n                \
+                 Or turn it off with rc-update.\n"
+            ),
+            "{text}"
+        );
     }
 
     #[test]

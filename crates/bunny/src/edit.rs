@@ -149,6 +149,17 @@ fn pkg_entry<'a>(doc: &'a mut DocumentMut, atom: &str) -> Result<&'a mut dyn tom
     }
 }
 
+/// The names of the lists at the top of the config (`packages`, `services`…).
+pub fn top_level_lists(text: &str) -> Vec<String> {
+    let Ok(doc) = parse(text) else {
+        return Vec::new();
+    };
+    doc.iter()
+        .filter(|(_, item)| item.is_array())
+        .map(|(key, _)| key.to_string())
+        .collect()
+}
+
 /// Each `[pkg]` section of the config as text, comments left out, by
 /// package: for showing how a section is written.
 pub fn pkg_sections(text: &str) -> Result<std::collections::BTreeMap<String, String>> {

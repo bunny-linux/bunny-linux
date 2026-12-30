@@ -57,9 +57,10 @@ bunny import -o /etc/bunny/bunny.toml`, which writes one from this system.
 the file and line of each mistake and how to fix it.
 
 **Also starting at boot, not in your config** (under **Config**): a
-service was turned on outside bunny. Add it to `services` in `bunny.toml`
-to keep it, or turn it off with `doas rc-update del <name>` (`<name>` is the
-service the line names).
+service was turned on outside bunny. To keep it, paste the lines shown under
+it into `bunny.toml`, where it says (with more than five services, `bunny
+diff` lists them all). Or turn it off with `doas rc-update del <name>`
+(`<name>` is the service the line names).
 
 ### Versions
 
@@ -506,4 +507,4 @@ menu or at the disk password) leaves no block; the boot menu's undo entries
 are for that (see [Undo a
 change](../tasks/undo.md#if-the-system-doesnt-start-at-all)).
 
-*Last checked with bunny 0.2.0.*
+*Last checked with bunny 0.3.0.*

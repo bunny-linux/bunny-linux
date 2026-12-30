@@ -56,8 +56,26 @@ Take its name out of `services` and switch.
 One thing to know: **bunny doesn't turn off services you didn't list.**
 Some are started by Gentoo itself, early in boot, and turning them off could
 stop the computer from starting. Instead, `bunny plan` shows them under
-"Also starting at boot, but not in your config", so you can see them. If
-you're sure you want one gone, turn it off the usual OpenRC way:
+"Also starting at boot, but not in your config", so you can see them, with
+the lines that would add them to `bunny.toml`:
+
+```
+Also starting at boot, but not in your config (left alone):
+  · tlp
+  To have it in your config too, add this line to /etc/bunny/bunny.toml, right
+  after the `[` of `services`:
+
+    "tlp",
+```
+
+Add them if you turned the service on yourself and want it on your next
+computer too: open the file (`doas nano /etc/bunny/bunny.toml`), find the line
+that starts with `services = [`, and paste right after its `[`. If your config
+has no `services` list yet, bunny shows a whole one to paste at the top of the
+file. To check it worked, run `bunny plan` again: the service isn't listed
+there any more.
+
+If you're sure you want one gone, turn it off the usual OpenRC way:
 
 ```sh
 sudo rc-update del <name> default
@@ -96,3 +114,5 @@ That's OpenRC's own command, and bunny is fine with it.
   `[desktop] wayland = true` rather than by listing it.
 
 Every detail: [`services`](../reference/config.md#services).
+
+*Last checked with bunny 0.3.0.*

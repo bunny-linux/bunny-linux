@@ -2,9 +2,11 @@
 //! change, it shows the lines themselves and the file they go in, ready to
 //! copy, so nobody has to work out how they're written.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
+
+use crate::config::Config;
 
 /// How many packages' lines are shown above a question. A no shows them all.
 const SHOWN: usize = 5;
@@ -85,6 +87,77 @@ impl Lines {
         out.push_str(&format!("\nThen run {} again.\n", crate::words::again()));
         out
     }
+}
+
+/// The lists at the top of the config (`packages`, `services`,
+/// `repositories`): which file they're in, and which it has already. A
+/// second list with the same name is a mistake in TOML.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lists {
+    file: PathBuf,
+    has: Vec<String>,
+}
+
+impl Lists {
+    pub fn of(config: &Config) -> Self {
+        // The main file comes first, before the one for this computer.
+        let Some(main) = config.sources.first() else {
+            return Self::default();
+        };
+        Self {
+            file: main.path.clone(),
+            has: crate::edit::top_level_lists(&main.text),
+        }
+    }
+
+    /// Where the lines for `names` go in the list `key`, as the end of a
+    /// sentence ("To keep them, …"), and the lines themselves, to be shown
+    /// with [`indented`]. They work pasted as they are, however the list is
+    /// written: right after its `[`, or as a new list at the top.
+    pub fn add_to(&self, key: &str, names: &[String]) -> (String, String) {
+        let items: String = names
+            .iter()
+            .take(SHOWN)
+            .map(|name| format!("\"{name}\",\n"))
+            .collect();
+        let these = if names.len() == 1 {
+            "this line"
+        } else {
+            "these lines"
+        };
+        let file = match self.file.as_os_str().is_empty() {
+            true => "bunny.toml".into(), // not read from a file
+            false => self.file.display().to_string(),
+        };
+        if self.has.iter().any(|k| k == key) {
+            (
+                format!("add {these} to {file}, right after the `[` of `{key}`:"),
+                items,
+            )
+        } else {
+            (
+                format!("add these lines at the top of {file}:"),
+                format!("{key} = [\n{}]\n", indented(&items, 4)),
+            )
+        }
+    }
+}
+
+/// How many of `count` names [`Lists::add_to`] left out, as a line that says
+/// where they are. Empty when it shows them all.
+pub fn left_out(count: usize) -> String {
+    match count.saturating_sub(SHOWN) {
+        0 => String::new(),
+        more => format!("… and {more} more: `bunny diff` lists them all."),
+    }
+}
+
+/// `lines`, each `indent` columns in.
+pub fn indented(lines: &str, indent: usize) -> String {
+    lines
+        .lines()
+        .map(|l| format!("{:indent$}{l}\n", ""))
+        .collect()
 }
 
 /// Sections as a block to copy: four spaces in (`progress::say` never wraps
@@ -188,5 +261,55 @@ mod tests {
         assert!(!super::tests::lines(&needs(5))
             .preview(file)
             .contains("more"));
+    }
+
+    /// Services to add, and the config they go in.
+    fn service_lines(config: &str, names: &[&str]) -> (String, String) {
+        let mut parsed = Config::parse(config).unwrap();
+        parsed.sources.push(crate::place::Source {
+            path: "bunny.toml".into(),
+            text: config.to_string(),
+        });
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        Lists::of(&parsed).add_to("services", &names)
+    }
+
+    #[test]
+    fn list_lines_pasted_where_it_says_work_however_the_list_is_written() {
+        for config in [
+            "services = [\"sshd\"]\n[boot]\n",
+            "services = []\n",
+            "services = [ # mine\n  \"sshd\" # no comma\n]\n",
+            "services = [\n    \"sshd\",\n]\n",
+        ] {
+            let (place, lines) = service_lines(config, &["cups", "tlp"]);
+            assert_eq!(
+                place,
+                "add these lines to bunny.toml, right after the `[` of `services`:"
+            );
+            let pasted = config.replacen('[', &format!("[\n{lines}"), 1);
+            let services = Config::parse(&pasted).unwrap().services;
+            assert_eq!(services[..2], ["cups", "tlp"], "{pasted}");
+        }
+    }
+
+    #[test]
+    fn a_config_without_the_list_gets_a_whole_one_at_its_top() {
+        let config = "packages = [\"app-misc/tmux\"]\n\n[boot]\n";
+        let (place, lines) = service_lines(config, &["tlp"]);
+        assert_eq!(place, "add these lines at the top of bunny.toml:");
+        assert_eq!(lines, "services = [\n    \"tlp\",\n]\n");
+        let pasted = Config::parse(&format!("{lines}{config}")).unwrap();
+        assert_eq!(pasted.services, ["tlp"]);
+        assert_eq!(pasted.packages, ["app-misc/tmux"]);
+    }
+
+    #[test]
+    fn a_long_list_says_how_many_are_left_out_and_where_they_are() {
+        let names = ["a", "b", "c", "d", "e", "f", "g"];
+        let (_, lines) = service_lines("services = []\n", &names);
+        assert_eq!(lines.lines().count(), 5);
+        assert_eq!(left_out(7), "… and 2 more: `bunny diff` lists them all.");
+        assert_eq!(left_out(5), "");
     }
 }

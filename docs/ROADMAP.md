@@ -639,8 +639,9 @@ after 28 and 29.
       "show"`, `daily/show-the-lines`): bunny then only shows the lines and
       stops. The default stays "ask". No setting that writes them without
       asking.
-    - **"Add them to `services`" / `repositories` / `packages`** for what's
-      set up but not in the config (`plan.rs`, `status.rs`). A repository
+    - [~] **"Add them to `services`" / `repositories` / `packages`** for what's
+      set up but not in the config (`plan.rs`, `status.rs`,
+      `daily/lines-for-lists`). A repository
       on Gentoo's list needs only its name, so show that line. For one that
       isn't, say to look at its own page or GitHub. bunny never adds a
       repository by itself.

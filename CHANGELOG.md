@@ -29,6 +29,10 @@ a minor version can change how things work).
   bunny write them; `n` shows every line again with the file they go in, so
   you can write them yourself. With `needed_settings = "show"` under
   `[system]`, bunny never asks and only shows them.
+- When a package, service or repository is on your system but not in
+  `bunny.toml`, `bunny plan` and `bunny status` now **show the lines that add
+  it**, the file they go in and where to paste them, instead of only "Add them
+  to `services`". `bunny diff` says how to keep a repository too.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
