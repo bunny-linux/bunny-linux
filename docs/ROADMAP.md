@@ -632,6 +632,19 @@ after 28 and 29.
     Already right, and the example to follow: a single USE flag, testing
     version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
     developer mode (`commands/report.rs`).
+54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+    December 29: the newest Firefox needed newer nspr, nss and libaom).
+    emerge names only the first package that's held back, so bunny asked
+    about each in a round of its own: the whole plan again, "Apply these
+    changes?" again, a search of a minute or two again. The rounds also
+    count towards the limit of four (`RESOLVE_TRIES`), so a program that
+    needs five packages from the lock stops halfway although every answer
+    was yes. Find all of them first, then show one list and ask once: let
+    them all through for this switch, or stop. Don't show the plan again
+    or ask "Apply these changes?" again after a yes when only the lock's
+    answer changed. bunny.lock still never lets anything through without
+    asking. VM test: three held packages, one question; a no changes
+    nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
