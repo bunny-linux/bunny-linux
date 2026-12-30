@@ -634,6 +634,30 @@ after 28 and 29.
     Already right, and the example to follow: a single USE flag, testing
     version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
     developer mode (`commands/report.rs`).
+54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+    December 29: the newest Firefox needed newer nspr, nss and libaom).
+    emerge names only the first package that's held back, so bunny asked
+    about each in a round of its own: the whole plan again, "Apply these
+    changes?" again, a search of a minute or two again. The rounds also
+    count towards the limit of four (`RESOLVE_TRIES`), so a program that
+    needs five packages from the lock stops halfway although every answer
+    was yes. Find all of them first, then show one list and ask once: let
+    them all through for this switch, or stop. Don't show the plan again
+    or ask "Apply these changes?" again after a yes when only the lock's
+    answer changed. bunny.lock still never lets anything through without
+    asking. VM test: three held packages, one question; a no changes
+    nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+55. [ ] **The daytime undo cycles are still red after fixes 46 and 47**
+    (issue "Daytime tests", December 29, twice: the same 12 checks). The
+    undo itself works: the VM starts again and `tree` is gone. Now that
+    `bunny diff` lists everything, it shows what's left: the start check and
+    the console font, "still to set up by bunny". Likely the test's mistake,
+    not bunny's (read in the code, not proven yet): the round
+    (`tools/test-box/daytime.sh`) imports a config on a plain Gentoo VM and
+    never runs a switch before the first cycle, so each undo rightly goes
+    back to a system that bunny hasn't set up. Fix: run one `bunny switch`
+    first and check that `bunny diff` finds nothing, then start the cycles
+    from there. Keep the check after each undo as strict as it is.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1446,10 +1470,13 @@ go into 0.2:
    release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
-19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+     earlier_versions`, the `bunny-earlier-versions` service, `bunny
+     rewind <file>` and `--restore`, the status line; the schedule
+     choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
      already its own btrfs subvolume, `@home`), thinned out as they age:
      hourly for a day, daily for a month, weekly after that, fewer when
      the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
@@ -1457,6 +1484,12 @@ go into 0.2:
      copy, never over the file you have now without asking. bunny calls
      these "earlier versions", not backups: they bring back a file you
      deleted or saved over, but a dead drive takes them too.
+     - [ ] **`bunny import` leaves `earlier_versions` out** (found in part
+       1's review, December 29): on a system that has the service, the
+       imported config doesn't say so, and the next switch would turn
+       earlier versions off (the plan shows it; the ones kept stay).
+       Import writes `[backup] earlier_versions = true` when the service
+       is there.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing

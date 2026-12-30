@@ -96,6 +96,9 @@ pub struct Plan {
     pub udev_ready: bool,
     /// `[boot] check`: the service that checks each start, to add or remove.
     pub boot_check: Option<crate::boot_check::Change>,
+    /// `[backup] earlier_versions`: the service that keeps earlier versions
+    /// of your files, to add or remove (or why it can't be here).
+    pub earlier_versions: Option<crate::earlier::Change>,
     /// `[files]` that are new or different on the system.
     pub files: Vec<crate::files::Change>,
     /// `[files]` targets only root can read (a plan run as yourself).
@@ -273,6 +276,7 @@ impl Plan {
             && self.console_font.is_empty()
             && !self.udev_ready
             && self.boot_check.is_none()
+            && self.earlier_versions.is_none()
             && self.microcode_images.is_empty()
             && self.files.is_empty()
             && self.dark.is_empty()
@@ -383,6 +387,13 @@ impl Plan {
             Some(crate::boot_check::Change::Add) => parts.push("check each start".into()),
             Some(crate::boot_check::Change::Remove) => parts.push("no start check".into()),
             None => {}
+        }
+        match self.earlier_versions {
+            Some(crate::earlier::Change::Add) => parts.push("earlier versions of files".into()),
+            Some(crate::earlier::Change::Remove) => {
+                parts.push("no earlier versions of files".into())
+            }
+            Some(crate::earlier::Change::CantHere(_)) | None => {}
         }
         if !self.microcode_images.is_empty() {
             parts.push("microcode in the startup image".into());
@@ -978,6 +989,9 @@ impl Plan {
         if let Some(change) = self.boot_check {
             out.push_str(&crate::boot_check::render(change));
         }
+        if let Some(change) = &self.earlier_versions {
+            out.push_str(&crate::earlier::render(change));
+        }
         if let Some(who) = self.dns_cache_bypassed {
             let _ = writeln!(
                 out,
@@ -1507,6 +1521,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         console_font: crate::console_font::needed(root),
         udev_ready: crate::udev_ready::needed(root),
         boot_check: crate::boot_check::change(config.boot.check, root),
+        earlier_versions: crate::earlier::change(&config.backup, root),
         from_microcode: crate::microcode::wanted(config, root)
             .filter(|m| !config.packages.iter().any(|p| p == m)),
         microcode_images: if to_add.iter().any(|p| p == crate::microcode::INTEL)

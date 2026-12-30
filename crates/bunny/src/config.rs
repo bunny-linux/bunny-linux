@@ -64,6 +64,9 @@ pub struct Config {
     /// Flatpak apps, installed system-wide.
     #[serde(default)]
     pub flatpak: crate::flatpak::Flatpak,
+    /// Earlier versions of your files (and later, copies on another drive).
+    #[serde(default)]
+    pub backup: crate::earlier::Backup,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,

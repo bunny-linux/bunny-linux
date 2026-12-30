@@ -30,6 +30,7 @@ code crates/bunny/src/apply/limine_code.rs    # Limine's program on the EFI part
 code crates/bunny/src/apply/boot_menu.rs      # rebuilding the boot menu
 code crates/bunny/src/kernels.rs              # kernel copies on /boot
 code crates/bunny/src/secureboot.rs           # Secure Boot keys and signing
+code crates/bunny/src/commands/secure_boot.rs # putting keys into the firmware
 ci tools/iso/grub.cfg                         # the live USB's boot menu (ISO workflow boots it)
 ci tools/iso/menu-check.sh                    # what checks that menu
 ci tools/iso/ram-progress.sh                  # run from memory's progress line (ISO workflow boots it)
