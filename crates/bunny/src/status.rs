@@ -84,13 +84,14 @@ pub struct Status {
     /// This computer starts with Limine, where Secure Boot works
     /// differently: the firmware checks Limine, never the kernels.
     pub limine: bool,
-    /// With GRUB, Secure Boot on and your keys in the firmware: kernels in
-    /// /boot not signed with your key, which the firmware won't start.
-    pub kernels_not_signed: Vec<String>,
+    /// With Secure Boot on and your keys in the firmware: the files in /boot
+    /// the firmware has to accept, but that aren't signed with your key. The
+    /// kernels with GRUB, Limine's own program with Limine.
+    pub not_signed: Vec<String>,
     /// That check was wanted (Secure Boot on, your keys) but couldn't be
     /// done: /boot can only be read as root, as a Bunny install's EFI
     /// partition is mounted.
-    pub kernels_signing_unchecked: bool,
+    pub signing_unchecked: bool,
     /// A newer kernel or NVIDIA driver waits for a restart.
     pub restart: Vec<crate::restart::Reason>,
     /// What went wrong at the last start (failed services, microcode that
@@ -248,13 +249,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
 
     let secure_boot = crate::secureboot::read(root);
-    // Limine loads the kernels itself, without asking the firmware, so with
-    // it no kernel needs your signature.
-    let (kernels_not_signed, kernels_signing_unchecked) = if limine {
-        (Vec::new(), false)
-    } else {
-        unsigned_kernels(&secure_boot, root)
-    };
+    let (not_signed, signing_unchecked) = unsigned_boot_files(&secure_boot, root, limine);
 
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
@@ -281,8 +276,8 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo_waiting,
         secure_boot: Some(secure_boot),
         limine,
-        kernels_not_signed,
-        kernels_signing_unchecked,
+        not_signed,
+        signing_unchecked,
         outside_repositories,
         outside_flatpaks,
         flatpak_source,
@@ -317,13 +312,19 @@ fn kernel_check(root: &Path, separate_boot: bool, needs_root: bool) -> (Vec<Stri
     }
 }
 
-/// The kernels the firmware won't start (fix 14): only asked when Secure
-/// Boot is on with your own keys in the firmware. Off, or with only
-/// someone else's keys, a kernel without your signature isn't a problem
-/// bunny can see. The second value is true when it should have looked but
-/// couldn't: /boot can only be read as root (a Bunny install's EFI
-/// partition is mounted that way), so status says to run it with doas.
-fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> (Vec<String>, bool) {
+/// The files the firmware won't start: the kernels (fix 14), or with Limine
+/// only Limine itself, which loads the kernels without asking the firmware.
+/// Only asked when Secure Boot is on with your own keys in the firmware.
+/// Off, or with only someone else's keys, a file without your signature
+/// isn't a problem bunny can see. The second value is true when it should
+/// have looked but couldn't: /boot can only be read as root (a Bunny
+/// install's EFI partition is mounted that way), so status says to run it
+/// with doas.
+fn unsigned_boot_files(
+    secure_boot: &crate::secureboot::State,
+    root: &Path,
+    limine: bool,
+) -> (Vec<String>, bool) {
     let on_with_your_keys = matches!(
         secure_boot,
         crate::secureboot::State::Uefi {
@@ -335,8 +336,13 @@ fn unsigned_kernels(secure_boot: &crate::secureboot::State, root: &Path) -> (Vec
     if !on_with_your_keys {
         return (Vec::new(), false);
     }
-    match crate::secureboot::kernels_not_yours(root) {
-        Some(kernels) => (kernels, false),
+    let not_yours = if limine {
+        crate::apply::limine_code::not_yours(root)
+    } else {
+        crate::secureboot::kernels_not_yours(root)
+    };
+    match not_yours {
+        Some(files) => (files, false),
         None => (Vec::new(), true),
     }
 }
@@ -399,7 +405,7 @@ impl Status {
             && !self.tree_stale()
             && !self.file_versions_late()
             && self.kernels_without_drivers.is_empty()
-            && self.kernels_not_signed.is_empty()
+            && self.not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
             && self.bunny_unpackaged.is_none()
             && !self.boot_undo.as_ref().is_some_and(|r| r.problem.is_some())
@@ -1395,32 +1401,42 @@ impl Status {
             }
         }
 
-        // Secure Boot (information only: off isn't a problem; a kernel
-        // the firmware won't start is)
-        if !self.kernels_not_signed.is_empty() {
-            let kernels = &self.kernels_not_signed;
-            let n = kernels.len();
+        // Secure Boot (information only: off isn't a problem; a kernel or
+        // a Limine the firmware won't start is)
+        if !self.not_signed.is_empty() {
+            let files = &self.not_signed;
+            let n = files.len();
+            let it = if n == 1 { "it" } else { "them" };
+            let (what, why) = if self.limine {
+                (
+                    crate::words::count(n, "copy of Limine", "copies of Limine"),
+                    "The firmware may use either of Limine's two places, and with Secure Boot \
+                     on it won't start a Limine without a signature it knows. It happens \
+                     when only one of the two was signed, or a new one was copied in by hand."
+                        .to_string(),
+                )
+            } else {
+                (
+                    crate::words::count(n, "kernel", "kernels"),
+                    format!(
+                        "With Secure Boot on, the firmware won't start {it}: a kernel installed \
+                         by plain emerge, or one whose signing failed."
+                    ),
+                )
+            };
             line_wrapped(
                 &mut out,
                 "⚠",
                 "Secure Boot",
                 &format!(
-                    "on, but {} in /boot {} signed with your key: {}",
-                    crate::words::count(n, "kernel", "kernels"),
+                    "on, but {what} in /boot {} signed with your key: {}",
                     if n == 1 { "isn't" } else { "aren't" },
-                    kernels.join(", ")
+                    files.join(", ")
                 ),
             );
-            let it = if n == 1 { "it" } else { "them" };
-            more_wrapped(
-                &mut out,
-                &format!(
-                    "With Secure Boot on, the firmware won't start {it}: a kernel installed by \
-                     plain emerge, or one whose signing failed."
-                ),
-            );
+            more_wrapped(&mut out, &why);
             more(&mut out, &format!("To sign {it}:"));
-            for name in kernels {
+            for name in files {
                 command(&mut out, &format!("{admin} sbctl sign -s /boot/{name}"));
             }
             more_wrapped(
@@ -1437,13 +1453,20 @@ impl Status {
                 more_wrapped(&mut out, note);
             }
             // As your user on a Bunny install, /boot is root's only: say
-            // the kernels weren't looked at, rather than let the ✓ imply
-            // they were.
-            if self.kernels_signing_unchecked {
+            // the files weren't looked at, rather than let the ✓ imply they
+            // were.
+            if self.signing_unchecked {
+                let what = if self.limine {
+                    "Limine itself"
+                } else {
+                    "every kernel in /boot"
+                };
                 more_wrapped(
                     &mut out,
-                    "Whether every kernel in /boot is signed with your key wasn't checked: \
-                     /boot can only be read as root. To check it too:",
+                    &format!(
+                        "Whether {what} is signed with your key wasn't checked: /boot can only \
+                         be read as root. To check it too:"
+                    ),
                 );
                 command(&mut out, &format!("{admin} bunny status"));
             }
@@ -1623,8 +1646,8 @@ mod tests {
             kernels_unchecked: false,
             boot_undo: None,
             boot_undo_waiting: None,
-            kernels_not_signed: vec![],
-            kernels_signing_unchecked: false,
+            not_signed: vec![],
+            signing_unchecked: false,
             secure_boot: None,
             limine: false,
             outside_repositories: vec![],
@@ -2224,7 +2247,7 @@ mod tests {
         assert!(s
             .render()
             .contains("✓ Secure Boot   on, with your own keys"));
-        s.kernels_not_signed = vec!["vmlinuz-6.18.63-gentoo-dist-bin".into()];
+        s.not_signed = vec!["vmlinuz-6.18.63-gentoo-dist-bin".into()];
         assert!(!s.all_good());
         let text = s.render();
         assert!(
@@ -2253,8 +2276,8 @@ mod tests {
 
         // As your user, with /boot root's only: the ✓ stays, and a line
         // under it says the kernels weren't looked at.
-        let unsigned = std::mem::take(&mut s.kernels_not_signed);
-        s.kernels_signing_unchecked = true;
+        let unsigned = std::mem::take(&mut s.not_signed);
+        s.signing_unchecked = true;
         assert!(s.all_good(), "not a problem, only unchecked");
         let text = s.render();
         assert!(
@@ -2272,11 +2295,10 @@ mod tests {
         for line in text.lines() {
             assert!(line.chars().count() <= 80, "too wide: {line:?}\n{text}");
         }
-        s.kernels_signing_unchecked = false;
-        s.kernels_not_signed = unsigned;
+        s.signing_unchecked = false;
+        s.not_signed = unsigned;
 
-        s.kernels_not_signed
-            .push("vmlinuz-6.18.64-gentoo-dist".into());
+        s.not_signed.push("vmlinuz-6.18.64-gentoo-dist".into());
         let text = s.render();
         assert!(text.contains("2 kernels in /boot aren't signed"), "{text}");
         assert!(text.contains("To sign them:"), "{text}");
@@ -2299,23 +2321,23 @@ mod tests {
         std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
         let config = root.join("etc/bunny/bunny.toml");
         // No firmware variables (Secure Boot isn't on): nothing to say.
-        assert!(gather(&config, root, NOW).kernels_not_signed.is_empty());
+        assert!(gather(&config, root, NOW).not_signed.is_empty());
         crate::secureboot::tests::firmware_with_your_keys(root);
         let s = gather(&config, root, NOW);
-        assert_eq!(s.kernels_not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
+        assert_eq!(s.not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
         std::fs::write(
             root.join("boot/vmlinuz-6.18.11-gentoo-dist"),
             pe_signed_with(OWN),
         )
         .unwrap();
         let s = gather(&config, root, NOW);
-        assert!(s.kernels_not_signed.is_empty());
-        assert!(!s.kernels_signing_unchecked);
+        assert!(s.not_signed.is_empty());
+        assert!(!s.signing_unchecked);
         // /boot that can't be read: unchecked, not "all signed".
         std::fs::remove_dir_all(root.join("boot")).unwrap();
         let s = gather(&config, root, NOW);
-        assert!(s.kernels_not_signed.is_empty());
-        assert!(s.kernels_signing_unchecked);
+        assert!(s.not_signed.is_empty());
+        assert!(s.signing_unchecked);
     }
 
     /// Limine loads the kernels without asking the firmware, so an unsigned
@@ -2334,7 +2356,7 @@ mod tests {
 
         let s = gather(&config, root, NOW);
         assert!(s.limine);
-        assert!(s.kernels_not_signed.is_empty());
+        assert!(s.not_signed.is_empty());
         let text = s.render();
         assert!(!text.contains("sbctl sign"), "{text}");
         assert!(
@@ -2348,7 +2370,7 @@ mod tests {
         // it, so status doesn't ask for root because of the kernels.
         std::fs::remove_dir_all(root.join("boot")).unwrap();
         let s = gather(&config, root, NOW);
-        assert!(!s.kernels_signing_unchecked);
+        assert!(!s.signing_unchecked);
 
         // The same computer with GRUB: the kernel is still a problem, even
         // with a menu of Limine's left in /boot.
@@ -2357,10 +2379,85 @@ mod tests {
         std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
         std::fs::write(&config, "[boot]\nloader = \"grub\"\n").unwrap();
         let s = gather(&config, root, NOW);
-        assert_eq!(s.kernels_not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
+        assert_eq!(s.not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
         // No config at all: Limine's own menu says which it is.
         std::fs::remove_file(&config).unwrap();
         assert!(gather(&config, root, NOW).limine);
+    }
+
+    /// With Limine and Secure Boot on, Limine is the one file the firmware
+    /// checks: a copy that isn't signed with your key is a warning.
+    #[test]
+    fn an_unsigned_limine_is_a_warning() {
+        use crate::secureboot::tests::{firmware_with_your_keys, pe, pe_signed_with, OTHER, OWN};
+        let limine = |mut program: Vec<u8>| {
+            program.extend_from_slice(b"No volume contained a Limine configuration file");
+            program
+        };
+        let admin = crate::security::admin();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let main = root.join("boot/EFI/limine/BOOTX64.EFI");
+        let fallback = root.join("boot/EFI/BOOT/BOOTX64.EFI");
+        std::fs::create_dir_all(main.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(fallback.parent().unwrap()).unwrap();
+        std::fs::write(&main, limine(pe_signed_with(OWN))).unwrap();
+        std::fs::write(&fallback, limine(pe(0))).unwrap();
+        let config = root.join("bunny.toml");
+        std::fs::write(&config, "[boot]\nloader = \"limine\"\n").unwrap();
+
+        // Secure Boot isn't on: nothing to say.
+        assert!(gather(&config, root, NOW).not_signed.is_empty());
+
+        firmware_with_your_keys(root);
+        let s = gather(&config, root, NOW);
+        assert_eq!(s.not_signed, ["EFI/BOOT/BOOTX64.EFI"]);
+        assert!(!s.all_good());
+        let text = s.render();
+        assert!(
+            flat(&text).contains(
+                "⚠ Secure Boot on, but 1 copy of Limine in /boot isn't signed with your key: \
+                 EFI/BOOT/BOOTX64.EFI"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "\n                  {admin} sbctl sign -s /boot/EFI/BOOT/BOOTX64.EFI\n"
+            )),
+            "{text}"
+        );
+        assert!(!text.contains("✓ Secure Boot"), "{text}");
+        assert!(!text.contains("kernel installed by plain emerge"), "{text}");
+        fits(&text);
+
+        // Signed by someone else counts as not signed; both are named.
+        std::fs::write(&main, limine(pe_signed_with(OTHER))).unwrap();
+        let s = gather(&config, root, NOW);
+        assert_eq!(
+            s.not_signed,
+            ["EFI/limine/BOOTX64.EFI", "EFI/BOOT/BOOTX64.EFI"]
+        );
+        assert!(flat(&s.render()).contains("2 copies of Limine in /boot aren't signed"));
+        fits(&s.render());
+
+        // Another program in the fallback place isn't Bunny's to judge.
+        std::fs::write(&main, limine(pe_signed_with(OWN))).unwrap();
+        std::fs::write(&fallback, pe(0)).unwrap();
+        let s = gather(&config, root, NOW);
+        assert!(s.not_signed.is_empty() && !s.signing_unchecked);
+
+        // A copy that can't be read (here a folder): unchecked, not signed.
+        std::fs::remove_file(&main).unwrap();
+        std::fs::create_dir(&main).unwrap();
+        let s = gather(&config, root, NOW);
+        assert!(s.not_signed.is_empty() && s.signing_unchecked);
+        let text = s.render();
+        assert!(
+            flat(&text).contains("Whether Limine itself is signed with your key wasn't checked"),
+            "{text}"
+        );
+        fits(&text);
     }
 
     #[test]

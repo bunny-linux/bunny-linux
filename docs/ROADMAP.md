@@ -3712,11 +3712,12 @@ instead of assuming. btrfs stays required for undo.
                 which bunny then refuses, and root's status asks to sign the
                 kernels, which Limine doesn't need
                 (`daily/status-limine-secure-boot`).
-          - [ ] `bunny secure-boot enroll` has the same problem: with Limine
-                it wants `secure_boot = true` and a signed kernel first.
-          - [ ] `bunny status` doesn't notice a copy of Limine that isn't
+          - [x] `bunny secure-boot enroll` has the same problem: with Limine
+                it wants `secure_boot = true` and a signed kernel first
+                (#596).
+          - [~] `bunny status` doesn't notice a copy of Limine that isn't
                 signed with your key while Secure Boot is on: the one file
-                the firmware does check.
+                the firmware does check (`daily/status-limine-unsigned`).
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

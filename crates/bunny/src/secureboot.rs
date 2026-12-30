@@ -57,7 +57,7 @@ pub fn read(root: &Path) -> State {
         on: flag(root, "SecureBoot"),
         setup_mode: flag(root, "SetupMode"),
         own_keys: own_keys(
-            own_certificate(root).or_else(|| public_certificate(root)),
+            your_certificate(root),
             std::fs::read(
                 root.join("sys/firmware/efi/efivars")
                     .join(format!("db-{IMAGE_SECURITY}")),
@@ -84,6 +84,11 @@ fn own_keys(
         (None, _) if matches!(key, Ok(false)) => Some(false),
         _ => None,
     }
+}
+
+/// Your certificate, from sbctl's folder (root only) or bunny's public copy.
+pub fn your_certificate(root: &Path) -> Option<Vec<u8>> {
+    own_certificate(root).or_else(|| public_certificate(root))
 }
 
 /// bunny's public copy of your certificate (see [`PUBLIC_CERT`]).
@@ -270,7 +275,7 @@ pub fn signed_by_you(root: &Path, path: &Path) -> bool {
 /// you're not root. Then status says nothing rather than warn about
 /// kernels it couldn't look at.
 pub fn kernels_not_yours(root: &Path) -> Option<Vec<String>> {
-    let cert = own_certificate(root).or_else(|| public_certificate(root))?;
+    let cert = your_certificate(root)?;
     // `current_files` treats an unreadable /boot as empty: check first.
     std::fs::read_dir(root.join("boot")).ok()?;
     let mut not_yours = Vec::new();
@@ -328,7 +333,7 @@ fn pe_has_signature(bytes: &[u8]) -> bool {
 }
 
 /// Whether the PE file's signatures name `cert` (DER) as their signer.
-fn pe_signed_by(bytes: &[u8], cert: &[u8]) -> bool {
+pub fn pe_signed_by(bytes: &[u8], cert: &[u8]) -> bool {
     let Some((offset, size)) = certificate_table(bytes) else {
         return false;
     };

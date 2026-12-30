@@ -697,7 +697,9 @@ doas sbctl verify
 ```
 
 Those two files should have a ✓. A ✗ next to your kernels is fine: Limine
-loads those itself, without asking the firmware.
+loads those itself, without asking the firmware. Later, with Secure Boot on,
+`doas bunny status` tells you if one of the two loses its signature (from
+the bunny after 0.3.0).
 
 > **Warning:** the two files in `/boot/EFI/cachyos-eac` have a ✗ here too.
 > Leave them. They're signed by CachyOS, and a second signature makes the

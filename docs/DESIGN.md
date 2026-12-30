@@ -1708,6 +1708,10 @@ by hand. Following principles 8 and 9:
   status looks at no kernel, doesn't suggest the setting, and says under
   "on" that only Limine itself is checked. The config's `loader` decides
   which it is, because Limine's menu can only be read as root.
+  Since December 30 status does look at Limine's two copies on the EFI
+  partition, the files the firmware checks: one not signed with your key is
+  a ⚠, by the same rules as a kernel with GRUB. Another program in the
+  fallback place is left out.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes

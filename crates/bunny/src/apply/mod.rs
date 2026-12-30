@@ -23,7 +23,7 @@ mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
 mod keep_glibc;
-mod limine_code;
+pub(crate) mod limine_code;
 mod package_use;
 mod portage_first;
 mod repositories;

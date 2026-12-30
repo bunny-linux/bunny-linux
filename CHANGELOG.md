@@ -113,6 +113,9 @@ a minor version can change how things work).
   `secure_boot = true`, which bunny then refused, and no longer asks you to
   sign kernels that start fine as they are. It says what works with Limine
   today instead.
+- With Limine and Secure Boot on, `bunny status` now warns when one of
+  Limine's two copies isn't signed with your key, and gives the command that
+  signs it. It used to say ✓, although the computer might not start.
 - A package you ask for with a slot (the part after the colon, like
   `rapid` in `www-client/firefox:rapid`) is at the top of the install list
   again, and bunny tells you when it has a ready-made version. Before, bunny
