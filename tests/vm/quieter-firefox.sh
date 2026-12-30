@@ -1,0 +1,150 @@
+#!/bin/sh
+# The Guide's "Quieter Firefox": the policies file kept with the config, put
+# in place by bunny, and really used by Firefox (asked through its own
+# remote control, with no window). Uses the ready-made package, so nothing
+# big is compiled.
+# shellcheck disable=SC2154 # $out and $code come from lib.sh
+. "$HOME/lib.sh"
+
+here=/etc/firefox/policies/policies.json
+
+# What Firefox itself says: "active", "inactive" or "failed", the policies it
+# uses, and three settings they change.
+ask_firefox() {
+    out=$(timeout 180 python3 "$HOME/ask-firefox.py" 2>&1)
+    printf '%s\n' "$out" | sed 's/^/      | /'
+}
+cat > "$HOME/ask-firefox.py" <<'PY'
+import json, os, shutil, socket, subprocess, tempfile, time
+
+profile = tempfile.mkdtemp()
+env = dict(os.environ, HOME=profile, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
+firefox = subprocess.Popen(
+    ["firefox-bin", "--headless", "--marionette", "--profile", profile],
+    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    for _ in range(120):
+        try:
+            conn = socket.create_connection(("127.0.0.1", 2828), 2)
+            break
+        except OSError:
+            time.sleep(1)
+    else:
+        raise SystemExit("Firefox didn't start")
+    conn.settimeout(60)
+
+    def read():
+        size = b""
+        while (c := conn.recv(1)) != b":":
+            size += c
+        data = b""
+        while len(data) < int(size):
+            data += conn.recv(int(size) - len(data))
+        return json.loads(data)
+
+    def tell(name, args, number=[0]):
+        number[0] += 1
+        text = json.dumps([0, number[0], name, args])
+        conn.sendall(f"{len(text)}:{text}".encode())
+        answer = read()
+        if answer[2]:
+            raise SystemExit(answer[2]["message"])
+        return answer[3]
+
+    read()
+    tell("WebDriver:NewSession", {})
+    tell("Marionette:SetContext", {"value": "chrome"})
+    time.sleep(3)
+    print(tell("WebDriver:ExecuteScript", {"sandbox": "system", "args": [], "script": """
+        const p = Services.policies, s = Services.prefs;
+        const state = {[p.INACTIVE]: "inactive", [p.ACTIVE]: "active", [p.FAILED]: "failed"};
+        return "policies " + state[p.status] + "\\n"
+          + "using: " + Object.keys(p.getActivePolicies() || {}).join(" ") + "\\n"
+          + "telemetry kept: " + s.getBoolPref("toolkit.telemetry.archive.enabled") + "\\n"
+          + "sponsored stories: " + s.getBoolPref("browser.newtabpage.activity-stream.showSponsored") + "\\n"
+          + "chatbot: " + s.getBoolPref("browser.ml.chat.enabled");
+    """})["value"])
+finally:
+    firefox.terminate()
+    firefox.wait()
+    shutil.rmtree(profile, ignore_errors=True)
+PY
+
+# The file exactly as the Guide has it, up to the closing brace.
+policies() {
+    cat <<'JSON'
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DontCheckDefaultBrowser": true,
+    "UserMessaging": {
+      "SkipOnboarding": true,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "MoreFromMozilla": false
+    },
+    "FirefoxHome": {
+      "SponsoredTopSites": false,
+      "SponsoredStories": false
+    },
+    "FirefoxSuggest": {
+      "SponsoredSuggestions": false
+    },
+    "AIControls": {
+      "Default": { "Value": "blocked" },
+      "Translations": { "Value": "available" }
+    }
+  }
+}
+JSON
+}
+
+config
+section "Firefox as it comes"
+sed -i '/^packages = \[/a\  "www-client/firefox-bin:rapid",' bunny.toml
+ANSWERS=$(printf 'y\ny\ny\ny\ny\n') b switch bunny.toml
+status_is "the switch worked" 0
+ask_firefox
+expect "no policies yet" "policies inactive"
+expect "it shows sponsored stories" "sponsored stories: true"
+expect "it has the chatbot" "chatbot: true"
+
+section "The Guide's file, put in place by bunny"
+mkdir -p files
+policies > files/firefox-policies.json
+printf '\n[files]\n"%s" = "files/firefox-policies.json"\n' "$here" >> bunny.toml
+b plan bunny.toml
+expect "the plan's line in the Guide" "+ $here (new, from files/firefox-policies.json)"
+ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+status_is "the switch worked" 0
+[ "$(stat -c '%U %a' "$here" 2>/dev/null)" = "root 644" ] \
+    && pass "it's root's, and everyone can read it" \
+    || fail "it's root's, and everyone can read it" "$(stat -c '%U %a' "$here" 2>&1)"
+[ -r "$here" ] && pass "your user can read it, folders included" \
+    || fail "your user can read it, folders included"
+ask_firefox
+expect "Firefox uses it" "policies active"
+for one in DisableTelemetry DisableFirefoxStudies DontCheckDefaultBrowser \
+    UserMessaging FirefoxHome FirefoxSuggest AIControls; do
+    expect "it uses $one" "$one"
+done
+expect "no telemetry is kept" "telemetry kept: false"
+expect "no sponsored stories" "sponsored stories: false"
+expect "no chatbot" "chatbot: false"
+
+section "A missing comma (failure case)"
+policies | sed 's/"DisableTelemetry": true,/"DisableTelemetry": true/' > files/firefox-policies.json
+ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+status_is "the switch worked" 0
+ask_firefox
+expect "Firefox ignores the whole file" "policies failed"
+expect "and shows sponsored stories again" "sponsored stories: true"
+policies > files/firefox-policies.json
+ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+ask_firefox
+expect "fixed: it's used again" "policies active"
+
+look "Read the Guide's page: is every step clear?"
+look "NOT TESTED here: compiling www-client/firefox with -telemetry (hours)"
+finish
