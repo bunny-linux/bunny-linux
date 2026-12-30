@@ -103,6 +103,9 @@ it crash.
   anti-cheat service on OpenRC.
 - [CachyOS](https://cachyos.org): the signed kernel, NVIDIA modules and boot
   manager that page uses.
+- [rizitis](https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3), who
+  brought firesand's work to Slackware with nater1983: the memory limit that
+  stops Fortnite from closing when you leave a match.
 - The projects firesand's work builds on:
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux),
   [cachy-arch](https://github.com/vylness/cachy-arch) and

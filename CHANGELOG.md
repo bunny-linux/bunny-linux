@@ -28,10 +28,13 @@ a minor version can change how things work).
   for Windows too.
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
-  for its screen brightness and its keyboard light, in any colour.
+  for its screen brightness and its keyboard light, in any colour, and
+  shortcuts for its ASUS and Copilot buttons.
 - The Guide's **Play Fortnite** page has a step for Limine: sign it once, and
   Secure Boot stays on for your normal start and the Fortnite one, instead of
-  switching it in the firmware each time.
+  switching it in the firmware each time. It also has the fix for the crash
+  when you leave a match for the lobby: a memory limit that Gentoo leaves low
+  (found by rizitis, on Slackware).
 - A new daytime VM test cuts the power at random seconds of `bunny apply`,
   three times in a row, and checks each time that the computer starts with
   its disk whole and that `bunny status` says whether the switch finished;
@@ -65,6 +68,10 @@ a minor version can change how things work).
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
+- With Limine as the boot menu, `bunny status` no longer suggests
+  `secure_boot = true`, which bunny then refused, and no longer asks you to
+  sign kernels that start fine as they are. It says what works with Limine
+  today instead.
 
 ## [0.3.0] - 2026-12-28
 

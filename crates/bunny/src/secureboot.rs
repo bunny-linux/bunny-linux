@@ -97,10 +97,16 @@ fn public_certificate(root: &Path) -> Option<Vec<u8>> {
 
 impl State {
     /// `bunny status`'s line: mark, text, and what to know (if anything).
-    pub fn status_line(&self) -> (&'static str, String, Option<&'static str>) {
-        const PLANNED: &str =
+    /// With Limine the advice differs: bunny refuses `secure_boot = true`
+    /// there, and the firmware checks only Limine itself.
+    pub fn status_line(&self, limine: bool) -> (&'static str, String, Option<&'static str>) {
+        let turn_it_on = if limine {
+            "This computer starts with Limine, and bunny can only turn Secure Boot on with \
+             GRUB so far. The Guide's \"Secure Boot\" page says what works today."
+        } else {
             "To turn it on: `secure_boot = true` under [boot] in the host file, `bunny apply`, \
-             then `bunny secure-boot enroll` (the Guide's \"Secure Boot\" page).";
+             then `bunny secure-boot enroll` (the Guide's \"Secure Boot\" page)."
+        };
         match self {
             State::Legacy => (
                 "·",
@@ -127,6 +133,10 @@ impl State {
                         "Whose keys the firmware has can't be checked from here: run `bunny \
                          status` as root to see.",
                     ),
+                    Some(_) if limine => Some(
+                        "The firmware checks only Limine itself. Nothing checks its menu or \
+                         the kernels yet.",
+                    ),
                     _ => None,
                 },
             ),
@@ -137,11 +147,11 @@ impl State {
             } => (
                 "·",
                 "off; the firmware is in Setup Mode, ready for your own keys".into(),
-                Some(PLANNED),
+                Some(turn_it_on),
             ),
             State::Uefi {
                 on: Some(false), ..
-            } => ("·", "off".into(), Some(PLANNED)),
+            } => ("·", "off".into(), Some(turn_it_on)),
         }
     }
 }
@@ -724,7 +734,10 @@ pub(crate) mod tests {
     fn legacy_bios_has_no_secure_boot() {
         let root = tempfile::tempdir().unwrap();
         assert_eq!(read(root.path()), State::Legacy);
-        assert!(read(root.path()).status_line().1.contains("legacy BIOS"));
+        assert!(read(root.path())
+            .status_line(false)
+            .1
+            .contains("legacy BIOS"));
     }
 
     #[test]
@@ -741,7 +754,7 @@ pub(crate) mod tests {
                 own_keys: Some(false)
             }
         );
-        let (mark, text, more) = s.status_line();
+        let (mark, text, more) = s.status_line(false);
         assert_eq!(mark, "·");
         assert!(text.contains("Setup Mode"), "{text}");
         assert!(more.unwrap().contains("bunny secure-boot enroll"));
@@ -752,7 +765,7 @@ pub(crate) mod tests {
         std::fs::write(root.path().join("var/lib/sbctl/keys/db/db.key"), "").unwrap();
         // sbctl's keys alone don't make it "yours": the firmware must have
         // your certificate.
-        let (mark, text, more) = read(root.path()).status_line();
+        let (mark, text, more) = read(root.path()).status_line(false);
         assert_eq!((mark, text.as_str()), ("✓", "on"));
         assert!(
             more.unwrap().contains("as root"),
@@ -772,17 +785,49 @@ pub(crate) mod tests {
             &db,
         )
         .unwrap();
-        let (mark, text, more) = read(root.path()).status_line();
+        let (mark, text, more) = read(root.path()).status_line(false);
         assert_eq!(
             (mark, text.as_str(), more),
             ("✓", "on, with your own keys (sbctl)", None)
         );
     }
 
+    /// bunny refuses `secure_boot = true` with Limine, so status mustn't
+    /// suggest it there.
+    #[test]
+    fn with_limine_the_advice_is_not_grubs() {
+        let uefi = |on, own_keys| State::Uefi {
+            on: Some(on),
+            setup_mode: Some(!on),
+            own_keys,
+        };
+        let (mark, text, note) = uefi(false, Some(false)).status_line(true);
+        assert_eq!(mark, "·");
+        assert!(text.starts_with("off"), "{text}");
+        let note = note.unwrap();
+        assert!(note.contains("starts with Limine"), "{note}");
+        assert!(!note.contains("secure_boot = true"), "{note}");
+        assert!(!note.contains("enroll"), "{note}");
+
+        // On: the ✓ stays, and says how far it goes.
+        let (mark, text, note) = uefi(true, Some(true)).status_line(true);
+        assert_eq!(
+            (mark, text.as_str()),
+            ("✓", "on, with your own keys (sbctl)")
+        );
+        assert!(note.unwrap().contains("only Limine itself"));
+        // Whose keys can't be told: that comes first.
+        let (_, _, note) = uefi(true, None).status_line(true);
+        assert!(note.unwrap().contains("as root"));
+    }
+
     #[test]
     fn uefi_without_the_variable() {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(root.path().join("sys/firmware/efi")).unwrap();
-        assert!(read(root.path()).status_line().1.contains("doesn't say"));
+        assert!(read(root.path())
+            .status_line(false)
+            .1
+            .contains("doesn't say"));
     }
 }
