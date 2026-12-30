@@ -8,6 +8,7 @@ mod packages;
 mod publish;
 mod report;
 mod repos;
+mod rewind;
 mod secure_boot;
 mod switch;
 mod undo;
@@ -19,6 +20,7 @@ pub(crate) use packages::{add_cmd, add_flatpak_cmd, remove_cmd, search_cmd};
 pub(crate) use publish::publish;
 pub(crate) use report::report;
 pub(crate) use repos::{repo_add, repo_list, repo_remove};
+pub(crate) use rewind::rewind_cmd;
 pub(crate) use secure_boot::enroll_cmd;
 pub(crate) use switch::{switch, update_cmd};
 pub(crate) use undo::{boot_menu_cmd, clean_cmd, finish_undo_cmd, generations, rollback_cmd};
@@ -253,6 +255,11 @@ pub(crate) fn timestamp() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
+    timestamp_at(secs)
+}
+
+/// `YYYYMMDD-HHMMSS` in UTC for `secs` (seconds since 1970).
+pub(crate) fn timestamp_at(secs: i64) -> String {
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Days since 1970-01-01 to a calendar date (Howard Hinnant's algorithm).
     let z = days + 719_468;

@@ -1468,10 +1468,13 @@ go into 0.2:
    release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
-19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+     earlier_versions`, the `bunny-earlier-versions` service, `bunny
+     rewind <file>` and `--restore`, the status line; the schedule
+     choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
      already its own btrfs subvolume, `@home`), thinned out as they age:
      hourly for a day, daily for a month, weekly after that, fewer when
      the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
@@ -1479,6 +1482,12 @@ go into 0.2:
      copy, never over the file you have now without asking. bunny calls
      these "earlier versions", not backups: they bring back a file you
      deleted or saved over, but a dead drive takes them too.
+     - [ ] **`bunny import` leaves `earlier_versions` out** (found in part
+       1's review, December 29): on a system that has the service, the
+       imported config doesn't say so, and the next switch would turn
+       earlier versions off (the plan shows it; the ones kept stay).
+       Import writes `[backup] earlier_versions = true` when the service
+       is there.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing

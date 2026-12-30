@@ -544,6 +544,15 @@ impl Diff<'_> {
             }
             None => {}
         }
+        match p.earlier_versions {
+            Some(crate::earlier::Change::Add | crate::earlier::Change::CantHere(_)) => {
+                edits.push_str("    • take `earlier_versions` out of [backup]\n");
+            }
+            Some(crate::earlier::Change::Remove) => {
+                edits.push_str("    • set `earlier_versions = true` under [backup]\n");
+            }
+            None => {}
+        }
         if !p.security.is_empty() {
             edits.push_str(
                 "    • remove the [security] section (bunny then leaves admin rights as they are)\n",
@@ -578,8 +587,8 @@ fn side_line(out: &mut String, side: &str, what: &str, why: &str) {
 }
 
 /// Settings from the config that bunny keeps outside Portage: Flatpak,
-/// the firewall, dark mode, the DNS cache, Secure Boot keys and the start
-/// check. Each change a switch would make gets a line, so `bunny diff`
+/// the firewall, dark mode, the DNS cache, Secure Boot keys, the start
+/// check and earlier versions of your files. Each change a switch would make gets a line, so `bunny diff`
 /// never says "they differ" without saying where.
 fn other_settings(p: &Plan) -> String {
     let mut lines = String::new();
@@ -674,6 +683,28 @@ fn other_settings(p: &Plan) -> String {
             "system only",
             &format!("the {} service", crate::boot_check::SERVICE),
             "check = false in your config; a switch removes it",
+        ),
+        None => {}
+    }
+    let earlier_service = format!("the {} service", crate::earlier::SERVICE);
+    match &p.earlier_versions {
+        Some(crate::earlier::Change::Add) => side_line(
+            &mut lines,
+            "config only",
+            &earlier_service,
+            "keeps earlier versions of your files; not set up yet",
+        ),
+        Some(crate::earlier::Change::Remove) => side_line(
+            &mut lines,
+            "system only",
+            &earlier_service,
+            "earlier_versions is off in your config; a switch removes it",
+        ),
+        Some(crate::earlier::Change::CantHere(why)) => side_line(
+            &mut lines,
+            "config only",
+            "earlier versions of your files",
+            &format!("can't be kept here: {why}"),
         ),
         None => {}
     }
@@ -957,6 +988,15 @@ mod tests {
         add("udev_ready", &|p| p.udev_ready = true);
         add("boot_check add", &|p| p.boot_check = Some(Check::Add));
         add("boot_check remove", &|p| p.boot_check = Some(Check::Remove));
+        add("earlier_versions add", &|p| {
+            p.earlier_versions = Some(crate::earlier::Change::Add)
+        });
+        add("earlier_versions remove", &|p| {
+            p.earlier_versions = Some(crate::earlier::Change::Remove)
+        });
+        add("earlier_versions can't", &|p| {
+            p.earlier_versions = Some(crate::earlier::Change::CantHere("why".into()))
+        });
         add("microcode_images", &|p| {
             p.microcode_images = vec!["6.12.1".into()]
         });

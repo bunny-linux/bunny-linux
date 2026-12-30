@@ -161,6 +161,18 @@ EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
 | **Safety net** | The preview lists every step and says the repository will be private. `.gitignore` keeps `/keys/` (the `/home` disk's key) and editor leftovers out. No token is copied into root's files. `bunny report` swaps personal details for placeholders and asks before sending; `--dry-run` shows it. |
 | **Look at first** | That the `gh` calls really run as the invoking user (`run_as`), the `.gitignore` list (anything secret in `/etc/bunny` that isn't on it gets pushed), and `dev.rs`'s placeholder swaps. |
 
+## Earlier versions: snapshots of /home
+
+**`[backup] earlier_versions = true`** (off by default) adds a service that
+runs as root all the time; `doas bunny rewind --now` does one turn by hand.
+
+| | |
+|---|---|
+| **Modules** | `earlier/mod.rs` (the service, whether `/home` can be used), `earlier/take.rs` (one turn, the hourly loop), `earlier/keep.rs` (which ones go), `earlier/find.rs` (listing and bringing back) |
+| **What it runs and writes** | `btrfs subvolume create /home/.earlier-versions` (once), `btrfs subvolume snapshot -r /home …`, `btrfs subvolume delete` for the ones too old to keep, or the oldest when the drive is nearly full. The service file and its runlevel link; `/var/log/bunny/earlier-versions.log`. `bunny rewind <file> --restore` runs `cp -a` as whoever runs it, not as root. |
+| **Safety net** | Only names shaped `YYYYMMDD-HHMMSS` inside `/home/.earlier-versions` are ever deleted, and the newest always stays. A `/home` that isn't its own btrfs subvolume is refused before anything changes. Bringing back never writes over a file. Not part of a generation: a rollback doesn't touch them. |
+| **Look at first** | `take.rs` `steps` and `keep.rs` `to_remove`: they decide what is deleted. `stamp_time` in `mod.rs`: the only names they can see. |
+
 ## Small writes worth knowing
 
 - `/var/lib/bunny/applied/` (`applied.rs`), `/var/lib/bunny/news-seen`
