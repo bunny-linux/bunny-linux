@@ -1481,6 +1481,14 @@ fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
             continue;
         }
         seen.push(package.clone());
+        if package.starts_with("sys-libs/glibc")
+            && lines
+                .iter()
+                .any(|l| l.contains("Downgrading glibc is not supported"))
+        {
+            found.push(glibc_cant_go_back());
+            continue;
+        }
         let what = what_went_wrong(phase(&package));
         let mut e = Explanation::new(
             Severity::Problem,
@@ -1505,6 +1513,20 @@ fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
         found.push(e.fix(fix));
     }
     found
+}
+
+/// glibc's own refusal to go back to an older version. bunny keeps the
+/// installed one (`apply/keep_glibc.rs`), so this is for the cases it can't:
+/// a version the package list doesn't have at all, or plain emerge.
+fn glibc_cant_go_back() -> Explanation {
+    Explanation::new(
+        Severity::Problem,
+        "glibc can't go back to an older version, so emerge stopped.".to_string(),
+    )
+    .detail("glibc is the library nearly every program needs. The one you have is newer")
+    .detail("than the one in your package list, usually because the list is a day behind.")
+    .detail("Your system is fine: the glibc you have stays.")
+    .fix("run `bunny update` tomorrow. It gets a newer package list.")
 }
 
 /// A failed package's step in plain words, from emerge's "ERROR: cat/pkg-1.0
@@ -2191,6 +2213,29 @@ For more information, see the MASKED PACKAGES section in the emerge
         assert!(shown.contains("isn't there (404)"), "{shown}");
         assert!(shown.contains("this isn't your connection"), "{shown}");
         assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn glibc_refusing_to_go_back_says_what_to_do() {
+        let shown: Vec<String> = explain(
+            " * ERROR: sys-libs/glibc-2.43-r8::gentoo failed (preinst phase):\n\
+             \x20*   Downgrading glibc is not supported and a sure way to destruction.\n\
+             >>> Failed to emerge sys-libs/glibc-2.43-r8, Log file:\n\
+             >>>  '/var/tmp/portage/sys-libs/glibc-2.43-r8/temp/build.log'\n",
+        )
+        .iter()
+        .filter(|e| e.severity == Severity::Problem)
+        .map(Explanation::render)
+        .collect();
+        assert_eq!(shown.len(), 1, "{shown:#?}");
+        assert!(shown[0].contains("can't go back"), "{}", shown[0]);
+        assert!(
+            shown[0].contains("run `bunny update` tomorrow"),
+            "{}",
+            shown[0]
+        );
+        // It used to say this, about a package nobody has in their config.
+        assert!(!shown[0].contains("remove glibc"), "{}", shown[0]);
     }
 
     #[test]
