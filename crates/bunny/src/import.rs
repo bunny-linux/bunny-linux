@@ -42,6 +42,9 @@ pub struct Imported {
     /// Services set to start at boot whose start script is gone. Left out of
     /// the config so another machine doesn't try to enable them.
     pub leftover_services: Vec<String>,
+    /// bunny's service that keeps earlier versions of your files is there
+    /// (`[backup]`). Without it in the config, the next switch turns it off.
+    pub earlier_versions: bool,
     /// The admin tool installed ("sudo" or "doas"), for the suggested [security].
     pub admin_tool: Option<&'static str>,
     /// Users in the wheel group (except root), for the suggested [security].
@@ -132,6 +135,7 @@ pub fn from_system(root: &Path) -> Result<Imported> {
             .collect()
         },
         leftover_services,
+        earlier_versions: init.service_exists(crate::earlier::SERVICE),
         licenses: licences.per_package,
         system_licenses: licences.system,
         license_skipped: licences.skipped,
@@ -650,6 +654,10 @@ impl Imported {
         if let Some(names) = &self.system_licenses {
             let names: Vec<_> = names.iter().map(|n| quote(n)).collect();
             let _ = writeln!(out, "licenses = [{}]", names.join(", "));
+        }
+
+        if self.earlier_versions {
+            out.push_str("\n[backup]\nearlier_versions = true\n");
         }
 
         self.render_hardware(&mut out);
@@ -1416,6 +1424,34 @@ mod tests {
         assert_eq!(
             config.hardware.video_cards.as_deref(),
             Some(&["nvidia".to_string()][..])
+        );
+    }
+
+    #[test]
+    fn earlier_versions_stay_on() {
+        let dir = fake_system();
+        let root = dir.path();
+        let import = || {
+            let text = from_system(root).unwrap().render();
+            (Config::parse(&text).unwrap(), text)
+        };
+        let (config, text) = import();
+        assert!(!text.contains("[backup]"), "{text}");
+        assert!(!config.backup.earlier_versions);
+
+        // The service as a switch leaves it, on a real OpenRC system.
+        write(root, "sbin/openrc-run", "");
+        init::for_config(Init::Openrc, root)
+            .add_late_service(crate::earlier::SERVICE, crate::earlier::SCRIPT)
+            .unwrap();
+        let (config, text) = import();
+        assert!(config.backup.earlier_versions, "{text}");
+        assert!(!config.services.iter().any(|s| s.starts_with("bunny-")));
+        // The next switch leaves it alone; without the line it would go.
+        assert_eq!(crate::earlier::change(&config.backup, root), None);
+        assert_eq!(
+            crate::earlier::change(&Default::default(), root),
+            Some(crate::earlier::Change::Remove)
         );
     }
 

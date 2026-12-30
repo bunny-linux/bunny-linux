@@ -73,6 +73,9 @@ a minor version can change how things work).
   start signed with one of them, like the Fortnite one, would have stopped
   working. With Limine it says plainly that it can't do this yet, instead of
   suggesting `secure_boot = true`, which bunny refuses there.
+- **`bunny import` keeps `earlier_versions` on.** On a system that keeps
+  earlier versions of your files, the imported config didn't say so, and the
+  next switch would have turned them off.
 - A config with brackets nested thousands deep no longer gets only the TOML
   reader's "recursion limit exceeded" under a 100,000-character line: bunny
   cuts long lines short (with …) and says in plain words what's wrong and

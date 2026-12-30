@@ -1501,10 +1501,11 @@ go into 0.2:
      copy, never over the file you have now without asking. bunny calls
      these "earlier versions", not backups: they bring back a file you
      deleted or saved over, but a dead drive takes them too.
-     - [ ] **`bunny import` leaves `earlier_versions` out** (found in part
-       1's review, December 29): on a system that has the service, the
-       imported config doesn't say so, and the next switch would turn
-       earlier versions off (the plan shows it; the ones kept stay).
+     - [~] **`bunny import` leaves `earlier_versions` out**
+       (`daily/import-earlier-versions`; found in part 1's review,
+       December 29): on a system that has the service, the imported config
+       doesn't say so, and the next switch would turn earlier versions off
+       (the plan shows it; the ones kept stay).
        Import writes `[backup] earlier_versions = true` when the service
        is there.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
