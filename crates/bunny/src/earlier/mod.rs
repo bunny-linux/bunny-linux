@@ -226,6 +226,13 @@ pub fn apply(
                 init.add_late_service(SERVICE, SCRIPT)
                     .with_context(|| format!("Couldn't add the {SERVICE} service"))?;
             }
+            if !services.running {
+                return Ok(Some(
+                    "✓ Earlier versions of your files: one every hour, from the first start on.\n    \
+                     To get a file back: bunny rewind <file>"
+                        .to_string(),
+                ));
+            }
             // A newer service file only counts once the service restarts.
             let started = services.run(runner, &service("restart"))?;
             Ok(Some(if started {
@@ -382,6 +389,17 @@ mod tests {
         assert!(said.unwrap().contains("then one every hour"));
         // A dry run writes nothing.
         assert!(!root.path().join("etc/init.d").join(SERVICE).exists());
+    }
+
+    #[test]
+    fn a_system_being_installed_gets_its_first_version_at_its_first_start() {
+        let root = openrc_root();
+        let mut runner = crate::apply::PrintRunner;
+        let mut services = crate::apply::services::ServiceCommands::new(false);
+        services.running = false;
+        let said = apply(Some(&Change::Add), root.path(), &mut runner, &mut services).unwrap();
+        assert!(said.unwrap().contains("from the first start on"));
+        assert!(!services.ran(), "nothing is started");
     }
 
     #[test]

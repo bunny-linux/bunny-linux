@@ -404,6 +404,31 @@ run_test() {
     "$vm" exec "BUNNY=\$HOME/bunny sh \$HOME/$1.sh" >>"$out_file" 2>&1
 }
 
+# Whether the test left the file ~/$1 in the VM for the runner.
+# 0: yes. 1: no. 2: the VM doesn't answer any more, so nobody knows: that's
+# a FAIL in $out_file, never a quiet "no" (on December 30 that hid 19 starts
+# of installed systems behind a ✓).
+test_left() {
+    tl_i=0
+    while :; do
+        tl_said=$("$vm" exec "test -s ~/$1" 2>&1)
+        tl_code=$?
+        # ssh's own problems are 255; anything else is the VM's answer.
+        [ "$tl_code" = 255 ] || break
+        tl_i=$((tl_i + 1))
+        if [ "$tl_i" -ge "${TEST_LEFT_TRIES:-12}" ]; then
+            {
+                echo "FAIL  the VM still answers after the test, to see if it left ~/$1"
+                printf '%s\n' "$tl_said" | tail -n 3 | sed 's/^/      | /'
+                echo "      What this test wanted done next didn't happen."
+            } >>"$out_file"
+            return 2
+        fi
+        sleep 5
+    done
+    [ "$tl_code" = 0 ]
+}
+
 # A test can ask for a power cut (fix 15, the roadmap's fixes list): it
 # leaves ~/after-power-cut.sh in the VM and ends. The runner reads that
 # script, then ends the VM's QEMU at once (kill -9: no shutdown, nothing
@@ -413,10 +438,12 @@ run_test() {
 # most). The script is kept here, not trusted to the VM's disk: whatever
 # the VM wrote just before the cut may well be lost, which is the point.
 power_cuts() {
+    grep -q after-power-cut "$own_test" || return 0
     pc_n=0
     while [ "$pc_n" -lt 3 ]; do
         pc_script="$lane_dir/after-power-cut-$((pc_n + 1)).sh"
-        "$vm" exec 'cat ~/after-power-cut.sh' >"$pc_script" 2>/dev/null || break
+        test_left after-power-cut.sh || break
+        "$vm" exec 'cat ~/after-power-cut.sh' >"$pc_script" 2>/dev/null
         [ -s "$pc_script" ] || break
         pc_n=$((pc_n + 1))
         pc_name="${VM_NAME:-bunnyos-test}"
@@ -528,7 +555,20 @@ test_one() {
     else
         unset HOME_DISK
     fi
-    if ! start_vm "$snapshot"; then
+    started=yes
+    start_vm "$snapshot" || started=no
+    # A fresh VM that never answers is the test machine's problem (now and
+    # then its starting point comes up without a network card, fix 48). It
+    # gets one more try, and the report says so.
+    if [ "$started" = no ] && [ "${vm_problem#it didn}" != "$vm_problem" ]; then
+        say "  → $vm_problem; starting a fresh one again"
+        {
+            echo "LOOK  the first fresh VM didn't answer, so the runner started another one"
+            (export MONITOR_SOCK="$lane_dir/monitor.sock"; show_vm "$pr-first-start")
+        } >>"$out_file"
+        start_vm "$snapshot" && started=yes
+    fi
+    if [ "$started" = no ]; then
         say "  ✗ the VM didn't start: $vm_problem"
         # On the PR: why, and the end of what QEMU and bunny-vm.sh printed.
         {
@@ -582,9 +622,12 @@ test_one() {
     # it leaves ~/boot-check.sh (checks to run there, printing PASS/FAIL).
     boot_check=""
     if [ -n "$own_test" ] && grep -q '^# needs: spare-disk' "$own_test" \
-        && "$vm" exec 'test -s ~/boot-check.sh' >/dev/null 2>&1; then
+        && test_left boot-check.sh; then
         boot_check="$lane_dir/boot-check.sh"
-        "$vm" exec 'cat ~/boot-check.sh' >"$boot_check" 2>/dev/null || boot_check=""
+        if ! "$vm" exec 'cat ~/boot-check.sh' >"$boot_check" 2>/dev/null || [ ! -s "$boot_check" ]; then
+            boot_check=""
+            printf "FAIL  the installed system is started\n      couldn't read the test's ~/boot-check.sh from the VM\n" >>"$out_file"
+        fi
     fi
     stop_vm
     [ -n "$boot_check" ] && boot_installed "$boot_check"

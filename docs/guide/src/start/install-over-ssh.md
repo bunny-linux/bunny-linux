@@ -132,6 +132,14 @@ type `yes`. Then type the password from step 1. You get the live USB's
 > added before `rc-service sshd start`; if you started it first, run
 > `rc-service sshd restart` on the live USB).
 
+> **If you see this:** `Connection refused` when you connect again after an
+> install (bunny 0.3.0 and older). The install stopped the USB's SSH server.
+> Start it again **on the new computer**, on the live USB:
+>
+> ```sh
+> rc-service sshd restart
+> ```
+
 ## 4. What to do over SSH, and what not
 
 Over SSH, do the parts that are mostly typing:

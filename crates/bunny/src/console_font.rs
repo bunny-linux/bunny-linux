@@ -386,6 +386,9 @@ pub fn apply(
                 .into(),
         );
     }
+    if !services.running {
+        return Ok(notes);
+    }
     // Load it now, so the console has it before the next restart.
     if !services.run(
         runner,

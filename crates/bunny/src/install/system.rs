@@ -522,6 +522,37 @@ pub fn configure(
     Ok(())
 }
 
+/// The new system's own, empty `/run`.
+///
+/// It must not be this system's: a package installed in the new system
+/// would take the services running here for its own. On December 30, 2026,
+/// a new OpenSSH restarted "the" SSH server that way: the one this install
+/// was watched over stopped, and nobody could log in any more. Only udev's
+/// folder is shared: what looks up disks inside (cryptsetup, dracut,
+/// grub-install) asks udev, which runs here.
+fn own_run(mnt: &Path, udev: bool) -> Vec<Vec<String>> {
+    let at = |p: &str| mnt.join(p).to_string_lossy().into_owned();
+    let mut cmds = vec![
+        s(&[
+            "mount",
+            "--types",
+            "tmpfs",
+            "--options",
+            "mode=0755,nosuid,nodev",
+            "tmpfs",
+            &at("run"),
+        ]),
+        // /var/lock points at /run/lock.
+        s(&["mkdir", "--parents", &at("run/lock")]),
+    ];
+    if udev {
+        cmds.push(s(&["mkdir", &at("run/udev")]));
+        cmds.push(s(&["mount", "--bind", "/run/udev", &at("run/udev")]));
+        cmds.push(s(&["mount", "--make-slave", &at("run/udev")]));
+    }
+    cmds
+}
+
 /// Runs the rest inside the new system, then sets the password.
 pub fn install_inside(
     choices: &Choices,
@@ -537,15 +568,18 @@ pub fn install_inside(
         "/etc/resolv.conf",
         &at("etc/"),
     ]))?;
-    for cmd in [
+    let mut mounts = vec![
         s(&["mount", "--types", "proc", "/proc", &at("proc")]),
         s(&["mount", "--rbind", "/sys", &at("sys")]),
         s(&["mount", "--make-rslave", &at("sys")]),
         s(&["mount", "--rbind", "/dev", &at("dev")]),
         s(&["mount", "--make-rslave", &at("dev")]),
-        s(&["mount", "--bind", "/run", &at("run")]),
-        s(&["mount", "--make-slave", &at("run")]),
-    ] {
+    ];
+    mounts.extend(own_run(
+        &choices.mnt,
+        runner.dry() || Path::new("/run/udev").is_dir(),
+    ));
+    for cmd in mounts {
         if !runner.run(&cmd)? {
             bail!(
                 "Couldn't prepare the new system ({} failed).",
@@ -1285,6 +1319,26 @@ mod tests {
     }
 
     /// The console font that can draw ✓ ✗ ⚠ is set up and started at boot.
+    #[test]
+    fn the_new_system_never_sees_this_systems_services() {
+        let lines = |udev| -> Vec<String> {
+            own_run(Path::new("/mnt/bunny"), udev)
+                .iter()
+                .map(|c| c.join(" "))
+                .collect()
+        };
+        let all = lines(true);
+        assert!(
+            all[0].starts_with("mount --types tmpfs") && all[0].ends_with(" /mnt/bunny/run"),
+            "{all:?}"
+        );
+        // /run itself is never shared, only udev's folder in it.
+        assert!(!all.iter().any(|l| l.contains(" /run ")), "{all:?}");
+        assert!(all.contains(&"mount --bind /run/udev /mnt/bunny/run/udev".to_string()));
+        // Without udev here, there's nothing to share.
+        assert!(!lines(false).iter().any(|l| l.contains("udev")));
+    }
+
     #[test]
     fn inside_script_turns_off_per_user_services_at_login() {
         // Every console login said "user.<name> failed to start": OpenRC's
