@@ -58,6 +58,16 @@ if ! doas mount -o subvol=@ "$root" "$m" || ! doas mount "$efi" "$m/boot"; then
 fi
 for d in proc sys dev; do doas mount --rbind "/$d" "$m/$d"; doas mount --make-rslave "$m/$d"; done
 inside() { doas chroot "$m" "$@" 2>&1; }
+# An install finishes even when its first switch doesn't (a server that
+# doesn't answer, say). Without that switch there's no sbctl and no
+# going-back entry, so nothing below would mean anything (December 30).
+if doas test -x "$m/usr/bin/sbctl" || doas test -x "$m/usr/sbin/sbctl"; then
+    pass "the install's first switch worked (sbctl is there)"
+else
+    fail "the install's first switch worked (sbctl is there)" "it isn't, so the rest wasn't tested; the end of the install:"
+    printf '%s\n' "$out" | tail -n 120 | sed 's/^/      | /'
+    finish
+fi
 # (Not called $conf: limine_to_serial, from limine-start.sh, sets that one.)
 menu_file=/boot/limine/limine.conf
 menu() { doas cat "$m$menu_file"; }
