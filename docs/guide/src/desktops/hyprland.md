@@ -130,7 +130,17 @@ To install this, these settings need to change:
     gui-libs/hyprutils    ~amd64  needed by gui-wm/hyprland
     …
 
-Add them to /etc/bunny/bunny.toml and continue? [Y/n]
+As lines in /etc/bunny/bunny.toml:
+
+    [pkg."gui-libs/aquamarine"]
+    keywords = ["~amd64"]
+
+    [pkg."gui-libs/hyprutils"]
+    keywords = ["~amd64"]
+
+    … and 6 more. Answering n shows every line.
+
+Should bunny write them for you and continue? (n: write them yourself) [Y/n]
 ```
 
 The exact list depends on the day. Press Enter: bunny writes them into
@@ -293,8 +303,7 @@ What does matter, for NVIDIA cards in general:
 
 1. **The driver.** Follow
    [Graphics cards: an NVIDIA laptop](../tasks/hardware.md#example-an-nvidia-laptop):
-   `x11-drivers/nvidia-drivers` with `kernel-open` (RTX 50-series and newer
-   need it), and `video_cards = ["intel", "nvidia"]`, in your computer's own
+   `x11-drivers/nvidia-drivers` and `video_cards = ["intel", "nvidia"]`, in your computer's own
    file, `/etc/bunny/hosts/<name>.toml`.
 2. **Kernel options** in the same host file, so the NVIDIA driver can drive
    a Wayland screen (an external monitor plugged into the NVIDIA card's

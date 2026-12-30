@@ -64,6 +64,9 @@ pub struct Config {
     /// Flatpak apps, installed system-wide.
     #[serde(default)]
     pub flatpak: crate::flatpak::Flatpak,
+    /// Earlier versions of your files (and later, copies on another drive).
+    #[serde(default)]
+    pub backup: crate::earlier::Backup,
     /// The host file read on top of this config, if there was one.
     #[serde(skip)]
     pub host: Option<HostLayer>,
@@ -256,6 +259,21 @@ pub struct System {
     /// writes `-* @FREE @BINARY-REDISTRIBUTABLE`).
     #[serde(default)]
     pub licenses: Option<Vec<String>>,
+    /// What bunny does when an install needs more settings in the config.
+    #[serde(default)]
+    pub needed_settings: NeededSettings,
+}
+
+/// `[system] needed_settings` (the maintainer, December 29, 2026). There's
+/// no value that writes them without asking.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NeededSettings {
+    /// Shows the lines and asks whether bunny should write them.
+    #[default]
+    Ask,
+    /// Shows the lines and stops.
+    Show,
 }
 
 /// `[generations]`: old ones are removed after each switch, keeping the
@@ -287,6 +305,7 @@ impl Default for System {
             multilib: true,
             profile: None,
             licenses: None,
+            needed_settings: NeededSettings::default(),
         }
     }
 }

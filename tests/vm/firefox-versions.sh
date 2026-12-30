@@ -41,12 +41,15 @@ expect "the question the Guide quotes" "bunny.lock is holding back firefox-bin r
 expect "the answer the Guide names" "Let firefox-bin rapid in"
 expect "it finished" "This system now matches"
 out=$(firefox-bin --version 2>&1)
+expect "Firefox is still there" "Mozilla Firefox"
 refuse "firefox-bin --version has no esr" "esr"
 [ "$(number)" -ge 154 ] 2>/dev/null && pass "it's 154 or higher" || fail "it's 154 or higher" "$out"
-case $(installed) in
-    *" "*" "*) fail "only one of the two is installed" "$(installed)" ;;
-    *) pass "only one of the two is installed" ;;
-esac
+# Exactly one: with none left, the move took Firefox away.
+if [ "$(installed | wc -w)" = 1 ]; then
+    pass "exactly one of the two is installed ($(installed))"
+else
+    fail "exactly one of the two is installed" "installed: $(installed)"
+fi
 b status bunny.toml
 look "bunny status after the move: $(printf '%s' "$out" | head -12 | tr '\n' '|')"
 

@@ -23,6 +23,7 @@ mod dark;
 mod desktop;
 mod dev;
 mod diff;
+mod earlier;
 mod edit;
 mod emerge;
 mod explain;
@@ -40,6 +41,7 @@ mod interrupt;
 mod keep_going;
 mod kernels;
 mod last_start;
+mod lines_to_write;
 mod live_bunny;
 mod lock;
 mod lock_hold;
@@ -78,7 +80,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 
 use crate::commands::{
     add_cmd, add_flatpak_cmd, clean_cmd, diff_cmd, explain_cmd, generations, lock_cmd, remove_cmd,
-    report, report_problems, rollback_cmd, search_cmd, switch, update_cmd,
+    report, report_problems, rollback_cmd, runner_for, search_cmd, switch, update_cmd,
 };
 use crate::config::Config;
 
@@ -286,6 +288,23 @@ enum Command {
         #[arg(default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
         /// System root (for testing on a fake system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Earlier versions of a file or folder in /home: list them, or bring one back as a copy next to it (changes nothing else)
+    Rewind {
+        /// The file or folder (one you deleted works too). Without it: how many earlier versions there are
+        path: Option<PathBuf>,
+        /// Bring back this one (its number in the list) as a copy next to it; yours stays as it is
+        #[arg(long, value_name = "NUMBER", requires = "path")]
+        restore: Option<usize>,
+        /// Take one now (and thin out the old ones), as the service does every hour
+        #[arg(long, conflicts_with_all = ["path", "restore"])]
+        now: bool,
+        /// Run by the bunny-earlier-versions service: one every hour, until it's stopped
+        #[arg(long, hide = true, conflicts_with_all = ["path", "restore", "now"])]
+        keep_taking: bool,
+        /// System root (for testing on a fake system; commands are only printed)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -587,7 +606,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let result = report_problems(&cfg, &config);
             // Flags that do nothing are a warning: the config still works.
             let unknown = use_check::unknown_flags(&cfg, Path::new("/"));
-            if let Some(note) = use_check::note(&unknown) {
+            let decided = use_check::decided_flags(&cfg, runner_for(true).as_mut());
+            for note in [use_check::note(&unknown), use_check::decided_note(&decided)]
+                .into_iter()
+                .flatten()
+            {
                 eprint!("\n{note}");
             }
             Ok(result)
@@ -598,7 +621,9 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 eprintln!("Fix these first, then run `bunny plan` again.");
                 return Ok(ExitCode::FAILURE);
             }
-            let plan = plan::make(&cfg, &root)?;
+            let mut plan = plan::make(&cfg, &root)?;
+            let mut runner = runner_for(root == Path::new("/"));
+            plan.decided_flags = use_check::decided_flags(&cfg, runner.as_mut());
             print!("{}", progress::say(&plan.render()));
             let lock_path = lock::path_for(&config);
             if lock_path.exists() {
@@ -655,6 +680,13 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
+        Command::Rewind {
+            path,
+            restore,
+            now,
+            keep_taking,
+            root,
+        } => commands::rewind_cmd(path.as_deref(), restore, now, keep_taking, &root),
         Command::FinishUndo { quiet, root } => commands::finish_undo_cmd(quiet, &root),
         Command::BootMenu { config, root } => commands::boot_menu_cmd(&config, &root),
         Command::MakeConsoleFont { from, to } => {

@@ -59,7 +59,7 @@ Open your config:
 sudo nano /etc/bunny/bunny.toml
 ```
 
-Add this line to `packages`:
+(Or `doas nano …` if you chose doas at install.) Add this line to `packages`:
 
 ```toml
     "www-client/firefox:rapid",
