@@ -68,6 +68,10 @@ a minor version can change how things work).
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
+- With Limine as the boot menu, `bunny status` no longer suggests
+  `secure_boot = true`, which bunny then refused, and no longer asks you to
+  sign kernels that start fine as they are. It says what works with Limine
+  today instead.
 
 ## [0.3.0] - 2026-12-28
 

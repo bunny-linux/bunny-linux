@@ -3528,9 +3528,15 @@ instead of assuming. btrfs stays required for undo.
                 update never reaches the start. Copy it (and sign it again,
                 if it was signed) when the package changes
                 (`daily/limine-updates`, `apply/limine_code.rs`).
-          - [ ] `bunny status` suggests `secure_boot = true` with Limine,
+          - [~] `bunny status` suggests `secure_boot = true` with Limine,
                 which bunny then refuses, and root's status asks to sign the
-                kernels, which Limine doesn't need.
+                kernels, which Limine doesn't need
+                (`daily/status-limine-secure-boot`).
+          - [ ] `bunny secure-boot enroll` has the same problem: with Limine
+                it wants `secure_boot = true` and a signed kernel first.
+          - [ ] `bunny status` doesn't notice a copy of Limine that isn't
+                signed with your key while Secure Boot is on: the one file
+                the firmware does check.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).
