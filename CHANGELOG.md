@@ -60,12 +60,12 @@ a minor version can change how things work).
 
 ### Fixed
 
-- **A fresh install no longer stops at glibc** on days when Gentoo's package
-  list is behind its prebuilt packages (December 30 was one). bunny then
-  planned to go back to an older glibc, which glibc refuses, so the first
-  switch stopped and your programs weren't installed. bunny now keeps the
-  glibc you have and says so. If emerge does stop there, the message says
-  what to do instead of "remove glibc from your config".
+- **A switch no longer stops at glibc** when Gentoo's prebuilt packages are
+  newer than your package list (December 30 was such a day, and fresh
+  installs came up without your programs). bunny then planned to go back to
+  an older glibc, which glibc refuses. Now it never does. If plain `emerge`
+  stops there, the message says what to do instead of "remove glibc from
+  your config".
 - **An install leaves the system it runs from alone.** The new system
   shared `/run` with it, so a newer OpenSSH going into the new system could
   stop the SSH server you were logged in through: your session stayed, but
