@@ -10,6 +10,7 @@ exit status 0 when Portage answered, even with "no plan"):
 
     python3 bunny-portage.py plan [atom ...]
     python3 bunny-portage.py depclean
+    python3 bunny-portage.py decided atom ...
 
     plan: what `emerge --update --deep --newuse <atoms>` would install
           (default atom: @world), with the same options emerge would use
@@ -75,6 +76,13 @@ exit status 0 when Portage answered, even with "no plan"):
           {"ok": false, "reason": "..."} when Portage won't say (for example
           a dependency problem); bunny then asks emerge itself.
 
+    decided atom ...: the USE flags Gentoo's profile decides for the version
+          of each package emerge would pick (its use.mask, use.force and
+          their package.use.* files, /etc/portage/profile included).
+          emerge ignores what package.use says about these.
+          {"ok": true, "decided": {atom: {"off": [flag], "on": [flag]}}}
+          Packages with no version to pick are left out.
+
 Licence: GPL-3.0 (part of bunny).
 """
 
@@ -85,7 +93,7 @@ import time
 import shlex
 import sys
 
-HELPER_VERSION = 7
+HELPER_VERSION = 8
 
 
 def say(obj):
@@ -458,6 +466,29 @@ def depclean():
             }
         )
     return {"ok": True, "removals": removals}
+
+
+def decided(atoms):
+    # As in plan(): stdout is for our JSON only.
+    sys.stdout = sys.stderr
+
+    import portage
+
+    portdb = portage.db[portage.settings["EROOT"]]["porttree"].dbapi
+    # A copy, because setcpv changes the settings to one package's.
+    settings = portage.config(clone=portage.settings)
+    answer = {}
+    for atom in atoms:
+        cpv = portdb.xmatch("bestmatch-visible", atom)
+        if not cpv:
+            continue
+        settings.setcpv(cpv, mydb=portdb)
+        flags = {f.lstrip("+-") for f in portdb.aux_get(cpv, ["IUSE"])[0].split()}
+        # A flag that's both masked and forced is off, as emerge does it.
+        off = flags & settings.usemask
+        on = (flags & settings.useforce) - off
+        answer[atom] = {"off": sorted(off), "on": sorted(on)}
+    return {"ok": True, "decided": answer}
 
 
 # --- resolve -------------------------------------------------------------
@@ -841,7 +872,7 @@ def resolve(args):
 
 def main(argv):
     if len(argv) < 2:
-        say({"ok": False, "reason": "usage: bunny-portage.py plan [atom ...] | depclean | resolve [atom ...]"})
+        say({"ok": False, "reason": "usage: bunny-portage.py plan [atom ...] | depclean | resolve [atom ...] | decided atom ..."})
         return 2
     command, rest = argv[1], argv[2:]
     try:
@@ -853,6 +884,8 @@ def main(argv):
             result = depclean()
         elif command == "resolve":
             result = resolve(rest)
+        elif command == "decided":
+            result = decided(rest)
         else:
             result = {"ok": False, "reason": "unknown command: %s" % command}
     except Exception as e:  # never crash with a traceback on stdout

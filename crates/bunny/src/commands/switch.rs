@@ -77,6 +77,7 @@ fn switch_with(
     }
     let mut plan = plan::make(&cfg, root).map_err(apply::nothing_changed)?;
     plan.removal_requested = removal_requested;
+    plan.decided_flags = crate::use_check::decided_flags(&cfg, runner_for(real_system).as_mut());
     print!("{}", crate::progress::say(&plan.render()));
     if !plan.unknown_packages.is_empty() {
         eprintln!(
