@@ -22,6 +22,7 @@ mod boot_menu;
 mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
+mod keep_glibc;
 mod limine_code;
 mod package_use;
 mod portage_first;
@@ -311,7 +312,9 @@ fn switch_steps(
         if let crate::profile::Wanted::Change(change) = &plan.profile {
             crate::profile::apply(root, change, &outcome.backup_dir)?;
         }
-        write_package_files(config, root, &outcome)
+        write_package_files(config, root, &outcome)?;
+        outcome.notes.extend(keep_glibc::keep(root)?);
+        Ok(())
     })();
     if let Err(err) = written {
         return Err(put_back_after(err, root, runner, &mut outcome));
