@@ -1361,14 +1361,16 @@ go into 0.2:
      to go on for `nvidia-drivers` as well, which can sign itself with the
      same key. That may be all "signing NVIDIA's driver" needs. Until then
      the Guide's Secure Boot page should say "ready-made kernel only".
-   - **Don't advise what bunny then refuses** (December 28, from the
-     laptop): `bunny status` says how to turn Secure Boot on, also on a
-     computer that starts with Limine or has an NVIDIA card. `bunny apply`
+   - [~] **Don't advise what bunny then refuses** (`enroll` with Limine:
+     `daily/enroll-your-keys`; warning about NVIDIA is still to do)
+     (December 28, from the laptop): `bunny status` says how to turn Secure
+     Boot on, also on a computer that starts with Limine or has an NVIDIA
+     card. `bunny apply`
      refuses Limine, and nothing at all warns about the card. Say "not yet
      on this computer, because …" in its place, and have `apply` and `enroll`
      warn about NVIDIA too.
-   - **Keep keys you added yourself.** `bunny secure-boot enroll` runs
-     `sbctl enroll-keys --microsoft`, which leaves out sbctl's custom keys.
+   - [~] **Keep keys you added yourself** (`daily/enroll-your-keys`).
+     `bunny secure-boot enroll` runs `sbctl enroll-keys --microsoft`, which leaves out sbctl's custom keys.
      Someone who followed the Fortnite page has CachyOS's key there, and
      that start would stop working. Add `--custom` when there are any, and
      show them in the list. Never sign the files in `EFI/cachyos-eac`.
