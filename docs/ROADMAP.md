@@ -645,6 +645,17 @@ after 28 and 29.
     answer changed. bunny.lock still never lets anything through without
     asking. VM test: three held packages, one question; a no changes
     nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+55. [ ] **The daytime undo cycles are still red after fixes 46 and 47**
+    (issue "Daytime tests", December 29, twice: the same 12 checks). The
+    undo itself works: the VM starts again and `tree` is gone. Now that
+    `bunny diff` lists everything, it shows what's left: the start check and
+    the console font, "still to set up by bunny". Likely the test's mistake,
+    not bunny's (read in the code, not proven yet): the round
+    (`tools/test-box/daytime.sh`) imports a config on a plain Gentoo VM and
+    never runs a switch before the first cycle, so each undo rightly goes
+    back to a system that bunny hasn't set up. Fix: run one `bunny switch`
+    first and check that `bunny diff` finds nothing, then start the cycles
+    from there. Keep the check after each undo as strict as it is.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
