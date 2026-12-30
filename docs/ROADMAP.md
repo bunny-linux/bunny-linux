@@ -677,6 +677,23 @@ after 28 and 29.
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
 
+Added December 30, for the fixes week of January 4 (an outside review: three
+other AIs, each asked the same five questions; their claims were checked
+against the code and the Guide):
+
+57. [ ] **Test: a real GRUB update, then an undo, then a restart.** GRUB's
+    boot code on the EFI partition is never rolled back (the Guide's "What
+    bunny promises" says so), but the system it belongs to is. On a normal
+    install the boot code, its modules and the menu are all on the EFI
+    partition, so they should stay together. No test proves it:
+    `unhappy-vm.sh` only makes `grub-install` fail. VM test, with GRUB as the
+    boot menu: rebuild `sys-boot/grub` in a switch so bunny refreshes the
+    boot code, `bunny rollback`, restart, and check that the older system
+    starts and that `bunny status` is all ✓. The same again from the boot
+    menu's undo entry. Then an encrypted install and one with Secure Boot on
+    (is the refreshed boot code still signed after the undo?). If one of them
+    doesn't start, the fix comes before anything else on this list.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
@@ -1658,6 +1675,26 @@ go into 0.2:
      package in Bunny's repository, one line in bunny.toml, a check that says
      what's missing. The installer last, if ever.
 
+23. [ ] **Update one program: `bunny update <package>`** (outside review,
+   December 30; the maintainer said yes the same day). `bunny update` always
+   updates everything, so a security fix for one program means taking every
+   other update too. Update only the named package and what it needs, show
+   the plan and ask as usual, save a generation first, and change only those
+   lines in `bunny.lock`. If it needs newer versions of other packages, list
+   them all and ask once (fix 54). When a Gentoo security advisory names an
+   installed package, `bunny status` can then give the exact command. A word
+   after `update` is a config file today, so decide first how the two are told
+   apart. VM test: one package moves and the rest of the lock stays the same;
+   a name that isn't installed changes nothing and says so.
+24. [ ] **"Can I trust it?" on the website** (same review; two of the three
+   said things were missing that exist, such as the bug tracker, the security
+   policy and the move from an existing Gentoo: they're hard to find). A
+   short part on the front page, mostly links: what's tested every night and
+   what isn't, the computers it was tested on, what an undo doesn't cover,
+   how to report a problem (and a security problem, privately), how to check
+   a download, how AI is used, and plainly that there's one maintainer and no
+   outside review of the code yet. One line each. Do it together with 4d
+   ("The website's download section, honestly"), so each thing is said once.
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
 
