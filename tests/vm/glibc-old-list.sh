@@ -17,6 +17,7 @@ have=$(basename "$(find /var/db/pkg/sys-libs -maxdepth 1 -name 'glibc-[0-9]*' | 
 ebuild=$tree/sys-libs/glibc/$have.ebuild
 cached=$tree/metadata/md5-cache/sys-libs/$have
 manifest=$tree/sys-libs/glibc/Manifest
+masks=$tree/profiles/package.mask
 saved=$(mktemp -d)
 binhost=/etc/portage/binrepos.conf
 
@@ -24,11 +25,11 @@ put_back() {
     doas cp "$saved/$have.ebuild" "$ebuild"
     doas cp "$saved/$have" "$cached"
     doas cp "$saved/Manifest" "$manifest"
-    doas rm -f /etc/portage/package.unmask/bunny-test-glibc
+    doas cp "$saved/package.mask" "$masks"
     [ ! -e "$binhost.off" ] || doas mv "$binhost.off" "$binhost"
 }
 
-if ! cp "$ebuild" "$cached" "$manifest" "$saved/"; then
+if ! cp "$ebuild" "$cached" "$manifest" "$masks" "$saved/"; then
     fail "the package list has the installed glibc" "$have isn't in $tree"
     finish
 fi
@@ -36,9 +37,9 @@ trap put_back EXIT
 # Without the prebuilt packages: what's in them changes by the day, and on some
 # days they bring a newer glibc, which would hide the case.
 [ ! -e "$binhost" ] || doas mv "$binhost" "$binhost.off"
-# Older versions are masked by Gentoo some time after a new one is stable.
-doas mkdir -p /etc/portage/package.unmask
-echo "<sys-libs/$have" | doas tee /etc/portage/package.unmask/bunny-test-glibc >/dev/null
+# Gentoo masks older versions some time after a new one is stable. Lifted in
+# Gentoo's own file: a line in package.unmask would beat bunny's mask too.
+doas sed -i 's|^<sys-libs/glibc-|#&|' "$masks"
 
 # keeps <package>: emerge alone would take glibc back; a switch that adds
 # <package> doesn't, and finishes.
