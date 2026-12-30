@@ -24,6 +24,11 @@ a minor version can change how things work).
   in your shell's start-up file turns it on (the Guide's "Finish bunny's
   commands with Tab" says which). Package names and generation numbers
   aren't completed yet.
+- When an install needs other settings first, **bunny shows the lines to
+  write in `bunny.toml`**, not only which packages need something. Enter lets
+  bunny write them; `n` shows every line again with the file they go in, so
+  you can write them yourself. With `needed_settings = "show"` under
+  `[system]`, bunny never asks and only shows them.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your

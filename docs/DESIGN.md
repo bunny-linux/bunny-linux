@@ -647,8 +647,11 @@ been tried is it compiled (`prebuilt = false`, emerge's
 copies).
 
 bunny shows the whole list once, grouped, with a reason per package, and
-asks "Add these to bunny.toml and continue?". Yes writes them into the
-config (merged into existing `[pkg]` sections, never a second table) and
+then the lines as they're written in bunny.toml (`lines_to_write.rs`), and
+asks whether it should write them. No shows every line again, with the file,
+and stops; `[system] needed_settings = "show"` does that without asking (the
+maintainer, December 29, 2026; no value writes them unasked). Yes writes them
+into the config (merged into existing `[pkg]` sections, never a second table) and
 runs the switch again, keeping the packages being added. At most two
 rounds of that; if emerge still can't plan, bunny shows the end of its
 message and changes nothing. Profiles (`minimal` / `desktop`) are a
