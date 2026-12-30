@@ -97,6 +97,12 @@ pre.term.bunny { color: var(--text); border-color: var(--edge); }
 .shots button.on { right: 14px; }
 .shots button[hidden] { display: none; }
 .story img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+/* Pictures of different shapes: each at its own shape, none taller than a
+   screen, with the arrows underneath so they don't cover the text in them. */
+.shots.tall { padding-bottom: 56px; }
+.shots.tall button { top: auto; bottom: 0; }
+.shots.tall figure { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.shots.tall img { width: auto; max-width: 100%; max-height: 560px; }
 .story figcaption, .story p.fine { margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--soft); }
 .story code { color: var(--text); font-size: 0.92em; }
 @media (max-width: 620px) { .story { padding: 24px; } nav.site { gap: 14px 20px; } }

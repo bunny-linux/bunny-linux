@@ -105,6 +105,24 @@ fixes, then copies of your own files, and the graphical installer in 0.3. The pl
 [issue #321](https://github.com/bunny-linux/bunny-linux/issues/321) and the
 full to-do list in the [roadmap](docs/ROADMAP.md).
 
+## Someday
+
+Bunny Linux is built on Gentoo, and Gentoo does the heavy lifting. Little by
+little, I'd like it to stand on its own feet:
+
+1. Keep a clear list of every Gentoo package Bunny changes, and why.
+2. Publish Bunny's own tested copy of Gentoo's packages.
+3. Have Bunny's own default settings.
+4. Keep Bunny's own small fixes on top, and send Gentoo the ones that help
+   everyone.
+5. Become its own distribution, but only if enough people want to help carry
+   it.
+6. One day, install finished packages without needing Portage on your
+   computer.
+
+This is a dream, not a promise. There are no dates. The details are in the
+[design](docs/DESIGN.md#relationship-to-gentoo-towards-a-fork-one-step-at-a-time).
+
 ## Documentation
 
 - **[Changelog](CHANGELOG.md)** and **[how releases work](docs/RELEASING.md)**.

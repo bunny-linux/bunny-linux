@@ -428,6 +428,10 @@ Open a new terminal for it to apply.
 **Check it worked:** type `rc-service ` (with the space) and press Tab
 twice: it lists services, not files.
 
+bunny's own commands need one more line, in your shell's start-up file:
+see [Finish bunny's commands with Tab](tab-completion.md). That works with
+or without this package.
+
 ### A fixed IP address
 
 Usually the router hands out addresses and you don't need this. On the

@@ -100,7 +100,9 @@ are in and some aren't. The lines under it say what it was doing and both
 ways on, each command on a line of its own: run the same command again
 (`bunny switch` or `bunny update`) to finish it, or `bunny rollback`, then
 restart, to go back to just before it. The line goes once one of them is
-done. See [If you press Ctrl+C](../tasks/when-things-go-wrong.md#if-you-press-ctrlc).
+done. Running the switch again always finishes it, even when nothing else
+differs from your config (then the Config line says it matches, and only
+this line is left until you do). See [If you press Ctrl+C](../tasks/when-things-go-wrong.md#if-you-press-ctrlc).
 
 ### Undo
 
@@ -110,6 +112,23 @@ change" on a new system.
 
 **⚠** "not available: there's no /.snapshots on btrfs": changes still work,
 but they can't be rolled back. See [The disk layout](disk-layout.md).
+
+### File versions
+
+*Only shown where earlier versions of your files are kept
+([`[backup] earlier_versions`](config.md#backup), after bunny 0.3.0).*
+
+**✓** "newest 20 minutes ago, 31 kept", with "`bunny rewind <file>` lists
+a file's." under it.
+
+**⚠** "the newest earlier version is from 5 hours ago" (more than two
+hours and ten minutes) or "no earlier versions of your files yet": one
+should come every hour, so the service isn't running or something went
+wrong. Under it, on lines of their own, the commands that show whether the
+service runs and what it wrote: `doas rc-service bunny-earlier-versions
+status` and `doas tail /var/log/bunny/earlier-versions.log`. A nearly full
+drive is one reason (none is taken below 2 GB or 5% free). See [Get back
+an earlier version of a file](../tasks/earlier-versions.md).
 
 ### Kernel
 
@@ -312,6 +331,14 @@ problem.
   (the EFI partition) can only be read as root, so as your user the ✓ line
   gets a line under it: "Whether every kernel in /boot is signed with your
   key wasn't checked", and `doas bunny status` to check.
+- **With Limine** (`loader = "limine"` in the config), the advice is
+  different, because bunny can't turn Secure Boot on there yet. "off" says
+  so instead of suggesting `secure_boot = true`. "on" (after you [signed
+  Limine yourself](../tasks/fortnite.md#9-leave-secure-boot-on-limine-only))
+  adds that the firmware checks only Limine itself, not its menu or the
+  kernels. There's no ⚠ about unsigned kernels: Limine starts them without
+  asking the firmware. bunny 0.3.0 and older give GRUB's advice here too;
+  ignore it.
 
 See [Secure Boot](../tasks/secure-boot.md) for what works with it on today.
 

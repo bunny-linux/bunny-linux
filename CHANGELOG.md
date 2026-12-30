@@ -12,15 +12,73 @@ a minor version can change how things work).
 
 ### Added
 
+- **Earlier versions of your files.** With `earlier_versions = true` under
+  `[backup]`, bunny keeps a snapshot of `/home` every hour (one an hour for
+  a day, one a day for a month, then one a week), on the same drive.
+  `bunny rewind <file>` lists a file's earlier versions, even one you
+  deleted, and `--restore <number>` brings one back as a copy next to it,
+  never over yours. `bunny status` says how old the newest is. They aren't
+  a backup: a dead drive takes them too.
+- **Tab finishes bunny's commands and options** in bash, zsh and fish.
+  `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
+  in your shell's start-up file turns it on (the Guide's "Finish bunny's
+  commands with Tab" says which). Package names and generation numbers
+  aren't completed yet.
+- With Limine as the boot menu, **an update of Limine now reaches the
+  start.** Until now bunny copied Limine to the EFI partition only when you
+  installed, so a newer one never got there. If you signed Limine with your
+  own Secure Boot keys, bunny signs the new one too, before it goes in
+  place. If anything goes wrong, the old one stays and still starts.
+- **Your other systems in Bunny's boot menu** (Limine only, for now):
+  `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
+  Picking it restarts the computer once, straight into that start. It works
+  for Windows too.
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
-  for its screen brightness and its keyboard light, in any colour.
+  for its screen brightness and its keyboard light, in any colour, and
+  shortcuts for its ASUS and Copilot buttons.
+- The Guide's **Play Fortnite** page has a step for Limine: sign it once, and
+  Secure Boot stays on for your normal start and the Fortnite one, instead of
+  switching it in the firmware each time. It also has the fix for the crash
+  when you leave a match for the lobby: a memory limit that Gentoo leaves low
+  (found by rizitis, on Slackware).
+- A new daytime VM test cuts the power at random seconds of `bunny apply`,
+  three times in a row, and checks each time that the computer starts with
+  its disk whole and that `bunny status` says whether the switch finished;
+  then the same command must finish it. Over many days the cuts land in
+  every part of a switch, not only the two the nightly test picks.
 
 ### Fixed
 
+- The graphical installer opens at the right size for the screen: twice as
+  big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
+  and as before on ordinary monitors and in VMs.
+- A config with brackets nested thousands deep no longer gets only the TOML
+  reader's "recursion limit exceeded" under a 100,000-character line: bunny
+  cuts long lines short (with …) and says in plain words what's wrong and
+  what to look for. Found by the new daily fuzz run, which throws millions
+  of random configs at bunny on GitHub's machines to make sure none makes
+  it crash.
+- `bunny diff` could say the system didn't match your config, and
+  exit with 1, without listing anything. That happened when the only
+  differences were things bunny sets up itself (the console font, waiting
+  for udev at every start, the start check, microcode, a tidier boot menu)
+  or settings outside Portage (Flatpak, the firewall, dark by default, the
+  DNS cache, Secure Boot keys, the Gentoo profile). Each now has its own
+  line, under "Other settings" or "Still to set up by bunny".
+- If the power went off while `bunny apply` (or `bunny switch`) was
+  removing a package, running the same command again said the system
+  already matched, left the package installed, and `bunny status` kept
+  saying the switch didn't finish. Now the same command finishes it: its
+  preview says "A switch didn't finish" and lists what's left to remove,
+  and the Unfinished line goes once it's done.
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
+- With Limine as the boot menu, `bunny status` no longer suggests
+  `secure_boot = true`, which bunny then refused, and no longer asks you to
+  sign kernels that start fine as they are. It says what works with Limine
+  today instead.
 
 ## [0.3.0] - 2026-12-28
 

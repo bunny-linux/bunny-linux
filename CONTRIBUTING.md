@@ -31,6 +31,24 @@ code.
   for reviewers: every part of bunny that changes a system as root, and
   what to look at first.
 
+## Where we need you most
+
+Some things one person can't do well alone:
+
+- **Do you use a screen reader, a magnifier or only a keyboard?** Try the
+  installer and tell us where you got stuck. We haven't tested this
+  properly, and you'll know things we don't.
+- **Do you speak another language?** Bunny only speaks English today, and
+  its messages can't be translated yet. Tell us which language you'd help
+  with, so we know where to start.
+- **Do you know Linux security?** Read the parts of bunny that run as root
+  ([docs/ROOT-PATHS.md](docs/ROOT-PATHS.md)) and tell us what worries you.
+  In time, we'd like a second person who can publish a security fix when
+  the maintainer is away.
+- **Is someone in your life not a terminal person?** Watch them try Bunny
+  and write down every place they stopped. That list is worth more than
+  any guess of ours.
+
 ## Changing the risky parts
 
 bunny runs as root, and a few places in it can erase the wrong disk, leave a

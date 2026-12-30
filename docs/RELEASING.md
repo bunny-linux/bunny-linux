@@ -49,6 +49,8 @@ alpha (bunny 0.2.1)".
    - **The News page has its entry** (`site/news.html`, newest first): the
      maintainer's words, up to five new things, and the known problems. It
      goes live after the release is out, not before.
+     Something new always gets its own story there; an older story is only
+     changed to correct it.
    - **The VM tests of main pass** on the build being released: the
      latest comment on the issue "Automated VM tests of main" is for that
      commit and has no FAIL. If main moved since, run it by hand (Actions →
@@ -175,6 +177,25 @@ With the Bunny Linux overlay, `app-admin/bunny-bin` (ready-made) and
 version (`bunny-bin-0.2.0.ebuild`, `bunny-0.2.0.ebuild`), so a new release
 needs both copied to the new version in `bunny-overlay`, with their
 `Manifest` lines (`DIST <file> <size> BLAKE2B <hash> SHA512 <hash>`).
+
+**Tab completion, from the first release with `bunny completions`:** both
+ebuilds also install the shells' completion files, so Tab works with no
+line in `~/.bashrc` (bash needs `app-shells/bash-completion` to load it;
+zsh and fish load theirs by themselves). Add `inherit shell-completion`
+(next to `cargo` in `app-admin/bunny`) and, at the end of `src_install`:
+
+```sh
+	local bunny="${ED}/usr/bin/bunny"
+	"${bunny}" completions bash > bunny.bash || die
+	"${bunny}" completions zsh > _bunny || die
+	"${bunny}" completions fish > bunny.fish || die
+	newbashcomp bunny.bash bunny
+	dozshcomp _bunny
+	dofishcomp bunny.fish
+```
+
+Then the Guide's three "Finish bunny's commands with Tab" pages change
+their "It isn't set up for you yet" line to say which version does it.
 
 ## Trying the live USB image without releasing
 

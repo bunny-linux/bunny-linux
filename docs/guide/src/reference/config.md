@@ -241,6 +241,7 @@ kernel_options = ["i915.enable_dpcd_backlight=1", "quiet"]
 |---|---|---|---|
 | `undo_entry` | `true` / `false` | `false` | After each change, add a boot menu entry that undoes it, for when the system won't start. See [Undo a change](../tasks/undo.md#if-the-system-doesnt-start-at-all). |
 | `kernel_options` | list of options | `[]` | Extra start-up options for the kernel. |
+| `other_starts` | menu name = firmware's name | none | Other ways to start this computer (Windows, the Fortnite start) in Limine's menu. Limine only. See below. |
 | `loader` | `"grub"` / `"limine"` | `"grub"` | Which boot menu starts the computer. Chosen at install (`bunny install --loader limine`, written to the host file); bunny doesn't move an installed system to the other one, and says so in `bunny plan` if the config and the system disagree. See [Limine](install.md#limine). |
 | `secure_boot` | `true` / `false` | `false` | Secure Boot with your own keys: installs sbctl, makes the keys before anything is installed, turns on Gentoo's `secureboot` USE flag (the kernel signs itself) and sets GRUB up to start with them. GRUB only for now. Usually in the host file. Then `bunny secure-boot enroll`. See [Secure Boot](../tasks/secure-boot.md). |
 | `check` | `true` / `false` | `true` | After every start, check what went wrong (services that didn't start, microcode that didn't load) and write it to `/var/log/bunny/boot-check.log`; in developer mode, anything new is kept for a report. A switch adds the `bunny-boot-check` service (and, where elogind is set up, a script that checks again after waking from sleep), or with `false` removes them. It doesn't touch the boot menu or the startup image. See [Every start is checked](status.md#every-start-is-checked). |
@@ -274,6 +275,36 @@ menu (`/boot/limine/limine.conf`) instead.
 `bunny import` writes the options already in bunny's block as
 `kernel_options`, and lists any others the system started with as a comment,
 for you to add.
+
+**`other_starts`** puts another start of this computer in Bunny Linux's own
+boot menu, so you don't need the firmware's (the one behind Esc, F8, F11 or
+F12). It works with Limine only, for now. First see what the firmware calls
+your other starts:
+
+```sh
+doas efibootmgr
+```
+
+Each line that starts with `Boot` and a number is one, with its name next to
+it, like `Boot0007* Gentoo EAC`. Only the ones in the `BootOrder` line count.
+Then write the name you want in the menu, and the firmware's name for it. It
+belongs in this computer's host file, `hosts/<host name>.toml`, because
+another computer has other starts:
+
+```toml
+[boot]
+other_starts = { Fortnite = "Gentoo EAC", Windows = "Windows Boot Manager" }
+```
+
+After `doas bunny apply`, they're in the menu right under Bunny Linux.
+Picking one restarts the computer once, straight into the other system, as
+if you had picked it in the firmware's menu. Nothing of Bunny Linux's is in
+between, so Secure Boot and anti-cheats see the other system's own files
+only. The restart after that is Bunny Linux again.
+
+A start the firmware doesn't have is left out of the menu, and `bunny plan`
+says so and lists the names it does have. If a firmware (BIOS) update
+forgets one, `doas bunny boot-menu` takes it out of the menu.
 
 ## `[desktop]`
 
@@ -703,6 +734,33 @@ Not yet: `bunny update` updating them, their versions in `bunny.lock`,
 installed, choosing a remote per app, permission overrides and per-user
 apps (all planned).
 
+## `[backup]`
+
+```toml
+[backup]
+earlier_versions = true
+```
+
+Step by step: [Get back an earlier version of a file](../tasks/earlier-versions.md).
+New after bunny 0.3.0.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `earlier_versions` | `false` | Every hour, a read-only btrfs snapshot of `/home` in `/home/.earlier-versions/<YYYYMMDD-HHMMSS>` (UTC), taken by the `bunny-earlier-versions` service (OpenRC, watched by `supervise-daemon`; it writes only problems, to `/var/log/bunny/earlier-versions.log`). Kept: every one from the last day (one an hour, and any taken by hand), then the newest in each day (UTC) for 30 days, then in each week. With less than 2 GB or 5% free on the drive, none is taken and the oldest one goes each hour instead (the newest always stays). `.earlier-versions` is a subvolume of its own, so a snapshot doesn't hold the ones before it. Needs `/home` to be the top of its own btrfs subvolume (`@home`, as `bunny install` makes it): otherwise `bunny plan` says why and `bunny switch` stops before changing anything. `false` stops and removes the service; the versions already kept stay. |
+
+| | |
+|---|---|
+| `bunny plan` | `+ the bunny-earlier-versions service` with what's kept and where, or `- …` when turned off, or `✗ … can't be kept here` with why. |
+| `bunny switch` | Writes `/etc/init.d/bunny-earlier-versions`, adds it to the `default` runlevel and (re)starts it, which takes the first one at once. Turned off: `rc-service bunny-earlier-versions stop`, then the service file and its runlevel link go. |
+| `bunny rewind` | Lists and brings back a file's versions: [Every command](commands.md#looking-never-change-anything). |
+| `bunny status` | `File versions`: how old the newest is and how many are kept; ⚠ when the newest is more than two hours and ten minutes old, or there's none. |
+| Undo | The service is part of the system, so a rollback can take it away or put it back; the earlier versions are in `/home` and a rollback never touches them. |
+
+Not yet: copies on another drive or a NAS, a schedule other than hourly,
+leaving folders out, a space limit, and a right-click "Earlier versions" in
+the file manager (all planned, in this order of the roadmap's "Your files,
+back in time").
+
 ## Host files
 
 A file named after a computer, in a `hosts/` folder next to `bunny.toml`,
@@ -780,11 +838,22 @@ are bunny's. For an unclosed list the reader points at the line *after* the
 mistake, so bunny says which line to look at instead. A misspelled setting
 or choice gets the closest real name ("The closest one is `undo_entry`").
 
+A line longer than 200 characters is cut short in the message, with `…`
+where it was cut, so one enormous line can't fill the screen.
+
+**No config should make bunny crash.** Every day, GitHub's machines spend
+an hour feeding bunny millions of broken and random configs and host files
+(this is called *fuzzing*), and check that each one gets a message naming
+the file instead of a crash. That makes a crash unlikely, but it can't
+prove there are none. If a config ever does make bunny crash, that's a
+bug: please report it, with the file. A config that ever made it crash is
+kept and checked again by bunny's tests.
+
 **What isn't covered yet:** bunny explains the slips it knows (an unclosed
 list or quote, a missing comma or `=`, a value of the wrong kind, a setting
-or section it doesn't know, the same section twice). For a rarer one you
-get the reader's message and the line only. Check any file yourself, without
-changing anything:
+or section it doesn't know, the same section twice, brackets nested far too
+deep). For a rarer one you get the reader's message and the line only.
+Check any file yourself, without changing anything:
 
 ```sh
 bunny check
@@ -841,3 +910,5 @@ mistake and tells you how to fix it.
   apps themselves are in [`[flatpak]`](#flatpak))
 
 These are planned. Until then, manage them the usual Gentoo way.
+
+*Last checked with bunny 0.2.0.*

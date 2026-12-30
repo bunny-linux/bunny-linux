@@ -27,6 +27,9 @@
 # Everyday tasks
 
 - [Choices Bunny makes for you, and how to change them](tasks/choices.md)
+- [Finish bunny's commands with Tab](tasks/tab-completion.md)
+  - [With zsh](tasks/tab-completion-zsh.md)
+  - [With fish](tasks/tab-completion-fish.md)
 - [Software]()
   - [Install a program](tasks/install.md)
   - [Install desktop apps with Flatpak](tasks/flatpak.md)
@@ -39,6 +42,7 @@
   - [Update your system](tasks/update.md)
   - [Pick faster download servers (mirrors)](tasks/mirrors.md)
   - [Undo a change](tasks/undo.md)
+  - [Get back an earlier version of a file](tasks/earlier-versions.md)
   - [Back up your files and your config](tasks/backup.md)
   - [Free up space](tasks/free-space.md)
   - [When something goes wrong](tasks/when-things-go-wrong.md)

@@ -200,6 +200,38 @@ fix it, and you choose:
 For USE flags, only the flags that differ are shown, as "wayland on" or
 "telemetry off".
 
+Everything a switch would change has a line of its own, so `diff` never
+says the system doesn't match without saying where. Two parts can show up
+even when you haven't changed anything:
+
+- **Other settings** are the parts of `bunny.toml` that bunny looks after
+  outside Portage: Flatpak apps and remotes, the firewall's rules, dark by
+  default, the DNS cache, your Secure Boot keys and the start check. Each
+  line says **config only** or **system only**, like the rest.
+- **Still to set up by bunny** is what every Bunny system gets, whatever
+  your config says, and this one doesn't have yet: the console font that
+  draws ✓ ✗ ⚠, waiting for udev at every start, the newest microcode in the
+  startup image, a tidier boot menu. A system that was installed some other
+  way, or put back with an undo to before bunny added one of these, shows
+  them. `bunny switch` sets them up; there's nothing to edit.
+
+For example, on a plain Gentoo system that bunny hasn't switched yet:
+
+```
+Comparing bunny.toml with this system.
+
+Other settings
+  config only   the bunny-boot-check service   (checks each start; not set up
+                yet)
+
+Still to set up by bunny (on every Bunny system)
+  + console font: use it on the console (/etc/conf.d/consolefont)
+  + each start waits until udev, which loads the drivers, is ready
+
+To make the system match your config:
+    bunny switch
+```
+
 If Bunny Linux's own package repository is still set up with its old
 address (from before it moved to `bunny-linux` on GitHub), `diff` lists it
 under **Repositories** as "bunny's old address"; the next `bunny switch`

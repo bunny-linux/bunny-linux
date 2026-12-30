@@ -29,6 +29,42 @@
 <p class="lead" style="font-size:18px;max-width:640px">Releases and stories from the project, newest first. Only when something real happens, so it can be quiet for a while.</p>
 </div>
 
+<!-- Newest first. Something new gets its own story; an older one is only changed to correct it. -->
+<article class="card story stack" id="fortnite-lobby-crash">
+<span class="num mono">December 29, 2026 · Story</span>
+<h2>The Fortnite crash is fixed, thanks to rizitis</h2>
+<p>On my laptop, Fortnite closed when I left a match for the lobby. No message, just gone. I tried other settings and another Proton, and nothing helped.</p>
+<p>Then we found that rizitis had seen the same crash on Slackware, and knew why. Linux limits how many pieces of memory one program can use, and Gentoo keeps that limit low. Fortnite goes over it when you leave a match.</p>
+<p>I raised the limit with one command, left a match, and I was back in the lobby. Thank you, rizitis!</p>
+<p>– sudonikki</p>
+<div class="links"><a href="guide/tasks/fortnite.html#raise-the-memory-limit">How to do it, in the Guide</a><a href="https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3">What rizitis found</a></div>
+</article>
+<article class="card story stack" id="fortnite-boot-menu">
+<span class="num mono">December 28, 2026 · Story</span>
+<h2>Fortnite now has its own place in Bunny's boot menu</h2>
+<p>I pick it, the laptop restarts once by itself, and I'm in. The next restart is my normal system again. On my laptop, Secure Boot stays on for both, and nothing is bypassed.</p>
+<div class="shots tall" role="group" aria-label="Pictures of the boot menu and the checks">
+<div class="track" tabindex="0">
+<figure>
+<img src="news-boot-menu.jpg" width="1200" height="1600" loading="lazy" alt="Photo of a laptop screen with Bunny Linux's boot menu. The entries are Bunny Linux, Fortnite (selected), Other kernels, Undo the last change, and Earlier versions.">
+<figcaption>The boot menu on my laptop.</figcaption>
+</figure>
+<figure>
+<img src="news-fortnite-checks.jpg" width="1206" height="1267" loading="lazy" alt="A terminal with a list of checks for the firmware, the kernel, the graphics driver and the anti-cheat service. Every line says OK, and the last one says: All checks passed. The user name is hidden.">
+<figcaption>Every check passes in the Fortnite start.</figcaption>
+</figure>
+<figure>
+<img src="news-secure-boot.jpg" width="833" height="220" loading="lazy" alt="A terminal showing the output of sbctl status. Secure Boot: Enabled. Setup Mode: Disabled. The user name and the key's ID are hidden.">
+<figcaption>Secure Boot is on.</figcaption>
+</figure>
+</div>
+</div>
+<p>It's one line in your config. It comes with the next version of bunny, for Limine first.</p>
+<p>Thank you again to firesand and the CachyOS team!</p>
+<p>– sudonikki</p>
+<div class="links"><a href="guide/tasks/fortnite.html">Every step, in the Guide</a></div>
+</article>
+
 <article class="card story stack" id="v0.2">
 <span class="num mono">December 28, 2026 · Release</span>
 <h2>Bunny Linux 0.2: Build it your way. Break it. Go back.</h2>
@@ -58,7 +94,7 @@
 <span class="num mono">December 27, 2026 · Story</span>
 <h2>I got Fortnite running on Bunny Linux</h2>
 <p>It's my own laptop, an ASUS ROG Zephyrus G16 with an RTX 5060, running OpenRC on an encrypted disk. Every anti-cheat check passes. Nothing is bypassed, and that's how it stays: Fortnite already runs on Linux, and all I wanted was for it to work with OpenRC too.</p>
-<!-- The pictures aren't GPL: the game in them belongs to Epic Games, used under its Fan Content Policy. -->
+<!-- These two pictures aren't GPL: the game in them belongs to Epic Games, used under its Fan Content Policy. -->
 <div class="shots" role="group" aria-label="Pictures of Fortnite on Bunny Linux">
 <div class="track" tabindex="0">
 <figure>
@@ -75,7 +111,7 @@
 <p>It's an experiment. Epic doesn't list Bunny Linux, it could stop working any day, and your account is your own risk. I've only tried it with an NVIDIA card so far. If you try AMD, tell me how it went.</p>
 <p>– sudonikki</p>
 <p class="fine">Portions of the materials used are trademarks and/or copyrighted works of Epic Games, Inc. All rights reserved by Epic. This material is not official and is not endorsed by Epic.</p>
-<div class="links"><a href="guide/tasks/fortnite.html">Every step, in the Guide</a></div>
+<div class="links"><a href="guide/tasks/fortnite.html">Every step, in the Guide</a><a href="#fortnite-boot-menu">It's in the boot menu now</a></div>
 </article>
 
 <div class="links"><a href="https://mastodon.social/@bunnylinux">Mastodon</a><a href="https://bsky.app/profile/bunnylinux.org">Bluesky</a><a href="https://x.com/bunnylinuxorg">X</a><a href="https://fluxer.gg/lsOH4EAo">Fluxer</a></div>

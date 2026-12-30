@@ -23,11 +23,11 @@ What works today, and what doesn't yet:
 | | |
 |---|---|
 | GRUB (the default boot menu) | ✓ |
-| Limine | not yet: bunny refuses, and says why (Limine needs a hash of every file in its menu, which bunny doesn't write yet) |
+| Limine | not yet: bunny refuses, and says why (Limine needs a hash of every file in its menu, which bunny doesn't write yet). If you play Fortnite with the Guide's second start, you can sign Limine [by hand](fortnite.md#9-leave-secure-boot-on-limine-only), and bunny [keeps it signed](update.md#when-limine-itself-has-an-update) when Limine is updated |
 | The newest kernel | ✓ signed with your key when it's installed, and on every update |
 | A computer without a TPM (or with it turned off) | **not possible yet:** GRUB needs a TPM to start Linux with your own keys; `bunny secure-boot enroll` checks and refuses without one |
 | The boot menu's "Undo the last change" entries | ✓ their kernel copies (in `/boot/bunny/files`) are signed with your key at every `bunny apply`. One made before your first `bunny apply` with `secure_boot = true` is signed then. Check: `doas sbctl verify` lists `/boot/bunny/files/vmlinuz-…` as signed |
-| NVIDIA's driver | **not yet: don't turn Secure Boot on with an NVIDIA card.** With Secure Boot on, the kernel only loads signed drivers, and bunny doesn't sign NVIDIA's yet, so you'd get no graphics. |
+| NVIDIA's driver | **Not tried with the steps on this page yet**, so be careful. bunny doesn't sign NVIDIA's driver, and a kernel that insists on signed drivers would leave you without graphics. Bunny Linux's kernels didn't insist when we tried: on one laptop (Limine, signed by hand) NVIDIA's driver loaded with Secure Boot on. |
 
 ## 1. See where it stands
 
@@ -66,6 +66,11 @@ What the line can say:
 | `on` | The firmware only starts signed programs, but your certificate isn't in its list of trusted keys (something else signed Bunny Linux), or bunny couldn't check. When it couldn't, the line under it says so: run `doas bunny status` to check as root. |
 | `on, with your own keys (sbctl)` | The firmware's list of trusted keys (`db`) has your certificate: bunny compared them. This is where you end up. It works as your user too, from a public copy of your certificate bunny keeps in `/var/lib/bunny/secure-boot/db.pem` (a certificate, not a key: safe to read). |
 | `not available: … legacy BIOS mode` | The computer started the old way, without UEFI. There's no Secure Boot. |
+
+> **If you see this:** `This computer starts with Limine, and bunny can only
+> turn Secure Boot on with GRUB so far.` The steps below aren't for you yet:
+> see Limine in the table at the top. (bunny 0.3.0 and older suggest
+> `secure_boot = true` with Limine too, and then refuse it.)
 
 It's information only: an `off` is never marked as a problem, and
 `bunny status --check` doesn't fail because of it.

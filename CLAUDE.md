@@ -134,8 +134,12 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
 - Work on the first unchecked, unblocked item in `docs/ROADMAP.md`.
 - One branch and one pull request per item (`daily/<short-name>`). Never push
   to `main` and never merge; the maintainer tests in the VM and merges.
-- If ten or more daily PRs are still open, don't start a new item. Leave a
-  short comment on the oldest one instead. **After 0.2 the limit is five.**
+- **The limit on open daily PRs: ten in a building week (week 1 of the cycle
+  below), five in a fixes week (week 2)** (the maintainer, December 29). At
+  the limit, don't start a new item: help an open PR along instead. The weeks
+  run Monday to Sunday: December 28 to January 3 is a building week,
+  January 4 to 10 a fixes week, and so on in turns, unless `docs/ROADMAP.md`
+  gives other dates.
 - **After 0.2: quality before speed** (the maintainer, December 22: "if that
   means we have to slow down on features, that's fine, so long as it all
   comes out stable"). In practice:

@@ -115,7 +115,7 @@ one (`bunny rollback`, or the boot menu) brings back everything in it:
 **Never rolled back:** anything on its own subvolume: `/home`, `/var/log`,
 `/var/cache` (downloads and prebuilt packages), `/var/tmp/portage` and
 `/.snapshots`. Also outside every snapshot: the disk's encryption password,
-the computer's firmware settings, and GRUB's own boot code on the EFI
+the computer's firmware settings, and GRUB's or Limine's own boot code on the EFI
 partition (the boot *menu* is rebuilt to match the restored system).
 
 Details: [Generations and rollback](generations.md),

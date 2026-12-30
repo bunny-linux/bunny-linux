@@ -24,9 +24,13 @@
 //! `bunny.rollback=<generation>`. A switch, an undo and `bunny clean`
 //! rewrite that block; a kernel install keeps it as it is.
 //!
+//! `[boot] other_starts` ([`super::other_starts`]) has a marked block too,
+//! right under this system's own entry.
+//!
 //! Not yet: file hashes (they come with Secure Boot: without it they protect
 //! nothing, and a stale hash would stop the computer from starting).
 
+use super::other_starts;
 use anyhow::{Context, Result};
 use std::path::Path;
 
@@ -219,15 +223,16 @@ pub fn render_going_back(
     out
 }
 
-/// The going-back block of a menu bunny wrote, if it has one.
-fn going_back(text: &str) -> String {
-    let (Some(start), Some(end)) = (text.find(BACK_BEGIN), text.find(BACK_END)) else {
+/// The block between these two lines of a menu bunny wrote, both lines
+/// included; empty if it has none.
+pub(super) fn block(text: &str, begin: &str, end_line: &str) -> String {
+    let (Some(start), Some(end)) = (text.find(begin), text.find(end_line)) else {
         return String::new();
     };
     if end < start {
         return String::new();
     }
-    format!("{}\n", &text[start..end + BACK_END.len()])
+    format!("{}\n", &text[start..end + end_line.len()])
 }
 
 /// The command line bunny's menu starts the system with (its root options
@@ -248,8 +253,14 @@ pub fn has_going_back(root: &Path) -> bool {
     std::fs::read_to_string(root.join(CONF)).is_ok_and(|t| t.contains(BACK_BEGIN))
 }
 
-/// The whole menu.
-pub fn render(root_opts: &str, options: &[String], kernels: &[String], back: &str) -> String {
+/// The whole menu. `others` and `back` are ready-made blocks (or empty).
+pub fn render(
+    root_opts: &str,
+    options: &[String],
+    kernels: &[String],
+    others: &str,
+    back: &str,
+) -> String {
     let cmdline = std::iter::once(root_opts.to_string())
         .chain(options.iter().cloned())
         .filter(|s| !s.is_empty())
@@ -267,6 +278,10 @@ pub fn render(root_opts: &str, options: &[String], kernels: &[String], back: &st
     };
     if let Some((newest, older)) = kernels.split_first() {
         entry(&mut out, "/", "Bunny Linux", newest);
+        if !others.is_empty() {
+            out.push('\n');
+            out.push_str(others);
+        }
         if !older.is_empty() {
             out.push_str(
                 "\n/Other kernels\n    comment: Kernels installed before the newest one\n",
@@ -292,6 +307,8 @@ pub struct Inputs<'a> {
     /// The going-back entries ([`render_going_back`]); `None` keeps the
     /// menu's own (a kernel install), `Some("")` takes them out.
     pub going_back: Option<&'a str>,
+    /// `[boot] other_starts`; `None` keeps the menu's own.
+    pub other_starts: Option<&'a other_starts::Starts>,
 }
 
 /// Writes the menu. Returns whether it changed. Refuses to write a menu with
@@ -326,9 +343,13 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
     }
     let back = match inputs.going_back {
         Some(b) => b.to_string(),
-        None => going_back(&old),
+        None => block(&old, BACK_BEGIN, BACK_END),
     };
-    let new = render(&root_opts, inputs.kernel_options, &kernels, &back);
+    let others = match inputs.other_starts {
+        Some(starts) => other_starts::render(&other_starts::possible(starts, root).0),
+        None => block(&old, other_starts::BEGIN, other_starts::END),
+    };
+    let new = render(&root_opts, inputs.kernel_options, &kernels, &others, &back);
     if new == old {
         return Ok(false);
     }
@@ -365,7 +386,7 @@ pub fn write_hook(root: &Path) -> Result<bool> {
 
 /// The menu and hook after a switch or a kernel install, as notes for the
 /// summary (a problem is a note, never a stop: the old menu still works).
-pub fn refresh(root: &Path, kernel_options: &[String], going_back: Option<&str>) -> Vec<String> {
+pub fn refresh(root: &Path, boot: &super::Boot, going_back: Option<&str>) -> Vec<String> {
     let mut notes = Vec::new();
     if let Err(e) = write_hook(root) {
         notes.push(format!(
@@ -377,8 +398,9 @@ pub fn refresh(root: &Path, kernel_options: &[String], going_back: Option<&str>)
         root,
         &Inputs {
             root_options: None,
-            kernel_options,
+            kernel_options: &boot.kernel_options,
             going_back,
+            other_starts: Some(&boot.other_starts),
         },
     ) {
         Ok(_) => {}
@@ -387,7 +409,7 @@ pub fn refresh(root: &Path, kernel_options: &[String], going_back: Option<&str>)
     notes
 }
 
-/// Rewrites the menu with the kernel options it already has: after a
+/// Rewrites the menu with the kernel options and other starts it already has: after a
 /// rollback put kernels back into `/boot` (the switch that follows sets the
 /// options from bunny.toml again), with `going_back` as for [`Inputs`].
 /// `Some(why)` when it couldn't.
@@ -401,6 +423,7 @@ pub fn rewrite(root: &Path, going_back: Option<&str>) -> Option<String> {
             root_options: None,
             kernel_options: &options,
             going_back,
+            other_starts: None,
         },
     )
     .err()
@@ -447,6 +470,7 @@ mod tests {
             &["quiet".into()],
             &k,
             "",
+            "",
         );
         let first = menu.find("/Bunny Linux\n").unwrap();
         assert!(menu[first..].starts_with(
@@ -463,7 +487,7 @@ mod tests {
 
     #[test]
     fn one_kernel_has_no_folder() {
-        let menu = render("root=UUID=ab", &[], &["6.18.10".into()], "");
+        let menu = render("root=UUID=ab", &[], &["6.18.10".into()], "", "");
         assert!(!menu.contains("Other kernels"));
         assert!(menu.contains("cmdline: root=UUID=ab\n"));
     }
@@ -475,6 +499,7 @@ mod tests {
             root_options: Some("root=UUID=ab ro rootflags=subvol=@"),
             kernel_options: &["quiet".into()],
             going_back: None,
+            other_starts: None,
         };
         assert!(write(r.path(), &first).unwrap());
         assert!(
@@ -488,6 +513,7 @@ mod tests {
             root_options: None,
             kernel_options: &[],
             going_back: None,
+            other_starts: None,
         };
         assert!(write(r.path(), &later).unwrap());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
@@ -507,6 +533,7 @@ mod tests {
             root_options: Some("root=UUID=ab"),
             kernel_options: &[],
             going_back: None,
+            other_starts: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("no kernel"), "{err}");
@@ -515,6 +542,7 @@ mod tests {
             root_options: Some("quiet"),
             kernel_options: &[],
             going_back: None,
+            other_starts: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("root="), "{err}");
@@ -530,12 +558,13 @@ mod tests {
                 root_options: Some("root=UUID=ab"),
                 kernel_options: &[],
                 going_back: None,
+                other_starts: None,
             },
         )
         .unwrap();
         std::fs::write(r.path().join("boot/vmlinuz-6.18.10"), "k").unwrap();
         std::fs::write(r.path().join("boot/initramfs-6.18.10.img"), "i").unwrap();
-        assert!(refresh(r.path(), &[], None).is_empty());
+        assert!(refresh(r.path(), &Default::default(), None).is_empty());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
         assert!(text.contains("path: boot():/vmlinuz-6.18.10\n"));
         assert!(r.path().join(HOOK).is_file());
@@ -628,13 +657,14 @@ mod tests {
             root_options: Some("root=UUID=ab ro"),
             kernel_options: &[],
             going_back,
+            other_starts: None,
         };
         write(r.path(), &inputs(Some(&back))).unwrap();
         assert!(has_going_back(r.path()));
         // A new kernel (the hook: None keeps them).
         std::fs::write(r.path().join("boot/vmlinuz-6.18.11"), "k").unwrap();
         std::fs::write(r.path().join("boot/initramfs-6.18.11.img"), "i").unwrap();
-        assert!(refresh(r.path(), &[], None).is_empty());
+        assert!(refresh(r.path(), &Default::default(), None).is_empty());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
         assert!(text.contains("path: boot():/vmlinuz-6.18.11\n"));
         assert!(text.contains(&back), "{text}");
@@ -643,5 +673,44 @@ mod tests {
         // undo_entry turned off.
         write(r.path(), &inputs(Some(""))).unwrap();
         assert!(!has_going_back(r.path()));
+    }
+
+    #[test]
+    fn other_starts_come_right_after_this_system_and_stay() {
+        let r = boot_with(&["6.18.9", "6.18.10"]);
+        super::other_starts::tests::firmware(r.path(), &["Bunny Linux", "Gentoo EAC"]);
+        let boot = crate::boot::Boot {
+            other_starts: [
+                ("Fortnite".to_string(), "Gentoo EAC".to_string()),
+                ("Windows".to_string(), "Windows Boot Manager".to_string()),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        std::fs::create_dir_all(r.path().join("boot/limine")).unwrap();
+        std::fs::write(r.path().join(CONF), format!("{ROOT_LINE}root=UUID=ab ro\n")).unwrap();
+        assert!(refresh(r.path(), &boot, Some("")).is_empty());
+        let menu = || std::fs::read_to_string(r.path().join(CONF)).unwrap();
+        let titles = |text: &str| -> Vec<String> {
+            text.lines()
+                .filter(|l| l.starts_with('/'))
+                .map(String::from)
+                .collect()
+        };
+        assert_eq!(
+            titles(&menu())[..3],
+            ["/Bunny Linux", "/Fortnite", "/Other kernels"]
+        );
+        assert!(!menu().contains("Windows"), "the firmware doesn't have it");
+        // An undo or a kernel install rewrites the menu without the config.
+        let before = menu();
+        std::fs::write(r.path().join("boot/vmlinuz-6.19.1"), "k").unwrap();
+        std::fs::write(r.path().join("boot/initramfs-6.19.1.img"), "i").unwrap();
+        assert_eq!(rewrite(r.path(), None), None);
+        assert_ne!(menu(), before);
+        assert!(menu().contains("entry: Gentoo EAC"), "{}", menu());
+        // Taken out of the config: gone, and nothing else is.
+        assert!(refresh(r.path(), &crate::boot::Boot::default(), None).is_empty());
+        assert_eq!(titles(&menu())[..2], ["/Bunny Linux", "/Other kernels"]);
     }
 }

@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well | December 27, 2026 |
+| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). Leaving a match crashed it until we [raised a memory limit](#raise-the-memory-limit) | December 27 to 29, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
@@ -79,7 +79,7 @@ know it's there.
 | Tournaments | Not on Linux, for anyone, for now. |
 | AMD and Intel graphics | Not on this page. The scripts have a route for them that nobody has reported testing. It gets its own page once we have. |
 | Your NVIDIA driver | It must be exactly the version CachyOS built for, in your normal start too. You wait for CachyOS before you move to a newer one. |
-| Secure Boot | On to play, off for your normal start. bunny can't sign NVIDIA's driver yet, so Bunny Linux itself won't run properly with it on. |
+| Secure Boot | On to play. With **Limine** as your boot menu, it can stay on for your normal start too: that's [step 9](#9-leave-secure-boot-on-limine-only). With **GRUB**, you turn it off for your normal start. |
 | In the Fortnite start | Hibernation doesn't work, and neither do drivers you added yourself (VirtualBox, xpadneo). |
 
 > **Warning: this replaces your computer's Secure Boot keys**, for every
@@ -158,6 +158,62 @@ sbctl --version
 ```
 
 You should see a version number.
+
+### Raise the memory limit
+
+Without this, Fortnite can close without a message when you leave a match
+for the lobby. Linux limits how many separate pieces of memory one program
+may use. The kernel's own number, 65530, is from long before games like this
+one, and Gentoo leaves it as it is. Fedora, Ubuntu and Arch Linux raised it
+to the number below. It's only a limit: programs that don't need more never
+notice.
+
+Make a small file with the new number, in your config's folder:
+
+```sh
+doas mkdir -p /etc/bunny/files
+```
+
+```sh
+echo 'vm.max_map_count = 1048576' | doas tee /etc/bunny/files/games.conf
+```
+
+It prints the line back. Then tell bunny where the file goes, so it's part of
+your config. Open it:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add this at the end. If there's a `[files]` section already, put only the
+second line under it:
+
+```toml
+[files]
+"/etc/sysctl.d/80-games.conf" = "files/games.conf"
+```
+
+Save with Ctrl+O and Enter, close with Ctrl+X, then:
+
+```sh
+doas bunny switch
+```
+
+The plan shows the file with a `+`. It counts from the next restart on; this
+makes it count now too:
+
+```sh
+doas sysctl --system
+```
+
+**Check:**
+
+```sh
+cat /proc/sys/vm/max_map_count
+```
+
+You should see `1048576`. The Fortnite start uses the same files, so it has
+the new limit too.
 
 ## 3. Get the scripts
 
@@ -402,6 +458,33 @@ once Secure Boot is on:
 doas ./eac-boot/eac-entry add-to-order
 ```
 
+**Optional: no countdown.** On the way to the Fortnite start, a second small
+menu counts down from 3. That's CachyOS's boot manager, and it has nothing
+else to offer. Skip this and you only wait those 3 seconds each time.
+
+```sh
+doas sed -i 's/^timeout .*/timeout 0/' /boot/loader/loader.conf
+```
+
+```sh
+doas cat /boot/loader/loader.conf
+```
+
+You should see:
+
+```text
+default gentoo-eac.conf
+timeout 0
+editor no
+```
+
+If the first line names something else, another system on this computer uses
+that menu too: put its number back the same way, with `timeout 3`.
+
+It's a plain text file, not one of the signed ones, and CachyOS's own setup
+uses 0 as well. Updating the Fortnite start leaves it alone. If you ever need
+that menu, hold the Space bar while it starts.
+
 ## 7. Change the Secure Boot keys
 
 Read the warning at the top of the page again first: this is the step it's
@@ -521,7 +604,141 @@ echo performance | doas tee /sys/firmware/acpi/platform_profile
 
 The same line with `balanced` puts it back.
 
+**Optional: Heroic instead of Epic's launcher.** Epic's launcher picks the
+Proton version for you and has no setting for it.
+[Heroic](https://heroicgameslauncher.com/fortnite-linux), another launcher,
+lets you choose. On the G16, a newer one (GE-Proton11-20) stuttered less than
+the one Epic's launcher brought (GE-Proton11-14). Skip this and you lose
+nothing else: the game is the same.
+
+1. Download Heroic's **AppImage** (a program in one file) from its website.
+   The Flatpak version needs an extra step we haven't tried.
+2. In the folder you downloaded it to, as your user:
+
+   ```sh
+   chmod +x Heroic-*.AppImage
+   ```
+
+   ```sh
+   ./Heroic-*.AppImage
+   ```
+
+3. Log in with your Epic account. Under Settings, Advanced, turn on "Allow
+   installation of games with broken or denied anticheat". Heroic's list can
+   still call Fortnite unsupported, and this only lets you install it: the
+   anti-cheat still checks everything.
+4. You don't have to download the game again. Find its folder:
+
+   ```sh
+   find ~ -maxdepth 7 -type d -name FortniteGame 2>/dev/null
+   ```
+
+   In Heroic, open Fortnite, press Install, then **Import Game**, and choose
+   the folder that `FortniteGame` is in (the line above without its last
+   part).
+5. In Heroic's Wine Manager, download the GE-Proton version you want, then
+   choose it in Fortnite's settings.
+
+The first start takes longer: Heroic sets the game up from scratch. **It
+worked if** you get into the lobby, as before.
+
+## 9. Leave Secure Boot on (Limine only)
+
+Until now, you turn Secure Boot on to play and off for everything else,
+because the firmware refuses your normal boot menu. This step signs that
+boot menu, Limine, with the keys you made in step 7. Then Secure Boot stays
+on for both.
+
+It's optional. Skip it, and everything works as before, but you go into the
+firmware's settings each time you switch.
+
+**Is this you?** Run this in your normal start:
+
+```sh
+doas ls /boot/limine/limine.conf
+```
+
+If it prints the name back, you have Limine. If it says `No such file or
+directory`, you have GRUB, and this step isn't for you: go on to [Every day
+after that](#every-day-after-that).
+
+> **This is for comfort, not protection.** Only Limine itself is signed.
+> Nothing checks its menu, your kernels or the startup image, so someone
+> with your computer in their hands could still change those. bunny doing
+> all of it is planned.
+
+**Will your kernel load NVIDIA's driver?** It isn't signed, and some kernels
+refuse that. This only reads a setting:
+
+```sh
+doas grep MODULE_SIG_FORCE "/boot/config-$(uname -r)"
+```
+
+Nothing at all, or `# CONFIG_MODULE_SIG_FORCE is not set`, is good. If it
+says `CONFIG_MODULE_SIG_FORCE=y`, stop here: your normal start would come up
+without graphics.
+
+**Sign Limine.** It's in two places, and the firmware may use either:
+
+```sh
+doas sbctl sign -s /boot/EFI/limine/BOOTX64.EFI
+```
+
+```sh
+doas sbctl sign -s /boot/EFI/BOOT/BOOTX64.EFI
+```
+
+Each should say `✓ Signed`. Then:
+
+```sh
+doas sbctl verify
+```
+
+Those two files should have a ✓. A ✗ next to your kernels is fine: Limine
+loads those itself, without asking the firmware.
+
+> **Warning:** the two files in `/boot/EFI/cachyos-eac` have a ✗ here too.
+> Leave them. They're signed by CachyOS, and a second signature makes the
+> anti-cheat refuse them.
+
+**Turn Secure Boot on** in the firmware's settings, if it isn't on now.
+Don't touch the keys, and say no if it offers to restore the default ones.
+
+**You only do this once.** When Limine gets an update, bunny puts the new
+one in both places and signs it like the old one ([more
+here](update.md#when-limine-itself-has-an-update)). bunny 0.3.0 and older
+leave the Limine you signed where it is, so with those there's nothing to
+sign again either.
+
+**Check it.** There should be no red box any more, and your normal Bunny
+Linux starts. There:
+
+```sh
+doas sbctl status; cat /sys/module/nvidia/version
+```
+
+`Secure Boot: ✓ Enabled` and your driver's version mean it worked. If the
+red box is still there, or you get no picture, turn Secure Boot off again in
+the firmware: you're back to how it was.
+
+> **Leave these two alone:** don't add `secure_boot = true` to your config
+> (bunny's own Secure Boot is only for GRUB so far), and don't sign your
+> kernels: Limine doesn't need it. `bunny status` in bunny 0.3.0 and older
+> suggests both. The next version doesn't any more.
+
 ## Every day after that
+
+**With Limine, after step 9:** Secure Boot stays on, and Bunny Linux starts
+by itself. To play, run this from your normal start:
+
+```sh
+cd ~/fortnite && doas ./eac-boot/eac-entry reboot
+```
+
+It restarts into the Fortnite start after 5 seconds, this one time. When
+you're done playing, restart, and you're back.
+
+**With GRUB, or without step 9:**
 
 | To | Secure Boot | Then |
 |---|---|---|
@@ -554,6 +771,26 @@ Fortnite one.
 
 ## If you see this
 
+> **The game closes without a message when you leave a match for the
+> lobby.** Linux limits how many separate pieces of memory one program may
+> use, and leaving a match goes over it. Look at the limit, in the Fortnite
+> start:
+>
+> ```sh
+> cat /proc/sys/vm/max_map_count
+> ```
+>
+> If it says less than `1048576`, do [Raise the memory
+> limit](#raise-the-memory-limit) in step 2. To try it before you change
+> anything for good, this lasts until the next restart:
+>
+> ```sh
+> doas sysctl vm.max_map_count=1048576
+> ```
+>
+> If it already says `1048576` or more and the game still closes, [tell
+> us](https://github.com/bunny-linux/bunny-linux/issues).
+
 > **`Restart to use the new kernel (…-cachyos-eac; this one is …)`** from
 > `bunny status` in your normal start. bunny 0.3.0 and older take the Fortnite
 > kernel for a newer one of their own. Ignore it; restarting won't make it go
@@ -572,10 +809,23 @@ Fortnite one.
 > your own user.
 
 > **`Secure Boot Violation`** (or "Access denied") when you start normally.
-> Secure Boot is still on. Turn it off in the firmware, or press Enter to go
-> on to the Fortnite start.
+> Secure Boot is on, and your boot menu isn't signed. Turn it off in the
+> firmware, or press Enter to go on to the Fortnite start. With Limine,
+> [step 9](#9-leave-secure-boot-on-limine-only) makes the box go away.
 > If you see it when you choose **Gentoo EAC**, the keys didn't go in: clear
 > them in the firmware and do step 7 again, without `create-keys`.
+
+> **`couldn't write efi variable: write /sys/firmware/efi/efivars/db-…: invalid argument`**
+> from `sbctl enroll-keys`. Your firmware refused the list of keys as too
+> long: each firmware sets its own limit on the size of one list, and three
+> sets of keys (four with `--firmware-builtin`) can pass a small one.
+> Nothing went in, and your normal start is unchanged:
+> `doas sbctl status` still says `Setup Mode: ✗ Enabled`. Stop here and leave
+> Secure Boot off. Don't leave `--microsoft` out to make the list fit (see
+> the warning in step 7). A newer firmware from your computer's maker may
+> take a longer list. So far this was seen only in a test VM, whose firmware
+> takes at most 10 KB in one list; the laptop this page was followed on took
+> the same command.
 
 > **The game says it only recognises the keys of supported distributions.**
 > You're in your normal start, or `eac-check` still has a `[FAIL]` line.
@@ -643,6 +893,9 @@ differently. The credit is theirs:
 - **The CachyOS team**, for the signed kernel, NVIDIA's modules for it, the
   signed boot manager and
   [their guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+- **rizitis**, who made the same thing work on Slackware and
+  [found why the game closed](https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3)
+  when leaving a match. We had looked in the wrong places.
 - **The people firesand thanks:**
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux) for the
   idea of starting Epic's service without systemd,
@@ -660,4 +913,6 @@ The project's own page goes deeper (controllers, a small window for updates):
 [Gentoo-EAC-v2-Fortnite](https://github.com/firesand/Gentoo-EAC-v2-Fortnite).
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
-Written against bunny 0.3.0. Followed on one laptop on December 27, 2026.
+Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
+step 9 and Heroic on the same one on December 28, and the memory limit and
+the countdown on December 29.

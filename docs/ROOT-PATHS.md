@@ -114,12 +114,14 @@ markers).
 | `[boot] kernel_options`: bunny's block at the end of `/etc/default/grub` | `boot/options.rs` | Options bunny sets itself (`root`, `rd.luks.uuid`, `init`, …) are refused; backup; snapshot |
 | Boot menu tidying: `GRUB_THEME` commented out, `GRUB_DISTRIBUTOR`, `/etc/grub.d/10_bunny` (and `10_linux`, `31_efi_bootnext` made non-executable); the disk-unlock setting (`rd.luks.uuid`) put back if a GRUB update dropped it | `boot/tidy.rs` | Every file backed up; all in `/etc`, so in the snapshot |
 | `grub-mkconfig` | `boot.rs`, `apply/boot_menu.rs` | **Before the new `grub.cfg` is used, `boot::cfg_problem` checks that the main entry still has `rd.luks.uuid=` when the system started with one**, and stops with an explanation if not (a laptop once stopped asking for its disk password) |
+| `[boot] other_starts`: entries in Limine's menu that restart into another of the firmware's starts (`efi_boot_entry`) | `boot/other_starts.rs`, written by `boot/limine.rs` | bunny only reads the firmware's list (efivarfs), never changes it; a name that isn't in it is left out of the menu; names that could break the menu file are refused by `bunny check`; the menu is written beside and swapped in, as above |
 | GRUB's boot code on the EFI partition (`grub-install`, both copies), only after emerge installed `sys-boot/grub` | `apply/boot_code.rs` | Old files copied to `grub-boot-code/` in the backup and put back if grub-install fails; only copies that are there are refreshed; a fallback that isn't GRUB is left alone; the EFI partition is found from what's mounted, never guessed. **Not in the snapshot** |
+| Limine's program on the EFI partition (`EFI/limine/BOOTX64.EFI` and the fallback `EFI/BOOT/BOOTX64.EFI`), only after emerge installed `sys-boot/limine`; signed again (`sbctl sign`) if the old one was signed with your key | `apply/limine_code.rs` | Only those two files, only when they're there and are Limine: nothing else on the partition is written or signed (the Fortnite start's files must never be). Old files copied to `limine-boot-code/` in the backup; the new one is written beside, signed there, its signature read back, then swapped in (`atomic::write_then`). Any failure (full partition, sbctl, someone else's signature) keeps the old one, with a note. **Not in the snapshot** |
 
 | With `[boot] secure_boot`: your Secure Boot keys (`sbctl create-keys`, under `/var/lib/sbctl`), the signatures on GRUB and the kernel (`sbctl sign -s`) and on the undo entries' kernel copies in `/boot/bunny/files` (`sbctl sign`, no `-s`); a public copy of your certificate in `/var/lib/bunny/secure-boot/db.pem` (0644, no key) | `apply/secure_boot.rs`, `apply/boot_code.rs` (`sign`) | Keys made before anything is installed, once; signing goes through the Runner; GRUB's old boot code is backed up and put back as above. **Keys and signed files on /boot aren't in the snapshot** |
 | `bunny secure-boot enroll`: your keys into the **firmware** (`sbctl enroll-keys --microsoft`) | `commands/secure_boot.rs` | Refuses without keys, without a TPM, or when GRUB or the newest kernel isn't signed with your key; shows what it will do and asks. **Firmware isn't in the snapshot and bunny can't back it up**: undo is the firmware setup's "reset to Setup Mode / default keys" (the Guide says how). Runs sbctl directly, not through the Runner (a follow-up) |
 
-**Look at first:** `apply/boot_code.rs` (a mistake here can leave a
+**Look at first:** `apply/boot_code.rs` and `apply/limine_code.rs` (a mistake here can leave a
 computer that doesn't start, and the snapshot can't undo it: check the
 EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
 
@@ -159,6 +161,18 @@ EFI-partition detection and `restore`), then `boot.rs`'s `cfg_problem`.
 | **Safety net** | The preview lists every step and says the repository will be private. `.gitignore` keeps `/keys/` (the `/home` disk's key) and editor leftovers out. No token is copied into root's files. `bunny report` swaps personal details for placeholders and asks before sending; `--dry-run` shows it. |
 | **Look at first** | That the `gh` calls really run as the invoking user (`run_as`), the `.gitignore` list (anything secret in `/etc/bunny` that isn't on it gets pushed), and `dev.rs`'s placeholder swaps. |
 
+## Earlier versions: snapshots of /home
+
+**`[backup] earlier_versions = true`** (off by default) adds a service that
+runs as root all the time; `doas bunny rewind --now` does one turn by hand.
+
+| | |
+|---|---|
+| **Modules** | `earlier/mod.rs` (the service, whether `/home` can be used), `earlier/take.rs` (one turn, the hourly loop), `earlier/keep.rs` (which ones go), `earlier/find.rs` (listing and bringing back) |
+| **What it runs and writes** | `btrfs subvolume create /home/.earlier-versions` (once), `btrfs subvolume snapshot -r /home …`, `btrfs subvolume delete` for the ones too old to keep, or the oldest when the drive is nearly full. The service file and its runlevel link; `/var/log/bunny/earlier-versions.log`. `bunny rewind <file> --restore` runs `cp -a` as whoever runs it, not as root. |
+| **Safety net** | Only names shaped `YYYYMMDD-HHMMSS` inside `/home/.earlier-versions` are ever deleted, and the newest always stays. A `/home` that isn't its own btrfs subvolume is refused before anything changes. Bringing back never writes over a file. Not part of a generation: a rollback doesn't touch them. |
+| **Look at first** | `take.rs` `steps` and `keep.rs` `to_remove`: they decide what is deleted. `stamp_time` in `mod.rs`: the only names they can see. |
+
 ## Small writes worth knowing
 
 - `/var/lib/bunny/applied/` (`applied.rs`), `/var/lib/bunny/news-seen`
@@ -179,7 +193,7 @@ nobody would notice until it's too late. These are the **hotspots**:
 |---|---|---|
 | Disk selection and confirmation | `install/disks.rs`, `install/layout.rs`, `install/mounted.rs`, `commands/install.rs`, the graphical installer (`crates/bunny-installer`) | A mistake erases the wrong disk |
 | `[files]` path checks | `files.rs` | A config decides where root writes |
-| Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`; the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh`; the USB startup image's run-from-memory progress line `tools/iso/ram-progress.sh` and its dracut module `tools/iso/dracut-ram-progress/` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts; a broken startup-image module stops the USB from starting |
+| Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`, `commands/secure_boot.rs` (keys into the firmware); the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh`; the USB startup image's run-from-memory progress line `tools/iso/ram-progress.sh` and its dracut module `tools/iso/dracut-ram-progress/` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts; a broken startup-image module stops the USB from starting |
 | Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
 | Release workflows | `.github/workflows/release.yml`, `.github/workflows/iso.yml`, `tools/release-notes.sh` | What everyone downloads |
 | This gate itself | `tools/root-paths.list`, `tools/root-path-check.sh`, `.github/workflows/root-path.yml` | Weakening it would be quiet |

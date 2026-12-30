@@ -3760,6 +3760,7 @@ fn grub_installed_before_emerge_stopped_still_gets_its_boot_code() {
     assert!(runner.commands.last().unwrap().starts_with("grub-mkconfig"));
 }
 
+mod limine_updates;
 mod unhappy;
 
 // ---- `bunny update` keeps going past a package that fails ----

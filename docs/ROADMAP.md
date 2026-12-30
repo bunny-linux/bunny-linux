@@ -206,19 +206,47 @@ it finds becomes its own fix here.
     on the issue "Daytime tests". The first two rounds: the same config
     installed twice must give the same system (`same-config-twice`), and
     add, undo, restart, again and again (`undo-cycles`).
-17. [ ] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox):
+17. [~] **A Bunny tinderbox** (a daytime round, after Gentoo's tinderbox;
+    `daily/tinderbox`, `tests/vm/tinderbox.sh`):
     in a VM, `bunny add` random packages with random USE flag changes, one
     at a time, and keep every failure's output. The point is bunny's
     messages, not Gentoo's broken builds: each failure must say in plain
     words what happened and what to do (a ✗ line and a next step, never
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
-18. [ ] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
+    Found by its first two runs (December 24), for a fix of their own:
+    - **A USE flag the profile doesn't allow is dropped without a word.**
+      `[pkg."sys-apps/lm-sensors"] use = ["abi_s390_64"]` (a flag the
+      amd64 profile masks): the switch said "✓ This system now matches
+      bunny.toml", but the flag isn't on the package. `use_check.rs`
+      only catches flags a package doesn't have; a flag in the profile's
+      `use.mask` or `package.use.mask` (or forced on, for a `-flag`) needs
+      the same ⚠ in `bunny check` and the plan, saying the profile decides
+      it and how to see why (`portageq` or `emerge -pv`).
+    - **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
+      (December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
+      sys-apps/systemd, which blocks systemd-utils; bunny suggested turning
+      `systemd` on for dbus too, then quoted emerge's "Conflict: 2 blocks"
+      wall ("Even with these, emerge still can't work out a plan"). The
+      plain answer: the `systemd` flag needs systemd, and Bunny runs
+      OpenRC, so leave it off. That last-resort message could also run its
+      text through `bunny explain` itself rather than asking you to.
+    - `dev-libs/glib 2.88.2` failed to build once in the clean test VM
+      (bunny explained it well); not seen again in the second run. Watch
+      the next rounds before calling it anything.
+18. [~] **Fuzzing `bunny.toml`** on GitHub's machines, not the desktop: a
     `cargo fuzz` target for reading a config (and a host file), run an
     hour a day by a scheduled workflow; a crash is saved as a test case
     and opens an issue. Any panic is a bug: a broken config gets a
-    message naming the file and line.
-19. [ ] **Power cuts at random moments** (a daytime round, after 15): the
+    message naming the file and line. PR: `daily/fuzz-config`
+    (`.github/workflows/fuzz.yml`, `crates/bunny/fuzz/`,
+    `crates/bunny/fuzz-cases/`; bunny became a library with a three-line
+    `main.rs` so the fuzzer can call it). Half a million mutated configs
+    before the PR: no panic; one message fixed (brackets nested 100,000
+    deep got only "recursion limit exceeded" under the whole line).
+19. [~] **Power cuts at random moments** (`daily/power-cuts-random`: the
+    daytime round `power-cuts-random`, three cuts a round, each at a random
+    second of `bunny apply`) (a daytime round, after 15): the
     VM killed at a random second during `bunny apply`, then started; it
     must start, and the same command must finish the switch. Each round
     tries a few different moments and notes when each cut came.
@@ -227,8 +255,10 @@ it finds becomes its own fix here.
     anything that looks flaky, and puts what's real on this list as a fix.
     It doesn't open fix PRs (the night sessions do).
 
-21. [ ] **`bunny status`: a long label pushes its text out of line**
-    (seen reviewing #478, December 19): "Your services" is wider than the
+21. [~] **`bunny status`: a long label pushes its text out of line**
+    (`daily/status-labels-line-up`: on `main` the column is already wide
+    enough; now one width for every row, and the unit test and the VM test
+    check every label) (seen reviewing #478, December 19): "Your services" is wider than the
     other labels, so its text starts a column later than every other row.
     Give the label column the width of the longest label, or shorten it
     ("Services (you)"). A unit test with the full set of labels.
@@ -491,6 +521,17 @@ after 28 and 29.
     its checksums; the test machine checks them, downloads once more, and
     otherwise says "not tested" (`tools/test-box/check-builds.sh`). bunny is
     unchanged. (42 is `daily/start-without-network`.)
+44. [~] **A power cut while a switch removes a package leaves it half
+    done, and the same command can't finish it** (found by
+    `power-cuts-random`, #558's run of December 25, 12:53 UTC; serious:
+    the promise is "run the same command again"). Step 3 writes the world
+    file (Go gone) before step 6 removes anything, so after the cut the
+    plan was empty, `bunny apply` said the system matches, and the note
+    (`/var/lib/bunny/unfinished.toml`) stayed. PR:
+    `daily/finish-unfinished-removal`: a switch's note makes the plan
+    non-empty, the plan removes what the backup's world file still had
+    installed, and `bunny plan` / `bunny diff` say a switch didn't finish.
+    (#558's copy of this list has the same item as `[ ]`.)
 45. [~] **"VM didn't start": the VM's software TPM wasn't ready in time**
     (`daily/swtpm-ready`; the runs of main, six times up to December 25,
     10:20 UTC, boot-tools-first that time). `tools/bunny-vm.sh run`
@@ -512,7 +553,8 @@ after 28 and 29.
     round runs `bunny lock` before the first cycle and puts that lock back
     after each undo; the FAIL shows the start of `bunny diff`, not its end.
     bunny is unchanged. (44 is in #560.)
-47. [ ] **`bunny diff` says the system doesn't match, but lists nothing**
+47. [~] **`bunny diff` says the system doesn't match, but lists nothing**
+    (`daily/diff-lists-everything`)
     (found by #562's VM test, December 26). On a fresh test VM, `bunny
     diff bunny.toml` prints only "Comparing bunny.toml with this system."
     and "To make the system match your config: bunny switch", and exits 1.
@@ -552,6 +594,68 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
+52. [ ] **The install list hides a package you asked for with a slot** (the
+    G16, December 29). With `www-client/firefox:rapid` in the config, bunny
+    compares that name with emerge's `www-client/firefox` and finds no
+    match. So Firefox was listed as something the others need, folded away
+    under "… and 4 more", and the tip that a ready-made version exists
+    didn't come (`render_merge_list` and `prebuilt_alternatives` in
+    `emerge.rs`, "Install these?" in `apply/install.rs`). The same mistake
+    is in `missing` (`install/first_config.rs`): a config that names a boot
+    package with a slot looks as if it lacks it, and the first switch is
+    skipped. Compare without the slot, as `left_out` already does, in one
+    shared function, with a unit test for each place.
+53. [ ] **"Add this to your config" always shows the lines to write** (the
+    maintainer, December 29: "it would have been more valuable if it just
+    provided directly what it would need to be written"). One small shared
+    function prints them, with the file they go in, so every message looks
+    the same. In this order, a pull request each if it gets long:
+    - **"To install this, these settings need to change"** (`switch.rs`).
+      Today it lists packages and `~amd64`, never the lines. Show the lines,
+      then ask one question: add them for you (Enter), or write them
+      yourself? No: show them again, with the file, and stop. Today a no
+      only says "Nothing was changed.", and after four rounds it says "Add
+      the settings above" with no lines either. A long list shows its first
+      few lines, and the rest go in the log.
+    - **A setting to never be asked:** bunny then only shows the lines and
+      stops. The default stays "ask". No setting that writes them without
+      asking.
+    - **"Add them to `services`" / `repositories` / `packages`** for what's
+      set up but not in the config (`plan.rs`, `status.rs`).
+    - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
+      only described in a sentence below it (goes with fix 49).
+    - **Named, but not shown, and mostly without the file:** Wi-Fi with no
+      iwd (`commands/wifi.rs`), Secure Boot (`secureboot.rs`,
+      `commands/secure_boot.rs`), `undo_entry` (`apply/boot_menu.rs`),
+      `getbinpkg` (`make_conf.rs`), `admins` (`boot_check.rs`,
+      `security.rs`), Flatpak itself (`flatpak.rs`).
+    Already right, and the example to follow: a single USE flag, testing
+    version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
+    developer mode (`commands/report.rs`).
+54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+    December 29: the newest Firefox needed newer nspr, nss and libaom).
+    emerge names only the first package that's held back, so bunny asked
+    about each in a round of its own: the whole plan again, "Apply these
+    changes?" again, a search of a minute or two again. The rounds also
+    count towards the limit of four (`RESOLVE_TRIES`), so a program that
+    needs five packages from the lock stops halfway although every answer
+    was yes. Find all of them first, then show one list and ask once: let
+    them all through for this switch, or stop. Don't show the plan again
+    or ask "Apply these changes?" again after a yes when only the lock's
+    answer changed. bunny.lock still never lets anything through without
+    asking. VM test: three held packages, one question; a no changes
+    nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+55. [ ] **The daytime undo cycles are still red after fixes 46 and 47**
+    (issue "Daytime tests", December 29, twice: the same 12 checks). The
+    undo itself works: the VM starts again and `tree` is gone. Now that
+    `bunny diff` lists everything, it shows what's left: the start check and
+    the console font, "still to set up by bunny". Likely the test's mistake,
+    not bunny's (read in the code, not proven yet): the round
+    (`tools/test-box/daytime.sh`) imports a config on a plain Gentoo VM and
+    never runs a switch before the first cycle, so each undo rightly goes
+    back to a system that bunny hasn't set up. Fix: run one `bunny switch`
+    first and check that `bunny diff` finds nothing, then start the cycles
+    from there. Keep the check after each undo as strict as it is.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1175,13 +1279,34 @@ go into 0.2:
    startup image and `quiet splash loglevel=3 vt.global_cursor_default=0`.
    Both GRUB and Limine. VM test: a start with it on, Plymouth ran, Esc
    behaviour as a LOOK line.
-2. [ ] **Limine's look:** its menu in Bunny's palette (black, warm white
-   text, the accent for the selection), "Bunny Linux" branding, the font
-   size right on high-resolution screens, and `[boot] menu = "hidden" |
-   "always" | "timeout"` (DESIGN.md's `[boot]` block).
-3. [ ] **GRUB's look:** a `bunny` GRUB theme in the same palette, the menu
-   hidden by default (Esc shows it), `GRUB_GFXPAYLOAD_LINUX=keep` for a
-   flicker-free handoff to Plymouth.
+2. [ ] **Limine's look and its `menu` setting** (the maintainer, December 28:
+   "the functionality of it, the ease of use matter the most"; after the
+   backups). Tried in a VM with Limine 12.9.3, so all of it is possible:
+   - **Plain black with off-white text.** The logo and "Bunny Linux" are in
+     the background picture (`wallpaper`), with "Up and down to choose ·
+     Enter to start" in place of Limine's help lines
+     (`interface_help_hidden`). `interface_branding` empty. Terminus Bold as
+     the font, with empty rows above and below each letter (`term_font_size:
+     8x24`), so the lines have room; it needs a line in the Credits (OFL).
+   - **Short names**, because one long line pushes the whole list to the left:
+     "Undo the last change" and "Earlier versions", with the date and the
+     reason in the `comment` line at the bottom. "Other kernels" goes last,
+     and at most five earlier versions are listed, or they run into the logo.
+   - The picture is stretched to the screen, so bunny makes it in the
+     screen's own shape. With an enrolled Secure Boot hash, the picture and
+     the font need their hashes in the menu too.
+   - **`[boot] menu`, three choices:** shown (the default: 5 seconds, any key
+     stops the countdown; it's 3 today), quiet (nothing on the screen; a key
+     press in those seconds brings the menu up: Limine's `quiet`), or wait
+     until you choose (`timeout: no`). Waiting is never the default: after a
+     power cut the computer would stay at the menu.
+   - **Undo is never out of reach:** in quiet mode the menu also shows by
+     itself after a start that failed (the start check knows).
+   - This replaces DESIGN.md's "hidden by default" (`[boot]` block and "Boot
+     experience"): change it there in the same PR.
+3. [ ] **GRUB's look:** the same black menu, the same names and the same
+   `[boot] menu` choices (shown by default), after Limine's.
+   `GRUB_GFXPAYLOAD_LINUX=keep` for a flicker-free handoff to Plymouth.
 4. [ ] **The login screen, part 1:** greetd with a Quickshell greeter in
    the look (black, centred clock, the user, a password field, the accent
    on focus), `[desktop] login = "bunny"`; falls back to greetd's text
@@ -1205,6 +1330,35 @@ go into 0.2:
      itself), so NVIDIA's unsigned module may load anyway (tainting the
      kernel). Try it before building module signing; the Guide's NVIDIA
      row says "don't" until then.
+     **Checked on the laptop, December 28** (its own compiled kernel,
+     6.18.68): the driver isn't signed, and the kernel's config has neither
+     `MODULE_SIG_FORCE` nor `LOCK_DOWN`. So this kernel doesn't check
+     drivers' signatures, and NVIDIA's should load with Secure Boot on. Not
+     tried yet, and it's the weaker way: any driver root installs loads.
+   - **A kernel compiled here, with `secure_boot = true`, is untested and
+     probably stops** (December 28, from reading Gentoo's
+     `kernel-build.eclass`): its `secureboot` flag now needs `modules-sign`
+     too, and bunny only sets `secureboot`. The VM tests use the ready-made
+     kernel, so they don't see it. Test it, then turn `modules-sign` on with
+     it. That flag also makes the kernel refuse unsigned drivers, so it has
+     to go on for `nvidia-drivers` as well, which can sign itself with the
+     same key. That may be all "signing NVIDIA's driver" needs. Until then
+     the Guide's Secure Boot page should say "ready-made kernel only".
+   - **Don't advise what bunny then refuses** (December 28, from the
+     laptop): `bunny status` says how to turn Secure Boot on, also on a
+     computer that starts with Limine or has an NVIDIA card. `bunny apply`
+     refuses Limine, and nothing at all warns about the card. Say "not yet
+     on this computer, because …" in its place, and have `apply` and `enroll`
+     warn about NVIDIA too.
+   - **Keep keys you added yourself.** `bunny secure-boot enroll` runs
+     `sbctl enroll-keys --microsoft`, which leaves out sbctl's custom keys.
+     Someone who followed the Fortnite page has CachyOS's key there, and
+     that start would stop working. Add `--custom` when there are any, and
+     show them in the list. Never sign the files in `EFI/cachyos-eac`.
+   - **How Limine gets tested:** in a VM with your own keys and Secure Boot
+     on: it starts; after a kernel update it still starts; and with one
+     changed letter in `limine.conf`, or a swapped kernel, it must refuse.
+     Then one evening on the laptop, together with the NVIDIA try above.
    - **A unified kernel image** (kernel, options and startup image signed as
      one file) so GRUB's menu, `init=` and the initramfs can't be changed
      unnoticed; the Guide's warning box says what isn't checked until then.
@@ -1304,18 +1458,23 @@ go into 0.2:
    management for laptops (power-profiles-daemon or TLP), a fixed IP
    address, file indexing (plocate), Portage's distcc and ccache, your
    own kernel configuration, and the Guide pages that go with them.
-18. [ ] **Tab completion for bunny** (the maintainer, December 22: "I
+18. [~] **Tab completion for bunny** (the maintainer, December 22: "I
    definitely use that a lot"; right after 0.2, next to 19). Part 1: commands and
    options, generated with `clap_complete` from bunny's own command list
    (`bunny completions bash|zsh|fish`), installed by the `app-admin/bunny`
    ebuild so it works with no setup, with a Guide line and a VM test that
-   presses Tab in bash. Part 2, after: package names for `bunny add` and
+   presses Tab in bash. (Part 1 in `daily/tab-completion`: the command,
+   the Guide pages and the VM test; the ebuilds' lines come with the next
+   release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
-19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+     earlier_versions`, the `bunny-earlier-versions` service, `bunny
+     rewind <file>` and `--restore`, the status line; the schedule
+     choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
      already its own btrfs subvolume, `@home`), thinned out as they age:
      hourly for a day, daily for a month, weekly after that, fewer when
      the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
@@ -1323,6 +1482,12 @@ go into 0.2:
      copy, never over the file you have now without asking. bunny calls
      these "earlier versions", not backups: they bring back a file you
      deleted or saved over, but a dead drive takes them too.
+     - [ ] **`bunny import` leaves `earlier_versions` out** (found in part
+       1's review, December 29): on a system that has the service, the
+       imported config doesn't say so, and the next switch would turn
+       earlier versions off (the plan shows it; the ones kept stay).
+       Import writes `[backup] earlier_versions = true` when the service
+       is there.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing
@@ -1349,6 +1514,21 @@ go into 0.2:
      btrfs quotas cost in speed first); on other drives bunny keeps count
      and deletes the oldest copies. Making room by shrinking a partition
      that's in use isn't planned: it can lose data.
+   - [ ] **Which `note.txt`?** (the maintainer, December 29: "How does it
+     know which is which that I want to pull?") Right after part 1 (#588)
+     is merged, before the drive steps, in one small PR:
+     - **The Guide page** ("Get back an earlier version of a file") says
+       that you name the folder as part of the path
+       (`bunny rewind ~/Documents/note.txt`), that only a name means the
+       folder your terminal is in, that the first line of the answer
+       gives the full path, and that a file you moved keeps its older
+       versions under its old path.
+     - **When `bunny rewind <file>` finds nothing,** it looks in the newest
+       earlier version for the same name in your other folders and lists
+       a few, each as a command to paste. Only in your own home folder,
+       it stops looking after a second or two, and it never picks one for
+       you.
+     - The VM test: the same name in two folders, asked for from a third.
    - **Always:** going back never mixes the two. Undoing an update leaves
      your files alone, and bringing back a file leaves the system alone.
    - **Order: first after 0.2, ahead of Binky** (the maintainer, December
@@ -2860,6 +3040,15 @@ prebuilt Baseline image comes with phase 6). Not styled yet.
       as you type? [y/N]" first, and after a failed try offers to type it
       again, shown. (Done December 13 in #299, #300 and #301, all tested
       on the G16.)
+- [~] **The graphical installer is tiny on sharp screens** (December 12,
+      the G16's 16" 2560×1600 panel). It now works out the size from the
+      screen's EDID before the window opens, so it never jumps while you
+      watch.
+- [ ] **The pointer lags on the "Erase and install?" popup** (December 12,
+      on the G16). Likely the full-screen see-through dimming layer over
+      everything, redrawn by the software renderer at 2560×1600 as the
+      pointer moves. Check in the VM at a high resolution, then try an
+      opaque backdrop or a smaller dimmed area.
 - [~] **Re-run grub-install when GRUB updates** (the maintainer, December
       12, seen in the VM: GRUB's message "Re-run grub-install to update
       installed boot code!"). bunny already rebuilds the boot menu, but the
@@ -3010,6 +3199,40 @@ to-do list. Appearance work comes last and a little at a time.
       binary packages). `bunny update` moves to the latest published
       baseline instead of whatever the tree had that morning. Off-baseline
       setups still work; they just aren't tested by us.
+- [ ] **Catching up after a long break** (the maintainer, December 27). A
+      laptop left in a drawer for a year, or a server nobody updated for
+      five: it should still be possible to go from something really old to
+      something current, and get its fixes. It doesn't have to work the way
+      Windows does it. Today bunny updates Portage first and saves the
+      system, so you can go back; nothing more, and a jump that big has
+      never been tested.
+      - **First, say it:** `bunny update` notices how old the system is and
+        says what to expect, before anything changes. (How old is too old:
+        measure it.)
+      - **Months to about a year: in steps.** Move the package tree forward
+        a few months at a time, Portage and the build tools first at each
+        step, with a saved system per step. Gentoo's history is in git, so
+        this can start before the tested baseline exists; with it, every
+        step is a baseline known to work. Prebuilt packages for old steps
+        may be gone, so expect compiling.
+      - **Years: build it fresh, beside the old one.** Your `bunny.toml`
+        already says what the system should be. bunny builds a new system
+        from it (today's versions, not the old lock's), next to the one you
+        have, brings the settings it doesn't cover to look over, and
+        switches at the next restart. `/home` isn't touched and the old
+        system stays in the boot menu. Close to "Reset the system, keep my
+        files" (DESIGN.md), but with your own config. Needs free disk space.
+        A database or website in `/var` or `/srv` needs its own plan: list
+        them and stop, never guess.
+      - **Also breaks with age:** Gentoo's signing keys expire, package
+        names and USE flags in `bunny.toml` change, the profile is retired,
+        and bunny itself is too old to know any of this. So an old bunny has
+        to be able to fetch a new bunny first.
+      - **Tested by keeping old systems.** Save the disk of a real install
+        with every release and, once a month, update each saved one to
+        today. Bunny's oldest promise is then a number in the Guide ("we
+        test systems up to N months old"), not a hope. **Start saving from
+        0.2:** that part is cheap now and can't be done later.
 
 ### Phase 7: installing Bunny Linux
 - [x] **Tidier generations** (the maintainer, December 15): after each
@@ -3201,7 +3424,35 @@ to-do list. Appearance work comes last and a little at a time.
 - [ ] `bunny doctor secureboot` / `gaming` checklists
 - [ ] Gaming kernel boot entry (lockdown, IOMMU, BPF LSM)
 - [ ] Dual-boot helpers (BitLocker check, clock, boot order)
+- [~] **Other starts in Limine's menu** (the maintainer, December 28: "what
+      if I just wanted to reboot into the boot manager and just select the
+      thing for Fortnite?"): `[boot] other_starts = { Fortnite = "Gentoo EAC" }`
+      (`daily/other-starts`). For Windows too. With GRUB: not possible the
+      same way; look again if someone asks.
 - [ ] TPM disk unlock
+
+- [ ] **NVK, the open NVIDIA driver, as a tested choice** (the maintainer,
+      December 27: "not that I would want to rely on it", but having it could
+      appeal to people who test machines). NVK is Mesa's Vulkan driver for
+      NVIDIA cards, on top of the kernel's own nouveau driver, with nothing
+      closed on the processor's side. Not the default, not in the installer.
+      - **What Gentoo has** (checked December 27, Mesa 26.3.1): it's there.
+        `VIDEO_CARDS` needs both `nouveau` and `nvk`, and Mesa needs its
+        `vulkan` flag. The card's own firmware comes from `linux-firmware`.
+      - **First a try on the laptop**, one evening, in its own saved system:
+        take `nvidia-drivers` out (it blocks nouveau), add the two values,
+        restart, note the desktop, a game, battery and sleep, then go back
+        with "Undo the last change". Going back is part of the test.
+      - **Then a Guide page of its own**, a fork from "Set up your graphics
+        card" ("NVIDIA's driver? this page. NVK? that page."), marked
+        experimental, with what it can't do: slower than NVIDIA's driver in
+        most games, no CUDA (Blender uses it), and no Fortnite, because that
+        kernel comes with NVIDIA's own modules.
+      - **Same visit, clear up the names.** "Open" means two things: NVIDIA's
+        *kernel part* is open source now, and the only one Gentoo has from
+        driver 595 on; the rest of NVIDIA's driver is still closed. NVK is
+        open all the way. A small table on the graphics card page. Goes with
+        fix 49 (`kernel-open`).
 
 ### Phase 9: the look (design work, done together, a little at a time)
 - [ ] Bunny Linux logo (hired designer) and the palette from DESIGN.md "Look and feel".
@@ -3340,7 +3591,23 @@ instead of assuming. btrfs stays required for undo.
           Limine, with no hashes. `tests/vm/limine-signed-by-hand.sh` checks
           that it starts, and whether the kernel then loads an unsigned
           driver like NVIDIA's. It's for comfort, not protection: without
-          the hashes, nothing checks the menu or the kernels.
+          the hashes, nothing checks the menu or the kernels. **Works in the
+          VM and on the laptop** (December 28: NVIDIA, encrypted disk, both
+          starts with Secure Boot on); the steps are in the Guide's Fortnite
+          page. Found on the way:
+          - [~] bunny copies Limine's EFI file only at install, so a Limine
+                update never reaches the start. Copy it (and sign it again,
+                if it was signed) when the package changes
+                (`daily/limine-updates`, `apply/limine_code.rs`).
+          - [~] `bunny status` suggests `secure_boot = true` with Limine,
+                which bunny then refuses, and root's status asks to sign the
+                kernels, which Limine doesn't need
+                (`daily/status-limine-secure-boot`).
+          - [ ] `bunny secure-boot enroll` has the same problem: with Limine
+                it wants `secure_boot = true` and a signed kernel first.
+          - [ ] `bunny status` doesn't notice a copy of Limine that isn't
+                signed with your key while Secure Boot is on: the one file
+                the firmware does check.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

@@ -12,7 +12,8 @@
 #                      matches the config from before; again and again for
 #                      ROUND_MINUTES (default 50), at most MAX_CYCLES (12)
 #   <a test's name>    a test in tests/vm marked "# schedule: daytime" (like
-#                      same-config-twice), through tools/test-prs.sh --main
+#                      same-config-twice or tinderbox), through
+#                      tools/test-prs.sh --main
 #
 # Needs BUNNY_BUILDS (bunny built from main, in bunny-main/) and TEST_OUT,
 # as tools/test-prs.sh --main does. Writes TEST_OUT/daytime.md (one line for

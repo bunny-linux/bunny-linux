@@ -363,7 +363,16 @@ isolated = false       # compile inside a clean container
   (`⚠`, or `·` "is running right now" while another bunny holds
   `/run/bunny.lock`), with what it was doing and both ways on: the same
   command again, or `bunny rollback`. Hidden while a rollback waits for a
-  restart. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
+  restart. A switch's note makes the plan non-empty (fix 44, December 26),
+  so "the same command again" always runs: a switch writes the world file
+  (step 3) before it removes anything (step 6), and after a cut in between
+  the usual world-file-minus-config comparison found nothing, so the
+  switch said "nothing to do" and the note never went. The plan now also
+  removes what the world file in the switch's backup folder listed and
+  neither the config nor today's world file does, if it's still installed
+  (`unfinished::removals_left`); with no backup, emerge's cleanup runs and
+  asks first. An update's note is left to `bunny update`, which always
+  runs everything. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
   (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
   default) and `@replaced-*` and `@restoring-*` leftovers (the latter from a
@@ -463,6 +472,45 @@ isolated = false       # compile inside a clean container
   yet: with `sbctl` installed, a note gives the `sbctl sign -s` commands.
   Through the `Runner`, so `--root` prints the commands (with
   `--boot-directory` inside the root).
+
+### Earlier versions of your files (current behaviour, part 1 of "Your files, back in time")
+
+Going back never mixes the system and your files: a rollback swaps `@`
+and never touches `@home`; bringing back a file never touches the system.
+
+- `[backup] earlier_versions = true` (off by default) sets up the
+  `bunny-earlier-versions` OpenRC service (`supervise-daemon`, default
+  runlevel; module `earlier`). It runs `bunny rewind --keep-taking`: a
+  read-only snapshot of `/home` into `/home/.earlier-versions/<YYYYMMDD-
+  HHMMSS>` (UTC) when the newest is an hour old, looking at the clock
+  every minute (a plain hour-long wait doesn't count time asleep). A
+  failed try waits an hour too. It writes only problems, to
+  `/var/log/bunny/earlier-versions.log`.
+- `.earlier-versions` is a subvolume of its own (made on the first turn),
+  so a snapshot of `/home` doesn't hold the ones before it.
+- Kept: every one from the last day (hourly, plus any taken by hand),
+  then the newest in each UTC day for 30 days, then in each epoch week
+  (`earlier::keep`). Below 2 GB or 5% free on
+  `/home`'s drive none is taken and the oldest goes, one per turn; the
+  newest always stays.
+- It needs `/home` to be the top of a btrfs subvolume (inode 256 on a
+  btrfs `statfs`). Otherwise the plan shows ✗ with why, `bunny diff` lists
+  it, and `bunny switch` stops before changing anything.
+- They're called "earlier versions", never backups: the same drive.
+- `bunny rewind <path>` (no root: snapshots keep owners and permissions)
+  lists a path's distinct versions newest first, a file by its
+  modification time and size (the same size and time in consecutive
+  snapshots is one version), a folder by snapshot time. `--restore <n>`
+  copies one back next to it, `cp -a --reflink=auto`, as `<name> (from
+  YYYY-MM-DD HH.MM).<ext>` in local time (` 2`… when taken), never over the
+  file there; a path that's gone comes back under its own name. `bunny
+  rewind` alone counts them; `doas bunny rewind --now` takes one.
+- Turning it off stops and removes the service; the versions stay.
+- `bunny status`: `File versions`, ⚠ when the newest is over two hours
+  and ten minutes old or there's none.
+- Next steps (roadmap item 19, in order): a drive that already has files,
+  a blank drive, a NAS, the space limit; the schedule and leave-out list
+  from the maintainer's choices come with them.
 
 ### Explaining and fixing errors
 
@@ -629,6 +677,7 @@ makes either one work.
 | `bunny search <term>` | Fast search from a prebuilt index |
 | `bunny add <name>` / `bunny remove <name>` | Edit `bunny.toml` for you (keeps comments), then switch |
 | `bunny explain [file]` | Explain an emerge message in plain English |
+| `bunny completions <shell>` | The script that makes Tab finish bunny's commands (bash, zsh, fish), made by `clap_complete` from bunny's own command list without the hidden options; turned on by a line in the shell's start-up file that runs it each time, so it never goes stale. The ebuilds install the files from the first release that has it |
 | `bunny news` | Gentoo news items, translated, marked if they affect you |
 | `bunny adopt <file>` | Bring a hand-edited config file under bunny's management |
 | `bunny doctor [topic]` | Checklists (e.g. `secureboot`, `gaming`) |
@@ -719,7 +768,12 @@ commands are only printed.
   `bunny switch`, or the config edits (and `bunny lock`) that keep the system
   as it is. It suggests edits rather than `bunny add`/`remove`, because those
   switch and would apply the other differences too. Exit status: 0 when
-  there are no differences, 1 when there are.
+  there are no differences, 1 when there are. Every change a switch counts
+  (`Plan::is_empty`) has a line in `diff`: settings outside Portage under
+  "Other settings", and what every Bunny system gets whatever the config
+  says (console font, waiting for udev, microcode, boot menu tidying) under
+  "Still to set up by bunny". A unit test builds a plan with each kind of
+  change on its own and checks that diff lists it (fix 47, December 27).
 - `bunny status` is read-only and needs no root. One line each, marked
   ✓/⚠/✗ with what to do underneath:
   - **Config:** applied or not (anything added outside bunny, like `emerge
@@ -1464,6 +1518,14 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   rewritten after each switch and, through
   `/etc/kernel/postinst.d/91-bunny-limine.install` (`bunny boot-menu`), after
   each kernel install; a menu with no kernel or no `root=` is never written.
+  `[boot] other_starts` (menu name = firmware's name) adds a marked block
+  under "Bunny Linux" with Limine's `efi_boot_entry` protocol: it sets the
+  firmware's BootNext and restarts, rather than starting the other system's
+  files itself. So that system's measured and signed chain has nothing of
+  ours in it, which anti-cheats and BitLocker look at. bunny reads the
+  firmware's list from efivarfs and leaves out a name that isn't in its
+  order: Limine would only show an error for it. GRUB can't set BootNext, so
+  `bunny check` refuses the setting there.
   "Undo the last change" and "Earlier versions" are a marked block at the
   end of the menu, built from the same generations as GRUB's. They start the
   copies `crates/bunny/src/kernels.rs` already keeps on a separate `/boot`
@@ -1628,6 +1690,11 @@ by hand. Following principles 8 and 9:
   bunny doesn't look. A Bunny install's /boot is root's only, so as your
   user the ✓ line says the kernels weren't checked and gives `doas bunny
   status`, rather than let the ✓ imply they were.
+  With Limine (December 29) none of that applies: Limine loads the kernels
+  without asking the firmware, and bunny refuses `secure_boot = true`. So
+  status looks at no kernel, doesn't suggest the setting, and says under
+  "on" that only Limine itself is checked. The config's `loader` decides
+  which it is, because Limine's menu can only be read as root.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes
@@ -1638,7 +1705,8 @@ by hand. Following principles 8 and 9:
   `sbctl sign -s`. `bunny secure-boot enroll` checks Setup Mode and that
   GRUB and the newest kernel are signed, previews, asks, and runs `sbctl
   enroll-keys --microsoft` (with `--root`, inside that system). Limine is
-  refused for now; older kernels, the undo copies and NVIDIA's module
+  refused for now (one signed by hand is kept signed when Limine is
+  updated: `apply/limine_code.rs`); older kernels, the undo copies and NVIDIA's module
   aren't signed yet (part 2).
 - **Plan for turning it on** (researched December 15). Turning
   Secure Boot on can leave a computer that won't start, so each step is
@@ -2118,3 +2186,11 @@ testing and decisions.
 - Snapshot before every test; restore afterwards.
 - Unit tests for everything that doesn't touch the system. Anything that writes
   to a system takes a `--root` so it can be tested against a fake root.
+- Fuzzing (fix 18, December 25): reading a config and a host file must
+  never panic, whatever the bytes. `bunny` is a library (`lib.rs`) with a
+  three-line `main.rs`, because `cargo fuzz` can only call a library; the
+  library exposes only `main` and `config_fuzz::check_bytes`.
+  `.github/workflows/fuzz.yml` runs `crates/bunny/fuzz/` an hour a day on
+  GitHub's machines (never the desktop), keeps the corpus in GitHub's
+  cache, and opens an issue labelled `fuzz` on a crash. A crash's input
+  goes in `crates/bunny/fuzz-cases/`, which `cargo test` reads again.

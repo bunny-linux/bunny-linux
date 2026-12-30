@@ -22,6 +22,7 @@ mod boot_menu;
 mod cycle;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
+mod limine_code;
 mod package_use;
 mod portage_first;
 mod repositories;
@@ -32,7 +33,7 @@ pub mod services;
 mod tests;
 
 pub use boot_menu::{limine_after_undo, refresh_earlier, save_kernels};
-pub use package_use::foreign_package_use_files;
+pub use package_use::{foreign_package_use_files, WORLD_BACKUP};
 pub use runner::{PrintRunner, Runner, StepsRunner, SystemRunner};
 
 use admin::apply_security;
@@ -327,6 +328,8 @@ fn switch_steps(
     // 4b. GRUB was installed: its boot code on the EFI partition too (the
     //     boot menu is rebuilt with the new GRUB in step 8).
     let grub_refreshed = boot_code::refresh(root, runner, &mut outcome)?;
+    //     The same for Limine: its program there is a plain copy.
+    limine_code::refresh(root, runner, &mut outcome)?;
     //     Secure Boot: kernels the firmware wouldn't start (unsigned, or
     //     signed by whoever built a ready-made package) get your signature,
     //     before the boot menu's undo copies are made from them.
@@ -416,6 +419,13 @@ fn switch_steps(
     // 7a-check. [boot] check: the service that checks each start (files
     //           only; it runs from the next start).
     if let Some(said) = crate::boot_check::apply(plan.boot_check, root, runner.dry())? {
+        println!("  {said}");
+    }
+    // 7a-earlier. [backup] earlier_versions: the service that keeps
+    //             earlier versions of your files (started now).
+    if let Some(said) =
+        crate::earlier::apply(plan.earlier_versions.as_ref(), root, runner, &mut services)?
+    {
         println!("  {said}");
     }
     // 7a''. [network] dns_cache: NetworkManager's setting.
@@ -723,9 +733,9 @@ fn install_and_update(
     Ok(())
 }
 
-/// emerge stopped, but may have installed GRUB before it did: then its boot
-/// code is refreshed (and the menu rebuilt) anyway, since running the same
-/// command again wouldn't install GRUB again. Returns `text` (the
+/// emerge stopped, but may have installed GRUB (or Limine) before it did:
+/// then its boot code is refreshed (and GRUB's menu rebuilt) anyway, since
+/// running the same command again wouldn't install it again. Returns `text` (the
 /// explanation of why emerge stopped) with what happened added.
 pub(super) fn refresh_after_failure(
     root: &Path,
@@ -743,13 +753,11 @@ pub(super) fn refresh_after_failure(
             text.push_str(&note);
         }
     }
-    if !boot_code::grub_installed(outcome) {
-        return Ok(text);
-    }
     let before = outcome.notes.len();
-    if boot_code::refresh(root, runner, outcome)? {
+    if boot_code::grub_installed(outcome) && boot_code::refresh(root, runner, outcome)? {
         outcome.notes.extend(rebuild_menu(root, runner)?);
     }
+    limine_code::refresh(root, runner, outcome)?;
     for note in outcome.notes.drain(before..) {
         text.push_str("\n\n");
         text.push_str(&note);
@@ -767,7 +775,11 @@ fn remove_unused(
     opts: &Options,
     outcome: &mut Outcome,
 ) -> Result<()> {
+    // A switch that stopped part-way may have stopped in this very step:
+    // finishing it runs the cleanup again, even when its backup couldn't
+    // say what was left (then emerge's cleanup asks first).
     let cleanup = !plan.remove_packages.is_empty()
+        || plan.unfinished.is_some()
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()
         || plan.build_changes.iter().any(|c| c.setting.rebuilds())
@@ -1011,7 +1023,7 @@ fn update_boot_menu(
                 .is_some_and(|b| b.contains("Undo the last change"));
             outcome.notes.extend(crate::boot::limine::refresh(
                 root,
-                &config.boot.kernel_options,
+                &config.boot,
                 back.as_deref(),
             ));
             if had_undo {
