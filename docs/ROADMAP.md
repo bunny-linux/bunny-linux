@@ -678,14 +678,15 @@ after 28 and 29.
     back to a system that bunny hasn't set up. Fix: run one `bunny switch`
     first and check that `bunny diff` finds nothing, then start the cycles
     from there. Keep the check after each undo as strict as it is.
-56. [~] **No test started its installed system any more, and still said ✓**
+56. [x] **No test started its installed system any more, and still said ✓**
     (from the night of December 30: 0 of 19 on `main`; `daily/own-run`,
     #613). `bunny install` shared `/run` with the system it runs on. A new
     openssh in the new system then restarted the SSH server outside it,
     which didn't come back. The runner took the VM's silence for "no start
-    wanted". Someone installing over SSH was locked out the same way. Until
-    #613 is merged, a real install's ✓ counts only if "the installed system
-    starts and answers SSH" is in it.
+    wanted". Someone installing over SSH was locked out the same way. #613
+    (merged December 30) gives the new system its own `/run`, and the runner
+    says FAIL when it can't start the system. A ✓ from a real install in the
+    night of December 30 doesn't count as a full pass.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
