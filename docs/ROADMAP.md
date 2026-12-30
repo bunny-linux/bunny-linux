@@ -656,17 +656,24 @@ after 28 and 29.
     back to a system that bunny hasn't set up. Fix: run one `bunny switch`
     first and check that `bunny diff` finds nothing, then start the cycles
     from there. Keep the check after each undo as strict as it is.
-56. [ ] **A test can say ✓ although its installed system was never started**
-    (#594's run of December 30: 29 passed, and none of the start's four
-    checks among them). After a real install, `tools/test-prs.sh` asks the
-    VM over SSH whether the test left a `~/boot-check.sh`. When the VM
-    doesn't answer just then (it didn't power off either, so it was
-    probably stuck or very slow), that counts as "no start wanted": the
-    start is skipped without a word. Tell the two apart: ssh's exit status
-    255 means the VM didn't answer, so try again for a minute, then write a
-    FAIL that says the start wasn't tested. The same goes for reading
-    `~/after-power-cut.sh`. Until then, a real install's ✓ counts only if
-    "the installed system starts and answers SSH" is in it.
+56. [ ] **No test starts its installed system any more, and still says ✓**
+    (since the night of December 30). In the full test of `main` on December
+    29, 19 of 19 did; on December 30, 0 of 19, with the same runner scripts.
+    The details are in a comment on the issue "Automated VM tests of main".
+    Until this is fixed, a real install's ✓ counts only if "the installed
+    system starts and answers SSH" is in it. Two parts, a PR each:
+    - **The runner must never skip a start without a word.**
+      `tools/test-prs.sh` asks the VM over SSH whether the test left a
+      `~/boot-check.sh`, and takes "no answer" as "no". ssh's exit status
+      255 means the VM didn't answer: try again for a minute, then write a
+      FAIL with what ssh said. The same goes for `~/after-power-cut.sh`.
+    - **Why the VM stops answering after a real install** (likely, not
+      proven): `bunny install` shares `/run` and the running processes with
+      the system it runs on, so an openssh installed or updated in the new
+      system can stop or restart the SSH server outside it. Look at sshd
+      before and after an install first. If that's it, someone installing
+      over SSH can be locked out too: give the new system a `/run` of its
+      own.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
