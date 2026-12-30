@@ -15,9 +15,11 @@
 //! - [`keep`]: which ones to keep as they age.
 //! - [`take`]: taking one, and the service's hourly loop.
 //! - [`find`]: listing a file's earlier versions and bringing one back.
+//! - [`same_name`]: the same name in your other folders, when a file has none.
 
 pub mod find;
 pub mod keep;
+pub mod same_name;
 pub mod take;
 
 use std::path::{Path, PathBuf};
