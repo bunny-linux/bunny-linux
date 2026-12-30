@@ -15,11 +15,13 @@ tree=/var/db/repos/gentoo
 mine=/etc/portage/package.accept_keywords/zz-bunny-glibc
 have=$(basename "$(find /var/db/pkg/sys-libs -maxdepth 1 -name 'glibc-[0-9]*' | head -n 1)")
 saved=$(mktemp -d)
+binhost=/etc/portage/binrepos.conf
 
 put_back() {
     doas cp "$saved/$have.ebuild" "$tree/sys-libs/glibc/"
     doas cp "$saved/$have" "$tree/metadata/md5-cache/sys-libs/"
     doas rm -f /etc/portage/package.unmask/bunny-test-glibc
+    [ ! -e "$binhost.off" ] || doas mv "$binhost.off" "$binhost"
 }
 
 section "The case: a package list that's behind the installed glibc ($have)"
@@ -28,6 +30,9 @@ if ! cp "$tree/sys-libs/glibc/$have.ebuild" "$tree/metadata/md5-cache/sys-libs/$
     finish
 fi
 trap put_back EXIT
+# Without the prebuilt packages: what's in them changes by the day, and on some
+# days they bring a newer glibc, which would hide the case.
+[ ! -e "$binhost" ] || doas mv "$binhost" "$binhost.off"
 # Older versions are masked by Gentoo some time after a new one is stable.
 doas mkdir -p /etc/portage/package.unmask
 echo "<sys-libs/$have" | doas tee /etc/portage/package.unmask/bunny-test-glibc >/dev/null
