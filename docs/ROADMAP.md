@@ -727,6 +727,17 @@ the fix is in `daily/keep-glibc`):
     `daily/glibc-old-list` masks every glibc older than the installed one
     instead, which covers both.)
 
+59. [ ] **The full VM test can run on a fixes branch, not only on `main`.**
+    Needed before the first small release (January 9 or 10, see
+    `docs/RELEASING.md`): that one is made from `fixes/0.3`, and the full
+    test only knows `main` today ("VM tests of main", `tools/test-prs.sh
+    --main`). Add the branch as an input when it's started by hand, run that
+    branch's own tests on its own build, and say the branch's name in the
+    result. Only `main` and `fixes/…` branches of this repository, nothing
+    else, since it runs on the maintainer's computer. Nights keep testing
+    `main`. Then make the branch and copy this cycle's fixes onto it, with a
+    list of what's in and what waits, and why.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
@@ -2416,10 +2427,12 @@ come. From 0.1 on:
   further), fixed where it's wrong or stale, its pages' "Last checked"
   line updated; and the test machine runs a fresh VM install using the
   install page's own commands (decided December 15).
-- **End of week 2: a release** (version tag, release notes, a new live USB
-  image).
-- A serious bug (the system doesn't start, data loss) is still merged right
-  away, with a fix-only release if needed (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
+- **End of week 2: a small release with only fixes** (the maintainer,
+  December 30: testers get a fix within days): version tag, release notes, a
+  new live USB image. How: `docs/RELEASING.md`, "A small release after every
+  fixes week". New features come in the big releases, when they're ready.
+- A serious bug (security, data loss, a system that doesn't start or
+  install) is merged right away, with a hotfix release (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
   0.2.1; see `docs/RELEASING.md`, "Two version numbers").
 
 Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
