@@ -60,9 +60,19 @@ a minor version can change how things work).
 
 ### Fixed
 
+- **An install leaves the system it runs from alone.** The new system
+  shared `/run` with it, so a newer OpenSSH going into the new system could
+  stop the SSH server you were logged in through: your session stayed, but
+  nobody could log in again. The new system has a `/run` of its own now,
+  and its services start at its first start, not during the install.
 - The graphical installer opens at the right size for the screen: twice as
   big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
   and as before on ordinary monitors and in VMs.
+- `bunny secure-boot enroll` now also puts in keys you added to sbctl
+  yourself, and names them before it asks. It used to leave them out, so a
+  start signed with one of them, like the Fortnite one, would have stopped
+  working. With Limine it says plainly that it can't do this yet, instead of
+  suggesting `secure_boot = true`, which bunny refuses there.
 - A config with brackets nested thousands deep no longer gets only the TOML
   reader's "recursion limit exceeded" under a 100,000-character line: bunny
   cuts long lines short (with …) and says in plain words what's wrong and

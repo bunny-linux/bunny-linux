@@ -2,7 +2,7 @@
 # needs: file docs/guide/src/hardware/asus-rog-zephyrus-g16-gu605cm.md
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 # Guide: "Computer Hardware" and its first laptop, the Zephyrus G16. A VM
-# isn't that laptop, so this takes the two files out of the page, as people
+# isn't that laptop, so this takes the three files out of the page, as people
 # would paste them, and checks what a VM can: the script refuses on another
 # computer, it would send the messages that lit the real keyboard (against a
 # made-up /sys), and bunny puts the page's files and kernel option in place.
@@ -20,8 +20,8 @@ from_page() {
     ' "$page"
 }
 
-section "The two files, taken from the page"
-for f in kbd-light kbd-light.start; do
+section "The three files, taken from the page"
+for f in kbd-light kbd-light.start power-mode.start; do
     from_page "$f" >"$work/$f"
     if [ -s "$work/$f" ]; then
         pass "$f is on the page ($(wc -l <"$work/$f") lines)"
@@ -92,8 +92,8 @@ expect "and says so" "found 0. Nothing was sent."
 section "bunny takes the page's settings"
 config
 mkdir -p files
-cp "$work/kbd-light" "$work/kbd-light.start" files/
-# The two [files] lines and the kernel option, as the page has them.
+cp "$work/kbd-light" "$work/kbd-light.start" "$work/power-mode.start" files/
+# The three [files] lines and the kernel option, as the page has them.
 { echo; echo "[files]"; grep -E '^"/(usr/local|etc/local.d)/' "$page"; } >>bunny.toml
 config_add boot "$(grep -m1 '^kernel_options = ' "$page")"
 b check bunny.toml
@@ -101,10 +101,11 @@ status_is "bunny check likes them" 0
 b plan bunny.toml
 expect "the plan lists the script" "/usr/local/sbin/kbd-light"
 expect "and what runs it at the start" "/etc/local.d/kbd-light.start"
+expect "and the power button's script" "/etc/local.d/power-mode.start"
 expect "and the kernel option" "+ i915.enable_dpcd_backlight=1"
 ANSWERS='y' b switch bunny.toml
 status_is "bunny switch works" 0
-for f in /usr/local/sbin/kbd-light /etc/local.d/kbd-light.start; do
+for f in /usr/local/sbin/kbd-light /etc/local.d/kbd-light.start /etc/local.d/power-mode.start; do
     mode=$(stat -c %a "$f" 2>&1)
     if [ "$mode" = 755 ]; then
         pass "$f is in place and can be run"

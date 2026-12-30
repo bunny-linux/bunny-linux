@@ -378,6 +378,24 @@ fn switches_a_system() {
 }
 
 #[test]
+fn services_only_start_where_openrc_runs() {
+    // A system still being installed: they start with the computer.
+    let root = fake_system();
+    let r = root.path();
+    write(r, "etc/init.d/sshd", "");
+    let config =
+        Config::parse("packages = [\"app-editors/neovim\"]\nservices = [\"sshd\"]\n").unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    let mut runner = Recorder::default();
+    let mut services = services::ServiceCommands::new(false);
+    services.running = false;
+    let mut outcome = Outcome::default();
+    enable_services(&config, r, &plan, &mut runner, &mut services, &mut outcome).unwrap();
+    assert_eq!(runner.commands, ["rc-update add sshd default"]);
+    assert!(outcome.notes.is_empty(), "{:?}", outcome.notes);
+}
+
+#[test]
 fn desktop_section_sets_up_elogind() {
     let root = fake_system();
     let r = root.path();

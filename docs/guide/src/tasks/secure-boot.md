@@ -165,6 +165,18 @@ and asks `Enroll the keys? [y/N]`. Type `y`. You should see:
 **Microsoft's keys are kept** on purpose: many graphics cards' firmware is
 signed with them, and without them some computers show no picture at all.
 
+**Keys you added yourself go in too.** If you followed [Play
+Fortnite](fortnite.md), CachyOS's key is one of them, and that start needs
+it. The list then has one more line, with the files' names:
+
+```
+  + keys you added yourself (in /var/lib/sbctl/keys/custom): cachyos-eac-ca.der
+```
+
+If there's a name you don't recognise, answer no: whoever has that key could
+sign programs your computer then starts. (bunny 0.3.0 and older leave these
+keys out.)
+
 ## 5. Restart
 
 ```sh
@@ -272,6 +284,20 @@ not the undo copies in `/boot/bunny/files` (`bunny apply` signs those;
 > secure-boot enroll` again. To see how full it is (Linux 6.8 and newer):
 > `df -h /sys/firmware/efi/efivars`.
 
+> **If you see this:** `sbctl couldn't put the keys into the firmware.`
+> with `invalid argument` in what sbctl said, and `Some firmware only takes a
+> short list of keys` under it. Microsoft's keys and yours fit in most
+> firmware, but the ones you added may be too many. Nothing was changed. To
+> go on without them, move them somewhere else first, for example
+> `doas mv /var/lib/sbctl/keys/custom /root/added-keys`, and run `doas bunny
+> secure-boot enroll` again. What they're for (the Fortnite start, for
+> example) then only starts with Secure Boot off.
+
+> **If you see this:** `This computer starts with Limine, and bunny can only
+> turn Secure Boot on with GRUB so far.` from `bunny secure-boot enroll`.
+> These steps aren't for you yet: see Limine in the table at the top.
+> Nothing was changed.
+
 > **If you see this:** GRUB's menu stays on screen, and choosing an entry
 > shows `error: cannot load image.` The kernel isn't signed with your key.
 > Turn Secure Boot off in the firmware, start Bunny Linux, run `bunny
@@ -327,4 +353,4 @@ To turn Secure Boot off again: turn it off in the firmware's settings. To
 stop bunny managing it, take `secure_boot = true` out of the host file and
 run `bunny apply`. The keys stay in `/var/lib/sbctl` until you delete them.
 
-Last checked with bunny 0.2.0.
+Last checked with bunny 0.3.0.

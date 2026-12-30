@@ -10,10 +10,13 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::bail;
+use anyhow::{bail, Context};
 
 use super::{confirm, elevate, Default};
 use crate::secureboot::{self, State};
+
+/// Where sbctl looks for certificates you added yourself.
+const ADDED_KEYS: &str = "var/lib/sbctl/keys/custom";
 
 /// The boot files that matter, and which of them aren't signed.
 #[derive(Debug, Default, PartialEq)]
@@ -96,6 +99,47 @@ fn numbers(text: &str) -> Vec<u64> {
         .collect()
 }
 
+/// Certificates someone added next to their own keys, by file name (sbctl
+/// calls them custom keys). The Guide's Fortnite page puts CachyOS's there.
+/// sbctl only enrolls them when it's asked to, so bunny asks, or a start
+/// signed with one of them would stop working.
+fn added_keys(root: &Path) -> anyhow::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for list in ["db", "KEK"] {
+        let dir = root.join(ADDED_KEYS).join(list);
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e).with_context(|| cant_read_added(list)),
+        };
+        for entry in entries {
+            let entry = entry.with_context(|| cant_read_added(list))?;
+            // Only plain files, as sbctl does.
+            if entry.file_type().is_ok_and(|t| t.is_file()) {
+                names.push(entry.file_name().to_string_lossy().into_owned());
+            }
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+fn cant_read_added(list: &str) -> String {
+    format!(
+        "Couldn't read the keys you added yourself (/{ADDED_KEYS}/{list}), so nothing was \
+         changed"
+    )
+}
+
+/// What sbctl is asked to put in, next to your own keys.
+fn enroll_args(added: &[String]) -> Vec<&'static str> {
+    let mut args = vec!["enroll-keys", "--microsoft"];
+    if !added.is_empty() {
+        args.push("--custom");
+    }
+    args
+}
+
 /// A path as the system itself sees it (without the test root).
 fn shown(root: &Path, path: &Path) -> String {
     Path::new("/")
@@ -109,6 +153,18 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
         return Ok(code);
     }
     let admin = crate::security::admin();
+    // The firmware is the running computer's, whatever the root.
+    let state = secureboot::read(Path::new("/"));
+    let already_on = matches!(state, State::Uefi { on: Some(true), .. });
+    // Before anything that says to add `secure_boot = true`, which bunny
+    // refuses with Limine.
+    if crate::boot::limine::in_use(root) && !already_on {
+        bail!(
+            "This computer starts with Limine, and bunny can only turn Secure Boot on with \
+             GRUB so far. Nothing was changed.\n  The Guide's \"Secure Boot\" page says what \
+             works today."
+        );
+    }
     if !secureboot::has_keys(root) {
         bail!(
             "There are no Secure Boot keys on this system yet, so there's nothing to enroll.\n  \
@@ -116,8 +172,6 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
              `bunny apply` (it makes the keys and signs the boot files), then run this again."
         );
     }
-    // The firmware is the running computer's, whatever the root.
-    let state = secureboot::read(Path::new("/"));
     let setup_mode = match state {
         State::Legacy => bail!(
             "This computer started in legacy BIOS mode, which has no Secure Boot. Nothing \
@@ -170,9 +224,16 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
         );
     }
 
+    let added = added_keys(root)?;
     println!("This puts your own Secure Boot keys into the firmware:");
     println!("  + your keys (made by sbctl, in /var/lib/sbctl/keys)");
     println!("  + Microsoft's keys, kept: graphics cards' firmware and Windows need them");
+    if !added.is_empty() {
+        println!(
+            "  + keys you added yourself (in /{ADDED_KEYS}): {}",
+            added.join(", ")
+        );
+    }
     println!(
         "  ✓ {} checked and signed: GRUB and the newest kernel",
         crate::words::count(
@@ -191,9 +252,9 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
         }
     }
     println!(
-        "\nAfter this, the computer only starts programs signed with these keys (or \
-         Microsoft's). If it ever won't start, turn Secure Boot off in the firmware's \
-         settings: that always works, and nothing on the disk changes."
+        "\nAfter this, the computer only starts programs signed with these keys. If it ever \
+         won't start, turn Secure Boot off in the firmware's settings: that always works, and \
+         nothing on the disk changes."
     );
     if !yes && !confirm("\nEnroll the keys?", Default::No)? {
         println!("Nothing was changed.");
@@ -209,7 +270,7 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
         command.arg(root).arg("sbctl");
     }
     let output = command
-        .args(["enroll-keys", "--microsoft"])
+        .args(enroll_args(&added))
         .output()
         .map_err(|e| anyhow::anyhow!("Couldn't start sbctl: {e}. Nothing was changed."))?;
     if !output.status.success() {
@@ -218,7 +279,7 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
-        bail!("{}", enroll_failed_text(&said, admin));
+        bail!("{}", enroll_failed_text(&said, &added, admin));
     }
     println!(
         "✓ Your keys are in the firmware (Microsoft's kept).\n\n\
@@ -231,7 +292,7 @@ pub(crate) fn enroll_cmd(yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
 
 /// What enroll says when sbctl couldn't write the keys: sbctl's last lines,
 /// that nothing changed, and what to do when the reason is one bunny knows.
-fn enroll_failed_text(said: &str, admin: &str) -> String {
+fn enroll_failed_text(said: &str, added: &[String], admin: &str) -> String {
     let lines = crate::emerge::tail(said, 10)
         .lines()
         .map(|l| format!("    {l}"))
@@ -253,6 +314,17 @@ fn enroll_failed_text(said: &str, admin: &str) -> String {
              to /var/log/pstore, which frees their space.\n    2. Restart ({admin} \
              reboot): many firmwares only free the space of removed settings while the \
              computer starts.\n    3. Run `{admin} bunny secure-boot enroll` again."
+        ));
+    }
+    // How a firmware with a short limit (10 KB in some VMs) answers a list
+    // that's too long. Microsoft's keys and yours fit; one more may not.
+    if said.contains("invalid argument") && !added.is_empty() {
+        text.push_str(&format!(
+            "\n  Some firmware only takes a short list of keys, and the ones you added make \
+             yours longer: {}.\n  To try without them, move them out of /{ADDED_KEYS} and run \
+             `{admin} bunny secure-boot enroll` again. What they're for won't start with \
+             Secure Boot on then.",
+            added.join(", ")
         ));
     }
     text
@@ -339,7 +411,7 @@ mod tests {
                     couldn't sync keys: couldn't write efi variable: write \
                     /sys/firmware/efi/efivars/KEK-8be4df61-93ca-11d2-aa0d-00e098032b8c: \
                     no space left on device\n";
-        let text = enroll_failed_text(said, "doas");
+        let text = enroll_failed_text(said, &[], "doas");
         assert!(text.contains("no space left on device"), "{text}");
         assert!(text.contains("Secure Boot is still off."), "{text}");
         assert!(
@@ -357,12 +429,57 @@ mod tests {
     /// Any other failure shows sbctl's words and no advice that may not fit.
     #[test]
     fn other_enroll_failures_show_what_sbctl_said() {
-        let text = enroll_failed_text("couldn't sync keys: permission denied\n", "doas");
+        let text = enroll_failed_text("couldn't sync keys: permission denied\n", &[], "doas");
         assert!(
             text.contains("    couldn't sync keys: permission denied"),
             "{text}"
         );
         assert!(!text.contains("storage for its settings is full"), "{text}");
+    }
+
+    /// Without `--custom`, sbctl leaves out keys you added, and what they
+    /// signed (the Fortnite start) stops working.
+    #[test]
+    fn keys_you_added_go_in_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        assert!(added_keys(r).unwrap().is_empty());
+        assert_eq!(enroll_args(&[]), ["enroll-keys", "--microsoft"]);
+
+        put(r, "var/lib/sbctl/keys/custom/db/their-ca.der", b"cert");
+        put(r, "var/lib/sbctl/keys/custom/KEK/a-kek.der", b"cert");
+        // sbctl skips folders, so they aren't listed either.
+        put(r, "var/lib/sbctl/keys/custom/db/old/gone.der", b"cert");
+        let added = added_keys(r).unwrap();
+        assert_eq!(added, ["a-kek.der", "their-ca.der"]);
+        assert_eq!(
+            enroll_args(&added),
+            ["enroll-keys", "--microsoft", "--custom"]
+        );
+    }
+
+    /// A folder that can't be read must stop enroll, not count as empty.
+    #[test]
+    fn added_keys_that_cant_be_read_stop_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = dir.path();
+        put(r, "var/lib/sbctl/keys/custom/db", b"a file, not a folder");
+        let error = added_keys(r).unwrap_err().to_string();
+        assert!(error.contains("so nothing was changed"), "{error}");
+    }
+
+    /// December 28: a VM's firmware refused Microsoft's keys, your own and
+    /// CachyOS's together with "invalid argument".
+    #[test]
+    fn a_list_too_long_for_the_firmware_names_the_added_keys() {
+        let said = "couldn't sync keys: couldn't write efi variable: write \
+                    /sys/firmware/efi/efivars/db-x: invalid argument\n";
+        let text = enroll_failed_text(said, &["their-ca.der".into()], "doas");
+        assert!(text.contains("yours longer: their-ca.der."), "{text}");
+        assert!(text.contains("Secure Boot is still off."), "{text}");
+        // Without any, that advice doesn't fit.
+        let text = enroll_failed_text(said, &[], "doas");
+        assert!(!text.contains("short list"), "{text}");
     }
 
     #[test]
