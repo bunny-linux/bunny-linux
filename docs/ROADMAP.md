@@ -1723,6 +1723,26 @@ go into 0.2:
    a download, how AI is used, and plainly that there's one maintainer and no
    outside review of the code yet. One line each. Do it together with 4d
    ("The website's download section, honestly"), so each thing is said once.
+25. [ ] **Games need more memory pieces: on by default, in plain sight** (the
+   maintainer, December 30). Linux limits how many separate pieces of memory
+   one program may map (`vm.max_map_count`, 65530 unless something raises
+   it). Some Windows games need more and simply close: Fortnite did, when
+   leaving a match, and nothing on screen says why. Fedora, Ubuntu and Arch
+   already set 1048576 for everyone; Gentoo doesn't. It's a limit, not
+   memory: a program that doesn't need it never notices.
+   - A new install's `bunny.toml` has it as a line of its own, with a comment
+     saying what it is. Take the line out and it goes back to Linux's own
+     limit. Nothing is guessed from the programs in the config, and nothing
+     happens out of sight. The setting's name is still to choose.
+   - An existing system isn't changed by itself. The Guide says which line
+     to add.
+   - Someone who already sets it with their own file (as the Fortnite page
+     says today) keeps their value, and bunny says so if the two differ.
+   - The Fortnite page and any other page about games explain what it is, why
+     it matters and how to check it, and drop the steps done by hand.
+   - VM test: a new install has 1048576 after a restart; with the line taken
+     out, a switch and a restart give Linux's own limit back; an own file wins.
+
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
 
