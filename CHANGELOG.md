@@ -38,6 +38,9 @@ a minor version can change how things work).
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works
   for Windows too.
+- The Guide has a page to **choose your Firefox**: the newest (recommended)
+  or the long-term one, what each does differently, and how to move from one
+  to the other.
 - `bunny hardware` says when an **older NVIDIA card** (GTX 10 series and
   before) needs an older driver, because Gentoo's newest one no longer works
   with it. The Guide's "Set up your graphics card" has the steps. Neither

@@ -100,6 +100,11 @@ wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 > Running `gentoo-pipewire-launcher` by hand in a terminal shows any error
 > it hits.
 
+> **Firefox's volume jumps back to 100%**
+>
+> That's the long-term Firefox (153), not your sound setup: see [Choose your
+> Firefox](firefox.md#the-long-term-one).
+
 > **Sound works but there's no sound card, only "Dummy Output"**
 >
 > The kernel doesn't see the card. Many laptops need firmware for it:
