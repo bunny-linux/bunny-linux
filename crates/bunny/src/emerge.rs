@@ -100,12 +100,14 @@ pub enum Action {
     Rebuild,
 }
 
-/// Splits `cat/pkg-1.2.3-r1::gentoo` into (`cat/pkg`, `1.2.3-r1`).
+/// Splits `cat/pkg-1.2.3-r1::gentoo` into (`cat/pkg`, `1.2.3-r1`). With
+/// `--verbose` emerge adds the slot too (`cat/pkg-1.2.3-r1:2/2.1::gentoo`).
 /// Prebuilt packages from a binary host can carry a build number at the end
 /// (`app-editors/vim-9.2.1202-6`); it's dropped, since it isn't the version.
 pub(crate) fn split_cpv(cpv: &str) -> (String, String) {
     use crate::import::strip_version;
-    let cpv = cpv.split("::").next().unwrap_or(cpv);
+    // Everything from the first colon on is the slot and the repository.
+    let cpv = crate::plan::plain_name(cpv);
     let Some(mut name) = strip_version(cpv) else {
         return (cpv.to_string(), String::new());
     };
@@ -153,7 +155,7 @@ pub fn parse_merge_list(output: &str) -> Vec<Merge> {
             let from = tokens
                 .next()
                 .and_then(|t| t.strip_prefix('[')?.strip_suffix(']'))
-                .map(|old| old.split("::").next().unwrap_or(old).to_string())
+                .map(|old| crate::plan::plain_name(old).to_string())
                 .filter(|old| {
                     !old.is_empty() && old.chars().next().is_some_and(|c| c.is_ascii_digit())
                 });
@@ -183,6 +185,13 @@ const SHOWN_NEEDED: usize = 15;
 /// The widest version text the "compile" column waits for (see
 /// `render_merge_list`).
 const WHAT_MAX: usize = 28;
+
+/// Whether `name` (`category/name`, as emerge lists it) is one of the
+/// packages asked for. The config may name a slot too
+/// (`www-client/firefox:rapid`); emerge's list has it without.
+pub fn asked_for(asked: &[String], name: &str) -> bool {
+    asked.iter().any(|a| crate::plan::plain_name(a) == name)
+}
 
 /// The merge list, explained. `asked` are the packages the user asked for.
 /// They come first; new packages they need follow under their own heading
@@ -218,7 +227,7 @@ pub fn render_merge_list(list: &[Merge], asked: &[String]) -> String {
             let _ = writeln!(out, " ({}):", parts.join(", "));
         }
     }
-    let needed = |m: &Merge| m.action == Action::New && !asked.iter().any(|a| a == &m.name);
+    let needed = |m: &Merge| m.action == Action::New && !asked_for(asked, &m.name);
     let (main, deps): (Vec<&Merge>, Vec<&Merge>) = list.iter().partition(|m| !needed(m));
 
     let what = |m: &Merge| match (m.action, &m.from) {
@@ -344,7 +353,7 @@ pub fn prebuilt_alternatives(
     available: &std::collections::BTreeSet<String>,
 ) -> Vec<(String, String)> {
     list.iter()
-        .filter(|m| !m.binary && asked.iter().any(|a| a == &m.name))
+        .filter(|m| !m.binary && asked_for(asked, &m.name))
         .filter_map(|m| {
             let bin = format!("{}-bin", m.name);
             available.contains(&bin).then(|| (m.name.clone(), bin))
@@ -862,6 +871,50 @@ Dependency resolution took 2.31 s (backtrack: 0/20).
     }
 
     #[test]
+    fn a_package_asked_for_with_a_slot_comes_first() {
+        // The G16, December 29: `www-client/firefox:rapid` in the config, and
+        // Firefox was folded away under "… and 4 more".
+        let mut pretend = String::new();
+        for i in 0..21 {
+            pretend.push_str(&format!("[ebuild  N     ] dev-libs/lib{i}-1.0::gentoo\n"));
+        }
+        pretend.push_str("[ebuild  NS    ] www-client/firefox-162.0.2:rapid::gentoo\n");
+        let text = render_merge_list(
+            &parse_merge_list(&pretend),
+            &["www-client/firefox:rapid".into()],
+        );
+        assert!(
+            !text.contains(":rapid"),
+            "only the name and version: {text}"
+        );
+        let line = |what: &str| text.lines().position(|l| l.contains(what));
+        assert!(line("www-client/firefox").is_some(), "{text}");
+        assert!(
+            line("www-client/firefox") < line("And 21 packages it needs"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn reads_names_with_a_slot() {
+        // `emerge --verbose` adds slots other than 0/0 to both versions.
+        let list = parse_merge_list(
+            "[ebuild     U  ] dev-libs/icu-78.1:0/78.1::gentoo [77.1:0/77.1::gentoo] USE=\"-doc\"\n",
+        );
+        assert_eq!(list[0].name, "dev-libs/icu");
+        assert_eq!(list[0].version, "78.1");
+        assert_eq!(list[0].from.as_deref(), Some("77.1"));
+    }
+
+    #[test]
+    fn a_slot_doesnt_hide_what_was_asked_for() {
+        let asked = ["www-client/firefox:rapid".to_string()];
+        assert!(asked_for(&asked, "www-client/firefox"));
+        assert!(!asked_for(&asked, "www-client/firefox-bin"));
+        assert!(!asked_for(&[], "www-client/firefox"));
+    }
+
+    #[test]
     fn says_why_a_package_is_rebuilt() {
         // From `bunny add dev-util/github-cli` in the dry run: rebuilds
         // shown as "(rebuild)" with no reason.
@@ -939,6 +992,11 @@ Dependency resolution took 2.31 s (backtrack: 0/20).
         );
         // Only for what was asked for: a dependency isn't something to swap.
         assert!(prebuilt_alternatives(&list, &[], &available).is_empty());
+        // Asked for with a slot: the same tip.
+        assert_eq!(
+            prebuilt_alternatives(&list, &["www-client/firefox:rapid".into()], &available),
+            vec![("www-client/firefox".into(), "www-client/firefox-bin".into())]
+        );
     }
 
     #[test]

@@ -606,7 +606,7 @@ after 28 and 29.
     the test asked for the status as soon as the log was there. On the busy
     test machine the notes weren't written yet. The test now waits up to 30
     seconds for them.
-52. [ ] **The install list hides a package you asked for with a slot** (the
+52. [~] **The install list hides a package you asked for with a slot** (the
     G16, December 29). With `www-client/firefox:rapid` in the config, bunny
     compares that name with emerge's `www-client/firefox` and finds no
     match. So Firefox was listed as something the others need, folded away
@@ -617,6 +617,11 @@ after 28 and 29.
     package with a slot looks as if it lacks it, and the first switch is
     skipped. Compare without the slot, as `left_out` already does, in one
     shared function, with a unit test for each place.
+    (`daily/asked-with-a-slot`; it also reads emerge's own text right when
+    a name there has a slot, the backup way bunny gets its list. And
+    #605's VM test found the worst of these, December 30: with one slot
+    installed and another one asked for, `is_installed` said yes, so bunny
+    installed nothing and offered to remove the old one.)
 53. [ ] **"Add this to your config" always shows the lines to write** (the
     maintainer, December 29: "it would have been more valuable if it just
     provided directly what it would need to be written"). One small shared
@@ -676,6 +681,46 @@ after 28 and 29.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
+
+Added December 30, for the fixes week of January 4 (an outside review: three
+other AIs, each asked the same five questions; their claims were checked
+against the code and the Guide):
+
+57. [ ] **Test: a real GRUB update, then an undo, then a restart.** GRUB's
+    boot code on the EFI partition is never rolled back (the Guide's "What
+    bunny promises" says so), but the system it belongs to is. On a normal
+    install the boot code, its modules and the menu are all on the EFI
+    partition, so they should stay together. No test proves it:
+    `unhappy-vm.sh` only makes `grub-install` fail. VM test, with GRUB as the
+    boot menu: rebuild `sys-boot/grub` in a switch so bunny refreshes the
+    boot code, `bunny rollback`, restart, and check that the older system
+    starts and that `bunny status` is all ✓. The same again from the boot
+    menu's undo entry. Then an encrypted install and one with Secure Boot on
+    (is the refreshed boot code still signed after the undo?). If one of them
+    doesn't start, the fix comes before anything else on this list.
+
+Added December 30, from #594's VM test (reproduced by hand the same day;
+the fix is in `daily/keep-glibc`):
+
+58. [~] **A fresh install's first switch can stop on glibc, on days when
+    Gentoo's package list is behind its ready-made packages.** The list is
+    made once a day (00:45 UTC). On December 30, glibc 2.44-r7 was marked
+    stable a few minutes later, and the ready-made packages were built
+    against it right away. So `bunny install` took glibc 2.44-r7 (libksba's
+    ready-made copy needs it), and then the first switch, with a list that
+    still called 2.44-r7 a testing version, wanted to go back to 2.43-r8.
+    glibc refuses to go back, so the switch stopped: the system starts, but
+    without the packages in the config. `bunny switch` keeps stopping until
+    a newer list is there. An installed system can meet the same after
+    `bunny update`. Fix: never plan to take glibc back to an older version.
+    Keep the installed one when Gentoo's ready-made package calls it stable,
+    for as long as the list is behind, and say so in one line. If that isn't
+    possible, say what happened and that `bunny update` tomorrow fixes it,
+    not "remove glibc from your config". Check what other packages do in the
+    same case (going back is allowed for them). VM test: a package list from
+    before the change with today's ready-made packages, or a stand-in for
+    both; the first switch finishes. And the install tests must fail when
+    the first switch didn't finish: `own-run.sh` said ✓ the same day.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
@@ -1669,6 +1714,26 @@ go into 0.2:
      package in Bunny's repository, one line in bunny.toml, a check that says
      what's missing. The installer last, if ever.
 
+23. [ ] **Update one program: `bunny update <package>`** (outside review,
+   December 30; the maintainer said yes the same day). `bunny update` always
+   updates everything, so a security fix for one program means taking every
+   other update too. Update only the named package and what it needs, show
+   the plan and ask as usual, save a generation first, and change only those
+   lines in `bunny.lock`. If it needs newer versions of other packages, list
+   them all and ask once (fix 54). When a Gentoo security advisory names an
+   installed package, `bunny status` can then give the exact command. A word
+   after `update` is a config file today, so decide first how the two are told
+   apart. VM test: one package moves and the rest of the lock stays the same;
+   a name that isn't installed changes nothing and says so.
+24. [ ] **"Can I trust it?" on the website** (same review; two of the three
+   said things were missing that exist, such as the bug tracker, the security
+   policy and the move from an existing Gentoo: they're hard to find). A
+   short part on the front page, mostly links: what's tested every night and
+   what isn't, the computers it was tested on, what an undo doesn't cover,
+   how to report a problem (and a security problem, privately), how to check
+   a download, how AI is used, and plainly that there's one maintainer and no
+   outside review of the code yet. One line each. Do it together with 4d
+   ("The website's download section, honestly"), so each thing is said once.
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
 
