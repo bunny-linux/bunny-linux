@@ -159,7 +159,9 @@ cp -L /etc/resolv.conf "$MNT/etc/"
 mount --types proc /proc "$MNT/proc"
 mount --rbind /sys "$MNT/sys" && mount --make-rslave "$MNT/sys"
 mount --rbind /dev "$MNT/dev" && mount --make-rslave "$MNT/dev"
-mount --bind /run "$MNT/run" && mount --make-slave "$MNT/run"
+# Its own /run, or a package in it could restart this system's services.
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs "$MNT/run"
+mkdir -p "$MNT/run/lock" "$MNT/run/udev" && mount --bind /run/udev "$MNT/run/udev"
 
 ROOT_UUID="$(blkid -s UUID -o value "$FS_DEV")"
 EFI_UUID="$(blkid -s UUID -o value "$EFI_PART")"

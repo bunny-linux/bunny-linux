@@ -17,6 +17,9 @@ use super::Runner;
 pub struct ServiceCommands {
     /// Show their output live instead (`--verbose`).
     pub verbose: bool,
+    /// Whether OpenRC runs here, so services can start now. It doesn't in a
+    /// system that's still being installed: they start with the computer.
+    pub running: bool,
     text: String,
     failed: bool,
     /// Services added to a runlevel by a command that worked.
@@ -27,9 +30,19 @@ impl ServiceCommands {
     pub fn new(verbose: bool) -> Self {
         ServiceCommands {
             verbose,
+            running: true,
             text: String::new(),
             failed: false,
             enabled: Vec::new(),
+        }
+    }
+
+    /// For the system at `root`. A folder other than `/` only prints its
+    /// commands, so it counts as running.
+    pub fn for_system(verbose: bool, root: &Path) -> Self {
+        ServiceCommands {
+            running: root != Path::new("/") || Path::new("/run/openrc").is_dir(),
+            ..Self::new(verbose)
         }
     }
 

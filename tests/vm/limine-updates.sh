@@ -72,7 +72,8 @@ inside() {
 doas cp --dereference /etc/resolv.conf "$m/etc/"
 doas mount --types proc /proc "$m/proc"
 for d in sys dev; do doas mount --rbind "/$d" "$m/$d" && doas mount --make-rslave "$m/$d"; done
-doas mount --bind /run "$m/run" && doas mount --make-slave "$m/run"
+doas mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs "$m/run" && doas mkdir -p "$m/run/lock" "$m/run/udev" \
+    && doas mount --bind /run/udev "$m/run/udev"
 inside mount -a -t btrfs,vfat
 if doas mountpoint -q "$m/.snapshots" && doas mountpoint -q "$m/boot"; then
     pass "the installed system's own mounts are in place (snapshots, /boot)"

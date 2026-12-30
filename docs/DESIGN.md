@@ -422,6 +422,11 @@ isolated = false       # compile inside a clean container
   aren't carried over by the boot-time swap; needs GRUB, dracut and
   `root=UUID=`. Off by default until it's had more testing; the installer
   turns it on.
+- **The new system has its own `/run` during an install** (December 30,
+  2026): an empty tmpfs, with only udev's folder shared. With this system's
+  `/run` in it, a package's install script took the services running here
+  for its own (OpenSSH's restarts sshd). `bunny switch` starts no services
+  where `/run/openrc` is missing; they start with the computer.
 - **A tidy boot menu (current behaviour):** the menu is Bunny Linux ·
   Advanced options · Undo the last change · Earlier versions · (other
   systems) · UEFI Firmware Settings. A switch with `undo_entry` on, and
@@ -1712,7 +1717,9 @@ by hand. Following principles 8 and 9:
   get `grub-install --disable-shim-lock --modules="…"` (`GRUB_MODULES`) and
   `sbctl sign -s`. `bunny secure-boot enroll` checks Setup Mode and that
   GRUB and the newest kernel are signed, previews, asks, and runs `sbctl
-  enroll-keys --microsoft` (with `--root`, inside that system). Limine is
+  enroll-keys --microsoft` (with `--root`, inside that system), with
+  `--custom` when you added certificates of your own to sbctl (the Fortnite
+  page adds CachyOS's; without it that start would stop working). Limine is
   refused for now (one signed by hand is kept signed when Limine is
   updated: `apply/limine_code.rs`); older kernels, the undo copies and NVIDIA's module
   aren't signed yet (part 2).

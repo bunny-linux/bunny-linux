@@ -48,7 +48,10 @@ pub fn is_installed(root: &Path, atom: &str) -> Option<bool> {
     if !db.is_dir() {
         return None;
     }
-    let atom = atom.split(':').next().unwrap_or(atom);
+    let (atom, slot) = match atom.split_once(':') {
+        Some((atom, slot)) => (atom, Some(slot)),
+        None => (atom, None),
+    };
     let (category, name) = atom.split_once('/')?;
     let Ok(entries) = std::fs::read_dir(db.join(category)) else {
         return Some(false);
@@ -59,7 +62,16 @@ pub fn is_installed(root: &Path, atom: &str) -> Option<bool> {
             .strip_prefix(name)
             .and_then(|rest| rest.strip_prefix('-'))
             .is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
+            && slot.is_none_or(|slot| in_slot(&e.path(), slot))
     }))
+}
+
+/// Whether the installed package in `dir` is in `slot`. Portage writes the
+/// subslot behind it (`3.13/3.13t`), which nobody asks for. Without a SLOT
+/// file there's nothing to compare, so the name decides.
+fn in_slot(dir: &Path, slot: &str) -> bool {
+    std::fs::read_to_string(dir.join("SLOT"))
+        .map_or(true, |s| s.trim().split('/').next() == Some(slot))
 }
 
 /// bunny's own packages, from the Bunny Linux overlay: the prebuilt release and

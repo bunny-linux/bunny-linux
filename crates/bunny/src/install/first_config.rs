@@ -213,7 +213,7 @@ pub fn put_in_place(
 pub fn missing(cfg: &Config, choices: &Choices) -> Vec<&'static str> {
     starter::boot_packages(choices)
         .into_iter()
-        .filter(|atom| !cfg.packages.iter().any(|p| p == atom))
+        .filter(|atom| !crate::emerge::asked_for(&cfg.packages, atom))
         .collect()
 }
 
@@ -224,7 +224,7 @@ pub fn missing(cfg: &Config, choices: &Choices) -> Vec<&'static str> {
 /// with what to change; until then the USB's copy of bunny stays.
 pub fn release_bunny_on_preview(cfg: &Config, preview: bool) -> Option<String> {
     let release = "app-admin/bunny-bin";
-    if !preview || !cfg.packages.iter().any(|p| p == release) {
+    if !preview || !crate::emerge::asked_for(&cfg.packages, release) {
         return None;
     }
     Some(format!(
@@ -843,6 +843,14 @@ mod tests {
         for atom in super::super::system::packages(&choices) {
             assert!(cfg.packages.iter().any(|p| p == atom), "{atom}");
         }
+        // The same with a slot written behind a name: still in the config.
+        let mut cfg = cfg;
+        for p in &mut cfg.packages {
+            p.push_str(":0");
+        }
+        assert!(missing(&cfg, &choices).is_empty());
+        cfg.packages.clear();
+        assert!(!missing(&cfg, &choices).is_empty());
     }
 
     #[test]

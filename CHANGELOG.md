@@ -63,9 +63,19 @@ a minor version can change how things work).
 
 ### Fixed
 
+- **An install leaves the system it runs from alone.** The new system
+  shared `/run` with it, so a newer OpenSSH going into the new system could
+  stop the SSH server you were logged in through: your session stayed, but
+  nobody could log in again. The new system has a `/run` of its own now,
+  and its services start at its first start, not during the install.
 - The graphical installer opens at the right size for the screen: twice as
   big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
   and as before on ordinary monitors and in VMs.
+- `bunny secure-boot enroll` now also puts in keys you added to sbctl
+  yourself, and names them before it asks. It used to leave them out, so a
+  start signed with one of them, like the Fortnite one, would have stopped
+  working. With Limine it says plainly that it can't do this yet, instead of
+  suggesting `secure_boot = true`, which bunny refuses there.
 - A config with brackets nested thousands deep no longer gets only the TOML
   reader's "recursion limit exceeded" under a 100,000-character line: bunny
   cuts long lines short (with …) and says in plain words what's wrong and
@@ -97,6 +107,17 @@ a minor version can change how things work).
   `secure_boot = true`, which bunny then refused, and no longer asks you to
   sign kernels that start fine as they are. It says what works with Limine
   today instead.
+- A package you ask for with a slot (the part after the colon, like
+  `rapid` in `www-client/firefox:rapid`) is at the top of the install list
+  again, and bunny tells you when it has a ready-made version. Before, bunny
+  didn't recognise it, and it could be hidden under "… and 4 more". The same
+  mistake made an install with your own config skip the first switch when a
+  package the computer needs to start was written with a slot.
+- **Moving a program to another slot** (`firefox-bin:esr` to
+  `firefox-bin:rapid`) no longer leaves you without it. When `bunny.lock`
+  held the new one back, bunny took the old one for it: it installed nothing,
+  offered to remove the old one, and said the system matched. Now it asks
+  whether to let the new one in.
 
 ## [0.3.0] - 2026-12-28
 

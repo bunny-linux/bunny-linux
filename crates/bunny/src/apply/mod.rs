@@ -369,7 +369,7 @@ fn switch_steps(
     // 6. Remove what nothing needs any more. Always asks. Services whose
     //    package goes with it stop starting at boot (checked before and
     //    after, so a cleanup you said no to changes nothing).
-    let mut services = services::ServiceCommands::new(opts.verbose);
+    let mut services = services::ServiceCommands::for_system(opts.verbose, root);
     let owned_before = service_owners(config, root);
     remove_unused(plan, runner, opts, &mut outcome)?;
     stop_removed_services(
@@ -912,6 +912,12 @@ fn enable_services(
                  bunny wifi",
                 plan.network_takes_over_from.join(", ")
             ));
+            continue;
+        }
+        if !services.running {
+            if !services.verbose && !runner.dry() {
+                println!("  ✓ {service} starts at every boot.");
+            }
             continue;
         }
         // Start it now too, so it doesn't wait for the next reboot.

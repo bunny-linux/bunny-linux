@@ -563,6 +563,11 @@ runner's test key) into that user's home on the new system. After the test,
 the runner starts the spare disk as its own VM, waits for SSH (up to 7
 minutes), and runs the checks there.
 
+If the test's VM doesn't answer when the runner asks for that file (it tries
+for a minute), that's a FAIL too, so a start is never skipped quietly. The
+same goes for `~/after-power-cut.sh`. A fresh VM that never comes up gets
+one more try, with a LOOK line that says so.
+
 If it never answers, the FAIL line shows the last 40 lines from the VM's
 serial port (the firmware always writes there; GRUB only when its menu is
 sent there too, since an installed Bunny's GRUB draws on the screen only; the
