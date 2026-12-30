@@ -314,6 +314,14 @@ problem.
   (the EFI partition) can only be read as root, so as your user the ✓ line
   gets a line under it: "Whether every kernel in /boot is signed with your
   key wasn't checked", and `doas bunny status` to check.
+- **With Limine** (`loader = "limine"` in the config), the advice is
+  different, because bunny can't turn Secure Boot on there yet. "off" says
+  so instead of suggesting `secure_boot = true`. "on" (after you [signed
+  Limine yourself](../tasks/fortnite.md#9-leave-secure-boot-on-limine-only))
+  adds that the firmware checks only Limine itself, not its menu or the
+  kernels. There's no ⚠ about unsigned kernels: Limine starts them without
+  asking the firmware. bunny 0.3.0 and older give GRUB's advice here too;
+  ignore it.
 
 See [Secure Boot](../tasks/secure-boot.md) for what works with it on today.
 

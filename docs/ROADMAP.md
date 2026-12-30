@@ -596,6 +596,44 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
+52. [ ] **The install list hides a package you asked for with a slot** (the
+    G16, December 29). With `www-client/firefox:rapid` in the config, bunny
+    compares that name with emerge's `www-client/firefox` and finds no
+    match. So Firefox was listed as something the others need, folded away
+    under "… and 4 more", and the tip that a ready-made version exists
+    didn't come (`render_merge_list` and `prebuilt_alternatives` in
+    `emerge.rs`, "Install these?" in `apply/install.rs`). The same mistake
+    is in `missing` (`install/first_config.rs`): a config that names a boot
+    package with a slot looks as if it lacks it, and the first switch is
+    skipped. Compare without the slot, as `left_out` already does, in one
+    shared function, with a unit test for each place.
+53. [ ] **"Add this to your config" always shows the lines to write** (the
+    maintainer, December 29: "it would have been more valuable if it just
+    provided directly what it would need to be written"). One small shared
+    function prints them, with the file they go in, so every message looks
+    the same. In this order, a pull request each if it gets long:
+    - **"To install this, these settings need to change"** (`switch.rs`).
+      Today it lists packages and `~amd64`, never the lines. Show the lines,
+      then ask one question: add them for you (Enter), or write them
+      yourself? No: show them again, with the file, and stop. Today a no
+      only says "Nothing was changed.", and after four rounds it says "Add
+      the settings above" with no lines either. A long list shows its first
+      few lines, and the rest go in the log.
+    - **A setting to never be asked:** bunny then only shows the lines and
+      stops. The default stays "ask". No setting that writes them without
+      asking.
+    - **"Add them to `services`" / `repositories` / `packages`** for what's
+      set up but not in the config (`plan.rs`, `status.rs`).
+    - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
+      only described in a sentence below it (goes with fix 49).
+    - **Named, but not shown, and mostly without the file:** Wi-Fi with no
+      iwd (`commands/wifi.rs`), Secure Boot (`secureboot.rs`,
+      `commands/secure_boot.rs`), `undo_entry` (`apply/boot_menu.rs`),
+      `getbinpkg` (`make_conf.rs`), `admins` (`boot_check.rs`,
+      `security.rs`), Flatpak itself (`flatpak.rs`).
+    Already right, and the example to follow: a single USE flag, testing
+    version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
+    developer mode (`commands/report.rs`).
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -3530,9 +3568,15 @@ instead of assuming. btrfs stays required for undo.
                 update never reaches the start. Copy it (and sign it again,
                 if it was signed) when the package changes
                 (`daily/limine-updates`, `apply/limine_code.rs`).
-          - [ ] `bunny status` suggests `secure_boot = true` with Limine,
+          - [~] `bunny status` suggests `secure_boot = true` with Limine,
                 which bunny then refuses, and root's status asks to sign the
-                kernels, which Limine doesn't need.
+                kernels, which Limine doesn't need
+                (`daily/status-limine-secure-boot`).
+          - [ ] `bunny secure-boot enroll` has the same problem: with Limine
+                it wants `secure_boot = true` and a signed kernel first.
+          - [ ] `bunny status` doesn't notice a copy of Limine that isn't
+                signed with your key while Secure Boot is on: the one file
+                the firmware does check.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

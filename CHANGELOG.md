@@ -28,7 +28,8 @@ a minor version can change how things work).
   for Windows too.
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
-  for its screen brightness and its keyboard light, in any colour.
+  for its screen brightness and its keyboard light, in any colour, and
+  shortcuts for its ASUS and Copilot buttons.
 - The Guide's **Play Fortnite** page has a step for Limine: sign it once, and
   Secure Boot stays on for your normal start and the Fortnite one, instead of
   switching it in the firmware each time. It also has the fix for the crash
@@ -72,6 +73,10 @@ a minor version can change how things work).
   kind of processor). Before, the switch said the system matched your
   config, but the flag wasn't on the package. Found by the tinderbox, the
   daytime test that installs random packages with random flags.
+- With Limine as the boot menu, `bunny status` no longer suggests
+  `secure_boot = true`, which bunny then refused, and no longer asks you to
+  sign kernels that start fine as they are. It says what works with Limine
+  today instead.
 
 ## [0.3.0] - 2026-12-28
 

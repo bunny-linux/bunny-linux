@@ -1653,6 +1653,11 @@ by hand. Following principles 8 and 9:
   bunny doesn't look. A Bunny install's /boot is root's only, so as your
   user the ✓ line says the kernels weren't checked and gives `doas bunny
   status`, rather than let the ✓ imply they were.
+  With Limine (December 29) none of that applies: Limine loads the kernels
+  without asking the firmware, and bunny refuses `secure_boot = true`. So
+  status looks at no kernel, doesn't suggest the setting, and says under
+  "on" that only Limine itself is checked. The config's `loader` decides
+  which it is, because Limine's menu can only be read as root.
 - **Part 1, built December 15 (GRUB, VM-tested):** `[boot] secure_boot = true`
   (main config or host file; the host file's wins) adds `app-crypt/sbctl`
   to the world set and `secureboot` to the global USE flags. A switch makes
