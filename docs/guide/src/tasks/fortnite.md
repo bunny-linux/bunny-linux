@@ -815,6 +815,18 @@ Fortnite one.
 > If you see it when you choose **Gentoo EAC**, the keys didn't go in: clear
 > them in the firmware and do step 7 again, without `create-keys`.
 
+> **`couldn't write efi variable: write /sys/firmware/efi/efivars/db-…: invalid argument`**
+> from `sbctl enroll-keys`. Your firmware refused the list of keys as too
+> long: each firmware sets its own limit on the size of one list, and three
+> sets of keys (four with `--firmware-builtin`) can pass a small one.
+> Nothing went in, and your normal start is unchanged:
+> `doas sbctl status` still says `Setup Mode: ✗ Enabled`. Stop here and leave
+> Secure Boot off. Don't leave `--microsoft` out to make the list fit (see
+> the warning in step 7). A newer firmware from your computer's maker may
+> take a longer list. So far this was seen only in a test VM, whose firmware
+> takes at most 10 KB in one list; the laptop this page was followed on took
+> the same command.
+
 > **The game says it only recognises the keys of supported distributions.**
 > You're in your normal start, or `eac-check` still has a `[FAIL]` line.
 
