@@ -63,6 +63,17 @@ nothing_changed() {
     refuse "no panic" "panicked at"
 }
 
+# Only what you asked for is named, never what systemd brings along (emerge
+# lists those on some runs only).
+one_reason() {
+    reasons=$(printf '%s\n' "$out" | grep '^✗ .* needs systemd')
+    if [ "$(printf '%s\n' "$reasons" | wc -l)" = 1 ]; then
+        pass "it gives one reason"
+    else
+        fail "it gives one reason" "$reasons"
+    fi
+}
+
 section "tmux with the systemd flag"
 config
 ls -d /var/db/pkg/app-misc/tmux-* >/dev/null 2>&1 && look "tmux was installed already"
@@ -76,7 +87,7 @@ expect "it says why" "Bunny Linux starts with OpenRC"
 expect "it says what to do" 'use = ["-systemd"]'
 expect "it says nothing was changed" "nothing was changed"
 refuse "it doesn't suggest the flag for dbus" "dbus's USE flag"
-refuse "it doesn't blame a package that comes with systemd" "gentoo-systemd-integration"
+one_reason
 refuse "it doesn't look for settings that can't help" "Finding them"
 refuse "it doesn't quote emerge" "Conflict:"
 nothing_changed with-flag.toml
@@ -104,7 +115,7 @@ section "A package that always needs systemd"
 b add --yes --config bunny.toml bunny-test/needs-systemd
 failed_with_error "it stops"
 expect "it says so" "✗ needs-systemd needs systemd, which this system doesn't use."
-refuse "it names only that package" "gentoo-systemd-integration"
+one_reason
 refuse "it doesn't blame a flag" "'s USE flag"
 nothing_changed with-tmux.toml
 
@@ -112,6 +123,7 @@ section "The same, and only a testing version (found by the settings finder)"
 b add --yes --config bunny.toml bunny-test/testing-needs-systemd
 failed_with_error "it stops"
 expect "it says so" "✗ testing-needs-systemd needs systemd, which this system"
+one_reason
 refuse "it doesn't blame a flag" "'s USE flag"
 refuse "it doesn't show settings that can't help" "these settings need to change"
 nothing_changed with-tmux.toml

@@ -10,8 +10,11 @@
 use super::{base_name, short, Explanation, Severity};
 
 const SYSTEMD: &str = "sys-apps/systemd";
-/// systemd brings this one along, so it's never the reason systemd comes in.
-const COMES_WITH_SYSTEMD: &str = "sys-apps/gentoo-systemd-integration";
+/// systemd brings these along, so they're never the reason it comes in.
+const COME_WITH_SYSTEMD: [&str; 2] = [
+    "sys-apps/gentoo-systemd-integration",
+    "sys-apps/systemd-initctl",
+];
 
 /// One explanation for each package that brings systemd in. Empty when
 /// systemd isn't what blocks.
@@ -20,7 +23,7 @@ pub(super) fn explain(lines: &[&str]) -> Vec<Explanation> {
         return Vec::new();
     }
     let suggested = suggested_for_systemd(lines);
-    lines
+    let needed_by: Vec<(String, bool)> = lines
         .iter()
         // "(sys-apps/systemd-257.9:0/0::gentoo, ebuild scheduled for merge)
         // pulled in by", then one indented line per package that needs it.
@@ -29,7 +32,15 @@ pub(super) fn explain(lines: &[&str]) -> Vec<Explanation> {
         .take_while(|l| !l.is_empty())
         .filter_map(|l| needed_by(l))
         // emerge wanted dbus's flag only because systemd was coming in.
-        .filter(|(package, _)| !suggested.contains(package) && package != COMES_WITH_SYSTEMD)
+        .filter(|(package, _)| !suggested.contains(package))
+        .filter(|(package, _)| !COME_WITH_SYSTEMD.contains(&package.as_str()))
+        .collect();
+    // A flag is something to turn off, so that comes first. emerge doesn't
+    // say which of the others only came along with systemd.
+    let any_flag = needed_by.iter().any(|(_, by_flag)| *by_flag);
+    needed_by
+        .into_iter()
+        .filter(|(_, by_flag)| *by_flag == any_flag)
         .map(|(package, by_flag)| explanation(&package, by_flag))
         .collect()
 }
@@ -94,8 +105,8 @@ fn explanation(package: &str, by_flag: bool) -> Explanation {
         .detail("Bunny Linux starts with OpenRC, and the two can't be installed together.")
         .detail(format!("The flag is optional: {name} installs without it."))
         .fix(format!(
-            "take \"systemd\" out of `use` in your bunny.toml. If it isn't there,\n\
-             the package turns it on by itself, so turn it off:\n\
+            "take \"systemd\" out of `use` in your bunny.toml: under {package}\n\
+             or under [build]. If it's in neither, turn it off:\n\
              [pkg.\"{package}\"]\n\
              use = [\"-systemd\"]"
         ));
@@ -136,17 +147,44 @@ mod tests {
         assert!(said.lines().all(|l| l.chars().count() <= 80), "{said}");
     }
 
+    /// The message with one more package that needs systemd, first in line.
+    fn also_needed_by(name: &str, package: &str) -> String {
+        let more = format!(
+            "    sys-apps/systemd required by ({package}:0/0::gentoo, binary \
+             scheduled for merge) USE=\"\"\n    sys-apps/systemd"
+        );
+        let text = fixture(name);
+        let list = text.find("pulled in by\n    sys-apps/systemd").unwrap();
+        let (before, after) = text.split_at(list);
+        format!(
+            "{before}{}",
+            after.replacen("    sys-apps/systemd", &more, 1)
+        )
+    }
+
     #[test]
     fn what_comes_with_systemd_is_not_the_reason() {
-        // Seen in the VM (December 30), as a prebuilt package: emerge puts
-        // its build number after the version. Added to the message by hand.
-        let tmux = "    sys-apps/systemd:0= required by (app-misc/tmux";
-        let integration = "    >=sys-apps/systemd-207 required by \
-             (sys-apps/gentoo-systemd-integration-9-r2-2:0/0::gentoo, \
-             binary scheduled for merge) USE=\"\"\n";
-        let text = fixture("systemd-flag.txt").replace(tmux, &format!("{integration}{tmux}"));
-        assert!(text.contains("integration"));
-        let found = explain(&text);
+        // Both seen in the VM (December 30), one run each: emerge doesn't
+        // always list them. The first is a prebuilt package's name, with its
+        // build number after the version.
+        for package in [
+            "sys-apps/gentoo-systemd-integration-9-r2-2",
+            "sys-apps/systemd-initctl-257-1",
+        ] {
+            for (name, reason) in [
+                ("systemd-flag.txt", "tmux's USE flag"),
+                ("systemd-needed.txt", "needs-systemd needs"),
+            ] {
+                let found = explain(&also_needed_by(name, package));
+                assert_eq!(found.len(), 1, "{package}: {found:#?}");
+                assert!(found[0].title.starts_with(reason), "{found:#?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_flag_to_turn_off_comes_before_any_other_reason() {
+        let found = explain(&also_needed_by("systemd-flag.txt", "app-misc/new-1"));
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].title.starts_with("tmux's USE flag"));
     }

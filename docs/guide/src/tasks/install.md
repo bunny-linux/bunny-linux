@@ -317,8 +317,8 @@ those it's a USE flag called `systemd`, which is off here.
 > ✗ tmux's USE flag `systemd` needs systemd, which this system doesn't use.
 >   Bunny Linux starts with OpenRC, and the two can't be installed together.
 >   The flag is optional: tmux installs without it.
->   Fix: take "systemd" out of `use` in your bunny.toml. If it isn't there,
->        the package turns it on by itself, so turn it off:
+>   Fix: take "systemd" out of `use` in your bunny.toml: under app-misc/tmux
+>        or under [build]. If it's in neither, turn it off:
 >        [pkg."app-misc/tmux"]
 >        use = ["-systemd"]
 > ```
@@ -472,5 +472,4 @@ To remove one: `flatpak uninstall --user org.videolan.VLC`.
 
 (`bunny update` doesn't update Flatpaks yet.)
 
-*"Software that needs systemd" was last checked with bunny 0.3.0 (a build of
-`main` with this message).*
+Last checked with bunny 0.3.0.
