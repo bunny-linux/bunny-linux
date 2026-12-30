@@ -606,7 +606,7 @@ after 28 and 29.
     the test asked for the status as soon as the log was there. On the busy
     test machine the notes weren't written yet. The test now waits up to 30
     seconds for them.
-52. [ ] **The install list hides a package you asked for with a slot** (the
+52. [~] **The install list hides a package you asked for with a slot** (the
     G16, December 29). With `www-client/firefox:rapid` in the config, bunny
     compares that name with emerge's `www-client/firefox` and finds no
     match. So Firefox was listed as something the others need, folded away
@@ -617,6 +617,11 @@ after 28 and 29.
     package with a slot looks as if it lacks it, and the first switch is
     skipped. Compare without the slot, as `left_out` already does, in one
     shared function, with a unit test for each place.
+    (`daily/asked-with-a-slot`; it also reads emerge's own text right when
+    a name there has a slot, the backup way bunny gets its list. And
+    #605's VM test found the worst of these, December 30: with one slot
+    installed and another one asked for, `is_installed` said yes, so bunny
+    installed nothing and offered to remove the old one.)
 53. [ ] **"Add this to your config" always shows the lines to write** (the
     maintainer, December 29: "it would have been more valuable if it just
     provided directly what it would need to be written"). One small shared
