@@ -85,6 +85,11 @@ a minor version can change how things work).
   didn't recognise it, and it could be hidden under "… and 4 more". The same
   mistake made an install with your own config skip the first switch when a
   package the computer needs to start was written with a slot.
+- **Moving a program to another slot** (`firefox-bin:esr` to
+  `firefox-bin:rapid`) no longer leaves you without it. When `bunny.lock`
+  held the new one back, bunny took the old one for it: it installed nothing,
+  offered to remove the old one, and said the system matched. Now it asks
+  whether to let the new one in.
 
 ## [0.3.0] - 2026-12-28
 

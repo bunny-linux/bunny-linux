@@ -190,7 +190,7 @@ fn left_out(root: &Path, plan: &Plan, list: &[Merge]) -> Vec<String> {
     plan.add_packages
         .iter()
         .filter(|p| !list.iter().any(|m| m.name == plain_name(p)))
-        .filter(|p| crate::portage::is_installed(root, plain_name(p)) != Some(true))
+        .filter(|p| crate::portage::is_installed(root, p) != Some(true))
         .cloned()
         .collect()
 }
@@ -875,6 +875,25 @@ mod tests {
             why: crate::emerge::Why::default(),
         }];
         assert_eq!(left_out(dir.path(), &p, &list), ["sys-auth/elogind"]);
+    }
+
+    #[test]
+    fn another_slot_of_an_installed_package_is_left_out() {
+        // PR #605's VM test, December 30: firefox-bin's esr was installed
+        // and the config asked for rapid, which bunny.lock held back. bunny
+        // took esr for it, installed nothing, removed esr as no longer
+        // needed, and said the system matched.
+        let dir = tempfile::tempdir().unwrap();
+        let esr = dir.path().join("var/db/pkg/www-client/firefox-bin-153.7.0");
+        std::fs::create_dir_all(&esr).unwrap();
+        std::fs::write(esr.join("SLOT"), "esr\n").unwrap();
+        let p = plan(&["www-client/firefox-bin:rapid"]);
+        assert_eq!(
+            left_out(dir.path(), &p, &[]),
+            ["www-client/firefox-bin:rapid"]
+        );
+        let p = plan(&["www-client/firefox-bin:esr", "www-client/firefox-bin"]);
+        assert!(left_out(dir.path(), &p, &[]).is_empty());
     }
 
     #[test]

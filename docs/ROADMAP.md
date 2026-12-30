@@ -606,7 +606,10 @@ after 28 and 29.
     skipped. Compare without the slot, as `left_out` already does, in one
     shared function, with a unit test for each place.
     (`daily/asked-with-a-slot`; it also reads emerge's own text right when
-    a name there has a slot, the backup way bunny gets its list.)
+    a name there has a slot, the backup way bunny gets its list. And
+    #605's VM test found the worst of these, December 30: with one slot
+    installed and another one asked for, `is_installed` said yes, so bunny
+    installed nothing and offered to remove the old one.)
 53. [ ] **"Add this to your config" always shows the lines to write** (the
     maintainer, December 29: "it would have been more valuable if it just
     provided directly what it would need to be written"). One small shared
