@@ -1515,9 +1515,8 @@ fn failed_packages(lines: &[&str]) -> Vec<Explanation> {
     found
 }
 
-/// glibc's own refusal to go back to an older version. bunny keeps the
-/// installed one (`apply/keep_glibc.rs`), so this is for the cases it can't:
-/// a version the package list doesn't have at all, or plain emerge.
+/// glibc's own refusal to go back to an older version. bunny never asks for
+/// that (`apply/keep_glibc.rs`), so this is for plain emerge.
 fn glibc_cant_go_back() -> Explanation {
     Explanation::new(
         Severity::Problem,

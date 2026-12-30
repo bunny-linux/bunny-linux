@@ -238,29 +238,15 @@ fn put_back(root: &Path, backup: &Path, dir: &str, before: &str) -> Result<()> {
 /// next to it.
 pub(super) fn write_keywords(config: &Config, root: &Path) -> Result<()> {
     let text = (!config.keywords().is_empty()).then(|| portage::render_keywords(config));
-    write_keywords_file(root, portage::BUNNY_KEYWORDS_FILE, text)?;
-    Ok(())
-}
-
-/// Writes one of bunny's files in package.accept_keywords (or removes it,
-/// for `None`). Says whether that changed anything.
-pub(super) fn write_keywords_file(
-    root: &Path,
-    name: &'static str,
-    text: Option<String>,
-) -> Result<bool> {
-    let path = root.join(portage::KEYWORDS_DIR).join(name);
-    let changed = std::fs::read_to_string(path).ok() != text;
     write_owned(
         root,
         Owned {
             dir: portage::KEYWORDS_DIR,
-            ours: name,
+            ours: portage::BUNNY_KEYWORDS_FILE,
             kept: portage::KEPT_KEYWORDS_FILE,
         },
         text,
-    )?;
-    Ok(changed)
+    )
 }
 
 /// Writes bunny's package.license file from `[pkg] license` and `[system]
@@ -278,7 +264,7 @@ pub(super) fn write_licenses(config: &Config, root: &Path) -> Result<()> {
     )
 }
 
-/// A folder in /etc/portage where bunny owns a file.
+/// A folder in /etc/portage where bunny owns one file.
 struct Owned {
     /// The folder, relative to the root.
     dir: &'static str,

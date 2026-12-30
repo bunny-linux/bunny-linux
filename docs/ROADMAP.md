@@ -721,6 +721,11 @@ the fix is in `daily/keep-glibc`):
     before the change with today's ready-made packages, or a stand-in for
     both; the first switch finishes. And the install tests must fail when
     the first switch didn't finish: `own-run.sh` said ✓ the same day.
+    (#618 accepted the installed version while the list called it testing.
+    #605's test found the case that misses: a list so old that it doesn't
+    have that glibc at all, on any computer that hasn't synced for a while.
+    `daily/glibc-old-list` masks every glibc older than the installed one
+    instead, which covers both.)
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a

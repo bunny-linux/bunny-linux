@@ -313,8 +313,7 @@ fn switch_steps(
             crate::profile::apply(root, change, &outcome.backup_dir)?;
         }
         write_package_files(config, root, &outcome)?;
-        outcome.notes.extend(keep_glibc::keep(root)?);
-        Ok(())
+        keep_glibc::keep(root)
     })();
     if let Err(err) = written {
         return Err(put_back_after(err, root, runner, &mut outcome));
