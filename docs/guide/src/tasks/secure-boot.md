@@ -67,6 +67,11 @@ What the line can say:
 | `on, with your own keys (sbctl)` | The firmware's list of trusted keys (`db`) has your certificate: bunny compared them. This is where you end up. It works as your user too, from a public copy of your certificate bunny keeps in `/var/lib/bunny/secure-boot/db.pem` (a certificate, not a key: safe to read). |
 | `not available: … legacy BIOS mode` | The computer started the old way, without UEFI. There's no Secure Boot. |
 
+> **If you see this:** `This computer starts with Limine, and bunny can only
+> turn Secure Boot on with GRUB so far.` The steps below aren't for you yet:
+> see Limine in the table at the top. (bunny 0.3.0 and older suggest
+> `secure_boot = true` with Limine too, and then refuse it.)
+
 It's information only: an `off` is never marked as a problem, and
 `bunny status --check` doesn't fail because of it.
 

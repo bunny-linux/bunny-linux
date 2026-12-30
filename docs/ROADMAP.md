@@ -215,7 +215,9 @@ it finds becomes its own fix here.
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
     Found by its first two runs (December 24), for a fix of their own:
-    - **A USE flag the profile doesn't allow is dropped without a word.**
+    - [~] **A USE flag the profile doesn't allow is dropped without a word**
+      (`daily/flags-the-profile-decides`: the Portage helper says which flags
+      the profile decides).
       `[pkg."sys-apps/lm-sensors"] use = ["abi_s390_64"]` (a flag the
       amd64 profile masks): the switch said "✓ This system now matches
       bunny.toml", but the flag isn't on the package. `use_check.rs`
@@ -598,6 +600,79 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
+51. [~] **check-after-sleep failed once on main** (December 28;
+    `daily/check-after-sleep`). A mistake in the test, not in bunny: the
+    start check writes its log and then the notes `bunny status` reads, and
+    the test asked for the status as soon as the log was there. On the busy
+    test machine the notes weren't written yet. The test now waits up to 30
+    seconds for them.
+52. [ ] **The install list hides a package you asked for with a slot** (the
+    G16, December 29). With `www-client/firefox:rapid` in the config, bunny
+    compares that name with emerge's `www-client/firefox` and finds no
+    match. So Firefox was listed as something the others need, folded away
+    under "… and 4 more", and the tip that a ready-made version exists
+    didn't come (`render_merge_list` and `prebuilt_alternatives` in
+    `emerge.rs`, "Install these?" in `apply/install.rs`). The same mistake
+    is in `missing` (`install/first_config.rs`): a config that names a boot
+    package with a slot looks as if it lacks it, and the first switch is
+    skipped. Compare without the slot, as `left_out` already does, in one
+    shared function, with a unit test for each place.
+53. [ ] **"Add this to your config" always shows the lines to write** (the
+    maintainer, December 29: "it would have been more valuable if it just
+    provided directly what it would need to be written"). One small shared
+    function prints them, with the file they go in, so every message looks
+    the same. In this order, a pull request each if it gets long:
+    - [~] **"To install this, these settings need to change"** (`switch.rs`,
+      `daily/show-the-lines`).
+      Today it lists packages and `~amd64`, never the lines. Show the lines,
+      then ask one question: add them for you (Enter), or write them
+      yourself? No: show them again, with the file, and stop. Today a no
+      only says "Nothing was changed.", and after four rounds it says "Add
+      the settings above" with no lines either. A long list shows its first
+      few packages above the question, and all of them after a no.
+    - [~] **A setting to never be asked** (`[system] needed_settings =
+      "show"`, `daily/show-the-lines`): bunny then only shows the lines and
+      stops. The default stays "ask". No setting that writes them without
+      asking.
+    - **"Add them to `services`" / `repositories` / `packages`** for what's
+      set up but not in the config (`plan.rs`, `status.rs`). A repository
+      on Gentoo's list needs only its name, so show that line. For one that
+      isn't, say to look at its own page or GitHub. bunny never adds a
+      repository by itself.
+    - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
+      only described in a sentence below it (goes with fix 49).
+    - **Named, but not shown, and mostly without the file:** Wi-Fi with no
+      iwd (`commands/wifi.rs`), Secure Boot (`secureboot.rs`,
+      `commands/secure_boot.rs`), `undo_entry` (`apply/boot_menu.rs`),
+      `getbinpkg` (`make_conf.rs`), `admins` (`boot_check.rs`,
+      `security.rs`), Flatpak itself (`flatpak.rs`).
+    Already right, and the example to follow: a single USE flag, testing
+    version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
+    developer mode (`commands/report.rs`).
+54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+    December 29: the newest Firefox needed newer nspr, nss and libaom).
+    emerge names only the first package that's held back, so bunny asked
+    about each in a round of its own: the whole plan again, "Apply these
+    changes?" again, a search of a minute or two again. The rounds also
+    count towards the limit of four (`RESOLVE_TRIES`), so a program that
+    needs five packages from the lock stops halfway although every answer
+    was yes. Find all of them first, then show one list and ask once: let
+    them all through for this switch, or stop. Don't show the plan again
+    or ask "Apply these changes?" again after a yes when only the lock's
+    answer changed. bunny.lock still never lets anything through without
+    asking. VM test: three held packages, one question; a no changes
+    nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+55. [ ] **The daytime undo cycles are still red after fixes 46 and 47**
+    (issue "Daytime tests", December 29, twice: the same 12 checks). The
+    undo itself works: the VM starts again and `tree` is gone. Now that
+    `bunny diff` lists everything, it shows what's left: the start check and
+    the console font, "still to set up by bunny". Likely the test's mistake,
+    not bunny's (read in the code, not proven yet): the round
+    (`tools/test-box/daytime.sh`) imports a config on a plain Gentoo VM and
+    never runs a switch before the first cycle, so each undo rightly goes
+    back to a system that bunny hasn't set up. Fix: run one `bunny switch`
+    first and check that `bunny diff` finds nothing, then start the cycles
+    from there. Keep the check after each undo as strict as it is.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -1410,10 +1485,13 @@ go into 0.2:
    release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
    `bunny remove` (from bunny's own search, so short names like `firefox`
    complete too), and generation names for `bunny rollback`.
-19. [ ] **Your files, back in time** (the maintainer, December 23: Time
+19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - **Part 1, on the same drive.** Snapshots of `/home` every hour (it's
+   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+     earlier_versions`, the `bunny-earlier-versions` service, `bunny
+     rewind <file>` and `--restore`, the status line; the schedule
+     choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
      already its own btrfs subvolume, `@home`), thinned out as they age:
      hourly for a day, daily for a month, weekly after that, fewer when
      the disk fills up. A `[backup]` section in `bunny.toml` turns it on;
@@ -1421,6 +1499,12 @@ go into 0.2:
      copy, never over the file you have now without asking. bunny calls
      these "earlier versions", not backups: they bring back a file you
      deleted or saved over, but a dead drive takes them too.
+     - [ ] **`bunny import` leaves `earlier_versions` out** (found in part
+       1's review, December 29): on a system that has the service, the
+       imported config doesn't say so, and the next switch would turn
+       earlier versions off (the plan shows it; the ones kept stay).
+       Import writes `[backup] earlier_versions = true` when the service
+       is there.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing
@@ -1447,6 +1531,21 @@ go into 0.2:
      btrfs quotas cost in speed first); on other drives bunny keeps count
      and deletes the oldest copies. Making room by shrinking a partition
      that's in use isn't planned: it can lose data.
+   - [ ] **Which `note.txt`?** (the maintainer, December 29: "How does it
+     know which is which that I want to pull?") Right after part 1 (#588)
+     is merged, before the drive steps, in one small PR:
+     - **The Guide page** ("Get back an earlier version of a file") says
+       that you name the folder as part of the path
+       (`bunny rewind ~/Documents/note.txt`), that only a name means the
+       folder your terminal is in, that the first line of the answer
+       gives the full path, and that a file you moved keeps its older
+       versions under its old path.
+     - **When `bunny rewind <file>` finds nothing,** it looks in the newest
+       earlier version for the same name in your other folders and lists
+       a few, each as a command to paste. Only in your own home folder,
+       it stops looking after a second or two, and it never picks one for
+       you.
+     - The VM test: the same name in two folders, asked for from a third.
    - **Always:** going back never mixes the two. Undoing an update leaves
      your files alone, and bringing back a file leaves the system alone.
    - **Order: first after 0.2, ahead of Binky** (the maintainer, December
@@ -3517,9 +3616,15 @@ instead of assuming. btrfs stays required for undo.
                 update never reaches the start. Copy it (and sign it again,
                 if it was signed) when the package changes
                 (`daily/limine-updates`, `apply/limine_code.rs`).
-          - [ ] `bunny status` suggests `secure_boot = true` with Limine,
+          - [~] `bunny status` suggests `secure_boot = true` with Limine,
                 which bunny then refuses, and root's status asks to sign the
-                kernels, which Limine doesn't need.
+                kernels, which Limine doesn't need
+                (`daily/status-limine-secure-boot`).
+          - [ ] `bunny secure-boot enroll` has the same problem: with Limine
+                it wants `secure_boot = true` and a signed kernel first.
+          - [ ] `bunny status` doesn't notice a copy of Limine that isn't
+                signed with your key while Secure Boot is on: the one file
+                the firmware does check.
 - [ ] **Cron and other "pick one" services** (cronie, dcron, fcron, bcron):
       `[services] cron = "cronie"`, including the extra step some need
       (`crontab /etc/crontab` for dcron, `emerge --config` for fcron).

@@ -18,7 +18,7 @@ nothing you need.*
 
 | Computer | Graphics | Normal start | Result | Date |
 |---|---|---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). One known crash, when you [leave a match from the settings](#if-you-see-this) | December 27 and 28, 2026 |
+| ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). Leaving a match crashed it until we [raised a memory limit](#raise-the-memory-limit) | December 27 to 29, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
 install without Steam.
@@ -158,6 +158,62 @@ sbctl --version
 ```
 
 You should see a version number.
+
+### Raise the memory limit
+
+Without this, Fortnite can close without a message when you leave a match
+for the lobby. Linux limits how many separate pieces of memory one program
+may use. The kernel's own number, 65530, is from long before games like this
+one, and Gentoo leaves it as it is. Fedora, Ubuntu and Arch Linux raised it
+to the number below. It's only a limit: programs that don't need more never
+notice.
+
+Make a small file with the new number, in your config's folder:
+
+```sh
+doas mkdir -p /etc/bunny/files
+```
+
+```sh
+echo 'vm.max_map_count = 1048576' | doas tee /etc/bunny/files/games.conf
+```
+
+It prints the line back. Then tell bunny where the file goes, so it's part of
+your config. Open it:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add this at the end. If there's a `[files]` section already, put only the
+second line under it:
+
+```toml
+[files]
+"/etc/sysctl.d/80-games.conf" = "files/games.conf"
+```
+
+Save with Ctrl+O and Enter, close with Ctrl+X, then:
+
+```sh
+doas bunny switch
+```
+
+The plan shows the file with a `+`. It counts from the next restart on; this
+makes it count now too:
+
+```sh
+doas sysctl --system
+```
+
+**Check:**
+
+```sh
+cat /proc/sys/vm/max_map_count
+```
+
+You should see `1048576`. The Fortnite start uses the same files, so it has
+the new limit too.
 
 ## 3. Get the scripts
 
@@ -402,6 +458,33 @@ once Secure Boot is on:
 doas ./eac-boot/eac-entry add-to-order
 ```
 
+**Optional: no countdown.** On the way to the Fortnite start, a second small
+menu counts down from 3. That's CachyOS's boot manager, and it has nothing
+else to offer. Skip this and you only wait those 3 seconds each time.
+
+```sh
+doas sed -i 's/^timeout .*/timeout 0/' /boot/loader/loader.conf
+```
+
+```sh
+doas cat /boot/loader/loader.conf
+```
+
+You should see:
+
+```text
+default gentoo-eac.conf
+timeout 0
+editor no
+```
+
+If the first line names something else, another system on this computer uses
+that menu too: put its number back the same way, with `timeout 3`.
+
+It's a plain text file, not one of the signed ones, and CachyOS's own setup
+uses 0 as well. Updating the Fortnite start leaves it alone. If you ever need
+that menu, hold the Space bar while it starts.
+
 ## 7. Change the Secure Boot keys
 
 Read the warning at the top of the page again first: this is the step it's
@@ -638,10 +721,10 @@ doas sbctl status; cat /sys/module/nvidia/version
 red box is still there, or you get no picture, turn Secure Boot off again in
 the firmware: you're back to how it was.
 
-> **Leave these two alone:** don't add `secure_boot = true` to your config,
-> even when `bunny status` suggests it (bunny's own Secure Boot is only for
-> GRUB so far). And if `doas bunny status` tells you to sign your kernels,
-> you don't need to with Limine.
+> **Leave these two alone:** don't add `secure_boot = true` to your config
+> (bunny's own Secure Boot is only for GRUB so far), and don't sign your
+> kernels: Limine doesn't need it. `bunny status` in bunny 0.3.0 and older
+> suggests both. The next version doesn't any more.
 
 ## Every day after that
 
@@ -688,16 +771,24 @@ Fortnite one.
 
 ## If you see this
 
-> **The game crashes when you go back to the lobby from the settings, in the
-> middle of a match.** A known problem on the G16, the only laptop we've
-> tested so far (NVIDIA RTX 5060, driver 620.85.02). Everything else in the
-> match works, and going back from the island where you wait for the bus works
-> too. We don't know the cause yet. Turning off Global Illumination and
-> Reflections didn't help, and neither did a newer Proton (GE-Proton11-14 and
-> 11-20 both crash). It didn't happen on a computer with an AMD card and
-> Fedora, so it may be the NVIDIA side, but that's a guess. For now, finish
-> the match instead of leaving it that way. If you have another card and it
-> does or doesn't happen to you, [tell
+> **The game closes without a message when you leave a match for the
+> lobby.** Linux limits how many separate pieces of memory one program may
+> use, and leaving a match goes over it. Look at the limit, in the Fortnite
+> start:
+>
+> ```sh
+> cat /proc/sys/vm/max_map_count
+> ```
+>
+> If it says less than `1048576`, do [Raise the memory
+> limit](#raise-the-memory-limit) in step 2. To try it before you change
+> anything for good, this lasts until the next restart:
+>
+> ```sh
+> doas sysctl vm.max_map_count=1048576
+> ```
+>
+> If it already says `1048576` or more and the game still closes, [tell
 > us](https://github.com/bunny-linux/bunny-linux/issues).
 
 > **`Restart to use the new kernel (…-cachyos-eac; this one is …)`** from
@@ -723,6 +814,18 @@ Fortnite one.
 > [step 9](#9-leave-secure-boot-on-limine-only) makes the box go away.
 > If you see it when you choose **Gentoo EAC**, the keys didn't go in: clear
 > them in the firmware and do step 7 again, without `create-keys`.
+
+> **`couldn't write efi variable: write /sys/firmware/efi/efivars/db-…: invalid argument`**
+> from `sbctl enroll-keys`. Your firmware refused the list of keys as too
+> long: each firmware sets its own limit on the size of one list, and three
+> sets of keys (four with `--firmware-builtin`) can pass a small one.
+> Nothing went in, and your normal start is unchanged:
+> `doas sbctl status` still says `Setup Mode: ✗ Enabled`. Stop here and leave
+> Secure Boot off. Don't leave `--microsoft` out to make the list fit (see
+> the warning in step 7). A newer firmware from your computer's maker may
+> take a longer list. So far this was seen only in a test VM, whose firmware
+> takes at most 10 KB in one list; the laptop this page was followed on took
+> the same command.
 
 > **The game says it only recognises the keys of supported distributions.**
 > You're in your normal start, or `eac-check` still has a `[FAIL]` line.
@@ -790,6 +893,9 @@ differently. The credit is theirs:
 - **The CachyOS team**, for the signed kernel, NVIDIA's modules for it, the
   signed boot manager and
   [their guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+- **rizitis**, who made the same thing work on Slackware and
+  [found why the game closed](https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3)
+  when leaving a match. We had looked in the wrong places.
 - **The people firesand thanks:**
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux) for the
   idea of starting Epic's service without systemd,
@@ -808,4 +914,5 @@ The project's own page goes deeper (controllers, a small window for updates):
 CachyOS's: [Easy Anti-Cheat](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
 
 Written against bunny 0.3.0. Followed on one laptop on December 27, 2026,
-and step 9, Heroic and the crash above on the same one on December 28.
+step 9 and Heroic on the same one on December 28, and the memory limit and
+the countdown on December 29.

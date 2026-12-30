@@ -49,6 +49,10 @@ the Nix store ([what that means](start/the-big-idea.md)).
 - [btrfs](https://btrfs.readthedocs.io), whose snapshots make undo work, and
   [cryptsetup](https://gitlab.com/cryptsetup/cryptsetup) (LUKS) for
   encryption.
+- Earlier versions of your files keep one an hour for a day, one a day for
+  a month and one a week after that, as Apple's Time Machine does; keeping
+  them in a subvolume of their own inside `/home` is how
+  [snapper](https://github.com/openSUSE/snapper) does it.
 - [sbctl](https://github.com/Foxboron/sbctl), for your own Secure Boot keys
   (being worked on).
 - Intel's [processor microcode](https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files),
@@ -103,6 +107,9 @@ it crash.
   anti-cheat service on OpenRC.
 - [CachyOS](https://cachyos.org): the signed kernel, NVIDIA modules and boot
   manager that page uses.
+- [rizitis](https://github.com/nater1983/Gentoo-EAC-v2-Fortnite/pull/3), who
+  brought firesand's work to Slackware with nater1983: the memory limit that
+  stops Fortnite from closing when you leave a match.
 - The projects firesand's work builds on:
   [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux),
   [cachy-arch](https://github.com/vylness/cachy-arch) and

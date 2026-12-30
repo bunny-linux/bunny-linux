@@ -81,7 +81,8 @@ pub fn check(path: &Path) -> Option<String> {
     warning(total, free)
 }
 
-fn size(bytes: u64) -> String {
+/// A size as people read it: `3.2 GB`, or `512 MB` below a gigabyte.
+pub fn size(bytes: u64) -> String {
     let gib = bytes as f64 / (1024.0 * 1024.0 * 1024.0);
     if gib >= 1.0 {
         format!("{gib:.1} GB")
