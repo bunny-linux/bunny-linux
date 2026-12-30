@@ -1299,7 +1299,7 @@ const KNOWN_SERVICE_PACKAGES: &[(&str, &str)] = &[
 ];
 
 /// `category/name` without a slot (`net-misc/freerdp:3` → `net-misc/freerdp`).
-fn plain_name(atom: &str) -> &str {
+pub(crate) fn plain_name(atom: &str) -> &str {
     atom.split(':').next().unwrap_or(atom)
 }
 

@@ -186,11 +186,11 @@ fn resolve_settings(
 /// A package with a slot (`net-misc/freerdp:3`) is matched by its name:
 /// emerge's list never shows the slot that way.
 fn left_out(root: &Path, plan: &Plan, list: &[Merge]) -> Vec<String> {
-    let plain = |p: &str| p.split(':').next().unwrap_or(p).to_string();
+    use crate::plan::plain_name;
     plan.add_packages
         .iter()
-        .filter(|p| !list.iter().any(|m| m.name == plain(p)))
-        .filter(|p| crate::portage::is_installed(root, &plain(p)) != Some(true))
+        .filter(|p| !list.iter().any(|m| m.name == plain_name(p)))
+        .filter(|p| crate::portage::is_installed(root, plain_name(p)) != Some(true))
         .cloned()
         .collect()
 }
@@ -313,8 +313,12 @@ fn show_and_confirm(
     }
     // Only ask again if emerge wants more than the plan showed (dependencies,
     // rebuilds, updates). Same packages as the plan: the user already said yes.
-    let planned = |name: &String| {
-        plan.add_packages.contains(name) || plan.use_changes.iter().any(|c| &c.atom == name)
+    let planned = |name: &str| {
+        crate::emerge::asked_for(&plan.add_packages, name)
+            || plan
+                .use_changes
+                .iter()
+                .any(|c| crate::plan::plain_name(&c.atom) == name)
     };
     let more_than_planned = list.iter().any(|m| !planned(&m.name));
     if !opts.yes

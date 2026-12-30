@@ -594,7 +594,7 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
-52. [ ] **The install list hides a package you asked for with a slot** (the
+52. [~] **The install list hides a package you asked for with a slot** (the
     G16, December 29). With `www-client/firefox:rapid` in the config, bunny
     compares that name with emerge's `www-client/firefox` and finds no
     match. So Firefox was listed as something the others need, folded away
@@ -605,6 +605,8 @@ after 28 and 29.
     package with a slot looks as if it lacks it, and the first switch is
     skipped. Compare without the slot, as `left_out` already does, in one
     shared function, with a unit test for each place.
+    (`daily/asked-with-a-slot`; it also reads emerge's own text right when
+    a name there has a slot, the backup way bunny gets its list.)
 53. [ ] **"Add this to your config" always shows the lines to write** (the
     maintainer, December 29: "it would have been more valuable if it just
     provided directly what it would need to be written"). One small shared
