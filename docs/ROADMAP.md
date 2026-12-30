@@ -694,6 +694,28 @@ against the code and the Guide):
     (is the refreshed boot code still signed after the undo?). If one of them
     doesn't start, the fix comes before anything else on this list.
 
+Added December 30, from #594's VM test (reproduced by hand the same day):
+
+58. [ ] **A fresh install's first switch can stop on glibc, on days when
+    Gentoo's package list is behind its ready-made packages.** The list is
+    made once a day (00:45 UTC). On December 30, glibc 2.44-r7 was marked
+    stable a few minutes later, and the ready-made packages were built
+    against it right away. So `bunny install` took glibc 2.44-r7 (libksba's
+    ready-made copy needs it), and then the first switch, with a list that
+    still called 2.44-r7 a testing version, wanted to go back to 2.43-r8.
+    glibc refuses to go back, so the switch stopped: the system starts, but
+    without the packages in the config. `bunny switch` keeps stopping until
+    a newer list is there. An installed system can meet the same after
+    `bunny update`. Fix: never plan to take glibc back to an older version.
+    Keep the installed one when Gentoo's ready-made package calls it stable,
+    for as long as the list is behind, and say so in one line. If that isn't
+    possible, say what happened and that `bunny update` tomorrow fixes it,
+    not "remove glibc from your config". Check what other packages do in the
+    same case (going back is allowed for them). VM test: a package list from
+    before the change with today's ready-made packages, or a stand-in for
+    both; the first switch finishes. And the install tests must fail when
+    the first switch didn't finish: `own-run.sh` said ✓ the same day.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
