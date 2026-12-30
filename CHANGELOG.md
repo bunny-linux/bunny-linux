@@ -55,6 +55,11 @@ a minor version can change how things work).
 
 ### Fixed
 
+- **An install leaves the system it runs from alone.** The new system
+  shared `/run` with it, so a newer OpenSSH going into the new system could
+  stop the SSH server you were logged in through: your session stayed, but
+  nobody could log in again. The new system has a `/run` of its own now,
+  and its services start at its first start, not during the install.
 - The graphical installer opens at the right size for the screen: twice as
   big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
   and as before on ordinary monitors and in VMs.

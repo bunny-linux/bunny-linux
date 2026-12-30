@@ -422,6 +422,11 @@ isolated = false       # compile inside a clean container
   aren't carried over by the boot-time swap; needs GRUB, dracut and
   `root=UUID=`. Off by default until it's had more testing; the installer
   turns it on.
+- **The new system has its own `/run` during an install** (December 30,
+  2026): an empty tmpfs, with only udev's folder shared. With this system's
+  `/run` in it, a package's install script took the services running here
+  for its own (OpenSSH's restarts sshd). `bunny switch` starts no services
+  where `/run/openrc` is missing; they start with the computer.
 - **A tidy boot menu (current behaviour):** the menu is Bunny Linux ·
   Advanced options · Undo the last change · Earlier versions · (other
   systems) · UEFI Firmware Settings. A switch with `undo_entry` on, and
