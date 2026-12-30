@@ -81,8 +81,11 @@ pub struct Status {
     pub bunny_unpackaged: Option<String>,
     /// What the firmware says about Secure Boot (information only).
     pub secure_boot: Option<crate::secureboot::State>,
-    /// With Secure Boot on and your keys in the firmware: kernels in /boot
-    /// not signed with your key, which the firmware won't start.
+    /// This computer starts with Limine, where Secure Boot works
+    /// differently: the firmware checks Limine, never the kernels.
+    pub limine: bool,
+    /// With GRUB, Secure Boot on and your keys in the firmware: kernels in
+    /// /boot not signed with your key, which the firmware won't start.
     pub kernels_not_signed: Vec<String>,
     /// That check was wanted (Secure Boot on, your keys) but couldn't be
     /// done: /boot can only be read as root, as a Bunny install's EFI
@@ -149,6 +152,9 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     let mut outside_repositories = Vec::new();
     let mut outside_flatpaks = Vec::new();
     let mut flatpak_source = crate::flatpak::FLATHUB.to_string();
+    // The config says which boot menu it is: Limine's own file is in /boot,
+    // which only root can read. Without a config, that file is all there is.
+    let mut limine = crate::boot::limine::in_use(root);
     let config_state = if !config.exists() {
         ConfigState::Missing
     } else {
@@ -158,6 +164,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                 outside_repositories = repositories_outside(root, &cfg.repositories);
                 outside_flatpaks = crate::flatpak::outside(&cfg.flatpak, root);
                 flatpak_source = cfg.flatpak.source();
+                limine = cfg.boot.loader == crate::boot::Loader::Limine;
                 let problems = cfg.problems().len();
                 if problems > 0 {
                     ConfigState::Problems(problems)
@@ -239,7 +246,13 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         kernel_check(root, separate_boot, crate::boot::boot_needs_root(root));
 
     let secure_boot = crate::secureboot::read(root);
-    let (kernels_not_signed, kernels_signing_unchecked) = unsigned_kernels(&secure_boot, root);
+    // Limine loads the kernels itself, without asking the firmware, so with
+    // it no kernel needs your signature.
+    let (kernels_not_signed, kernels_signing_unchecked) = if limine {
+        (Vec::new(), false)
+    } else {
+        unsigned_kernels(&secure_boot, root)
+    };
 
     let reboot_pending = root == Path::new("/")
         && std::fs::read_to_string("/proc/self/mountinfo")
@@ -265,6 +278,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         boot_undo,
         boot_undo_waiting,
         secure_boot: Some(secure_boot),
+        limine,
         kernels_not_signed,
         kernels_signing_unchecked,
         outside_repositories,
@@ -1349,7 +1363,7 @@ impl Status {
                 &format!("Then `{admin} sbctl verify` lists {it} as signed."),
             );
         } else if let Some(sb) = &self.secure_boot {
-            let (mark, text, note) = sb.status_line();
+            let (mark, text, note) = sb.status_line(self.limine);
             line_wrapped(&mut out, mark, "Secure Boot", &text);
             if let Some(note) = note {
                 // Wrapped: on the G16 (December 17) this line ran past the
@@ -1547,6 +1561,7 @@ mod tests {
             kernels_not_signed: vec![],
             kernels_signing_unchecked: false,
             secure_boot: None,
+            limine: false,
             outside_repositories: vec![],
             outside_flatpaks: vec![],
             flatpak_source: "flathub".into(),
@@ -2188,6 +2203,51 @@ mod tests {
         let s = gather(&config, root, NOW);
         assert!(s.kernels_not_signed.is_empty());
         assert!(s.kernels_signing_unchecked);
+    }
+
+    /// Limine loads the kernels without asking the firmware, so an unsigned
+    /// one starts, and signing it isn't something to ask for. The config
+    /// says it's Limine: as your user, /boot can't be read.
+    #[test]
+    fn with_limine_no_kernel_needs_signing() {
+        use crate::secureboot::tests::{firmware_with_your_keys, pe};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        firmware_with_your_keys(root);
+        std::fs::create_dir_all(root.join("boot")).unwrap();
+        std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        let config = root.join("bunny.toml");
+        std::fs::write(&config, "[boot]\nloader = \"limine\"\n").unwrap();
+
+        let s = gather(&config, root, NOW);
+        assert!(s.limine);
+        assert!(s.kernels_not_signed.is_empty());
+        let text = s.render();
+        assert!(!text.contains("sbctl sign"), "{text}");
+        assert!(
+            text.contains("✓ Secure Boot   on, with your own keys"),
+            "{text}"
+        );
+        assert!(text.contains("checks only Limine itself"), "{text}");
+        fits(&text);
+
+        // As your user, /boot can't be read. There's nothing to look at in
+        // it, so status doesn't ask for root because of the kernels.
+        std::fs::remove_dir_all(root.join("boot")).unwrap();
+        let s = gather(&config, root, NOW);
+        assert!(!s.kernels_signing_unchecked);
+
+        // The same computer with GRUB: the kernel is still a problem, even
+        // with a menu of Limine's left in /boot.
+        std::fs::create_dir_all(root.join("boot/limine")).unwrap();
+        std::fs::write(root.join("boot/limine/limine.conf"), "").unwrap();
+        std::fs::write(root.join("boot/vmlinuz-6.18.11-gentoo-dist"), pe(0)).unwrap();
+        std::fs::write(&config, "[boot]\nloader = \"grub\"\n").unwrap();
+        let s = gather(&config, root, NOW);
+        assert_eq!(s.kernels_not_signed, vec!["vmlinuz-6.18.11-gentoo-dist"]);
+        // No config at all: Limine's own menu says which it is.
+        std::fs::remove_file(&config).unwrap();
+        assert!(gather(&config, root, NOW).limine);
     }
 
     #[test]

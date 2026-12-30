@@ -6,7 +6,8 @@ Intel and NVIDIA recipe). After this: [Sound](../tasks/sound.md), or [Check
 that everything is in order](../tasks/status.md).*
 
 At the end of this page, the brightness keys change the screen, and the
-keyboard lights up in the colour you want, after every start.
+keyboard lights up in the colour you want, after every start. The ASUS button
+switches the power mode, and the Copilot button does what you like.
 
 This is the 2025 model with an Intel Core Ultra 9 285H and an NVIDIA GeForce
 RTX 5060. **Check that it's yours:**
@@ -26,13 +27,14 @@ close relatives, but nobody has tried this page on them.
 | NVIDIA graphics, games | Yes, with [its driver](../tasks/graphics-card.md). [Fortnite](../tasks/fortnite.md) too (experimental) |
 | Screen brightness (Fn+F7, Fn+F8) | Yes, with [the first fix](#the-screen-brightness-doesnt-change) |
 | Keyboard light (Fn+F2, Fn+F3) | Yes, with [the second fix](#the-keyboard-stays-dark) |
+| ASUS button, Copilot button | Yes, with [your own shortcuts](#the-asus-and-copilot-buttons-do-nothing) (Hyprland) |
 | Sleep | Yes |
 | Unlocking with your face (Howdy) | Not yet. The camera works, but Howdy hangs while it learns your face |
 
 The commands below run **on the laptop, as your user**. They use `sudo`; with
 doas, type `doas` instead.
 
-Both fixes go in this laptop's **host file**,
+The fixes go in this laptop's **host file**,
 `/etc/bunny/hosts/<your computer's name>.toml`, since your other computers
 don't need them. This prints its full path:
 
@@ -318,10 +320,123 @@ On distros with systemd,
 [asusctl](https://gitlab.com/asus-linux/asusctl) may handle the keyboard light
 too, with an app for the colours. We haven't tested it.
 
-## Keep both fixes safe
+## The ASUS and Copilot buttons do nothing
 
-They're part of your config now, so a new install from that config brings them
-back. Your config has to be somewhere else than on this laptop for that:
+On Windows they open ASUS's and Microsoft's programs. Here they're ordinary
+keys that nothing listens to yet, so they can do whatever you want. This makes
+the ASUS button go through the laptop's three power modes, **quiet**,
+**balanced** and **performance**, and the Copilot button open your launcher.
+
+This recipe is for Hyprland. The buttons send the same keys on other desktops:
+the ASUS button is `KEY_PROG1`, and the Copilot button is Super, Shift and F23
+together.
+
+**1. Let your user change the power mode.** Normally only root can. This file
+opens it, at every start, to people in the `wheel` group (those who can use
+`sudo` or `doas`):
+
+```sh
+sudo mkdir -p /etc/bunny/files
+sudo tee /etc/bunny/files/power-mode.start > /dev/null <<'EOF'
+#!/bin/sh
+# Lets the wheel group change the power mode without a password.
+chgrp wheel /sys/firmware/acpi/platform_profile
+chmod g+w /sys/firmware/acpi/platform_profile
+EOF
+```
+
+(This part is for OpenRC, like the keyboard light's `.start` file.) Open the
+host file:
+
+```sh
+sudo nano "/etc/bunny/hosts/$(hostname).toml"
+```
+
+Add this at the end. If the file has a `[files]` section already, put only the
+second line under it:
+
+```toml
+[files]
+"/etc/local.d/power-mode.start" = { source = "files/power-mode.start", mode = "0755" }
+```
+
+Save and close, then:
+
+```sh
+sudo bunny switch
+```
+
+The plan shows the file with a `+`. When it's done, run it once by hand. From
+the next start on, it runs by itself:
+
+```sh
+sudo /etc/local.d/power-mode.start
+```
+
+**Check:**
+
+```sh
+ls -l /sys/firmware/acpi/platform_profile
+```
+
+The line should start with `-rw-rw-r--` and say `root wheel`.
+
+**2. The script that goes to the next mode:**
+
+```sh
+mkdir -p ~/.config/hypr/scripts
+cat > ~/.config/hypr/scripts/power-mode <<'EOF'
+#!/bin/sh
+# The ASUS button: quiet -> balanced -> performance -> quiet.
+f=/sys/firmware/acpi/platform_profile
+case "$(cat "$f")" in
+    quiet)    next=balanced ;;
+    balanced) next=performance ;;
+    *)        next=quiet ;;
+esac
+if echo "$next" > "$f"; then
+    notify-send -r 9111 -t 1500 "Power mode" "$next"
+else
+    notify-send -r 9111 "Power mode" "Couldn't change it"
+fi
+EOF
+chmod +x ~/.config/hypr/scripts/power-mode
+```
+
+**3. The two shortcuts.** Add them to `~/.config/hypr/hyprland.lua`, with your
+launcher's command in place of `<your launcher>` (like `hyprlauncher`):
+
+```lua
+hl.bind("code:156", hl.dsp.exec_cmd("~/.config/hypr/scripts/power-mode"))
+hl.bind("SUPER + SHIFT + code:201", hl.dsp.exec_cmd("<your launcher>"))
+```
+
+The numbers are the keys themselves, so this works whatever your keyboard's
+language is. Then:
+
+```sh
+hyprctl reload
+```
+
+**Check it worked.** Each press of the ASUS button shows a short message with
+the new mode. (No message, but the next line changes when you press it? Then
+only the notifications are missing: see your desktop's page.)
+
+```sh
+cat /sys/firmware/acpi/platform_profile
+```
+
+The Copilot button opens your launcher.
+
+> **"Couldn't change it"** when you press the ASUS button: the file from step 1
+> hasn't run since the laptop started. Run
+> `sudo /etc/local.d/power-mode.start` and try again.
+
+## Keep the fixes safe
+
+The files and settings above are part of your config now, so a new install from
+that config brings them back. Your shortcuts and the script in
+`~/.config/hypr` are in your home folder: keep a copy of those yourself. Your config has to be somewhere else than on this laptop for that:
 
 ```sh
 bunny publish
