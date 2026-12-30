@@ -404,6 +404,39 @@ pub fn depclean(runner: &mut dyn Runner) -> Option<Vec<Removal>> {
     parse_depclean(&out)
 }
 
+/// The USE flags the profile decides for one package, whatever
+/// `package.use` says.
+#[derive(Debug, Default, Deserialize)]
+pub struct Decided {
+    /// Always off (masked).
+    pub off: Vec<String>,
+    /// Always on (forced).
+    pub on: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct DecidedReply {
+    decided: std::collections::BTreeMap<String, Decided>,
+}
+
+/// The flags the profile decides for each of `atoms`, from Portage itself.
+/// Empty when it can't say: nothing is claimed about the flags then.
+pub fn decided(
+    runner: &mut dyn Runner,
+    atoms: &[&str],
+) -> std::collections::BTreeMap<String, Decided> {
+    let mut args = vec!["decided"];
+    args.extend(atoms);
+    let Ok(Some(out)) = runner.output(&command(&args)) else {
+        return Default::default();
+    };
+    out.lines()
+        .last()
+        .and_then(|l| serde_json::from_str::<DecidedReply>(l).ok())
+        .map(|reply| reply.decided)
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

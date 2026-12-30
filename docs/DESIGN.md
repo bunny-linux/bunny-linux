@@ -525,6 +525,8 @@ and never touches `@home`; bringing back a file never touches the system.
   no repository has (`bunny check` fails), and `[pkg] use` flags the package
   doesn't have (a warning in `check` and the plan; flags come from each
   repository's metadata cache, so repositories without one aren't checked).
+  Flags the profile masks or forces get the same warning; Portage says which
+  they are, because the profile's rules depend on the version.
 - Build logs are hidden behind a progress bar; on failure bunny shows only the
   lines that matter.
 - `bunny explain` translates any pasted emerge message.
@@ -647,8 +649,11 @@ been tried is it compiled (`prebuilt = false`, emerge's
 copies).
 
 bunny shows the whole list once, grouped, with a reason per package, and
-asks "Add these to bunny.toml and continue?". Yes writes them into the
-config (merged into existing `[pkg]` sections, never a second table) and
+then the lines as they're written in bunny.toml (`lines_to_write.rs`), and
+asks whether it should write them. No shows every line again, with the file,
+and stops; `[system] needed_settings = "show"` does that without asking (the
+maintainer, December 29, 2026; no value writes them unasked). Yes writes them
+into the config (merged into existing `[pkg]` sections, never a second table) and
 runs the switch again, keeping the packages being added. At most two
 rounds of that; if emerge still can't plan, bunny shows the end of its
 message and changes nothing. Profiles (`minimal` / `desktop`) are a

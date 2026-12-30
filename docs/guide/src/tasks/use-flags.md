@@ -80,7 +80,8 @@ emerge --pretend --verbose --nodeps www-client/firefox
 
 - `flag` is on, `-flag` is off.
 - `(flag)` in brackets is decided by Gentoo for your system (forced or
-  masked); you can't change it.
+  masked); you can't change it. bunny warns you if you try
+  ([below](#if-gentoo-decides-the-flag)).
 - `flag*` changed since it was last installed; `flag%` is new in this
   version.
 - `binary` at the start means a prebuilt copy with exactly these flags
@@ -182,6 +183,38 @@ If you go ahead and don't like the result, [undo it](undo.md):
 sudo bunny rollback
 ```
 
+## If Gentoo decides the flag
+
+Some flags are fixed by your system's **profile**: Gentoo's set of defaults
+for your kind of computer. A few must be on for programs to work at all, and
+others are kept off because they're for another kind of processor or don't
+work yet. emerge ignores what you write for these without a word, so `bunny
+check`, `bunny plan` and the start of a switch tell you.
+
+> **If you see this:**
+>
+> ```
+> USE flags Gentoo doesn't let you change here:
+>   ⚠ sys-apps/lm-sensors: abi_s390_64 stays off
+>     Where: /etc/bunny/bunny.toml, line 12
+> ```
+>
+> The flag does nothing in your config. Everything else still works, and a
+> switch goes on without it.
+
+**To fix it,** open the file at the line it names, take the flag out, and
+check again:
+
+```sh
+bunny check
+```
+
+A good result is `✓ /etc/bunny/bunny.toml looks good.` with no ⚠ under it.
+
+**To see why Gentoo fixed it,** run the `grep` command at the end of the
+message. It only reads. It shows the lines above the flag in Gentoo's own
+files, where a comment often gives the reason.
+
 ## More
 
 - Every `[pkg]` setting: [bunny.toml, every setting](../reference/config.md#pkgcategoryname)
@@ -194,3 +227,6 @@ To turn a flag on or off for every package that has it (Gentoo's `make.conf`
 `USE=` line), use `use` under [`[build]`](../reference/config.md#build)
 instead. That rebuilds every installed package that has the flag, and
 `bunny plan` says roughly how many first.
+
+*"If Gentoo decides the flag" was last checked with bunny 0.3.0 (a build of
+`main` with this warning).*

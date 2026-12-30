@@ -6,10 +6,15 @@
 //! (`metadata/md5-cache`, its `IUSE=` line, eclass flags included). When a
 //! repository with the package has no cache, bunny can't know, and says
 //! nothing.
+//!
+//! Flags the package has, but that Gentoo's profile keeps on or off, are
+//! ignored the same way. Portage itself says which ones those are
+//! ([`decided_flags`]), because the profile's rules depend on the version.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::apply::Runner;
 use crate::config::Config;
 
 /// A flag the package doesn't have.
@@ -23,6 +28,19 @@ pub struct UnknownFlag {
     pub nearest: Option<String>,
     /// The file and line it's on ("hosts/laptop.toml, line 12"), when
     /// the config was read from files.
+    pub place: Option<String>,
+}
+
+/// A flag the config sets one way and the profile keeps the other way.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecidedFlag {
+    /// The atom as written in the config.
+    pub atom: String,
+    /// The flag, without a leading `-`.
+    pub flag: String,
+    /// What the profile keeps it at.
+    pub on: bool,
+    /// The file and line it's on, as in [`UnknownFlag`].
     pub place: Option<String>,
 }
 
@@ -80,22 +98,36 @@ pub fn package_flags(root: &Path, name: &str) -> Option<BTreeSet<String>> {
     found.then_some(flags)
 }
 
+/// The `[pkg]` entries with USE flags bunny can check: (atom as written,
+/// `category/name`, flags). Atoms with a version (`>=cat/pkg-1.0`) are
+/// skipped.
+fn entries_with_flags(config: &Config) -> impl Iterator<Item = (&str, &str, &[String])> {
+    config.pkg.iter().filter_map(|(atom, settings)| {
+        let name = atom.split(':').next().unwrap_or(atom);
+        let plain = !name.starts_with(['<', '>', '=', '~', '!']) && name.contains('/');
+        (plain && !settings.use_flags.is_empty()).then_some((
+            atom.as_str(),
+            name,
+            settings.use_flags.as_slice(),
+        ))
+    })
+}
+
+/// Where the config sets this flag ("hosts/laptop.toml, line 12").
+fn place_of(config: &Config, atom: &str, written: &str) -> Option<String> {
+    crate::place::Key::item(&["pkg", atom, "use"], written)
+        .and_then(|key| crate::place::describe(&config.sources, &key))
+}
+
 /// The config's own `[pkg] use` flags that their package doesn't have.
-/// Atoms with a version (`>=cat/pkg-1.0`) and flags with a `*` are skipped.
+/// Flags with a `*` are skipped.
 pub fn unknown_flags(config: &Config, root: &Path) -> Vec<UnknownFlag> {
     let mut found = Vec::new();
-    for (atom, settings) in &config.pkg {
-        if settings.use_flags.is_empty() {
-            continue;
-        }
-        let name = atom.split(':').next().unwrap_or(atom);
-        if name.starts_with(['<', '>', '=', '~', '!']) || !name.contains('/') {
-            continue;
-        }
+    for (atom, name, use_flags) in entries_with_flags(config) {
         let Some(flags) = package_flags(root, name) else {
             continue;
         };
-        for written in &settings.use_flags {
+        for written in use_flags {
             let flag = written.trim_start_matches('-');
             // `*`, and grouped forms like `PYTHON_TARGETS: python3_13`, are
             // left to emerge.
@@ -104,12 +136,42 @@ pub fn unknown_flags(config: &Config, root: &Path) -> Vec<UnknownFlag> {
                 continue;
             }
             found.push(UnknownFlag {
-                atom: atom.clone(),
+                atom: atom.to_string(),
                 flag: flag.to_string(),
                 nearest: nearest(flag, &flags),
-                place: crate::place::Key::item(&["pkg", atom, "use"], written)
-                    .and_then(|key| crate::place::describe(&config.sources, &key)),
+                place: place_of(config, atom, written),
             });
+        }
+    }
+    found
+}
+
+/// The config's own `[pkg] use` flags that the profile keeps the other way.
+/// Asks Portage, which takes about a second, so only when there are flags.
+pub fn decided_flags(config: &Config, runner: &mut dyn Runner) -> Vec<DecidedFlag> {
+    let atoms: Vec<&str> = entries_with_flags(config).map(|(atom, ..)| atom).collect();
+    if atoms.is_empty() {
+        return Vec::new();
+    }
+    let decided = crate::helper::decided(runner, &atoms);
+    let mut found = Vec::new();
+    for (atom, _, use_flags) in entries_with_flags(config) {
+        let Some(profile) = decided.get(atom) else {
+            continue;
+        };
+        for written in use_flags {
+            let (flag, kept_other_way, on) = match written.strip_prefix('-') {
+                Some(flag) => (flag, &profile.on, true),
+                None => (written.as_str(), &profile.off, false),
+            };
+            if kept_other_way.iter().any(|f| f == flag) {
+                found.push(DecidedFlag {
+                    atom: atom.to_string(),
+                    flag: flag.to_string(),
+                    on,
+                    place: place_of(config, atom, written),
+                });
+            }
         }
     }
     found
@@ -178,9 +240,72 @@ pub fn note(unknown: &[UnknownFlag]) -> Option<String> {
     Some(out)
 }
 
+/// The same for the flags the profile decides.
+pub fn decided_note(decided: &[DecidedFlag]) -> Option<String> {
+    let first = decided.first()?;
+    let files = if first.on { "*.force" } else { "*.mask" };
+    let mut out = String::from("USE flags Gentoo doesn't let you change here:\n");
+    for d in decided {
+        let kept = if d.on { "on" } else { "off" };
+        out.push_str(&format!("  ⚠ {}: {} stays {kept}\n", d.atom, d.flag));
+        if let Some(place) = &d.place {
+            out.push_str(&format!("    Where: {place}\n"));
+        }
+    }
+    out.push_str(&format!(
+        "  Gentoo's profile (its defaults for your kind of computer) decides these,\n  \
+         and emerge ignores your setting. Remove them from your config. Gentoo's\n  \
+         files often say why, in a comment above the flag:\n    \
+         grep -rw -B5 {} --include='{files}' /var/db/repos/gentoo/profiles\n",
+        first.flag
+    ));
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Portage's answer, without Portage.
+    struct Says(Option<&'static str>);
+
+    impl Runner for Says {
+        fn run(&mut self, _: &[String]) -> anyhow::Result<bool> {
+            unreachable!("only asks")
+        }
+        fn output(&mut self, cmd: &[String]) -> anyhow::Result<Option<String>> {
+            assert_eq!(cmd[3], "decided");
+            Ok(self.0.map(str::to_string))
+        }
+    }
+
+    const SENSORS: &str = r#"[pkg."sys-apps/lm-sensors"]
+        use = ["abi_s390_64", "-abi_x86_64", "-abi_mips_n32", "static-libs"]
+        "#;
+
+    #[test]
+    fn a_flag_the_profile_keeps_the_other_way_is_found() {
+        let answer = concat!(
+            r#"{"ok": true, "decided": {"sys-apps/lm-sensors": "#,
+            r#"{"off": ["abi_mips_n32", "abi_s390_64"], "on": ["abi_x86_64"]}}}"#
+        );
+        let found = decided_flags(&config(SENSORS), &mut Says(Some(answer)));
+        // "-abi_mips_n32" is off already, as asked: nothing to say.
+        let kept: Vec<(&str, bool)> = found.iter().map(|d| (d.flag.as_str(), d.on)).collect();
+        assert_eq!(kept, [("abi_s390_64", false), ("abi_x86_64", true)]);
+        let shown = decided_note(&found).unwrap();
+        assert!(shown.contains("⚠ sys-apps/lm-sensors: abi_s390_64 stays off\n"));
+        assert!(shown.contains("⚠ sys-apps/lm-sensors: abi_x86_64 stays on\n"));
+        assert!(shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
+    }
+
+    #[test]
+    fn nothing_is_said_when_portage_cannot_say() {
+        for answer in [None, Some(""), Some(r#"{"ok": false, "reason": "x"}"#)] {
+            assert!(decided_flags(&config(SENSORS), &mut Says(answer)).is_empty());
+        }
+        assert_eq!(decided_note(&[]), None);
+    }
 
     fn repos(entries: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();

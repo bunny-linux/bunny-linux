@@ -24,6 +24,11 @@ a minor version can change how things work).
   in your shell's start-up file turns it on (the Guide's "Finish bunny's
   commands with Tab" says which). Package names and generation numbers
   aren't completed yet.
+- When an install needs other settings first, **bunny shows the lines to
+  write in `bunny.toml`**, not only which packages need something. Enter lets
+  bunny write them; `n` shows every line again with the file they go in, so
+  you can write them yourself. With `needed_settings = "show"` under
+  `[system]`, bunny never asks and only shows them.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
@@ -75,6 +80,11 @@ a minor version can change how things work).
 - `bunny status` no longer asks you to restart into the Fortnite start's
   kernel, over and over. That kernel has its own start entry; it isn't a
   newer one of Bunny's.
+- `bunny check`, `bunny plan` and a switch now warn about USE flags that
+  Gentoo's profile keeps on or off whatever you write (like one for another
+  kind of processor). Before, the switch said the system matched your
+  config, but the flag wasn't on the package. Found by the tinderbox, the
+  daytime test that installs random packages with random flags.
 - With Limine as the boot menu, `bunny status` no longer suggests
   `secure_boot = true`, which bunny then refused, and no longer asks you to
   sign kernels that start fine as they are. It says what works with Limine

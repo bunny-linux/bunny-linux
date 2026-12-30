@@ -96,7 +96,7 @@ that writes as root, with its safety net and what to review first):
 
 | Module | Does |
 |---|---|
-| `helper.rs` + `helper/bunny-portage.py` | Asks Portage's own library what emerge would do (install list, depclean), as JSON. |
+| `helper.rs` + `helper/bunny-portage.py` | Asks Portage's own library what emerge would do (install list, depclean) and which USE flags the profile decides, as JSON. |
 | `emerge.rs` | Reads emerge's output: the install list, progress, messages, build times. |
 | `explain.rs` | Turns emerge's messages into plain English with a fix. One recogniser per kind of message. |
 | `progress.rs` | The progress line during installs. |

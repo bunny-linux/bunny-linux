@@ -70,6 +70,10 @@ pub struct Plan {
     pub unknown_packages: Vec<String>,
     /// `[pkg] use` flags the package doesn't have (emerge ignores them).
     pub unknown_flags: Vec<crate::use_check::UnknownFlag>,
+    /// `[pkg] use` flags the profile keeps the other way. [`make`] leaves
+    /// this empty, because only Portage knows and asking takes a second: the
+    /// commands that show the plan fill it in.
+    pub decided_flags: Vec<crate::use_check::DecidedFlag>,
     /// Services enabled at boot that the config doesn't mention.
     pub extra_services: Vec<String>,
     /// Services that stop starting at boot because the package they come
@@ -667,7 +671,13 @@ impl Plan {
             out.push('\n');
         }
 
-        if let Some(note) = crate::use_check::note(&self.unknown_flags) {
+        for note in [
+            crate::use_check::note(&self.unknown_flags),
+            crate::use_check::decided_note(&self.decided_flags),
+        ]
+        .into_iter()
+        .flatten()
+        {
             out.push_str(&note);
             out.push('\n');
         }
@@ -1445,6 +1455,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
             unknown_packages(root, &to_add)
         },
         unknown_flags: crate::use_check::unknown_flags(config, root),
+        decided_flags: Vec::new(),
         keyword_changes: keyword_changes(config, root),
         license_changes: license_changes(config, root),
         hardware_changes: {

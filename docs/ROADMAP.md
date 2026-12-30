@@ -215,7 +215,9 @@ it finds becomes its own fix here.
     only emerge's output). Each round writes what it tried and what bunny
     said; a message that fails the check is a LOOK line with the output.
     Found by its first two runs (December 24), for a fix of their own:
-    - **A USE flag the profile doesn't allow is dropped without a word.**
+    - [~] **A USE flag the profile doesn't allow is dropped without a word**
+      (`daily/flags-the-profile-decides`: the Portage helper says which flags
+      the profile decides).
       `[pkg."sys-apps/lm-sensors"] use = ["abi_s390_64"]` (a flag the
       amd64 profile masks): the switch said "✓ This system now matches
       bunny.toml", but the flag isn't on the package. `use_check.rs`
@@ -594,6 +596,12 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
+51. [~] **check-after-sleep failed once on main** (December 28;
+    `daily/check-after-sleep`). A mistake in the test, not in bunny: the
+    start check writes its log and then the notes `bunny status` reads, and
+    the test asked for the status as soon as the log was there. On the busy
+    test machine the notes weren't written yet. The test now waits up to 30
+    seconds for them.
 52. [~] **The install list hides a package you asked for with a slot** (the
     G16, December 29). With `www-client/firefox:rapid` in the config, bunny
     compares that name with emerge's `www-client/firefox` and finds no
@@ -615,18 +623,23 @@ after 28 and 29.
     provided directly what it would need to be written"). One small shared
     function prints them, with the file they go in, so every message looks
     the same. In this order, a pull request each if it gets long:
-    - **"To install this, these settings need to change"** (`switch.rs`).
+    - [~] **"To install this, these settings need to change"** (`switch.rs`,
+      `daily/show-the-lines`).
       Today it lists packages and `~amd64`, never the lines. Show the lines,
       then ask one question: add them for you (Enter), or write them
       yourself? No: show them again, with the file, and stop. Today a no
       only says "Nothing was changed.", and after four rounds it says "Add
       the settings above" with no lines either. A long list shows its first
-      few lines, and the rest go in the log.
-    - **A setting to never be asked:** bunny then only shows the lines and
+      few packages above the question, and all of them after a no.
+    - [~] **A setting to never be asked** (`[system] needed_settings =
+      "show"`, `daily/show-the-lines`): bunny then only shows the lines and
       stops. The default stays "ask". No setting that writes them without
       asking.
     - **"Add them to `services`" / `repositories` / `packages`** for what's
-      set up but not in the config (`plan.rs`, `status.rs`).
+      set up but not in the config (`plan.rs`, `status.rs`). A repository
+      on Gentoo's list needs only its name, so show that line. For one that
+      isn't, say to look at its own page or GitHub. bunny never adds a
+      repository by itself.
     - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
       only described in a sentence below it (goes with fix 49).
     - **Named, but not shown, and mostly without the file:** Wi-Fi with no
