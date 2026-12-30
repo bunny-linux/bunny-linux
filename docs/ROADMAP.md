@@ -594,6 +594,12 @@ after 28 and 29.
     30 seconds apart, and blamed on the server; an empty folder is
     downloaded again; and the VM test says NOT TESTED (not eleven FAILs)
     when the server never answers.
+51. [~] **check-after-sleep failed once on main** (December 28;
+    `daily/check-after-sleep`). A mistake in the test, not in bunny: the
+    start check writes its log and then the notes `bunny status` reads, and
+    the test asked for the status as soon as the log was there. On the busy
+    test machine the notes weren't written yet. The test now waits up to 30
+    seconds for them.
 52. [ ] **The install list hides a package you asked for with a slot** (the
     G16, December 29). With `www-client/firefox:rapid` in the config, bunny
     compares that name with emerge's `www-client/firefox` and finds no
