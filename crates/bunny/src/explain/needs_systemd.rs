@@ -10,6 +10,8 @@
 use super::{base_name, short, Explanation, Severity};
 
 const SYSTEMD: &str = "sys-apps/systemd";
+/// systemd brings this one along, so it's never the reason systemd comes in.
+const COMES_WITH_SYSTEMD: &str = "sys-apps/gentoo-systemd-integration";
 
 /// One explanation for each package that brings systemd in. Empty when
 /// systemd isn't what blocks.
@@ -27,7 +29,7 @@ pub(super) fn explain(lines: &[&str]) -> Vec<Explanation> {
         .take_while(|l| !l.is_empty())
         .filter_map(|l| needed_by(l))
         // emerge wanted dbus's flag only because systemd was coming in.
-        .filter(|(package, _)| !suggested.contains(package))
+        .filter(|(package, _)| !suggested.contains(package) && package != COMES_WITH_SYSTEMD)
         .map(|(package, by_flag)| explanation(&package, by_flag))
         .collect()
 }
@@ -132,6 +134,21 @@ mod tests {
         assert!(said.contains("[pkg.\"app-misc/tmux\"]"), "{said}");
         assert!(!said.contains("dbus"), "{said}");
         assert!(said.lines().all(|l| l.chars().count() <= 80), "{said}");
+    }
+
+    #[test]
+    fn what_comes_with_systemd_is_not_the_reason() {
+        // Seen in the VM (December 30), as a prebuilt package: emerge puts
+        // its build number after the version. Added to the message by hand.
+        let tmux = "    sys-apps/systemd:0= required by (app-misc/tmux";
+        let integration = "    >=sys-apps/systemd-207 required by \
+             (sys-apps/gentoo-systemd-integration-9-r2-2:0/0::gentoo, \
+             binary scheduled for merge) USE=\"\"\n";
+        let text = fixture("systemd-flag.txt").replace(tmux, &format!("{integration}{tmux}"));
+        assert!(text.contains("integration"));
+        let found = explain(&text);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].title.starts_with("tmux's USE flag"));
     }
 
     #[test]

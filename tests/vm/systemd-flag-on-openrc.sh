@@ -76,6 +76,7 @@ expect "it says why" "Bunny Linux starts with OpenRC"
 expect "it says what to do" 'use = ["-systemd"]'
 expect "it says nothing was changed" "nothing was changed"
 refuse "it doesn't suggest the flag for dbus" "dbus's USE flag"
+refuse "it doesn't blame a package that comes with systemd" "gentoo-systemd-integration"
 refuse "it doesn't look for settings that can't help" "Finding them"
 refuse "it doesn't quote emerge" "Conflict:"
 nothing_changed with-flag.toml
@@ -103,6 +104,7 @@ section "A package that always needs systemd"
 b add --yes --config bunny.toml bunny-test/needs-systemd
 failed_with_error "it stops"
 expect "it says so" "✗ needs-systemd needs systemd, which this system doesn't use."
+refuse "it names only that package" "gentoo-systemd-integration"
 refuse "it doesn't blame a flag" "'s USE flag"
 nothing_changed with-tmux.toml
 

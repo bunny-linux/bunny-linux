@@ -366,7 +366,10 @@ pub fn base_name(atom: &str) -> String {
     let atom = atom.split('[').next().unwrap_or(atom);
     let atom = atom.split(':').next().unwrap_or(atom);
     let atom = atom.trim_end_matches('*');
-    strip_version(atom).unwrap_or(atom).to_string()
+    let name = strip_version(atom).unwrap_or(atom);
+    // A prebuilt package can have a build number after its version
+    // ("foo-9-r2-2"), and only that was cut. Names never end in a version.
+    strip_version(name).unwrap_or(name).to_string()
 }
 
 /// `net-libs/gnutls` → `gnutls`
@@ -1924,6 +1927,9 @@ For more information, see the MASKED PACKAGES section in the emerge
             "dev-libs/openssl"
         );
         assert_eq!(base_name("app-crypt/swtpm"), "app-crypt/swtpm");
+        // Prebuilt packages, with a build number after the version.
+        assert_eq!(base_name("app-misc/foo-9-r2-2:0/0::gentoo"), "app-misc/foo");
+        assert_eq!(base_name("app-misc/foo-3.5a-1"), "app-misc/foo");
     }
 
     #[test]
