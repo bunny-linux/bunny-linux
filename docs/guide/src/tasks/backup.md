@@ -110,6 +110,11 @@ the drive itself.)
 
 ## 3. Copy your files and config to the drive
 
+> **After bunny 0.3.0** one command copies your files and keeps a history:
+> [Back up your files to another drive, with one
+> command](backup-to-a-drive.md). Then you only need the `etc-bunny` line
+> from this step. With bunny 0.3.0, go on here.
+
 Close big programs first (the browser, mail): a file that changes while
 it's copied can be copied half-written. Then, on your computer, as your
 user:
@@ -206,9 +211,8 @@ programs pick up your settings.
   file; a file you changed by mistake is overwritten at the next copy. For
   older versions on the same drive, turn on [earlier
   versions](earlier-versions.md) (every hour, after bunny 0.3.0); for a
-  history on another drive, use a backup program that keeps one (Gentoo
-  has `app-backup/borgbackup` and `app-backup/restic`); this Guide doesn't
-  cover them yet.
+  history on another drive, [`bunny backup`](backup-to-a-drive.md) keeps one
+  (after bunny 0.3.0 too).
 - **The drive isn't encrypted.** Your Bunny Linux disk is, but a copy on a
   plain USB drive can be read by anyone who finds it. Keep it somewhere
   safe. Encrypting the backup drive isn't covered here yet.

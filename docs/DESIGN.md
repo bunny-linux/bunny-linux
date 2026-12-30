@@ -513,7 +513,18 @@ and never touches `@home`; bringing back a file never touches the system.
 - Turning it off stops and removes the service; the versions stay.
 - `bunny status`: `File versions`, ⚠ when the newest is over two hours
   and ten minutes old or there's none.
-- Next steps (roadmap item 19, in order): a drive that already has files,
+- **On another drive** (`doas bunny backup <folder>`, module `backup`; by
+  hand for now): `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
+  next to what's on the drive. rsync with `--link-dest`, not `btrbk` or
+  btrfs send: it works on ext4 as well as btrfs, each backup is a plain
+  folder any computer opens, one cut short can be gone on from, and it needs
+  no config of its own. What it costs: a big file that changes a little is
+  copied whole. It's `<stamp>.unfinished` until `syncfs` says it's on the
+  drive. Refused: the disk `/` or `/home` is on, network folders, other
+  formats (no owners or hard links on FAT and exFAT). It never deletes a
+  finished backup.
+- Next steps (roadmap item 19, in order): `[backup]` names the drive and
+  backups run by themselves, with a `bunny status` line; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
   from the maintainer's choices come with them.
 

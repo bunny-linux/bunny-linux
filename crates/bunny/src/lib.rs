@@ -8,6 +8,7 @@
 mod applied;
 mod apply;
 mod atomic;
+mod backup;
 mod boot;
 mod boot_check;
 mod boot_log;
@@ -288,6 +289,17 @@ enum Command {
         #[arg(default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
         /// System root (for testing on a fake system)
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+    },
+    /// Back up the files in /home to another drive, next to what's already on it (nothing is formatted)
+    Backup {
+        /// The folder where the drive is mounted, like /mnt/backup
+        folder: PathBuf,
+        /// Don't ask before the first backup to a drive
+        #[arg(short, long)]
+        yes: bool,
+        /// System root (for testing on a fake system; commands are only printed)
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
@@ -680,6 +692,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
+        Command::Backup { folder, yes, root } => commands::backup_cmd(&folder, yes, &root),
         Command::Rewind {
             path,
             restore,

@@ -88,7 +88,7 @@ pub fn list(root: &Path) -> Vec<Version> {
 }
 
 /// Seconds since 1970 from `YYYYMMDD-HHMMSS`, nothing for any other name.
-fn stamp_time(name: &str) -> Option<i64> {
+pub(crate) fn stamp_time(name: &str) -> Option<i64> {
     let ok = name.len() == 15
         && name
             .char_indices()

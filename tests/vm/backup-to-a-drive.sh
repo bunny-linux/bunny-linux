@@ -1,0 +1,219 @@
+#!/bin/sh
+# needs: spare-disk
+# `bunny backup <folder>`: your files copied to another drive (roadmap 19,
+# the first drive step). The spare disk plays a drive that already has files:
+# an ext4, a btrfs and a FAT partition. Backups go next to what's there, a
+# second one links what didn't change, and everything comes back the same.
+# failure case: the drive is pulled out halfway (the disk is taken out of the VM while it copies): it says "Not backed up", the backup before it is whole, and the next one goes on; also a drive that isn't mounted, a Windows format and a full drive
+# shellcheck disable=SC2154 # $out and $code are lib.sh's
+. "$HOME/lib.sh"
+
+drive=/mnt/bunny-test-drive
+mine=$HOME/backup-test
+cleanup() {
+    cd / || return
+    doas umount -l "$drive" 2>/dev/null
+    rm -rf "$mine"
+}
+trap cleanup EXIT
+
+# bunny breaks its lines to fit the window: checks read them as one line.
+one_line() { out=$(printf '%s' "$out" | tr -s '\n ' '  '); }
+backup() { b backup "$@"; one_line; }
+
+# This computer's folder on the drive, and what's in it.
+folder() { find "$drive/Bunny backups" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -n 1; }
+named() { find "$(folder)" -mindepth 1 -maxdepth 1 -name "$1" -printf '%f\n' 2>/dev/null | sort; }
+finished() { named '????????-??????'; }
+unfinished_gone() {
+    left=$(named '*.unfinished')
+    if [ -z "$left" ]; then pass "$1"; else fail "$1" "still there: $left"; fi
+}
+newest() { finished | tail -n 1; }
+count_is() {
+    n=$(finished | grep -c .)
+    if [ "$n" = "$2" ]; then pass "$1"; else fail "$1" "$n finished backups, expected $2: $(named '*' | tr '\n' ' ')"; fi
+}
+same_files() {
+    if diff_said=$(doas diff -r --no-dereference "$mine" "$(folder)/$2$mine" 2>&1); then
+        pass "$1"
+    else
+        fail "$1" "$(printf '%s' "$diff_said" | head -n 5)"
+    fi
+}
+
+if [ ! -b /dev/vdb ]; then
+    look "No spare disk (/dev/vdb) in this VM, so nothing was tested: run it with tools/test-prs.sh"
+    finish
+fi
+
+section "A drive with three partitions"
+# rsync is part of Gentoo's usual system, but Portage can be built without it.
+if ! command -v rsync >/dev/null; then
+    doas mkdir -p "$drive"
+    backup "$drive"
+    expect "without rsync it says how to get it" "bunny add net-misc/rsync"
+    doas emerge --quiet --getbinpkg net-misc/rsync >/dev/null 2>&1
+fi
+if command -v rsync >/dev/null; then pass "rsync is there"; else
+    fail "rsync is there" "couldn't install net-misc/rsync"
+    finish
+fi
+printf 'label: gpt\n,8G,L\n,8G,L\n,1G,U\n' | doas sfdisk --quiet /dev/vdb >/dev/null 2>&1
+doas udevadm settle
+# -m 0: ext4 keeps no room aside for root, so "full" below is really full.
+if doas mkfs.ext4 -q -m 0 -L bunny-ext4 /dev/vdb1 && doas mkfs.btrfs -q -L bunny-btrfs /dev/vdb2 \
+    && doas mkfs.vfat -n BUNNYFAT /dev/vdb3 >/dev/null; then
+    pass "ext4, btrfs and FAT partitions"
+else
+    fail "ext4, btrfs and FAT partitions" "$(lsblk /dev/vdb 2>&1)"
+    finish
+fi
+doas mkdir -p "$drive"
+mkdir -p "$mine/a folder"
+echo "the first version" >"$mine/notes.txt"
+chmod 600 "$mine/notes.txt"
+head -c 20M /dev/urandom >"$mine/a folder/film"
+ln -s notes.txt "$mine/link"
+
+section "Refused, with nothing changed"
+backup /mnt/there-is-no-such-folder
+failed_with_error "a folder that isn't there is refused"
+expect "it says so" "there's no folder /mnt/there-is-no-such-folder"
+backup "$drive"
+failed_with_error "a drive that isn't mounted is refused"
+expect "it says the folder is on the system's drive" "is on the same drive as your system or your files"
+expect "and how to mount one" "mount /dev/<your drive's partition> $drive"
+if [ -e "$drive/Bunny backups" ]; then fail "nothing was written to the system's drive" "$(ls "$drive")"; else
+    pass "nothing was written to the system's drive"
+fi
+doas mount /dev/vdb3 "$drive"
+backup "$drive"
+failed_with_error "a FAT drive is refused"
+expect "it says what it is" "is formatted as vfat"
+if [ -z "$(ls -A "$drive")" ]; then pass "nothing was written to it"; else fail "nothing was written to it" "$(ls -A "$drive")"; fi
+doas umount "$drive"
+
+for format in ext4 btrfs; do
+    section "A drive ($format) that already has files"
+    doas mount "LABEL=bunny-$format" "$drive"
+    echo "was here first" | doas tee "$drive/theirs.txt" >/dev/null
+    echo "the first version" >"$mine/notes.txt"
+    backup "$drive"
+    refuse "no panic" "panicked at"
+    expect "the first time it says where the backup goes" "$drive/Bunny backups/"
+    expect "and that anyone with the drive can read it" "Anyone who has the drive can read the backup"
+    count_is "without an answer nothing is copied" 0
+    ANSWERS='y' backup "$drive"
+    status_is "the first backup works" 0
+    expect "it says so" "✓ Backed up your files to:"
+    count_is "there's one backup" 1
+    first=$(newest)
+    same_files "it has the same files" "$first"
+    if [ "$(doas stat -c '%a %U' "$(folder)/$first$mine/notes.txt")" = "600 $(id -un)" ]; then
+        pass "with their owner and permissions"
+    else
+        fail "with their owner and permissions" "$(doas stat -c '%a %U' "$(folder)/$first$mine/notes.txt" 2>&1)"
+    fi
+    sleep 1
+    echo "the second version" >"$mine/notes.txt"
+    backup "$drive"
+    status_is "the second backup works, without a question" 0
+    refuse "it doesn't ask again" "Back up now?"
+    count_is "there are two backups" 2
+    second=$(newest)
+    same_files "the second has the files as they are now" "$second"
+    if doas grep -q "the first version" "$(folder)/$first$mine/notes.txt"; then
+        pass "the first still has the older version"
+    else
+        fail "the first still has the older version" "$(doas cat "$(folder)/$first$mine/notes.txt" 2>&1)"
+    fi
+    one=$(doas stat -c %i "$(folder)/$first$mine/a folder/film" 2>&1)
+    two=$(doas stat -c %i "$(folder)/$second$mine/a folder/film" 2>&1)
+    if [ "$one" = "$two" ]; then pass "a file that didn't change takes no room twice"; else
+        fail "a file that didn't change takes no room twice" "inodes $one and $two"
+    fi
+    if [ "$(cat "$drive/theirs.txt")" = "was here first" ]; then pass "the file that was on the drive is untouched"; else
+        fail "the file that was on the drive is untouched" "$(cat "$drive/theirs.txt" 2>&1)"
+    fi
+    doas umount "$drive"
+done
+
+section "The drive gets full"
+doas mount LABEL=bunny-ext4 "$drive"
+free=$(df -Pk "$drive" | awk 'NR == 2 { print $4 }')
+doas fallocate -l "$((free - 10240))K" "$drive/fill"
+head -c 60M /dev/urandom >"$mine/bigger than the room left"
+backup "$drive"
+failed_with_error "a backup that doesn't fit fails"
+expect "it says the drive is full" "Not backed up: the drive is full."
+expect "and that the ones before are whole" "The 2 backups before it are still whole."
+count_is "it isn't counted as a backup" 2
+unfinished_gone "its part was removed again"
+rm "$mine/bigger than the room left"
+doas rm "$drive/fill"
+
+section "The drive is pulled out halfway"
+before=$(newest)
+echo "written before the drive went" >"$mine/new.txt"
+head -c 1500M /dev/zero | tr '\0' 'x' >"$mine/zz-big"
+# The PCI device the disk is on: taking it away is what pulling a USB drive
+# out does.
+device=$(readlink -f /sys/block/vdb | sed 's|/virtio[0-9].*||')
+if [ ! -e "$device/remove" ]; then
+    fail "the disk can be taken out of the VM" "no $device/remove"
+    finish
+fi
+timeout 300 "$BUNNY" backup "$drive" >"$HOME/pulled.txt" 2>&1 </dev/null &
+running=$!
+n=0
+until doas ls -A "$(folder)"/*.unfinished"$mine" 2>/dev/null | grep -q '^\.zz-big\.'; do
+    n=$((n + 1))
+    [ $n -gt 600 ] && break
+    sleep 0.1
+done
+echo 1 | doas tee "$device/remove" >/dev/null
+wait "$running"
+code=$?
+out=$(cat "$HOME/pulled.txt")
+one_line
+if [ $n -gt 600 ]; then
+    fail "the drive went while a big file was copied" "the copy wasn't seen; what bunny said:"
+    show
+elif [ "$code" = 124 ]; then
+    fail "bunny notices that the drive is gone" "it was still waiting after 5 minutes"
+else
+    failed_with_error "bunny notices that the drive is gone"
+fi
+refuse "no panic" "panicked at"
+expect "it says it's not backed up" "Not backed up:"
+expect "and what to do" "the same command again"
+refuse "it never says it worked" "✓ Backed up"
+
+doas umount -l "$drive"
+echo 1 | doas tee /sys/bus/pci/rescan >/dev/null
+n=0
+until doas mount LABEL=bunny-ext4 "$drive" 2>/dev/null; do
+    n=$((n + 1))
+    if [ $n -gt 30 ]; then
+        fail "the drive is back" "it doesn't mount again: $(lsblk 2>&1)"
+        finish
+    fi
+    sleep 1
+done
+pass "the drive is back"
+sleep 1
+count_is "the unfinished one isn't counted as a backup" 2
+if doas grep -q "the second version" "$(folder)/$before$mine/notes.txt"; then
+    pass "the backup before it is whole"
+else
+    fail "the backup before it is whole" "$(doas ls -l "$(folder)/$before$mine" 2>&1)"
+fi
+backup "$drive"
+status_is "the same command works again" 0
+count_is "there are three backups" 3
+same_files "the new one has everything" "$(newest)"
+unfinished_gone "the unfinished one is gone"
+look "how it reads: $out"
+
+finish

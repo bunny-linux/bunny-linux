@@ -1507,6 +1507,17 @@ go into 0.2:
        earlier versions off (the plan shows it; the ones kept stay).
        Import writes `[backup] earlier_versions = true` when the service
        is there.
+   - [~] **Part 2, first step: one command, by hand** (`daily/backup-to-a-drive`):
+     `doas bunny backup <folder>` copies `/home` to a mounted ext4 or btrfs
+     drive that already has files, with a history. rsync, not `btrbk`
+     (DESIGN.md says why). Next, each its own PR:
+     - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
+       it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
+       and old backups thinned out like the earlier versions. Before
+       anything is thinned: two computers with the same name must not share
+       a folder.
+     - [ ] A drive in Windows' format (exFAT, NTFS), and how far along the
+       first backup is (a percentage; today only the time it has taken).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing
