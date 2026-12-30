@@ -38,6 +38,11 @@ a minor version can change how things work).
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works
   for Windows too.
+- `bunny hardware` says when an **older NVIDIA card** (GTX 10 series and
+  before) needs an older driver, because Gentoo's newest one no longer works
+  with it. The Guide's "Set up your graphics card" has the steps. Neither
+  tells you to add the `kernel-open` flag any more: the newer drivers don't
+  have it.
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
   for its screen brightness and its keyboard light, in any colour, and

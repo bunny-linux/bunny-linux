@@ -397,8 +397,31 @@ pub fn from_make_conf(root: &Path) -> Hardware {
 pub struct Gpu {
     /// PCI vendor id, e.g. `10de`.
     pub vendor: String,
+    /// PCI device id, e.g. `2c59`. NVIDIA's go up with each generation.
+    pub device: Option<u16>,
     /// What lspci calls it, when lspci could say.
     pub description: Option<String>,
+}
+
+/// Which of NVIDIA's drivers a card needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum NvidiaDriver {
+    /// GTX 700 and older, mostly: Gentoo blocks the last driver for them.
+    Gone,
+    /// GTX 750, 900 and 10 series: version 580 is the last one.
+    Until580,
+    /// GTX 16 and RTX 20 series, and everything after.
+    Newest,
+}
+
+/// From NVIDIA's own lists of supported chips: 1340 is the first card the
+/// 580 driver knows, 1e02 the first one the newer drivers know.
+fn nvidia_driver(device: u16) -> NvidiaDriver {
+    match device {
+        0..=0x133f => NvidiaDriver::Gone,
+        0x1340..=0x1dff => NvidiaDriver::Until580,
+        _ => NvidiaDriver::Newest,
+    }
 }
 
 /// What `bunny hardware` found.
@@ -484,46 +507,51 @@ pub fn gpus_from_lspci(text: &str) -> Vec<Gpu> {
         })
         .filter_map(|l| {
             // The last `[xxxx:yyyy]` on the line is the vendor and device.
-            let ids = l.rsplit('[').find_map(|part| {
+            let (vendor, device) = l.rsplit('[').find_map(|part| {
                 let inside = part.split(']').next()?;
                 let (vendor, device) = inside.split_once(':')?;
                 (vendor.len() == 4
                     && device.len() == 4
                     && vendor.chars().all(|c| c.is_ascii_hexdigit()))
-                .then(|| vendor.to_lowercase())
+                .then(|| (vendor.to_lowercase(), u16::from_str_radix(device, 16).ok()))
             })?;
             let description = l
                 .split_once(": ")
                 .map(|(_, d)| d.trim().to_string())
                 .filter(|d| !d.is_empty());
             Some(Gpu {
-                vendor: ids,
+                vendor,
+                device,
                 description,
             })
         })
         .collect()
 }
 
-/// Graphics chips from /sys/class/drm (cardN/device/vendor), for when
-/// lspci isn't installed.
+/// Graphics chips from /sys/class/drm (cardN/device/vendor and
+/// cardN/device/device), for when lspci isn't installed.
 pub fn gpus_from_sys(root: &Path) -> Vec<Gpu> {
-    let mut cards: Vec<(u32, String)> = std::fs::read_dir(root.join("sys/class/drm"))
+    let mut cards: Vec<(u32, String, Option<u16>)> = std::fs::read_dir(root.join("sys/class/drm"))
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
             let number: u32 = name.strip_prefix("card")?.parse().ok()?;
-            let vendor = std::fs::read_to_string(e.path().join("device/vendor")).ok()?;
-            let vendor = vendor.trim().trim_start_matches("0x").to_lowercase();
-            Some((number, vendor))
+            let id = |file: &str| {
+                let text = std::fs::read_to_string(e.path().join("device").join(file)).ok()?;
+                Some(text.trim().trim_start_matches("0x").to_lowercase())
+            };
+            let device = id("device").and_then(|d| u16::from_str_radix(&d, 16).ok());
+            Some((number, id("vendor")?, device))
         })
         .collect();
     cards.sort();
     cards
         .into_iter()
-        .map(|(_, vendor)| Gpu {
+        .map(|(_, vendor, device)| Gpu {
             vendor,
+            device,
             description: None,
         })
         .collect()
@@ -586,6 +614,18 @@ fn quoted(values: &[String]) -> String {
 }
 
 impl Suggestion {
+    /// The driver this computer's NVIDIA cards need. One driver runs them
+    /// all, so the oldest card decides.
+    fn nvidia_driver(&self) -> NvidiaDriver {
+        self.gpus
+            .iter()
+            .filter(|g| g.vendor == "10de")
+            .filter_map(|g| g.device)
+            .map(nvidia_driver)
+            .min()
+            .unwrap_or(NvidiaDriver::Newest)
+    }
+
     /// What `bunny hardware` prints on the live USB: the blocks go in the
     /// config you install from, and the next step is a dry run.
     pub fn render_live(&self) -> String {
@@ -652,12 +692,22 @@ impl Suggestion {
 
         let has = |card: &str| self.video_cards.iter().any(|c| c == card);
         if has("nvidia") {
-            out.push_str(
-                "NVIDIA: add the driver too, x11-drivers/nvidia-drivers (`packages` in the\n\
-                 same file). Newer cards use the open kernel module: under\n\
-                 [pkg.\"x11-drivers/nvidia-drivers\"], use = [\"kernel-open\"]. The Guide's\n\
-                 \"Set up your graphics card\" page has the whole recipe.\n",
-            );
+            out.push_str(match self.nvidia_driver() {
+                NvidiaDriver::Newest => {
+                    "NVIDIA: add the driver too, x11-drivers/nvidia-drivers (`packages` in the\n\
+                     same file). The Guide's \"Set up your graphics card\" page has the whole recipe.\n"
+                }
+                NvidiaDriver::Until580 => {
+                    "NVIDIA: this card needs an older driver. Version 580 is the last one that\n\
+                     works with it, and Gentoo installs a newer one unless you say so first.\n\
+                     The Guide's \"Set up your graphics card\" page says how, under\n\
+                     \"An older NVIDIA card\".\n"
+                }
+                NvidiaDriver::Gone => {
+                    "NVIDIA: this card is too old for the drivers Gentoo has now. The Guide's\n\
+                     \"Set up your graphics card\" page says what to do, under \"An older NVIDIA card\".\n"
+                }
+            });
             if has("intel") || has("amdgpu") {
                 out.push_str(
                     "Two graphics chips (a laptop, usually): keep both. The built-in one keeps\n\
@@ -931,6 +981,7 @@ mod tests {
         assert_eq!(gpus.len(), 2);
         assert_eq!(gpus[0].vendor, "8086");
         assert_eq!(gpus[1].vendor, "10de");
+        assert_eq!(gpus[1].device, Some(0x2c59));
         assert!(gpus[1].description.as_ref().unwrap().contains("RTX 5080"));
 
         let root = tempfile::tempdir().unwrap();
@@ -938,6 +989,7 @@ mod tests {
             let dir = root.path().join("sys/class/drm").join(card).join("device");
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("vendor"), vendor).unwrap();
+            std::fs::write(dir.join("device"), "0x7d67\n").unwrap();
         }
         // A connector, not a card.
         std::fs::create_dir_all(root.path().join("sys/class/drm/card0-eDP-1")).unwrap();
@@ -946,6 +998,7 @@ mod tests {
             gpus.iter().map(|g| g.vendor.as_str()).collect::<Vec<_>>(),
             ["8086", "1002"]
         );
+        assert_eq!(gpus[0].device, Some(0x7d67));
     }
 
     #[test]
@@ -1016,6 +1069,9 @@ mod tests {
         );
         assert!(text.contains("x11-drivers/nvidia-drivers"), "{text}");
         assert!(text.contains("keep both"), "{text}");
+        // Gentoo's drivers for this card don't have the flag any more.
+        assert!(!text.contains("kernel-open"), "{text}");
+        assert!(!text.contains("older"), "{text}");
         // The Guide page it names is one the Guide really has (pages get
         // renamed and split; this caught "Graphics cards and CPU features").
         let guide = include_str!("../../../docs/guide/src/SUMMARY.md");
@@ -1038,6 +1094,43 @@ mod tests {
             parsed["hardware"]["video_cards"].as_array().unwrap().len(),
             2
         );
+    }
+
+    #[test]
+    fn an_older_nvidia_card_needs_an_older_driver() {
+        let text = |ids: &[u16]| {
+            let gpus = ids
+                .iter()
+                .map(|id| Gpu {
+                    vendor: "10de".into(),
+                    device: Some(*id),
+                    description: None,
+                })
+                .collect();
+            let found = Suggestion {
+                gpus,
+                video_cards: s(&["nvidia"]),
+                ..Default::default()
+            };
+            found.render("the host file")
+        };
+        // GeForce 830M, GTX 1080 Ti, Tesla V100S: the first, one in the
+        // middle and the last that stop at 580.
+        for id in [0x1340, 0x1b06, 0x1df6] {
+            assert!(
+                text(&[id]).contains("Version 580 is the last one"),
+                "{id:x}"
+            );
+        }
+        // TITAN RTX, the first card the newer drivers support.
+        assert!(!text(&[0x1e02]).contains("580"));
+        // GTX 780.
+        assert!(text(&[0x1004]).contains("too old"));
+        // Two cards: the older one decides.
+        assert!(text(&[0x2c59, 0x1b06]).contains("Version 580 is the last one"));
+        // The section it names is on the Guide's page.
+        let page = include_str!("../../../docs/guide/src/tasks/graphics-card.md");
+        assert!(page.contains("\n## An older NVIDIA card\n"));
     }
 
     #[test]
