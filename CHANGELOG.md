@@ -26,6 +26,9 @@ a minor version can change how things work).
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works
   for Windows too.
+- The Guide has a page to **choose your Firefox**: the newest (recommended)
+  or the long-term one, what each does differently, and how to move from one
+  to the other.
 - The Guide has a **Computer Hardware** section: laptops by model, PC hardware
   by part. The first laptop is the ASUS ROG Zephyrus G16 (GU605CM), with fixes
   for its screen brightness and its keyboard light, in any colour, and

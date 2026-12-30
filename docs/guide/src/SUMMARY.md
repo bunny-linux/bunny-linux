@@ -32,6 +32,7 @@
   - [With fish](tasks/tab-completion-fish.md)
 - [Software]()
   - [Install a program](tasks/install.md)
+  - [Choose your Firefox](tasks/firefox.md)
   - [Install desktop apps with Flatpak](tasks/flatpak.md)
   - [Software that isn't in Gentoo](tasks/outside-software.md)
   - [Remove a program](tasks/remove.md)
