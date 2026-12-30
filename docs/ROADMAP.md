@@ -3796,6 +3796,54 @@ instead of assuming. btrfs stays required for undo.
       startup image from before <date>"), for when the rebuilt one doesn't
       start. Off by default (costs about 25 MB per kernel on `/boot`).
 
+- [ ] **Ready-made setups: a few lines in bunny.toml instead of an evening of
+      setting up** (the maintainer, December 30: "setting up can be
+      annoying"). Installing a program is one line today, but making it work
+      often takes a config file, a service, a group, a USE flag and an opened
+      door in the firewall. NixOS puts all of that in one place, and it's what
+      people who use it like most. Samba (sharing folders on your network) is
+      only the example; the idea is for programs in general.
+      - **How it could look** (names not decided):
+
+        ```toml
+        [services.samba]
+        shares.music = { path = "/srv/music", users = ["you"], writable = false }
+
+        [programs.firefox]
+        quiet = true
+        ```
+
+      - **What bunny does with it:** the packages, their USE flags, the config
+        file, the service, the group and the firewall rule. `bunny plan` shows
+        each of them as if you had written them yourself, and undo takes all of
+        it back.
+      - **Never a box you can't open.** A command prints what a setup turns
+        into, as ordinary bunny.toml lines and files, so you can take it over
+        and change anything. Settings a setup doesn't know can be added to its
+        config file from bunny.toml.
+      - **Your own config file is never replaced quietly.** If there is one
+        already, bunny stops, shows the difference and asks.
+      - **A setup is a text file, not code in bunny,** so someone who knows a
+        program but not Rust can write one. It can only say which packages,
+        settings, files and services belong together; it can't run commands,
+        because bunny works as root. Each one comes with a VM test (the program
+        really does its job, a failure case, and undo) and a Guide page.
+      - **Few and tested, not many.** NixOS has thousands, written by a lot of
+        people over many years. Start with three, one at a time:
+        1. **Quieter Firefox:** a file and a USE flag, nothing else, and the
+           Guide has it by hand already. The smallest one that proves the idea.
+        2. **Syncthing** or **SSH:** adds a service and a firewall rule.
+        3. **Samba:** adds users, passwords (never in bunny.toml) and folder
+           permissions, so it's the hard one.
+
+        After that: printing (CUPS), a media server, WireGuard.
+      - **Needed first:** a `[firewall]` section (doesn't exist yet) and "Users
+        in bunny.toml". Quieter Firefox needs neither.
+      - **First step: a design note in `docs/DESIGN.md`** ("Modules" is one
+        sentence there today), before any code: where the setups live, how they
+        get newer versions, and what happens when Gentoo changes a program's
+        config file.
+
 Moved from the fix lists on December 11 (features or hardware, not bugs that
 block alpha; the maintainer's call):
 - [ ] **The desktop's Qt pieces come one error at a time.** The island
