@@ -42,6 +42,7 @@
   - [Update your system](tasks/update.md)
   - [Pick faster download servers (mirrors)](tasks/mirrors.md)
   - [Undo a change](tasks/undo.md)
+  - [Get back an earlier version of a file](tasks/earlier-versions.md)
   - [Back up your files and your config](tasks/backup.md)
   - [Free up space](tasks/free-space.md)
   - [When something goes wrong](tasks/when-things-go-wrong.md)

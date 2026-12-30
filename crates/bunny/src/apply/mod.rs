@@ -421,6 +421,13 @@ fn switch_steps(
     if let Some(said) = crate::boot_check::apply(plan.boot_check, root, runner.dry())? {
         println!("  {said}");
     }
+    // 7a-earlier. [backup] earlier_versions: the service that keeps
+    //             earlier versions of your files (started now).
+    if let Some(said) =
+        crate::earlier::apply(plan.earlier_versions.as_ref(), root, runner, &mut services)?
+    {
+        println!("  {said}");
+    }
     // 7a''. [network] dns_cache: NetworkManager's setting.
     if !runner.dry() {
         crate::network::apply(plan.dns_cache, root)?;

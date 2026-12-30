@@ -102,9 +102,13 @@ firmware comes with `linux-firmware`, which a Bunny install already has.
 
 ## NVIDIA
 
+**For a GTX 16 or RTX 20 series card, or anything newer.** Anything before
+those (GTX 10 series, GTX 900, GTX 750…) → [An older NVIDIA
+card](#an-older-nvidia-card) first. `bunny hardware` tells you if yours is one.
+
 NVIDIA takes a few more lines, because its driver isn't part of the
-kernel. You need three things: the driver package, two flags for it, and
-the card in `[hardware]`.
+kernel. You need two things: the driver package, and the card in
+`[hardware]`.
 
 Open the host file and add:
 
@@ -114,21 +118,20 @@ packages = [
     "x11-drivers/nvidia-drivers",
 ]
 
-[pkg."x11-drivers/nvidia-drivers"]
-use = ["kernel-open", "dist-kernel"]
-
 [hardware]
 video_cards = ["intel", "nvidia"]   # paste what bunny hardware printed
 ```
 
-What those two flags do, in plain words:
+Two flags you may read about elsewhere, and why they aren't here:
 
-- **`kernel-open`** uses NVIDIA's open-source kernel module. RTX 20-series
-  and newer can use it, and **RTX 50-series need it**. On a GTX 10-series
-  or older card, leave it out.
-- **`dist-kernel`** rebuilds the driver every time the kernel updates.
-  **Don't skip this one.** Without it, a kernel update can leave you with
-  no NVIDIA driver after the next restart: a black screen or no desktop.
+- **`kernel-open`** (NVIDIA's open-source kernel module): there's nothing to
+  choose any more. From version 595 on, the driver always uses it, and
+  Gentoo took the flag out of those versions. If it's still in your config
+  from before, it does nothing: take it out.
+- **`dist-kernel`** (rebuild the driver every time the kernel updates):
+  bunny adds it by itself with the kernel Bunny installs. Without it, a
+  kernel update could leave you with no NVIDIA driver after the next
+  restart: a black screen or no desktop.
 
 NVIDIA's driver also has its own licence, which Bunny's default settings
 don't accept on their own. If the plan stops and says the licence isn't
@@ -136,7 +139,6 @@ accepted, add this too and switch again:
 
 ```toml
 [pkg."x11-drivers/nvidia-drivers"]
-use = ["kernel-open", "dist-kernel"]
 license = ["NVIDIA-r2"]
 ```
 
@@ -153,6 +155,85 @@ restart, and after every update of the driver too.
 > **A laptop with Intel and NVIDIA** keeps both in `video_cards`. The Intel
 > chip draws the screen and saves battery; the NVIDIA card is there for
 > games and heavy work.
+
+## An older NVIDIA card
+
+> **Not tested on a real card with Bunny Linux yet.** It follows NVIDIA's
+> list of supported cards and Gentoo's packages; try it and tell us how it
+> went.
+
+NVIDIA's newer drivers stopped working with older cards. Which one is yours?
+
+| Your card | What works |
+|---|---|
+| GTX 16 series, RTX 20 series and newer | The newest driver: the [NVIDIA](#nvidia) recipe above, nothing else |
+| GTX 750, GTX 900 series, GTX 10 series, TITAN V | Version **580**, the last one that knows these cards: the steps below |
+| Most GTX 700 and older | None of the drivers Gentoo still offers: see [below](#too-old-for-580) |
+
+NVIDIA used some names for two kinds of card (a few 800M and 900M
+laptop chips are really older ones), so trust what `bunny hardware` says
+over the name.
+
+### Stay on version 580
+
+Gentoo installs the newest driver unless you say so first. **On your new
+system, before you add the driver**, tell Gentoo never to go to 590 or past it:
+
+```sh
+doas mkdir -p /etc/portage/package.mask
+```
+
+```sh
+echo '>=x11-drivers/nvidia-drivers-590' | doas tee /etc/portage/package.mask/nvidia-older-card
+```
+
+The second one prints the line back. This file isn't part of `bunny.toml`:
+bunny leaves it alone, and on another computer with an older card you do
+this step again.
+
+**Check it worked:**
+
+```sh
+ACCEPT_LICENSE='*' portageq best_visible / x11-drivers/nvidia-drivers
+```
+
+This asks Gentoo which version it would install (the first part only skips
+the question about the licence, for this one command). You should see one
+line that starts with `x11-drivers/nvidia-drivers-580`.
+
+Now follow the [NVIDIA](#nvidia) recipe above.
+
+> **Already installed a newer driver?** Do the two commands above, then
+> move only the driver back, and tell bunny about it:
+>
+> ```sh
+> doas emerge --ask --oneshot x11-drivers/nvidia-drivers
+> ```
+>
+> ```sh
+> doas bunny lock
+> ```
+>
+> Then restart. Don't skip `bunny lock`: `bunny.lock` still names the newer
+> version.
+
+**What skipping this costs:** the newer driver installs without a
+complaint, and doesn't find your card after the restart.
+
+### Too old for 580
+
+NVIDIA stopped updating the driver for these cards, and Gentoo blocks it for
+that reason. Use **nouveau** instead, the open driver that's already in the
+kernel. Leave `x11-drivers/nvidia-drivers` out, and write `nouveau` where
+`bunny hardware` printed `nvidia` (keep any other names it printed):
+
+```toml
+[hardware]
+video_cards = ["nouveau"]
+```
+
+Then `doas bunny switch`, and restart. It draws a desktop, but it's slow in
+games, and CUDA doesn't work with it.
 
 ## CUDA (NVIDIA, for AI tools, Blender and video work)
 
@@ -243,7 +324,8 @@ says it can't find a driver, restart once and try again.
 >
 > The driver wasn't rebuilt for the new kernel. Pick the previous version
 > in the boot menu ("Undo the last change" or "Earlier versions"), then
-> check that `dist-kernel` is in the driver's `use` list and switch again.
+> check that nothing in your config turns `dist-kernel` off
+> (`"-dist-kernel"`) and switch again.
 
 > **Intel: the screen flickers**
 >
@@ -276,3 +358,5 @@ processor](cpu-features.md). Gentoo's own guides go
 deeper: [NVIDIA](https://wiki.gentoo.org/wiki/NVIDIA/nvidia-drivers),
 [Intel](https://wiki.gentoo.org/wiki/Intel),
 [AMDGPU](https://wiki.gentoo.org/wiki/AMDGPU).
+
+*Last checked with bunny 0.3.0.*

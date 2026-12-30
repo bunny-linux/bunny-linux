@@ -82,6 +82,15 @@ case "$last" in
     *"· after waking from sleep") pass "the block says it was after waking" ;;
     *) fail "the block says it was after waking" "$last" ;;
 esac
+# bunny writes the log first and then its notes, which status reads. Each is
+# flushed to the disk, so on a busy disk seconds can pass in between. Notes
+# that never come still fail the check below.
+waited=0
+until doas grep -q '^after_sleep = true' "$STATE" || [ "$waited" -ge 30 ]; do
+    sleep 1
+    waited=$((waited + 1))
+done
+[ "$waited" = 0 ] || look "bunny's notes weren't there yet when its log was: waited $waited seconds"
 b status bunny.toml
 expect "status says it was checked after waking" "after waking from sleep:"
 

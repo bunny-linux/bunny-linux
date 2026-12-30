@@ -112,20 +112,17 @@ packages = [
     "x11-drivers/nvidia-drivers",
 ]
 
-[pkg."x11-drivers/nvidia-drivers"]
-use = ["kernel-open"]
-
 [hardware]
 video_cards = ["intel", "nvidia"]
 ```
 
-- **`kernel-open`** builds NVIDIA's open-source kernel module. At the time of
-  writing (November 2026), Gentoo's description of the flag on
-  [packages.gentoo.org](https://packages.gentoo.org/useflags/kernel-open)
-  says it's for Turing (RTX 20-series) and newer cards, that RTX 50-series
-  (Blackwell) and newer **need** it, and that drivers from version 595 use
-  it whether the flag is on or not. Older cards (GTX 10-series and before)
-  leave it out.
+- **`kernel-open`**, a flag older guides tell you to add, is no longer
+  needed. Drivers from version 595 on always use NVIDIA's open-source kernel
+  module, and don't have the flag ([Gentoo's description of
+  it](https://packages.gentoo.org/useflags/kernel-open), December 2026). That
+  module only knows the GTX 16 and RTX 20 series and newer. A card from
+  before those needs version 580: [An older NVIDIA
+  card](graphics-card.md#an-older-nvidia-card).
 - **`dist-kernel`** (bunny adds it for you) rebuilds the driver whenever
   Gentoo's ready-made kernel (the one Bunny Linux installs) is updated.
   Without it, a kernel update can leave you with no NVIDIA driver after the
@@ -291,4 +288,4 @@ Gentoo's NVIDIA guide does). The exact rules are in
 - **Startup images bunny doesn't build** and **the BIOS's own updates**: see
   the microcode section's limits above.
 
-*Last checked with bunny 0.2.0.*
+*Last checked with bunny 0.3.0.*

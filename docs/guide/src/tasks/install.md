@@ -220,23 +220,57 @@ To install this, these settings need to change:
   Testing versions
     dev-cpp/cpptrace  ~amd64  needed by gui-apps/quickshell
 
-Add them to /etc/bunny/bunny.toml and continue? [Y/n]
+As lines in /etc/bunny/bunny.toml:
+
+    [pkg."dev-cpp/cpptrace"]
+    keywords = ["~amd64"]
+
+    [pkg."dev-qt/qtbase"]
+    use = ["opengl", "vulkan", "wayland"]
+
+    [pkg."dev-qt/qtdeclarative"]
+    use = ["opengl", "vulkan", "wayland"]
+
+    [pkg."xfce-base/libxfce4ui"]
+    use = ["wayland"]
+
+Should bunny write them for you and continue? (n: write them yourself) [Y/n]
 ```
+
+The first part says what has to change and why. The second is the same thing
+the way it's written in `bunny.toml`, for the first five packages.
 
 "What you asked for" means the packages in your config (Portage calls them
 `@selected`). For the odd setting that would surprise anyone, bunny adds why
 in brackets, like Firefox needing `xvfb` on the X server: its optimised build
 trains itself on an invisible screen.
 
-Say yes and they're written into your `bunny.toml` (into each package's
-existing `[pkg]` section, if it has one) and the install carries on. Say no
-and nothing changes.
+- **Yes** (or just Enter): bunny writes them into your `bunny.toml` (into each
+  package's existing `[pkg]` section, if it has one) and the install carries
+  on.
+- **No**: nothing changes. bunny shows every line again, with the file they go
+  in, and stops. Write them in and run the same command again. A package that
+  already has a `[pkg]` section is shown apart, as the section should become:
+  change that one, because a second section for the same package is a mistake.
+
+> **Rather not be asked?** Put this in `bunny.toml`, and bunny only shows the
+> lines and stops, as after a no:
+>
+> ```toml
+> [system]
+> needed_settings = "show"
+> ```
+>
+> If there's a `[system]` section already, add only the second line to it.
+> `--yes` still counts as a yes for that one command. To check that it worked,
+> run `bunny check`: it should find no problems.
 
 Sometimes the full install, which also checks everything already on the
 system, finds a few more USE flags than the first search did. bunny then asks
 again with just those, up to four rounds, and only stops if emerge still wants
 more after that. If you say no at any round, nothing changes and the settings
-added in earlier rounds are taken back out of `bunny.toml`.
+added in earlier rounds are taken back out of `bunny.toml`. The lines bunny
+then shows are those of every round, so nothing is missing.
 
 How it chooses, so you know what you're agreeing to:
 
