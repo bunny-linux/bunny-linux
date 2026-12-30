@@ -67,7 +67,20 @@ if [ -z "$root" ] || ! doas mount -o subvol=@ "$root" /mnt/installed; then
     fail "the new system mounts" "$(doas blkid /dev/vdb?* 2>&1 | tr '\n' ' ')"
     finish
 fi
-look "OpenSSH in the new system (this only tries the bug itself when a newer one replaced stage3's): $(doas grep -o '::: completed emerge.*net-misc/openssh[^ ]*' /mnt/installed/var/log/emerge.log | tail -n 1)"
+# Its emerge log is on the @log subvolume. stage3 comes without one, so a line
+# for OpenSSH means this install put a newer one in: the case that broke.
+doas mkdir -p /mnt/log
+updated=""
+if doas mount -o ro,subvol=@log "$root" /mnt/log; then
+    updated=$(doas grep -o '::: completed emerge.*net-misc/openssh-[^ ]*' /mnt/log/emerge.log | tail -n 1 | sed 's/.* //')
+    doas test -s /mnt/log/emerge.log && pass "the install's emerge log can be read" \
+        || fail "the install's emerge log can be read" "$(doas ls /mnt/log 2>&1 | tr '\n' ' ')"
+    doas umount /mnt/log
+else
+    fail "the install's emerge log can be read" "the @log subvolume doesn't mount"
+fi
+if [ -n "$updated" ]; then pass "the install put a newer OpenSSH in ($updated), so the problem was really tried"
+else look "stage3's OpenSSH was new enough this time, so the problem itself wasn't tried"; fi
 [ -z "$(doas ls -A /mnt/installed/run)" ] && pass "nothing was left in the new system's /run on the disk" \
     || look "in the new system's /run on the disk (stage3's own, usually): $(doas ls -A /mnt/installed/run | tr '\n' ' ')"
 uid=$(doas grep '^tester:' /mnt/installed/etc/passwd | cut -d: -f3,4)
