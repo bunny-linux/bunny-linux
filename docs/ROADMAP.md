@@ -778,6 +778,14 @@ the fix is in `daily/keep-glibc`):
     5. **GitHub and the test machine:** what a stranger's pull request, issue
        or comment can reach, what the workflows' tokens may do, and what the
        test machine lets in.
+    6. **What happens half-way:** a step that fails or is cut off. Is
+       something left open, unsigned or readable that shouldn't be, and does
+       bunny say what's really there, or only what it meant to do?
+    7. **Somebody else's config:** what does `bunny plan` show before a cloned
+       config is applied, and can anything happen before you've said yes?
+       Everything it can do as root has to be visible there.
+    - (6 and 7 came from an outside review of this plan by other AIs, December
+      30.)
     - Several reviewers per part who don't see each other's findings. A finding
       counts once a test shows it, and the test stays.
     - **Serious findings aren't written in public before they're fixed:** no
@@ -786,6 +794,15 @@ the fix is in `daily/keep-glibc`):
     - At the end: what was looked at, what wasn't, and by whom, in
       `SECURITY.md`. It's a review, not proof, and it doesn't replace someone
       from outside.
+
+62. [ ] **Turning on ufw allows SSH on port 22, also when sshd listens
+    somewhere else.** Found in the code on December 30, after an outside
+    review asked about it. With another `Port` in `sshd_config`, the plan says
+    "allow SSH", but the real port stays shut, so someone connected over SSH is
+    cut off. Fix: read the port(s) sshd really uses, including the files
+    `sshd_config` includes, and allow those. VM test: sshd on 2222, ufw turned
+    on over that connection, a new connection still gets in; and port 22 stays
+    closed.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
