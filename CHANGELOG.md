@@ -22,8 +22,10 @@ a minor version can change how things work).
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's
-  commands with Tab" says which). Package names and generation numbers
-  aren't completed yet.
+  commands with Tab" says which). It finishes package names too: `bunny add
+  fire` offers `firefox` and `firejail`, `bunny remove` offers what's in your
+  config, and `bunny rollback` shows the saved generations with what each was
+  saved before.
 - When an install needs other settings first, **bunny shows the lines to
   write in `bunny.toml`**, not only which packages need something. Enter lets
   bunny write them; `n` shows every line again with the file they go in, so

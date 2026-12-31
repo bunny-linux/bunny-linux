@@ -12,7 +12,8 @@ which (`/bin/bash` means this page).
 **What you'll have at the end:** type `bunny gen`, press Tab, and bash
 finishes it to `bunny generations`. Press Tab twice to see what can come
 next: `bunny re` and Tab twice lists `repo`, `remove` and `report`;
-`bunny rollback --` and Tab twice lists its options.
+`bunny rollback --` and Tab twice lists its options. Package names work too:
+`bunny add firefox-b` and Tab becomes `bunny add firefox-bin`.
 
 ## Turn it on
 
@@ -40,6 +41,25 @@ bunny generati
 and press **Tab**. **What you should see:** the line becomes `bunny
 generations ` (with a space after it). Press Ctrl+C to clear the line.
 
+## Names it knows
+
+| Type this, then Tab (twice for a list) | What Tab offers |
+|---|---|
+| `bunny add fire` | Every package whose name starts with `fire`, from all the repositories you have. Full names work too: `bunny add www-client/fire`. |
+| `bunny remove ` | Only what's in your `bunny.toml`. |
+| `bunny rollback ` | The numbers from `bunny generations`, with when each was saved and what it was saved before. |
+
+For `bunny rollback`, Tab twice looks like this:
+
+```text
+1  (Dec 30, 10:15 AM, before a switch)
+2  (Dec 30, 11:15 AM, before adding tree)
+list  (show the saved generations)
+```
+
+Type the number you want and press Enter; bunny still shows what it will do
+and asks first.
+
 ## How it works
 
 `bunny completions bash` prints a script for bash: a small function that
@@ -53,6 +73,11 @@ The script is made from bunny's own list of commands, the same one `bunny
 Tab always knows the commands of the bunny you have now, even after an
 update adds new ones.
 
+Package names and generations aren't in the script, because they change. For
+those it asks bunny at the moment you press Tab. bunny only reads the package
+list on your disk and your config: nothing is changed or sent anywhere, and
+it needs no password.
+
 You don't need `app-shells/bash-completion` for this. That package adds Tab
 completion for other commands (`rc-service`, `emerge` and many more): see
 [Tab completion for commands](choices.md#tab-completion-for-commands).
@@ -61,13 +86,18 @@ Run `bunny completions bash` on its own in a terminal and it prints the
 script, then a note saying the line above. Through a pipe (as in the line
 above), it prints only the script.
 
-## What it can't do yet
+## What it can't do
 
-- **Package names aren't completed yet** (planned): `bunny add fire` and
-  Tab doesn't finish it to `firefox`. Use `bunny search firefox` to find
-  the name.
-- **Generation numbers aren't completed yet** (planned) for `bunny
-  rollback`. `bunny generations` lists them.
+- **Tab only knows how a name starts.** For a word in the middle, or to find
+  a program when you don't know its name, use `bunny search`.
+- **`bunny add` and Tab with nothing typed yet offers nothing**: Gentoo has
+  about 19,000 packages. Type a letter or two first.
+- **Names from a repository you haven't downloaded yet** aren't there until
+  the switch that adds it.
+- **When two packages in your config share a short name**, `bunny remove`
+  offers only their full names (`app-admin/pip` and `dev-python/pip`), so you
+  don't remove the wrong one.
+- **Flatpak apps** (`bunny add --flatpak`) aren't completed.
 - **It isn't set up for you yet** (planned): bunny's package will put the
   script where bash finds it by itself, so no line is needed. Until then,
   the line above is how. Once that comes, you can delete the line; leaving
@@ -111,4 +141,4 @@ specification` when it isn't.
 Open `~/.bashrc` in an editor (`nano ~/.bashrc`), delete the line `eval
 "$(bunny completions bash)"`, save, and open a new terminal.
 
-*Last checked with bunny 0.3.0 (a build of `main` with `bunny completions`).*
+*Last checked with bunny 0.3.0 (a build of `main` with names for Tab).*

@@ -3,7 +3,11 @@
 //!
 //! The script is made by `clap_complete` from bunny's own list of commands,
 //! the same list `bunny --help` prints, so a new command or option completes
-//! as soon as it exists. Nothing here is written by hand per command.
+//! as soon as it exists.
+//!
+//! Package names and saved generations change all the time, so they can't be
+//! in the script. A small function per shell (`completions/names.*`) asks
+//! `bunny tab-names` for them when Tab is pressed.
 
 use std::io::Write;
 
@@ -53,9 +57,27 @@ impl Shell {
 
 /// Writes the completion script for `shell`, made from `command` (bunny's
 /// whole command list), to `out`.
-pub fn write(shell: Shell, command: clap::Command, out: &mut dyn Write) {
+pub fn write(shell: Shell, command: clap::Command, out: &mut dyn Write) -> std::io::Result<()> {
     let mut visible = without_hidden(&command);
-    clap_complete::generate(shell.clap_shell(), &mut visible, "bunny", out);
+    let mut script = Vec::new();
+    clap_complete::generate(shell.clap_shell(), &mut visible, "bunny", &mut script);
+    let script = with_names(shell, &String::from_utf8_lossy(&script));
+    out.write_all(script.as_bytes())
+}
+
+/// The first line of the function clap_complete writes for bash and zsh.
+const FUNCTION: &str = "_bunny() {\n";
+
+/// Adds the function that asks bunny for names. In bash and zsh, `_bunny`
+/// tries it first; fish takes it as one more `complete` line.
+fn with_names(shell: Shell, script: &str) -> String {
+    let names = match shell {
+        Shell::Bash => include_str!("completions/names.bash"),
+        Shell::Zsh => include_str!("completions/names.zsh"),
+        Shell::Fish => return format!("{script}{}", include_str!("completions/names.fish")),
+    };
+    let asks_first = format!("{names}\n{FUNCTION}    _bunny_names && return 0\n");
+    script.replacen(FUNCTION, &asks_first, 1)
 }
 
 /// A copy of `command` without its hidden options and commands.
@@ -106,7 +128,7 @@ mod tests {
 
     fn script(shell: Shell) -> String {
         let mut out = Vec::new();
-        write(shell, command(), &mut out);
+        write(shell, command(), &mut out).unwrap();
         String::from_utf8(out).unwrap()
     }
 
@@ -132,6 +154,24 @@ mod tests {
         assert!(script(Shell::Bash).contains("complete -F _bunny"));
         assert!(script(Shell::Zsh).contains("compdef _bunny bunny"));
         assert!(script(Shell::Fish).contains("complete -c bunny"));
+    }
+
+    /// The names are asked for from inside clap_complete's own function: if a
+    /// new version of it writes that function another way, this fails.
+    #[test]
+    fn each_script_asks_bunny_for_names() {
+        for shell in [Shell::Bash, Shell::Zsh] {
+            let text = script(shell);
+            assert!(
+                text.contains("\n_bunny() {\n    _bunny_names && return 0\n"),
+                "{shell:?}"
+            );
+            assert!(text.contains("command bunny tab-names -- "), "{shell:?}");
+        }
+        let fish = script(Shell::Fish);
+        assert!(fish.contains("command bunny tab-names -- "));
+        assert!(fish.contains("add remove rollback\" -f -k -a \"(__fish_bunny_names)\""));
+        assert!(fish.contains("function __fish_bunny_using_subcommand"));
     }
 
     #[test]
