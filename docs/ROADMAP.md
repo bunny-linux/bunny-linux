@@ -3847,6 +3847,41 @@ instead of assuming. btrfs stays required for undo.
       startup image from before <date>"), for when the rebuilt one doesn't
       start. Off by default (costs about 25 MB per kernel on `/boot`).
 
+- [ ] **A `[firewall]` section, one firewall at a time, ufw first** (the
+      maintainer, December 30). Today you add ufw's package and its service,
+      run `ufw enable` by hand, and open ports by hand; only SSH and KDE
+      Connect are opened for you. None of that is in the config, so it doesn't
+      follow you to another computer.
+
+      ```toml
+      [firewall]
+      use = "ufw"
+      allow_tcp = [22]
+      allow_udp = []
+      ```
+
+      - **What bunny does with it:** the package, the service, turning it on
+        (nothing gets in unless it's listed, everything gets out), and the
+        ports. `bunny plan` shows each one. A computer's own file
+        (`hosts/<name>.toml`) adds ports to the shared ones.
+      - **Never lock anyone out.** Rules go in before the firewall goes up, as
+        today. If sshd starts here and its port isn't allowed, bunny says so
+        and asks before turning it on; with `--yes` it allows SSH.
+      - **Your own rules stay.** bunny marks the rules it added (ufw can keep a
+        comment with a rule) and only ever takes those away.
+      - **`bunny status`** says if the firewall in the config isn't really
+        running, and undo puts the rules back as they were.
+      - **One at a time.** If another firewall (firewalld, shorewall, the
+        nftables service) already starts here, bunny stops and says which:
+        two of them undo each other's rules.
+      - **Next ones, each with its own tests:** nftables for people who write
+        their own rules, then firewalld for different networks. Not both
+        started at once.
+      - **It's a risky part** (it can cut off a computer you reach over SSH),
+        so it goes on `tools/root-paths.list`. VM test: a listed port answers
+        from outside and another one doesn't, also after a restart; SSH is
+        still there after turning it on; a rule added by hand survives; undo.
+      - The ready-made setups below need this first.
 - [ ] **Ready-made setups: a few lines in bunny.toml instead of an evening of
       setting up** (the maintainer, December 30: "setting up can be
       annoying"). Installing a program is one line today, but making it work
@@ -3888,7 +3923,7 @@ instead of assuming. btrfs stays required for undo.
            permissions, so it's the hard one.
 
         After that: printing (CUPS), a media server, WireGuard.
-      - **Needed first:** a `[firewall]` section (doesn't exist yet) and "Users
+      - **Needed first:** the `[firewall]` section above and "Users
         in bunny.toml". Quieter Firefox needs neither.
       - **First step: a design note in `docs/DESIGN.md`** ("Modules" is one
         sentence there today), before any code: where the setups live, how they
