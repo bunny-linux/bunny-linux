@@ -55,16 +55,24 @@ try:
     read()
     tell("WebDriver:NewSession", {})
     tell("Marionette:SetContext", {"value": "chrome"})
-    time.sleep(3)
-    print(tell("WebDriver:ExecuteScript", {"sandbox": "system", "args": [], "script": """
+    ask = {"sandbox": "system", "args": [], "script": """
         const p = Services.policies, s = Services.prefs;
         const state = {[p.INACTIVE]: "inactive", [p.ACTIVE]: "active", [p.FAILED]: "failed"};
+        const is = name => s.getPrefType(name) ? s.getBoolPref(name) : "not set";
         return "policies " + state[p.status] + "\\n"
           + "using: " + Object.keys(p.getActivePolicies() || {}).join(" ") + "\\n"
-          + "telemetry kept: " + s.getBoolPref("toolkit.telemetry.archive.enabled") + "\\n"
-          + "sponsored stories: " + s.getBoolPref("browser.newtabpage.activity-stream.showSponsored") + "\\n"
-          + "chatbot: " + s.getBoolPref("browser.ml.chat.enabled");
-    """})["value"])
+          + "telemetry kept: " + is("toolkit.telemetry.archive.enabled") + "\\n"
+          + "sponsored stories: " + is("browser.newtabpage.activity-stream.showSponsored") + "\\n"
+          + "chatbot: " + is("browser.ml.chat.enabled");
+    """}
+    # Firefox fills in some settings a while after it starts, later on a slow
+    # computer: ask again until they're all there, for a minute at most.
+    for _ in range(20):
+        time.sleep(3)
+        said = tell("WebDriver:ExecuteScript", ask)["value"]
+        if "not set" not in said:
+            break
+    print(said)
 finally:
     firefox.terminate()
     firefox.wait()
