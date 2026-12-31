@@ -4,7 +4,7 @@
 # the first drive step). The spare disk plays a drive that already has files:
 # an ext4, a btrfs and a FAT partition. Backups go next to what's there, a
 # second one links what didn't change, and everything comes back the same.
-# failure case: the drive is pulled out halfway (the disk is taken out of the VM while it copies): it says "Not backed up", the backup before it is whole, and the next one goes on; also a drive that isn't mounted, a Windows format and a full drive
+# failure case: the drive is pulled out halfway (cut off suddenly, then taken out of the VM while it copies): it says "Not backed up", the backup before it is whole, and the next one goes on; also a drive that isn't mounted, a Windows format and a full drive
 # shellcheck disable=SC2154 # $out and $code are lib.sh's
 . "$HOME/lib.sh"
 
@@ -163,57 +163,69 @@ count_is "it isn't counted as a backup" 2
 unfinished_gone "its part was removed again"
 rm "$mine/bigger than the room left"
 doas rm "$drive/fill"
+# On the drive for good, or the sudden cut below would bring the file back.
+doas sync -f "$drive"
+
+# Starts a backup and waits until a new big file, filled with $1, is being
+# copied.
+start_big_copy() {
+    head -c 1500M /dev/zero | tr '\0' "$1" >"$mine/zz-big"
+    timeout 300 "$BUNNY" backup "$drive" >"$HOME/pulled.txt" 2>&1 </dev/null &
+    running=$!
+    n=0
+    until doas ls -A "$(folder)"/*.unfinished"$mine" 2>/dev/null | grep -q '^\.zz-big\.'; do
+        n=$((n + 1))
+        [ $n -gt 600 ] && break
+        sleep 0.1
+    done
+}
+# What that backup says once the drive is gone.
+says_it_failed() {
+    wait "$running"
+    code=$?
+    out=$(cat "$HOME/pulled.txt")
+    one_line
+    if [ $n -gt 600 ]; then
+        fail "the drive went while a big file was copied" "the copy wasn't seen; what bunny said:"
+        show
+    elif [ "$code" = 124 ]; then
+        fail "bunny notices that the drive is gone" "it was still waiting after 5 minutes"
+    else
+        failed_with_error "bunny notices that the drive is gone"
+    fi
+    refuse "no panic" "panicked at"
+    expect "it says it's not backed up" "Not backed up:"
+    expect "and what to do" "the same command again"
+    refuse "it never says it worked" "✓ Backed up"
+}
+mount_again() {
+    n=0
+    until doas mount LABEL=bunny-ext4 "$drive" 2>/dev/null; do
+        n=$((n + 1))
+        if [ $n -gt 30 ]; then
+            fail "the drive is back" "it doesn't mount again: $(lsblk 2>&1)"
+            finish
+        fi
+        sleep 1
+    done
+    pass "the drive is back"
+    sleep 1
+}
 
 section "The drive is pulled out halfway"
 before=$(newest)
 echo "written before the drive went" >"$mine/new.txt"
-head -c 1500M /dev/zero | tr '\0' 'x' >"$mine/zz-big"
-# The PCI device the disk is on: taking it away is what pulling a USB drive
-# out does.
-device=$(readlink -f /sys/block/vdb | sed 's|/virtio[0-9].*||')
-if [ ! -e "$device/remove" ]; then
-    fail "the disk can be taken out of the VM" "no $device/remove"
-    finish
+start_big_copy x
+# ext4's own switch for testing this (EXT4_IOC_SHUTDOWN, without writing out
+# what's waiting): from here on nothing reaches the drive, as when a cable is
+# pulled. Taking the disk out of the VM isn't that sudden, see below.
+if ! doas python3 -c 'import fcntl, os, struct, sys
+fcntl.ioctl(os.open(sys.argv[1], os.O_RDONLY), 0x8004587D, struct.pack("I", 2))' "$drive"; then
+    fail "the drive can be cut off" "ext4 refused"
 fi
-timeout 300 "$BUNNY" backup "$drive" >"$HOME/pulled.txt" 2>&1 </dev/null &
-running=$!
-n=0
-until doas ls -A "$(folder)"/*.unfinished"$mine" 2>/dev/null | grep -q '^\.zz-big\.'; do
-    n=$((n + 1))
-    [ $n -gt 600 ] && break
-    sleep 0.1
-done
-echo 1 | doas tee "$device/remove" >/dev/null
-wait "$running"
-code=$?
-out=$(cat "$HOME/pulled.txt")
-one_line
-if [ $n -gt 600 ]; then
-    fail "the drive went while a big file was copied" "the copy wasn't seen; what bunny said:"
-    show
-elif [ "$code" = 124 ]; then
-    fail "bunny notices that the drive is gone" "it was still waiting after 5 minutes"
-else
-    failed_with_error "bunny notices that the drive is gone"
-fi
-refuse "no panic" "panicked at"
-expect "it says it's not backed up" "Not backed up:"
-expect "and what to do" "the same command again"
-refuse "it never says it worked" "✓ Backed up"
-
+says_it_failed
 doas umount -l "$drive"
-echo 1 | doas tee /sys/bus/pci/rescan >/dev/null
-n=0
-until doas mount LABEL=bunny-ext4 "$drive" 2>/dev/null; do
-    n=$((n + 1))
-    if [ $n -gt 30 ]; then
-        fail "the drive is back" "it doesn't mount again: $(lsblk 2>&1)"
-        finish
-    fi
-    sleep 1
-done
-pass "the drive is back"
-sleep 1
+mount_again
 count_is "the unfinished one isn't counted as a backup" 2
 if doas grep -q "the second version" "$(folder)/$before$mine/notes.txt"; then
     pass "the backup before it is whole"
@@ -226,6 +238,33 @@ count_is "there are three backups" 3
 same_files "the new one has everything" "$(newest)"
 unfinished_gone "the unfinished one is gone"
 look "how it reads: $out"
+
+section "The disk is taken out of the VM halfway"
+# Here Linux first writes out what's waiting, and only then lets the disk
+# go. So the copy may just get finished, although bunny can't be sure and says
+# it's not backed up. What counts: a backup with a finished name is whole.
+device=$(readlink -f /sys/block/vdb | sed 's|/virtio[0-9].*||')
+if [ ! -e "$device/remove" ]; then
+    fail "the disk can be taken out of the VM" "no $device/remove"
+    finish
+fi
+before=$(newest)
+start_big_copy y
+echo 1 | doas tee "$device/remove" >/dev/null
+says_it_failed
+look "what it said: $out"
+doas umount -l "$drive"
+echo 1 | doas tee /sys/bus/pci/rescan >/dev/null
+mount_again
+if [ "$(newest)" = "$before" ]; then
+    pass "it has no finished name, so it doesn't look like a backup"
+else
+    same_files "it got its finished name, and is whole" "$(newest)"
+fi
+backup "$drive"
+status_is "the same command works again" 0
+same_files "the new one has everything" "$(newest)"
+unfinished_gone "nothing unfinished is left"
 
 section "Getting everything back (the Guide's command)"
 back=$HOME/backup-test-back

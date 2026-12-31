@@ -170,12 +170,13 @@ fn left_out(said: &str) -> Vec<&str> {
         .collect()
 }
 
-/// Waits until everything written to the drive is really on it.
-fn write_out(folder: &Path) -> std::io::Result<()> {
+/// Waits until everything written to the drive is really on it. `on_drive`
+/// has to be opened before the copying starts: Linux tells it about every
+/// write that failed since then, and one opened later can miss some.
+fn write_out(on_drive: &std::fs::File) -> std::io::Result<()> {
     use std::os::unix::io::AsRawFd;
-    let dir = std::fs::File::open(folder)?;
     // SAFETY: syncfs on a file descriptor we own.
-    if unsafe { libc::syncfs(dir.as_raw_fd()) } != 0 {
+    if unsafe { libc::syncfs(on_drive.as_raw_fd()) } != 0 {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())
@@ -204,6 +205,8 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
             folder.display()
         )
     })?;
+    let on_drive = std::fs::File::open(folder)
+        .with_context(|| format!("Not backed up: couldn't open {}", folder.display()))?;
 
     let mut progress = crate::progress::Ticker::new();
     progress.step("Backing up your files", None, None);
@@ -220,9 +223,9 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
         }
     };
     progress.step("Writing the last of it to the drive", None, None);
-    write_out(folder)
+    write_out(&on_drive)
         .and_then(|()| std::fs::rename(&working, &finished))
-        .and_then(|()| write_out(folder))
+        .and_then(|()| write_out(&on_drive))
         .context(
             "Not backed up: the drive stopped answering at the very end.\n  \
              Check that it's plugged in and mounted, then run the same command again",
