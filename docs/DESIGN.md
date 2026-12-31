@@ -1557,7 +1557,9 @@ be undone, and the design says so.
   for surfaces (`#0B0B0D`, `#0D0D0F`, `#111113`), hairline borders
   (`#1C1C1F`, `#26262A`), warm white text (`#F2F1EE`), muted text
   (`#9A9AA0`), faint text (`#5C5C63`). No colored wallpapers behind the
-  boot screens or installer.
+  boot screens or installer. **The installer has the website's colours
+  instead** (decided December 31, 2026): charcoal with lavender, and a light
+  look. The start and the unlock screen stay black.
 - **Color means something.** One accent, used sparingly: the focused window,
   the main button, the current item. Default is **Paper** (the off-white, so
   the default look is fully monochrome); choices are Amber `#F5B85C`, Mint
@@ -1883,29 +1885,24 @@ by hand. Following principles 8 and 9:
   builds `bunny install --yes --disk … --user … --password-stdin` and shows
   what bunny prints. Not yet: the step counter and top bar, Utilities, the
   map, the `bunny.toml` panel, the desktop choice, Wi-Fi.
-- **Layout (decided November 2026):** not the sidebar-and-steps layout
-  most Linux installers share. Full-screen black with a centered column, a
-  small top bar (installer name, a Utilities menu, language, Wi-Fi, battery,
-  and the `{ } bunny.toml` button), and **one decision per screen**: a step
-  counter (`02 / 07  REGION`), a big title, a line of explanation, the
-  choice, and Back / Continue at the bottom. See "Look and feel".
-- **bunny.toml panel:** hidden by default. When opened it slides in from the
-  right, the content moves aside, and the file fills in section by section
-  as you answer, with the current section highlighted. The summary links to
-  it ("See the file this creates").
-- Flow: welcome (language) → region → disk (whole disk or alongside the
-  system it found, encryption on) → account → desktop → color → summary →
-  installing → done.
-- **Region:** a dotted world map. Clicking a city sets the country, time
-  zone and keyboard; scrolling, pinching or +/− zooms in and shows more
-  cities; dragging moves the map. Choosing a country or time zone from the
-  lists below moves the pin there. Shows the local time and coordinates.
-- **Utilities menu:** "Use the terminal instead" switches to a text console
-  that says: welcome to the Bunny Linux installer (terminal mode), how to get back
-  (`bunny-install --gui`, or Ctrl+Alt+F1), the install guide's URL ("Installing
-  by hand"), and the commands to start from the Baseline config or install
-  from your own. For people who want to leave the Baseline and set up
-  everything themselves. Also: Reset an installed Bunny Linux, Disks, logs.
+- **Layout (gone through again December 31, 2026; the parts are in the
+  roadmap, "Graphical installer: next parts"):** not the sidebar-and-steps
+  layout most Linux installers share. One full screen, **one question at a
+  time**, a big title, a line of explanation, the choice, and Back / Continue.
+  A line along the bottom shows the steps, and the same line shows the
+  progress during the install.
+- **Three tabs at the top: Installer, Terminal, Guide.** The installer stays
+  where you left it. "I'll do it myself" on the welcome opens the terminal.
+  The whole Guide is on the USB; a newer one is only fetched when someone
+  presses the button for it.
+- Flow: welcome → place → Wi-Fi → disk (encryption on) → you → desktop →
+  check → installing → done, or stopped with a way on. Only the last button
+  before the install erases anything.
+- **Place:** a map and two menus, country and closest city. Pressing the map
+  sets both; scrolling, pinching and dragging move it. It sets the time zone
+  and the Wi-Fi country and suggests the keyboard. It works offline: nothing
+  asks a service where you are.
+- **`bunny.toml`** is behind "Show the file this writes" on the check step.
 - "Restore from config" rebuilds a machine from a git repo or USB.
 - **Partitioning, three ways** (decided November 2026):
   1. **Guided** (default, fully supported): pick a disk; the standard layout
@@ -2035,9 +2032,11 @@ Needs the Baseline image (phases 6 and 7).
 
 ### ISO
 
-- **Bunny Linux Net** (target ~300–400 MB) and **Bunny Linux Offline** (target ~1.5 GB).
+- **One image, online only, under 1 GB** (decided December 31, 2026; about
+  900 MB today). An offline image only if people ask for one.
 - No desktop, no Wayland, no Mesa, no Portage or Python on the USB. BusyBox
-  userland is fine there.
+  userland is fine there. The installer's three tabs may need a tiny
+  compositor, the one exception: decided once its size is measured.
 - **Current behaviour (the first, minimal image):** `tools/build-iso.sh`
   builds it from Gentoo's stage3 with prebuilt packages: gentoo-kernel-bin,
   linux-firmware, the disk tools, dhcpcd + iwd, chrony, git and bunny.

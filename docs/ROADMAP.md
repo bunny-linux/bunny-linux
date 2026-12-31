@@ -1745,8 +1745,8 @@ go into 0.2:
      install the format's tools).
    - **During an install, the same choices for every other drive.** The
      system's own drive keeps btrfs as the answer Enter gives, because undo
-     needs it. ext4 and XFS become a choice there too, under "More
-     choices", saying plainly what you give up: no undo, no earlier
+     needs it. ext4 and XFS become a choice there too, under
+     "Advanced", saying plainly what you give up: no undo, no earlier
      versions of your files. Each is a real install test, so they come
      last, one at a time. Until then `--mounted` is the way.
    - Hotspot: CLAUDE.md's review gates apply to every step.
@@ -3505,46 +3505,105 @@ to-do list. Appearance work comes last and a little at a time.
       decision per screen, Utilities menu. Working and plainly styled first;
       the mockups' finished look comes in phase 9. Part 1 (merged, #96): the screens
       over `bunny install`, `--demo` and `--screenshots`, on the live USB.
-      Still to do: step counter and top bar, Utilities, the map, the
-      `bunny.toml` panel, the desktop choice, Wi-Fi, a searchable time
-      zone/city and keyboard-layout dropdown (plain text fields for now,
-      noted in testing November 23, 2026)
-- [ ] **Graphical installer: next parts** (decided with the maintainer,
-      November 30, 2026; after the "Stability first" gate, **mockups first**).
-      **Off the USB from December 12 until all of this is done**, Wi-Fi
-      first; it comes back in 0.2 or a later version, whenever it's ready:
-  - [~] **Mockups** of everything below, for the maintainer to choose from
-        before any of it is built. **Near done** (November 30, 2026; the
-        maintainer may still move things around, then we revisit): a Design
-        canvas in the maintainer's Claude artifacts, "Bunny Linux installer:
-        choose your desktop". Decided in it:
-    - Welcome: a title with a slow sheen of light (also on "Installing");
-      **Install Bunny Linux** and **Terminal** buttons, "I'll do it myself ·
-      install by hand, with the guide" under the Terminal one. No "try it"
-      mode (the USB has no desktop).
-    - Disk: an OS tag on each disk ("Windows 11", or any Linux); **Erase the
-      disk** or **Install next to <OS>** (less important); the button turns
-      red, "Erase and continue"; zram and Undo lines with an (i) that
-      explains them in plain words; **Advanced…** opens a sheet of normal
-      menus, each showing the bunny.toml line it writes.
-    - Account: one password also unlocks the disk (said on screen); user and
-      computer names fill in from your name; time zone stays here; profile
-      picture and more users after installing. Auto-login only appears when
-      Bunny Desktop is chosen; others set it in bunny.toml.
-    - Desktop: Bunny Desktop (In progress) · A desktop of your choice ·
-      Server (a recommended server setup: SSH, firewall, daily advisory
-      checks, time sync, logs, Undo, optional Tailscale). Each desktop comes
-      with its own suite to tick (Hyprland: hyprpaper, hyprlock, hypridle,
-      hyprshot, hyprpolkitagent, hyprsunset, …; Sway its sway tools; KDE its
-      apps).
-    - Ready to install: a plain list with **Change** links to each step,
-      bunny.toml folded behind "Show bunny.toml", one-click Install.
-    - Still to draw: the "All done" screen (restart, take the USB out).
+      Still to do: the next item, and a searchable time zone and
+      keyboard-layout list (plain text fields for now, noted in testing
+      November 23, 2026)
+- [ ] **Graphical installer: next parts** (planned November 30, 2026; gone
+      through again with the maintainer, screen by screen, on December 31).
+      **Off the USB from December 12 until it's finished**; it comes back in a
+      later version, whenever it's ready. The measure for every part (the
+      maintainer): "functional, make sense, are important, not gimmicky".
+  - [x] **Mockups** (December 31, clickable from start to finish, in the
+        maintainer's Claude artifacts: "Installing Bunny Linux"). They replace
+        the ones from November. Decided in them:
+    - **One full screen, no desktop behind it, and one question at a time.**
+      The start is black with the logo and a thin line, no text. The
+      installer has the website's colours: charcoal with lavender, and a
+      light look.
+    - **Six steps:** place, Wi-Fi, disk, you, desktop, check. A line along
+      the bottom shows them, and the rabbit from the logo hops from one to
+      the next. During the install the same line shows how far it is. Nobody
+      waits for the hop, and it stands still for people who asked for less
+      motion.
+    - **Welcome:** "Start", and "I'll do it myself", which opens the terminal.
+    - **You:** one password unlocks the disk and logs you in, said on screen.
+      The keyboard is suggested from the country.
+    - **Desktop:** Hyprland, Mango, Plasma, Sway or none, each as it comes
+      from its makers, as if installed by hand. Programs ready-made or
+      compiled.
+    - **Check:** the answers with "Change" on each, and `bunny.toml` behind
+      "Show the file this writes". **Only the last button erases anything,**
+      it says what goes ("Windows 11 and everything else"), and it's the only
+      thing in that colour.
+    - **Done:** take the USB stick out, restart.
+  - [ ] **Where are you?**, before Wi-Fi, because the country decides which
+        Wi-Fi channels Linux may use. A map and two menus, country and closest
+        city, that do the same thing: pressing the map picks both and zooms
+        in. The wheel, a pinch and dragging work too, with "Show the whole
+        world" to go back. It says what time it is there, so a wrong pick
+        shows.
+    - Everything is on the USB. **Nothing asks an online service where you
+      are.**
+    - bunny doesn't set the Wi-Fi country today, so that comes first, in the
+      terminal installer too. Some Wi-Fi chips decide it themselves and
+      ignore it; the Guide should say so.
+    - The map: Natural Earth (public domain), and the cities of the time zone
+      database, about 400 KB together. Both on the Credits page. Decide what
+      it shows where borders are disputed.
+    - Done only when zooming works from the real USB, with a wheel and with a
+      trackpad (check first what Slint supports).
+  - [ ] **Wi-Fi:** the networks with their signal, and the password. The new
+        system keeps the network, so it's online at its first start. A cable
+        needs no step ("Connected by cable"). Hidden networks: "Other…".
+  - [ ] **Three tabs: Installer, Terminal, Guide.** You can switch at any time,
+        and the installer stays where you left it.
+    - **Terminal:** up to four, to flip between, with a plus to open another.
+      The welcome names `bunny install`, `bunny wifi` and the way back.
+    - **Guide:** the whole Guide is on the USB (7 MB, 1.5 MB compressed) and
+      works offline, for the bunny on that USB. Its commands have "Put it in
+      the terminal", which types them but doesn't run them. The website's
+      search needs a browser, so this needs a search of its own. Same pages
+      as "The Guide, offline, on the USB" above.
+    - **"Get the newest Guide" is a button.** Nothing asks bunnylinux.org
+      before someone presses it, not even for a version number. The USB's
+      copy stays, one press away. Its commands end up in a terminal with
+      full rights, so a downloaded Guide is checked to be ours before it's
+      shown.
+    - This needs a small graphical session on the USB (a tiny compositor)
+      instead of drawing straight to the screen. Measure what it adds.
+  - [ ] **"Advanced" on the disk step** (the maintainer, December 31): a quiet
+        link, so the step itself stays simple. Not in the mockups yet.
+    - **Encryption** on or off (on is recommended).
+    - **Swap:** compressed in memory (zram, recommended), a swap file as well,
+      one big enough to hibernate, or none. The terminal installer asks both
+      of these today.
+    - **Filesystem:** btrfs, recommended and chosen, because bunny's undo is
+      built on its snapshots. ext4 and XFS come with after-alpha item 20, last,
+      with a plain "you lose undo", from the boot menu too.
+    - Pressing Continue without opening it is still the recommended setup.
+  - [ ] **When it goes wrong:**
+    - **"The install stopped."** What happened in plain words, that the disk
+      is already erased and the USB stick has to stay in, "Try again" (keeps
+      the answers), "Check the Wi-Fi", and a report saved on the USB stick,
+      without passwords, sent nowhere. Check first whether the USB can be
+      written to while the system runs from it.
+    - **"Can't see your drive?"** The steps for Intel's VMD setting, with
+      "Restart into the settings" and "Look again", and a warning for a
+      Windows people want to keep. It shows by itself when there's no drive.
+  - [ ] **Accessible from the first screen:** a small button, and a shortcut
+        that works before you can see anything, for a screen reader, bigger
+        text, high contrast and less motion. The installed system keeps the
+        choice. Tried by people who use these every day.
+  - [ ] **On battery?** Say so before the install starts, a long one above all.
+  - [ ] **Installing next to Windows** (or another system). Not possible yet,
+        and the disk step says so. More important than anything decorative
+        (agreed with the maintainer). A disk hotspot, so by the review gates.
+  - [ ] **Start from your own config:** a file or a git repository, like
+        `--config` in the terminal. Not in the mockups yet.
   - [ ] **Installer: compile everything** (the maintainer, December 12). A
-        choice on the Advanced sheet (or the Ready screen): **Download
-        ready-made programs** (recommended, minutes) or **Compile everything
-        on this computer** (hours; tuned to this CPU), saying plainly how
-        long it takes. The terminal installer gets the same as
+        choice on the desktop step: **Ready-made** (recommended, minutes) or
+        **Compiled here** (hours; tuned to this CPU), saying plainly how long
+        it takes. The terminal installer gets the same as
         `--compile-all`. It writes `[build]` without `"getbinpkg"` and with
         `-march=native`, and the install compiles from the first package
         (today the base system always comes prebuilt, and a config's
@@ -3572,38 +3631,10 @@ to-do list. Appearance work comes last and a little at a time.
           flowing into the boot animation. Esc shows the text underneath.
   - [ ] **Save bunny.toml…** on the summary screen (an idea): keep the
         config to install an identical second computer.
-  - [ ] **Shorter, simpler buttons** (the maintainer, December 12, for the
-        full graphical installer): "Install" instead of "Install Bunny
-        Linux", and a short word for the terminal choice (see the next item).
-  - [ ] **"I'll do it myself"** replaces "Use the terminal instead", with a
-        plain subtitle ("Opens a terminal, for manual installs"). Fallback
-        names if it reads too cute: "Advanced install", "Manual install",
-        "Terminal". A quiet link at the bottom of the welcome screen, plus a
-        **Tools** menu in the top bar (Terminal, Disks, Wi-Fi, Installer log,
-        SSH) like macOS Recovery's Utilities.
-  - [ ] **The installer stays open**: the terminal opens beside it and you
-        can go back where you left off (Ctrl+Alt+F1 on the console, or a tab;
-        choices so far are kept, maybe written to bunny.toml). A short sheet
-        the first time says how to come back. Shortcut: Ctrl+Alt+T / F2.
-  - [ ] **Terminal welcome** in the installer's tone: `bunny install`,
-        `bunny wifi`, the guide's "Installing by hand", how to get back, and
-        how to start from the Baseline or your own config.
-  - [ ] **Three tabs: Installer · Terminal · Guide.** The guide is on the
-        USB (2.7 MB, about 0.7 MB compressed, so it barely changes the
-        image's size; works offline; offers the newest version when online), with
-        Copy and **Run in terminal** buttons on commands. Copy and paste
-        between them needs a small graphical session on the USB (a tiny
-        compositor with the installer, a terminal app and a docs viewer)
-        instead of drawing straight to the screen: decide with the mockups,
-        watching the USB's size.
-  - [ ] **Tools → Allow access from another computer**: turns on SSH and
-        shows the address and a one-time password (QR code later). Off by
-        default.
-  - [ ] **Network dropdown in the top bar**: Wi-Fi networks with signal and
-        lock icons, password, "Other…" for hidden ones; Ethernet detected by
-        itself ("Connected by cable"). NetworkManager underneath, and the
-        network you join is copied to the installed system so it's online
-        after the first restart.
+  - [ ] **Later, not in the first version:** a recommended server setup
+        (SSH, firewall, advisory checks, time sync), each desktop's own tools
+        to tick, and SSH for help from another computer (off by default, with
+        a one-time password).
 - [ ] Guide: "Installing by hand" chapter (what terminal mode points to)
 - [ ] **Reset:** `bunny reset` (keep files; undoable, saves the system first)
       and "Erase everything" from the USB
@@ -3633,7 +3664,12 @@ to-do list. Appearance work comes last and a little at a time.
         Binky leave, the screen fades to black, and the boot animation
         takes over (DESIGN.md "No text, start to finish"). Reopening
         windows after logging in isn't wanted.
-- [ ] ISO build (Net and Offline editions), checksums and signatures
+- [ ] **One USB image, online only, under 1 GB** (the maintainer, December 31:
+      "So we can keep the ISO light"). The install downloads what it needs, as
+      today. An offline image only if people ask for one. Today's image is
+      about 900 MB with only the terminal installer, so everything above has
+      about 100 MB: check the size in every PR that adds to the USB
+      (`tools/iso/sizes.sh` shows what takes the space).
 - [ ] Hosting: GitHub Releases + Cloudflare R2
 - [ ] Quickshell, MangoWM and theme ebuilds in `bunny-overlay` (the repo
       itself is set up during Upkeep), with a job that opens a PR when upstream
