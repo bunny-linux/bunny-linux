@@ -804,6 +804,21 @@ the fix is in `daily/keep-glibc`):
     on over that connection, a new connection still gets in; and port 22 stays
     closed.
 
+63. [ ] **gcc never updates on a processor with fast and slow cores when
+    `cflags` has `-march=native`** (the G16, December 30). The two kinds of
+    cores report different cache sizes, and gcc's ebuild stops on purpose:
+    "Varying l1-cache-size found, aborting". bunny kept gcc back and said
+    "Often a newer version fixes it: run `bunny update` again in a few days".
+    That's wrong here: it stops the same way every time. Fix: recognise the
+    message, say what it is in plain words, and give the line to write, with
+    the processor's exact name (`-march=<name>`, which bunny can ask the
+    compiler for; the Guide's "Your processor's exact name instead of
+    -march=native" does it by hand). Better still, never get there: when this
+    computer has both kinds of cores, the installer's starter config and `bunny
+    hardware` write the exact name instead of `native`. The Guide's compiling
+    page gets an "If you see this" box. Test: the explanation from a saved log,
+    and the choice from a made-up list of cores (a VM has only one kind).
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
