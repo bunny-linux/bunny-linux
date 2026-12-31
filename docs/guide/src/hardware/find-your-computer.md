@@ -13,7 +13,7 @@ together, so one page covers all of it.
 
 | Laptop | Processor and graphics | Its page |
 |---|---|---|
-| ASUS ROG Zephyrus G16 (GU605CM, 2025) | Intel Core Ultra 9 285H, NVIDIA GeForce RTX 5060 | [What works, and two fixes](asus-rog-zephyrus-g16-gu605cm.md) |
+| ASUS ROG Zephyrus G16 (GU605CM, 2025) | Intel Core Ultra 9 285H, NVIDIA GeForce RTX 5060 | [What works, and three fixes](asus-rog-zephyrus-g16-gu605cm.md) |
 
 **You have a PC, or your laptop isn't there?** Go by part:
 
