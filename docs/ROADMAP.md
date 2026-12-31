@@ -748,7 +748,8 @@ the fix is in `daily/keep-glibc`):
     list of what's in and what waits, and why.
 
 60. [ ] **`bunny update`: a "no" after Portage was updated leaves the old
-    lock.** Found in the code on December 30, not tried on a system yet.
+    lock.** For the fixes week from January 4, before `bunny update <package>`
+    is built. Found in the code on December 30, not tried on a system yet.
     `bunny update` updates Portage first, on its own, then shows the rest of
     the list and asks. Say no there, and bunny says "Nothing was changed."
     and puts back the pins of the old lock. But Portage was changed, and the
@@ -1741,7 +1742,9 @@ go into 0.2:
      what's missing. The installer last, if ever.
 
 23. [ ] **Update one program: `bunny update <package>`** (outside review,
-   December 30; the maintainer said yes the same day). `bunny update` always
+   December 30; the maintainer said yes the same day). **When:** the first new
+   feature of the building week from January 11, after fix 60, which is in the
+   same code (the maintainer, December 30). `bunny update` always
    updates everything, so a security fix for one program means taking every
    other update too. Update only the named package and what it needs, show
    the plan and ask as usual, save a generation first, and change only those
