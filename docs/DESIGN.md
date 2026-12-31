@@ -161,6 +161,28 @@ installed version of every package from `/var/db/pkg` (keyed `cat/name`, or
 `cat/name:slot` when several slots are installed). `bunny plan` shows any
 difference between the system and the lock.
 
+**USE flags in the lock** (December 31, 2026; first step of "the lockfile as
+an integrity boundary", roadmap 4f.1): a `[use]` table notes, for every
+package that has flags, the ones that are on: Portage's `USE` file cut down to
+the package's own `IUSE`, so profile and package defaults are in it too.
+
+- **A record, not a pin.** `bunny.toml`, the host file and the profile decide
+  the flags; holding them in the lock as well would give one flag two owners.
+  `bunny switch` never puts a flag back to the lock's.
+- **Compared only at the same version.** A moved version is already shown, and
+  often has other flags anyway. `bunny diff` lists every package and exits 1
+  (two such computers aren't the same); `bunny plan` shows five; `bunny
+  status` keeps its ✓, because the versions are right, and adds a line.
+- **A switch with nothing else to do notes changed flags and says so,** but
+  never while a version differs: writing the lock would accept that too.
+- **An older lock** has no `[use]`. That isn't a difference; `bunny diff` says
+  the flags weren't compared, and the next switch adds them. An older bunny
+  ignores the table, and leaves it out when it writes the lock.
+- **Not in it yet: compiled here, or downloaded ready-made.** Portage's
+  `BINPKGMD5` looks like the answer but isn't: with `FEATURES=buildpkg` a
+  package compiled here gets it too (read in Portage 3.0.84's
+  `EbuildBuild.py`). It's also an MD5, not the SHA512 that 4f.1 asks for.
+
 **Part 2:** `bunny switch` pins every locked package with a Portage mask
 (`/etc/portage/package.mask/zz-bunny-lock`, one `>cat/pkg-<locked version>`
 line each), so a switch never moves past the locked versions, and a package

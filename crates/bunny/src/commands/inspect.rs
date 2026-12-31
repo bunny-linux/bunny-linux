@@ -81,7 +81,7 @@ pub(crate) fn lock_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     if path.exists() {
         let old = lock::load(&path)?;
         let drift = lock::compare(&old, &new);
-        if drift.is_empty() {
+        if drift.is_empty() && !drift.flags_not_noted {
             println!("✓ {} is already up to date.", path.display());
             return Ok(ExitCode::SUCCESS);
         }
@@ -100,6 +100,12 @@ pub(crate) fn lock_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
         }
         for (repo, old_s, new_s) in &drift.repos {
             println!("  ~ {repo} package tree: {old_s} → {new_s}");
+        }
+        for package in &drift.flags {
+            println!("  ~ {}", package.as_change());
+        }
+        if drift.flags_not_noted {
+            println!("  + the USE flags each package was built with");
         }
     }
     std::fs::write(&path, lock::render(&new)?)

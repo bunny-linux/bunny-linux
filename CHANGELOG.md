@@ -12,6 +12,12 @@ a minor version can change how things work).
 
 ### Added
 
+- **`bunny.lock` also notes the USE flags each package was built with.** Two
+  computers with the same versions can still be built differently, and bunny
+  used to call them the same. `bunny diff` now lists those packages and which
+  flags differ; `bunny plan` and `bunny status` mention them. The flags are
+  only noted, not held. A lock you already have gets them at the next
+  `bunny switch`.
 - **Earlier versions of your files.** With `earlier_versions = true` under
   `[backup]`, bunny keeps a snapshot of `/home` every hour (one an hour for
   a day, one a day for a month, then one a week), on the same drive.

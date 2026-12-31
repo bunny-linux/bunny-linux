@@ -910,6 +910,12 @@ unattended sessions.
       Locally compiled packages also record the toolchain; bit-for-bit
       rebuilds stay a separate, stronger promise for later. Item 8 says
       which promise bunny makes.
+      - [~] First step, `daily/lock-use-flags`: the lock notes each
+        package's effective USE flags, and bunny says when they differ.
+      - [ ] Next: compiled here or ready-made, and the package file's
+        SHA512. Portage's `BINPKGMD5` can't tell the two apart (DESIGN.md
+        "Lockfile"), so bunny has to note it while it installs. Stopping on
+        a mismatch, and which signing keys to trust, need a design first.
    2. **Trial boots with automatic fallback:** a switch that changes the
       kernel or boot files marks the new generation "on trial"; a late
       OpenRC service marks it good once a clear health point is reached
@@ -2642,6 +2648,8 @@ everything. Bunny's likely shape, to be designed properly first:
       also record each package's effective USE flags (from
       `/var/db/pkg/*/USE`) so `bunny plan` can say "same versions, different
       build options" instead of calling two machines the same.
+      (`daily/lock-use-flags`: the USE flags, shown by `diff`, `plan` and
+      `status`. Compiler options aren't in it.)
 - [ ] **Say plainly what's not part of "the same system":** user data,
       secrets and keys are a third layer (after bunny.toml and the host
       file), backed up and restored separately, never put in the config. A

@@ -27,7 +27,7 @@ can notice; bunny sends no name, no ID and no list of what's on your computer.
 | `bunny wifi`, after joining | Your network's name lookup (DNS): "where is `distfiles.gentoo.org`?", to see if you're really online | That one question |
 | `bunny install` | Gentoo's servers for the system, and a public time server (`pool.ntp.org`) to set the clock | Your IP address, and which files you download |
 | A preview bunny (the testing version, `bunny-9999`), on an update | GitHub, to ask for the newest version | Your IP address |
-| `bunny publish` | The git repository **you** chose for your config | Your config, so choose a private one if you want it private |
+| `bunny publish` | The git repository **you** chose for your config | Your config and `bunny.lock`: your packages, their versions and the USE flags they were built with (some name your processor's features or graphics card). So choose a private one if you want it private |
 
 `bunny status`, `bunny check` and the check at every start only read your own
 computer. Their results stay there, unless you turned on `report = "auto"`

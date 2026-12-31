@@ -71,6 +71,7 @@ tests.
 | `diff.rs` | Config and system side by side, with both ways to fix each difference. |
 | `import.rs` | Writes a `bunny.toml` from an existing system. |
 | `lock.rs` | `bunny.lock`: exact versions, the pins, and comparing them with the system. |
+| `lock_flags.rs` | The USE flags in `bunny.lock`: reading, comparing and showing them. |
 | `repo.rs` | What's available to install (the repositories' metadata). |
 | `status.rs` | `bunny status`: gathering and rendering are kept apart, so rendering is testable. |
 | `glsa.rs` | Gentoo security advisories, through `glsa-check`. |

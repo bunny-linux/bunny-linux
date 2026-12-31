@@ -44,6 +44,7 @@ mod last_start;
 mod lines_to_write;
 mod live_bunny;
 mod lock;
+mod lock_flags;
 mod lock_hold;
 mod make_conf;
 mod microcode;

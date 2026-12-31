@@ -20,13 +20,17 @@ pub struct Diff<'a> {
 
 impl Diff<'_> {
     pub fn is_empty(&self) -> bool {
+        self.config_matches() && self.drift.is_none_or(Drift::is_empty)
+    }
+
+    /// The system is what the config asks for, whatever the lock says.
+    fn config_matches(&self) -> bool {
         self.plan.is_empty()
             && self.plan.extra_services.is_empty()
             && self.plan.extra_repositories.is_empty()
             && self.plan.missing_services.is_empty()
             && self.plan.security.is_empty()
             && self.plan.boot.is_empty()
-            && self.drift.is_none_or(Drift::is_empty)
     }
 
     pub fn render(&self) -> String {
@@ -43,6 +47,12 @@ impl Diff<'_> {
                     ""
                 }
             );
+            if self.drift.is_some_and(|d| d.flags_not_noted) {
+                out.push_str(
+                    "  bunny.lock doesn't note USE flags yet (an older bunny wrote it), so \
+                     they\n  weren't compared. The next `bunny switch` adds them.\n",
+                );
+            }
             return out;
         }
         let _ = writeln!(out, "Comparing {} with this system.\n", self.config);
@@ -332,7 +342,7 @@ impl Diff<'_> {
         out.push_str(&bunny_setup(p));
 
         // Versions
-        if let Some(drift) = self.drift.filter(|d| !d.is_empty()) {
+        if let Some(drift) = self.drift.filter(|d| !d.versions_match()) {
             out.push_str("Versions (bunny.lock)\n");
             for (name, locked, now) in &drift.changed {
                 let _ = writeln!(out, "  {name}   {now} installed, {locked} locked");
@@ -348,6 +358,17 @@ impl Diff<'_> {
                     out,
                     "  the {repo} package tree   {now} now, {locked} locked"
                 );
+            }
+            out.push('\n');
+        }
+
+        // USE flags the packages were built with
+        if let Some(drift) = self.drift.filter(|d| !d.flags.is_empty()) {
+            out.push_str(&crate::lock_flags::render(&drift.flags, usize::MAX));
+            // It says what to do about them. With nothing else to do, the
+            // two ways out below don't apply.
+            if self.config_matches() && drift.versions_match() {
+                return out;
             }
             out.push('\n');
         }
@@ -1285,6 +1306,50 @@ mod tests {
         assert!(text.contains("app-misc/tmux   3.6b installed, 3.6a locked"));
         assert!(text.contains("app-text/tree   2.2.1 installed, not in the lock"));
         assert!(text.contains("  Accept the installed versions:\n    bunny lock\n"));
+    }
+
+    #[test]
+    fn flags_that_couldnt_be_compared_are_said() {
+        let p = Plan::default();
+        let drift = Drift {
+            flags_not_noted: true,
+            ..Drift::default()
+        };
+        let d = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: Some(&drift),
+        };
+        assert!(d.is_empty());
+        let text = d.render();
+        assert!(text.contains("No differences"), "{text}");
+        assert!(text.contains("doesn't note USE flags yet"), "{text}");
+        assert!(text.lines().all(|l| l.chars().count() <= 80), "{text}");
+    }
+
+    #[test]
+    fn other_use_flags_alone_dont_ask_for_a_switch() {
+        let p = Plan::default();
+        let drift = Drift {
+            flags: vec![crate::lock_flags::OtherFlags {
+                package: "app-misc/tmux".into(),
+                only_here: vec!["utempter".into()],
+                only_locked: vec![],
+            }],
+            ..Drift::default()
+        };
+        let d = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: Some(&drift),
+        };
+        assert!(!d.is_empty(), "two such computers aren't the same");
+        let text = d.render();
+        assert!(text.contains("built with other USE flags"), "{text}");
+        assert!(text.contains("    system only   utempter\n"), "{text}");
+        // The config already matches, so a switch would change no package.
+        assert!(!text.contains("To make the system match"), "{text}");
+        assert!(!text.contains("Versions (bunny.lock)"), "{text}");
     }
 
     #[test]

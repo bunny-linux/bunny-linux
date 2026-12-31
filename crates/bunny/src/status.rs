@@ -32,6 +32,12 @@ pub enum LockState {
     Unreadable,
     /// Installed versions match the lock, which has this many packages.
     Matches(usize),
+    /// Installed versions match the lock, but some packages are built with
+    /// other USE flags than it notes. Nothing to fix, so still a ✓.
+    OtherFlags {
+        packages: usize,
+        other: usize,
+    },
     /// This many packages (or package trees) differ from the lock.
     Differs(usize),
     /// Installed packages the lock doesn't list yet, and nothing else.
@@ -201,6 +207,11 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                 let drift = lock::compare(&locked, &now_lock);
                 if drift.is_empty() {
                     LockState::Matches(locked.packages.len())
+                } else if drift.versions_match() {
+                    LockState::OtherFlags {
+                        packages: locked.packages.len(),
+                        other: drift.flags.len(),
+                    }
                 } else if drift.only_new_packages() {
                     LockState::NewPackages(drift.extra.len())
                 } else {
@@ -383,7 +394,10 @@ impl Status {
     pub fn all_good(&self) -> bool {
         matches!(self.config_state, ConfigState::Matches)
             && self.extra_services.is_empty()
-            && matches!(self.lock_state, LockState::Matches(_))
+            && matches!(
+                self.lock_state,
+                LockState::Matches(_) | LockState::OtherFlags { .. }
+            )
             && self.generations.is_some()
             && !self.reboot_pending
             && (self.unfinished.is_none() || self.unfinished_running)
@@ -734,6 +748,26 @@ impl Status {
                 "Versions",
                 &format!("all {n} packages match bunny.lock"),
             ),
+            LockState::OtherFlags { packages, other } => {
+                line(
+                    &mut out,
+                    "✓",
+                    "Versions",
+                    &format!("all {packages} packages match bunny.lock"),
+                );
+                more_wrapped(
+                    &mut out,
+                    &format!(
+                        "{} built with other USE flags than bunny.lock notes: see `bunny \
+                         diff`. The next `bunny switch` notes the new ones.",
+                        if *other == 1 {
+                            "One was".to_string()
+                        } else {
+                            format!("{other} were")
+                        }
+                    ),
+                );
+            }
             LockState::NewPackages(n) => {
                 line(
                     &mut out,
@@ -2557,6 +2591,28 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("a switch"), "{text}");
+    }
+
+    #[test]
+    fn packages_built_with_other_flags_are_named_but_not_a_problem() {
+        let mut s = good();
+        s.lock_state = LockState::OtherFlags {
+            packages: 812,
+            other: 3,
+        };
+        assert!(s.all_good());
+        let text = s.render();
+        assert!(
+            text.contains("✓ Versions      all 812 packages match bunny.lock\n"),
+            "{text}"
+        );
+        assert!(text.contains("3 were built with other USE flags"), "{text}");
+        assert!(text.lines().all(|l| l.chars().count() <= 80), "{text}");
+        s.lock_state = LockState::OtherFlags {
+            packages: 812,
+            other: 1,
+        };
+        assert!(s.render().contains("One was built with other USE flags"));
     }
 
     #[test]

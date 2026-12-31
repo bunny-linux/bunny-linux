@@ -23,12 +23,13 @@ The short version:
 Your system is described by two files (see
 [The big idea](../start/the-big-idea.md)):
 
-**`bunny.lock`** (written by bunny) records exactly two things:
+**`bunny.lock`** (written by bunny) records three things:
 
 | What | Details |
 |---|---|
 | Every installed package's **exact version** | All of them, not just the ones you listed. A package installed in several [slots](../glossary.md#slot) (like two Python versions) is listed once per slot. bunny turns these into pins: nothing newer than the locked version can be installed until you run `bunny update`. |
 | Each **package repository's snapshot** | The git commit (for repositories downloaded with git, like GURU) or the sync time (for Gentoo's main tree). This is a *record*: `bunny status` and `bunny diff` tell you when a tree has moved since the lock, but bunny doesn't move a repository back to the locked commit. |
+| The **USE flags each package was built with** | The ones that are on, wherever they came from. Also a *record*: `bunny diff` says "same versions, built with other USE flags", but your config, the host file and Gentoo's profile decide the flags ([more](lock-and-pins.md#same-versions-other-flags)). |
 
 **`bunny.toml`** (written by you) holds everything else that's pinned:
 your package list, services, [USE flags](../tasks/use-flags.md) per package
@@ -46,11 +47,12 @@ What **neither** file pins:
   `-march=native` meaning a different processor on each. NixOS goes this far;
   bunny aims for "same recipe". (See
   [Same recipe, not bit-for-bit](lock-and-pins.md#same-recipe-not-bit-for-bit).)
-- **Each package's final USE flags.** The flags you set are in `bunny.toml`,
-  but the ones that come from Gentoo's profile defaults aren't written down
-  anywhere a second computer could compare. *Planned:* `bunny lock` records
-  each package's flags, so `bunny plan` can say "same versions, different
-  build options".
+- **How each package was made.** The lock doesn't say yet whether a package
+  was compiled on that computer or downloaded ready-made, or which compiler
+  options it was built with.
+- **USE flags that come from Gentoo's profile.** The lock notes them, so
+  `bunny diff` shows when they differ, but nothing holds them: if Gentoo
+  changes a default, the next rebuild follows it.
 - **Your hardware.** The firmware *package* (`linux-firmware`) is pinned like
   any other, but your computer's own BIOS/UEFI, its devices and which drivers
   they need are not. That's what host files are for.
@@ -93,7 +95,7 @@ What can still differ:
 
 To check two computers match, run `bunny diff` on each: "✓ No differences:
 this system matches /etc/bunny/bunny.toml and bunny.lock" on both means the
-same packages, versions and settings. *Planned:* a published test that does
+same packages, versions, USE flags and settings. *Planned:* a published test that does
 this on two VMs every night.
 
 ## 3. What a generation holds

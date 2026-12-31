@@ -8,7 +8,8 @@ first](../start/after-installing.md#keep-your-config-in-git)). After this:
 Your system is two files:
 
 - `/etc/bunny/bunny.toml`: what you want
-- `/etc/bunny/bunny.lock`: the exact versions you have
+- `/etc/bunny/bunny.lock`: the exact versions you have, and the USE flags they
+  were built with
 
 ## Copy them over
 
@@ -56,6 +57,12 @@ you'd committed.
   graphics driver, Bluetooth tools) go in that machine's host file,
   `hosts/<computer name>.toml`, instead of the shared list. See
   [host files](../reference/config.md#host-files).
+- **Are the two really the same?** Copy the first computer's `bunny.lock` over,
+  and run `bunny diff` *before* `bunny switch`: a switch writes the lock again,
+  from the computer it runs on. "Same versions, built with other USE flags"
+  names each package that was built differently. Flags for the processor or
+  the graphics card are expected to differ
+  ([more](../reference/lock-and-pins.md#same-versions-other-flags)).
 - **Installing from scratch.** On a new computer, `bunny install --config
   github:you/my-system` installs Bunny Linux straight from your repository
   (see [bunny install, in detail](../reference/install.md)).
