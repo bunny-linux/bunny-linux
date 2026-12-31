@@ -1332,8 +1332,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     if config.boot.secure_boot && config.boot.loader == crate::boot::Loader::Limine {
         anyhow::bail!(
             "[boot] secure_boot works with GRUB for now, and this computer starts with Limine.\n  \
-             Limine needs a hash of every file in its menu to start with Secure Boot, which \
-             bunny doesn't write yet.\n  Fix: take `secure_boot = true` out of [boot] until \
+             With Secure Boot, Limine's menu has to be locked into Limine itself, which \
+             bunny doesn't do yet.\n  Fix: take `secure_boot = true` out of [boot] until \
              then; nothing was changed."
         );
     }

@@ -1546,7 +1546,14 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   the command line from the menu's own header (not `/proc/cmdline`, which is
   the live USB's during the install's first switch). A kernel install keeps
   the block; a switch writes it, an undo writes it without the undo entry,
-  `bunny clean` refreshes it. BLAKE2B hashes only with Secure Boot.
+  `bunny clean` refreshes it. BLAKE2B hashes only with `[boot] secure_boot`
+  (`boot/limine_hashes.rs`): worked out each time the menu is written, for
+  every kernel and startup image in it. A file of the main entries that can't
+  be read keeps the old menu; a lost undo copy only goes without its hash.
+  With them comes `hash_mismatch_panic: no`: Limine then asks before starting
+  a file that changed, until the menu's own hash is locked into it, when it
+  refuses whatever that line says. A switch still refuses the setting with
+  Limine until bunny does that part (`limine enroll-config`, then sbctl).
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*

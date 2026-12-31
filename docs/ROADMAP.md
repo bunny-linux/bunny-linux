@@ -678,6 +678,15 @@ after 28 and 29.
     back to a system that bunny hasn't set up. Fix: run one `bunny switch`
     first and check that `bunny diff` finds nothing, then start the cycles
     from there. Keep the check after each undo as strict as it is.
+56. [x] **No test started its installed system any more, and still said ✓**
+    (from the night of December 30: 0 of 19 on `main`; `daily/own-run`,
+    #613). `bunny install` shared `/run` with the system it runs on. A new
+    openssh in the new system then restarted the SSH server outside it,
+    which didn't come back. The runner took the VM's silence for "no start
+    wanted". Someone installing over SSH was locked out the same way. #613
+    (merged December 30) gives the new system its own `/run`, and the runner
+    says FAIL when it can't start the system. A ✓ from a real install in the
+    night of December 30 doesn't count as a full pass.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -3707,6 +3716,17 @@ instead of assuming. btrfs stays required for undo.
         sign kernels with sbctl (that changes them and breaks the hashes).
         Both copies of Limine's EFI file (its own and the fallback
         `BOOTX64.EFI`) need the enrolled hash.
+        - [~] The hashes (`daily/limine-hashes`, `boot/limine_hashes.rs`):
+              with `secure_boot = true`, `bunny boot-menu`, the kernel hook
+              and an undo write them. A switch still refuses the setting.
+        - [ ] Then `limine enroll-config`, and the switch stops refusing.
+              To solve first: the menu and Limine's two copies are three
+              files, and a power cut between them leaves a Limine that
+              refuses its menu. Limine reads a `limine.conf` next to its own
+              program first, so each copy can have its own menu and be
+              replaced one after the other. Every rewrite of the menu (hook,
+              undo, clean) must then lock and sign again, and `bunny switch`
+              must not sign kernels after the hashes are made.
         - [~] First, the by-hand way for a computer that has both Bunny's
           start and the Fortnite one (the maintainer, December 28: switching
           Secure Boot on and off each time is the annoying part): only sign

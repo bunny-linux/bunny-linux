@@ -27,10 +27,12 @@
 //! `[boot] other_starts` ([`super::other_starts`]) has a marked block too,
 //! right under this system's own entry.
 //!
-//! Not yet: file hashes (they come with Secure Boot: without it they protect
-//! nothing, and a stale hash would stop the computer from starting).
+//! With `[boot] secure_boot`, each file in the menu has its hash behind it
+//! ([`super::limine_hashes`]). A switch still refuses that setting with
+//! Limine (`plan.rs`) until bunny also locks the menu into Limine itself;
+//! `bunny boot-menu` follows it already.
 
-use super::other_starts;
+use super::{limine_hashes, other_starts};
 use anyhow::{Context, Result};
 use std::path::Path;
 
@@ -309,6 +311,9 @@ pub struct Inputs<'a> {
     pub going_back: Option<&'a str>,
     /// `[boot] other_starts`; `None` keeps the menu's own.
     pub other_starts: Option<&'a other_starts::Starts>,
+    /// A hash behind every file (`[boot] secure_boot`); `None` does as the
+    /// menu did before (an undo doesn't read the config).
+    pub hashes: Option<bool>,
 }
 
 /// Writes the menu. Returns whether it changed. Refuses to write a menu with
@@ -350,6 +355,11 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
         None => block(&old, other_starts::BEGIN, other_starts::END),
     };
     let new = render(&root_opts, inputs.kernel_options, &kernels, &others, &back);
+    let new = if inputs.hashes.unwrap_or(limine_hashes::has_hashes(&old)) {
+        limine_hashes::add(root, &new, BACK_BEGIN)?
+    } else {
+        limine_hashes::remove(&new)
+    };
     if new == old {
         return Ok(false);
     }
@@ -401,6 +411,7 @@ pub fn refresh(root: &Path, boot: &super::Boot, going_back: Option<&str>) -> Vec
             kernel_options: &boot.kernel_options,
             going_back,
             other_starts: Some(&boot.other_starts),
+            hashes: Some(boot.secure_boot),
         },
     ) {
         Ok(_) => {}
@@ -424,6 +435,7 @@ pub fn rewrite(root: &Path, going_back: Option<&str>) -> Option<String> {
             kernel_options: &options,
             going_back,
             other_starts: None,
+            hashes: None,
         },
     )
     .err()
@@ -500,6 +512,7 @@ mod tests {
             kernel_options: &["quiet".into()],
             going_back: None,
             other_starts: None,
+            hashes: None,
         };
         assert!(write(r.path(), &first).unwrap());
         assert!(
@@ -514,6 +527,7 @@ mod tests {
             kernel_options: &[],
             going_back: None,
             other_starts: None,
+            hashes: None,
         };
         assert!(write(r.path(), &later).unwrap());
         let text = std::fs::read_to_string(r.path().join(CONF)).unwrap();
@@ -534,6 +548,7 @@ mod tests {
             kernel_options: &[],
             going_back: None,
             other_starts: None,
+            hashes: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("no kernel"), "{err}");
@@ -543,6 +558,7 @@ mod tests {
             kernel_options: &[],
             going_back: None,
             other_starts: None,
+            hashes: None,
         };
         let err = write(r.path(), &inputs).unwrap_err().to_string();
         assert!(err.contains("root="), "{err}");
@@ -559,6 +575,7 @@ mod tests {
                 kernel_options: &[],
                 going_back: None,
                 other_starts: None,
+                hashes: None,
             },
         )
         .unwrap();
@@ -658,6 +675,7 @@ mod tests {
             kernel_options: &[],
             going_back,
             other_starts: None,
+            hashes: None,
         };
         write(r.path(), &inputs(Some(&back))).unwrap();
         assert!(has_going_back(r.path()));
@@ -673,6 +691,35 @@ mod tests {
         // undo_entry turned off.
         write(r.path(), &inputs(Some(""))).unwrap();
         assert!(!has_going_back(r.path()));
+    }
+
+    #[test]
+    fn secure_boot_puts_hashes_in_and_an_undo_keeps_them_right() {
+        let r = boot_with(&["6.18.10"]);
+        std::fs::create_dir_all(r.path().join("boot/limine")).unwrap();
+        std::fs::write(r.path().join(CONF), format!("{ROOT_LINE}root=UUID=ab ro\n")).unwrap();
+        let menu = || std::fs::read_to_string(r.path().join(CONF)).unwrap();
+        let mut boot = crate::boot::Boot {
+            secure_boot: true,
+            ..Default::default()
+        };
+        assert!(refresh(r.path(), &boot, None).is_empty());
+        let before = menu();
+        assert!(
+            before.contains("path: boot():/vmlinuz-6.18.10#"),
+            "{before}"
+        );
+        // An undo puts another kernel back under the same name, and rewrites
+        // the menu without reading the config.
+        std::fs::write(r.path().join("boot/vmlinuz-6.18.10"), "older").unwrap();
+        assert_eq!(rewrite(r.path(), None), None);
+        assert!(menu().contains("path: boot():/vmlinuz-6.18.10#"));
+        assert_ne!(menu(), before, "the new file's hash");
+        // Turned off: a menu like any other.
+        boot.secure_boot = false;
+        assert!(refresh(r.path(), &boot, None).is_empty());
+        assert!(menu().contains("path: boot():/vmlinuz-6.18.10\n"));
+        assert!(!limine_hashes::has_hashes(&menu()));
     }
 
     #[test]
