@@ -747,6 +747,19 @@ the fix is in `daily/keep-glibc`):
     `main`. Then make the branch and copy this cycle's fixes onto it, with a
     list of what's in and what waits, and why.
 
+60. [ ] **`bunny update`: a "no" after Portage was updated leaves the old
+    lock.** For the fixes week from January 4, before `bunny update <package>`
+    is built. Found in the code on December 30, not tried on a system yet.
+    `bunny update` updates Portage first, on its own, then shows the rest of
+    the list and asks. Say no there, and bunny says "Nothing was changed."
+    and puts back the pins of the old lock. But Portage was changed, and the
+    pins now forbid the version that's installed, so the next `bunny switch`
+    may want to go back to the older one. On December 30 that older one had a
+    security hole (GLSA 202612-02). Fix: when Portage was updated first,
+    write its new version into the lock and the pins, and say so: "Portage
+    was updated to …. Nothing else was changed." VM test: an older Portage, a
+    no at the list, then a switch that leaves Portage alone.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
@@ -1729,7 +1742,9 @@ go into 0.2:
      what's missing. The installer last, if ever.
 
 23. [ ] **Update one program: `bunny update <package>`** (outside review,
-   December 30; the maintainer said yes the same day). `bunny update` always
+   December 30; the maintainer said yes the same day). **When:** the first new
+   feature of the building week from January 11, after fix 60, which is in the
+   same code (the maintainer, December 30). `bunny update` always
    updates everything, so a security fix for one program means taking every
    other update too. Update only the named package and what it needs, show
    the plan and ask as usual, save a generation first, and change only those
@@ -1737,7 +1752,10 @@ go into 0.2:
    them all and ask once (fix 54). When a Gentoo security advisory names an
    installed package, `bunny status` can then give the exact command. A word
    after `update` is a config file today, so decide first how the two are told
-   apart. VM test: one package moves and the rest of the lock stays the same;
+   apart. The short name works as well as the full one (`bunny update
+   portage`, `bunny update sys-apps/portage`: the maintainer asked on
+   December 30); when two packages share a short name, bunny lists both and
+   asks. VM test: one package moves and the rest of the lock stays the same;
    a name that isn't installed changes nothing and says so.
 24. [ ] **"Can I trust it?" on the website** (same review; two of the three
    said things were missing that exist, such as the bug tracker, the security
