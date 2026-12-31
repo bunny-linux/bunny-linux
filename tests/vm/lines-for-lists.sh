@@ -6,8 +6,10 @@
 # shellcheck disable=SC2016 # the ` in the texts are bunny's own
 . "$HOME/lib.sh"
 
-service=bunny-test-service
-repo=bunny-test
+# Not bunny-…: bunny takes services and repos.conf files with that name for
+# its own, and rightly doesn't list them as set up by someone else.
+service=by-hand-service
+repo=by-hand-repo
 package=sys-apps/less
 
 # The block of lines in bunny's last output that goes in the list $1.
