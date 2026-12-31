@@ -89,6 +89,49 @@ code=$?
 failed_with_error "with no such keyboard, it stops"
 expect "and says so" "found 0. Nothing was sent."
 
+section "The power modes, on a made-up G16"
+mode="$sys/firmware/acpi/platform_profile"
+mkdir -p "$sys/firmware/acpi"
+for n in 0 5 15; do
+    mkdir -p "$sys/devices/system/cpu/cpu$n/cpufreq"
+    echo balance_performance >"$sys/devices/system/cpu/cpu$n/cpufreq/energy_performance_preference"
+done
+# The processor's setting on all three made-up cores, once each if they differ.
+cpu_setting() { sort -u "$sys"/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; }
+# same_pair WHAT MODE SETTING: the mode and the processor's setting, now.
+same_pair() {
+    now="$(cat "$mode") $(cpu_setting)"
+    if [ "$now" = "$2 $3" ]; then pass "$1"; else fail "$1" "it's: $now"; fi
+}
+sed "s|/sys/|$sys/|g" "$work/power-mode.start" >"$work/fake-start"
+# The button's script, with its message printed instead of shown.
+awk "index(\$0, \"cat > ~/.config/hypr/scripts/power-mode <\") == 1 { on = 1; next }
+     on && \$0 == \"EOF\" { exit }
+     on { print }" "$page" | sed "s|/sys/|$sys/|g; s/notify-send/echo/" >"$work/fake-button"
+for pair in "performance performance" "balanced balance_performance" "quiet balance_power"; do
+    echo "${pair% *}" >"$mode"
+    doas sh "$work/fake-start"
+    same_pair "at the start, ${pair% *} gives the processor ${pair#* }" "${pair% *}" "${pair#* }"
+done
+if [ "$(stat -c %G "$mode" "$sys"/devices/system/cpu/cpu*/cpufreq/* | sort -u)" = wheel ]; then
+    pass "the wheel group may change them"
+else
+    fail "the wheel group may change them"
+fi
+sh "$work/fake-button" >/dev/null
+same_pair "one press: balanced" balanced balance_performance
+sh "$work/fake-button" >/dev/null
+same_pair "two presses: performance, with the processor at full speed too" performance performance
+sh "$work/fake-button" >/dev/null
+same_pair "three presses: back to quiet" quiet balance_power
+# failure case: the start-up file didn't run, so the mode can't be changed
+doas chown root "$mode"
+doas chmod 644 "$mode"
+# shellcheck disable=SC2034 # lib.sh's checks read $out
+out=$(sh "$work/fake-button" 2>&1)
+expect "a mode it can't change is said" "Couldn't change it"
+same_pair "and the processor's setting is left alone" quiet balance_power
+
 section "bunny takes the page's settings"
 config
 mkdir -p files

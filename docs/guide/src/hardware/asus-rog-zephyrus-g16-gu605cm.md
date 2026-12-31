@@ -7,7 +7,9 @@ that everything is in order](../tasks/status.md).*
 
 At the end of this page, the brightness keys change the screen, and the
 keyboard lights up in the colour you want, after every start. The ASUS button
-switches the power mode, and the Copilot button does what you like.
+switches the power mode, and the Copilot button does what you like. In
+performance mode, a busy core keeps its full speed instead of dropping to less
+than half.
 
 This is the 2025 model with an Intel Core Ultra 9 285H and an NVIDIA GeForce
 RTX 5060. **Check that it's yours:**
@@ -27,6 +29,7 @@ close relatives, but nobody has tried this page on them.
 | NVIDIA graphics, games | Yes, with [its driver](../tasks/graphics-card.md). [Fortnite](../tasks/fortnite.md) too (experimental) |
 | Screen brightness (Fn+F7, Fn+F8) | Yes, with [the first fix](#the-screen-brightness-doesnt-change) |
 | Keyboard light (Fn+F2, Fn+F3) | Yes, with [the second fix](#the-keyboard-stays-dark) |
+| Full speed when one core is busy | Yes, [in performance mode with the ASUS button's scripts](#one-busy-core-drops-to-half-speed) |
 | ASUS button, Copilot button | Yes, with [your own shortcuts](#the-asus-and-copilot-buttons-do-nothing) (Hyprland) |
 | Sleep | Yes |
 | Unlocking with your face (Howdy) | Not yet. The camera works, but Howdy hangs while it learns your face |
@@ -68,7 +71,7 @@ The plan lists `+ i915.enable_dpcd_backlight=1` under "Kernel options".
 Restart when it's done:
 
 ```sh
-sudo bunny reboot
+sudo reboot
 ```
 
 **Check it worked.** This should print the option, and Fn+F7 and Fn+F8 should
@@ -333,15 +336,25 @@ together.
 
 **1. Let your user change the power mode.** Normally only root can. This file
 opens it, at every start, to people in the `wheel` group (those who can use
-`sudo` or `doas`):
+`sudo` or `doas`). It also opens the processor's own power setting, which has to
+follow the mode ([why](#one-busy-core-drops-to-half-speed)):
 
 ```sh
 sudo mkdir -p /etc/bunny/files
 sudo tee /etc/bunny/files/power-mode.start > /dev/null <<'EOF'
 #!/bin/sh
-# Lets the wheel group change the power mode without a password.
-chgrp wheel /sys/firmware/acpi/platform_profile
-chmod g+w /sys/firmware/acpi/platform_profile
+# Lets the wheel group change the power mode without a password, and makes
+# the processor's own setting match the mode at every start.
+mode=/sys/firmware/acpi/platform_profile
+set -- /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference
+chgrp wheel "$mode" "$@"
+chmod g+w "$mode" "$@"
+case "$(cat "$mode")" in
+    performance) cpu=performance ;;
+    balanced)    cpu=balance_performance ;;
+    *)           cpu=balance_power ;;
+esac
+for f in "$@"; do echo "$cpu" > "$f"; done
 EOF
 ```
 
@@ -388,13 +401,17 @@ mkdir -p ~/.config/hypr/scripts
 cat > ~/.config/hypr/scripts/power-mode <<'EOF'
 #!/bin/sh
 # The ASUS button: quiet -> balanced -> performance -> quiet.
-f=/sys/firmware/acpi/platform_profile
-case "$(cat "$f")" in
-    quiet)    next=balanced ;;
-    balanced) next=performance ;;
-    *)        next=quiet ;;
+# The processor's own power setting follows the mode.
+mode=/sys/firmware/acpi/platform_profile
+case "$(cat "$mode")" in
+    quiet)    next=balanced;    cpu=balance_performance ;;
+    balanced) next=performance; cpu=performance ;;
+    *)        next=quiet;       cpu=balance_power ;;
 esac
-if echo "$next" > "$f"; then
+if echo "$next" > "$mode"; then
+    for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+        echo "$cpu" > "$f"
+    done
     notify-send -r 9111 -t 1500 "Power mode" "$next"
 else
     notify-send -r 9111 "Power mode" "Couldn't change it"
@@ -423,14 +440,61 @@ the new mode. (No message, but the next line changes when you press it? Then
 only the notifications are missing: see your desktop's page.)
 
 ```sh
-cat /sys/firmware/acpi/platform_profile
+cat /sys/firmware/acpi/platform_profile /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference
 ```
+
+The two lines should be one of these pairs. The laptop starts in balanced, so
+press the button once when you want full speed:
+
+| Mode | First line | Second line |
+|---|---|---|
+| Quiet | `quiet` | `balance_power` |
+| Balanced | `balanced` | `balance_performance` |
+| Performance | `performance` | `performance` |
 
 The Copilot button opens your launcher.
 
 > **"Couldn't change it"** when you press the ASUS button: the file from step 1
 > hasn't run since the laptop started. Run
 > `sudo /etc/local.d/power-mode.start` and try again.
+
+> **The first line changes with the button, but the second doesn't:** the file
+> from step 1 is an older version of this recipe. Do steps 1 and 2 again.
+
+## One busy core drops to half speed
+
+**The fix is the ASUS button's recipe above**, in performance mode. This part
+is what goes wrong without it.
+
+When one program kept one core busy, that core often dropped from about 5.3 GHz
+to 2.3 GHz after a few seconds and stayed there, even plugged in and in
+performance mode. The same command then took 13 seconds instead of 6. It
+wasn't heat: the processor's overheating counters stayed at 0.
+
+**Why:** two settings have to agree. The power mode sets the laptop's fans and
+power limits. The processor has a setting of its own, its *energy preference*,
+which says how much it may slow down to save power. Changing only the mode left
+that one on `balance_performance`. With it on `performance`, 21 runs out of 21
+stayed fast; before, 13 out of 22 were slow. Why this processor slows down that
+much isn't known, so tell us if you still see it.
+
+**What it can't do:** balanced and quiet still save power, so a core can still
+slow down there. Performance mode uses more battery and makes the fans louder.
+
+**See it for yourself.** This makes one core work out an update plan six times,
+and prints that core's speed each time, in kHz (5300000 is 5.3 GHz). It only
+looks: nothing is installed. It takes about a minute:
+
+```sh
+sh -c 'for i in 1 2 3 4 5 6; do
+    (sleep 3; cat /sys/devices/system/cpu/cpu5/cpufreq/scaling_cur_freq) &
+    taskset -c 5 emerge -puDN @world > /dev/null 2>&1
+    wait
+done'
+```
+
+In performance mode, every number should be above 5000000. If some are near
+2300000, check the two lines from the ASUS button's recipe.
 
 ## Keep the fixes safe
 
