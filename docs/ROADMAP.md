@@ -819,6 +819,46 @@ the fix is in `daily/keep-glibc`):
     page gets an "If you see this" box. Test: the explanation from a saved log,
     and the choice from a made-up list of cores (a VM has only one kind).
 
+64. [ ] **Firefox starts clean: no Gentoo page, no Gentoo bookmarks** (the
+    maintainer, December 31: "what if we just allowed it so that Firefox was
+    just clean?"). For the fixes week from January 4, after fixes 60, 62 and
+    63. No page of ours instead: that would be the same thing with another
+    logo, and it would contact our website without anyone asking.
+    - **The cause:** `www-client/firefox` installs a small file,
+      `distribution/distribution.ini` in Firefox's own folder. It opens
+      gentoo.org at the first start, and adds five bookmarks to the toolbar
+      and a "Gentoo" folder to the bookmarks menu. `firefox-bin` doesn't have
+      the file.
+    - **Tried on December 31** with Mozilla's Firefox 162.0.2 and Gentoo's
+      file, by hand, not on a Bunny system: the policies
+      `OverrideFirstRunPage` and `OverridePostUpdatePage`, both empty, give
+      the normal home page. They don't remove the Gentoo bookmarks (nor does
+      `NoDefaultBookmarks`); only leaving the file out does. After an update
+      no extra page opened, with or without the file.
+    - **How:** when Firefox is in the config, bunny leaves the file out with
+      `INSTALL_MASK`, for this package only, the way it already does for one
+      of GRUB's files (`boot/tidy.rs`), and sets the empty first page in
+      `/etc/firefox/policies/policies.json`. Check that it works for the
+      ready-made package too, for the long-term Firefox, and for a Firefox
+      that's already installed (its file is still there until the next
+      reinstall).
+    - **Clean without writing anything.** One line in the Firefox part of
+      `bunny.toml` brings Gentoo's page and bookmarks back; its name is still
+      to be chosen.
+    - **Somebody's own `policies.json` is never changed**, whether it's there
+      already or comes from `[files]`. bunny says so, and the Guide shows the
+      lines to add.
+    - The plan shows both changes before they happen, and undo takes them
+      back. Bookmarks that are already in somebody's profile stay: bunny
+      doesn't touch personal files.
+    - Turning off tracking stays a choice (the Guide's "Quieter Firefox"
+      page). Without it, Mozilla's own privacy notice still opens once, in a
+      second tab.
+    - VM test: a fresh Firefox profile opens one normal home page without
+      Gentoo's bookmarks; the line in `bunny.toml` brings them back; and the
+      failure case, somebody's own `policies.json` is the same, byte for byte,
+      after the switch.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
