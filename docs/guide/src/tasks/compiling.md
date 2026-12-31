@@ -160,6 +160,45 @@ prebuilt = false
 It counts the next time that program is installed or updated. (Big programs
 like Firefox take a long time to compile; that's the trade.)
 
+## Optional: updates that plan a little faster
+
+You can skip this one: the difference is small. Portage, Gentoo's package
+manager, is written in Python. A Python built with **PGO** (*profile-guided
+optimization*: it's built, watched while it works, then built again to suit
+that work) runs a bit faster, so "Asking Portage what it needs to do…" takes
+less time. Downloading and compiling don't get faster.
+
+What to expect: on our laptop, planning an update went from 6.5 to 6.2 seconds,
+about 5% less. On another computer it was 14%.
+
+Add this at the end of `/etc/bunny/bunny.toml`:
+
+```toml
+[pkg."dev-lang/python"]
+use = ["pgo"]
+```
+
+Then:
+
+```sh
+sudo bunny switch
+```
+
+The plan should list `dev-lang/python`. Gentoo has a ready-made copy with PGO,
+so it's normally a download of about 10 MB. It compiles instead when you've
+changed Python's other flags, when Gentoo doesn't have the ready-made copy of a
+new version yet, or when you compile everything. That takes longer than an
+ordinary Python, because it's built twice with a long test in between.
+
+**Check it worked.** This should print a line ending in `pgo` for each Python
+you have:
+
+```sh
+grep -H -o -w pgo /var/db/pkg/dev-lang/python-3*/USE
+```
+
+To go back, take the two lines out and switch again.
+
 ## CPU features and graphics cards
 
 There are two more settings that depend on the hardware: which processor
