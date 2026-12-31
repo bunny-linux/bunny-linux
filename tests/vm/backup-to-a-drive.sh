@@ -166,16 +166,20 @@ doas rm "$drive/fill"
 # On the drive for good, or the sudden cut below would bring the file back.
 doas sync -f "$drive"
 
-# Starts a backup and waits until a new big file, filled with $1, is being
-# copied.
+# Starts a backup and waits until a new big file, filled with $1, is in the
+# unfinished backup: still being copied (.zz-big.<letters>), or copied and on
+# its way to the drive. The copying alone can be over between two looks; writing
+# it out takes much longer, and the backup stays unfinished until that's done.
 start_big_copy() {
     head -c 1500M /dev/zero | tr '\0' "$1" >"$mine/zz-big"
     timeout 300 "$BUNNY" backup "$drive" >"$HOME/pulled.txt" 2>&1 </dev/null &
     running=$!
-    n=0
-    until doas ls -A "$(folder)"/*.unfinished"$mine" 2>/dev/null | grep -q '^\.zz-big\.'; do
-        n=$((n + 1))
-        [ $n -gt 600 ] && break
+    seen=yes
+    until doas ls -A "$(folder)"/*.unfinished"$mine" 2>/dev/null | grep -q 'zz-big'; do
+        if ! kill -0 "$running" 2>/dev/null; then
+            seen=no # it ended before this could look
+            break
+        fi
         sleep 0.1
     done
 }
@@ -185,7 +189,7 @@ says_it_failed() {
     code=$?
     out=$(cat "$HOME/pulled.txt")
     one_line
-    if [ $n -gt 600 ]; then
+    if [ $seen = no ]; then
         fail "the drive went while a big file was copied" "the copy wasn't seen; what bunny said:"
         show
     elif [ "$code" = 124 ]; then
