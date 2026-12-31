@@ -118,8 +118,10 @@ only gone when every backup that has it is.
 >
 > The backups before it are whole. Plug the drive in, mount it (`doas umount
 > /mnt/backup` first if `mount` says it's already mounted), and run the same
-> command again: what's already on the drive isn't copied twice. Until then
-> the folder's name ends in `.unfinished`.
+> command again. That one takes longer: a file that was being written when
+> the drive went can look right and be damaged, so bunny reads all your files
+> and what's already on the drive, and copies only what's missing or
+> different. Until then the folder's name ends in `.unfinished`.
 
 > **If you see this:**
 >

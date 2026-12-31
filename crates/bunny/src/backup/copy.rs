@@ -3,7 +3,8 @@
 //! rsync copies `/home` into a folder whose name ends in `.unfinished`.
 //! Only when everything is on the drive does it get its real name, so a
 //! drive pulled out halfway leaves the backups before it whole. What an
-//! unfinished one already has isn't copied again the next time.
+//! unfinished one already has is compared the next time, and copied again
+//! only when it's damaged.
 
 use std::path::{Path, PathBuf};
 
@@ -128,6 +129,12 @@ fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
     .iter()
     .map(|s| s.to_string())
     .collect();
+    // A pulled drive or a power cut can leave a file with the right size and
+    // date in an unfinished one, but not its contents. So then everything is
+    // read and compared: slower, and only the next time.
+    if !have.unfinished.is_empty() {
+        cmd.push("--checksum".to_string());
+    }
     // Files that are the same in one of these are linked, not copied.
     let newest_unfinished = have.unfinished.iter().rev().take(MOST_LINKS);
     for name in have.finished.last().into_iter().chain(newest_unfinished) {
@@ -209,7 +216,12 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
         .with_context(|| format!("Not backed up: couldn't open {}", folder.display()))?;
 
     let mut progress = crate::progress::Ticker::new();
-    progress.step("Backing up your files", None, None);
+    let doing = if have.unfinished.is_empty() {
+        "Backing up your files"
+    } else {
+        "Backing up your files, after checking what the unfinished backup has"
+    };
+    progress.step(doing, None, None);
     let (ok, said) = {
         // Ctrl+C stops rsync; bunny stays to say where that leaves things.
         let _careful = crate::interrupt::Careful::start();
@@ -320,7 +332,8 @@ fn cut_short(full: bool, have: &Have, folder: &Path, working: &Path) -> String {
     format!(
         "Not backed up: {why}{before}\n  \
          Check that the drive is plugged in and mounted, then run the same command \
-         again.\n  What's already on it isn't copied twice."
+         again.\n  That one takes longer: it checks what's already on the drive, \
+         and copies the rest."
     )
 }
 
@@ -407,6 +420,13 @@ mod tests {
             cmd.iter().any(|a| a.contains("20261230-120039")),
             "the newest"
         );
+    }
+
+    #[test]
+    fn what_an_unfinished_one_has_is_read_not_trusted() {
+        let compares = |before: &[&str]| backup(before, "").1.contains(&"--checksum".to_string());
+        assert!(compares(&["20261229-120000", "20261230-120000.unfinished"]));
+        assert!(!compares(&["20261229-120000"]), "slow, and not needed");
     }
 
     #[test]

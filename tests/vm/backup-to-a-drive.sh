@@ -4,7 +4,7 @@
 # the first drive step). The spare disk plays a drive that already has files:
 # an ext4, a btrfs and a FAT partition. Backups go next to what's there, a
 # second one links what didn't change, and everything comes back the same.
-# failure case: the drive is pulled out halfway (cut off suddenly, then taken out of the VM while it copies): it says "Not backed up", the backup before it is whole, and the next one goes on; also a drive that isn't mounted, a Windows format and a full drive
+# failure case: the drive is pulled out halfway (cut off suddenly, then taken out of the VM while it copies): it says "Not backed up", the backup before it is whole, and the next one goes on without taking over a file that the pull damaged; also a drive that isn't mounted, a Windows format and a full drive
 # shellcheck disable=SC2154 # $out and $code are lib.sh's
 . "$HOME/lib.sh"
 
@@ -236,10 +236,26 @@ if doas grep -q "the second version" "$(folder)/$before$mine/notes.txt"; then
 else
     fail "the backup before it is whole" "$(doas ls -l "$(folder)/$before$mine" 2>&1)"
 fi
+# What a pulled drive can leave in the unfinished one: a file with the right
+# size and date, and nothing in it. Next to it a file that did arrive.
+half=$(named '*.unfinished' | tail -n 1)
+half=$(folder)/${half:-20260101-000000.unfinished}$mine
+echo "this one arrived" >"$mine/arrived.txt"
+doas mkdir -p "$half"
+doas rm -f "$half/new.txt" "$half/arrived.txt"
+doas cp -p "$mine/new.txt" "$mine/arrived.txt" "$half/"
+head -c "$(stat -c %s "$mine/new.txt")" /dev/zero | doas tee "$half/new.txt" >/dev/null
+doas touch -r "$mine/new.txt" "$half/new.txt"
+arrived=$(doas stat -c %i "$half/arrived.txt")
 backup "$drive"
 status_is "the same command works again" 0
 count_is "there are three backups" 3
-same_files "the new one has everything" "$(newest)"
+same_files "the new one has everything, also what the pull damaged" "$(newest)"
+if [ "$(doas stat -c %i "$(folder)/$(newest)$mine/arrived.txt" 2>&1)" = "$arrived" ]; then
+    pass "a file that did arrive isn't copied twice"
+else
+    fail "a file that did arrive isn't copied twice" "it's a new copy"
+fi
 unfinished_gone "the unfinished one is gone"
 look "how it reads: $out"
 

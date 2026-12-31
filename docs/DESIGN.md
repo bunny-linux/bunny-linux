@@ -520,9 +520,11 @@ and never touches `@home`; bringing back a file never touches the system.
   folder any computer opens, one cut short can be gone on from, and it needs
   no config of its own. What it costs: a big file that changes a little is
   copied whole. It's `<stamp>.unfinished` until `syncfs` says it's on the
-  drive. Refused: the disk `/` or `/home` is on, network folders, other
-  formats (no owners or hard links on FAT and exFAT). It never deletes a
-  finished backup.
+  drive. When there's an unfinished one, the next backup compares contents
+  (`--checksum`), not size and date: a pulled drive can leave a file with
+  the right size and date and nothing in it. Refused: the disk `/` or
+  `/home` is on, network folders, other formats (no owners or hard links on
+  FAT and exFAT). It never deletes a finished backup.
 - Next steps (roadmap item 19, in order): `[backup]` names the drive and
   backups run by themselves, with a `bunny status` line; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
