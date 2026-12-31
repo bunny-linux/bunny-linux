@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 pub mod limine;
+mod limine_hashes;
 pub mod options;
 pub mod other_starts;
 pub mod tidy;
@@ -1448,6 +1449,7 @@ mod unlock_check_tests {
                 kernel_options: &["quiet".into()],
                 going_back: None,
                 other_starts: None,
+                hashes: None,
             },
         )
         .unwrap();

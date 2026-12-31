@@ -7,7 +7,8 @@
 //! sbctl's key) and sets GRUB up to start with them (grub-install
 //! `--disable-shim-lock` with its modules built in, then `sbctl sign -s`).
 //! `bunny secure-boot enroll` puts the keys into the firmware. GRUB only for
-//! now: Limine needs a hash of every file in its menu.
+//! now: with Limine, bunny writes the hashes of what the menu starts
+//! (`boot/limine_hashes.rs`), but doesn't lock the menu into Limine yet.
 
 use std::path::Path;
 

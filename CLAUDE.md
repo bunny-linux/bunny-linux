@@ -169,9 +169,12 @@ decision changes. `docs/ROADMAP.md` is the to-do list.
   - **Week 2, fixes only:** `main` runs on the laptop and in the VMs; only
     fixes are merged. The daily task picks only fixes, from the roadmap and
     the reports.
-  - **End of week 2: a release** (`docs/RELEASING.md`).
-  - A serious bug (the system doesn't start, data loss) is fixed and merged
-    right away, with a fix-only release if needed.
+  - **End of week 2: a small release with only fixes** (`docs/RELEASING.md`,
+    "A small release after every fixes week"). New features wait for the big
+    releases.
+  - A serious bug (security, data loss, a system that doesn't start or
+    install) is fixed and merged right away, with a hotfix release
+    (`docs/RELEASING.md`, "A hotfix").
   - Keep PRs independent so they merge in any order; rebase them on `main`
     before the merge session.
 - Mark the item `[~]` in the PR's copy of the roadmap.

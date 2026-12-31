@@ -100,7 +100,9 @@ installed again at the same version. bunny says why when emerge does:
 
 **Big programs:** some, like Firefox, take hours to compile. If a prebuilt
 version exists (`www-client/firefox-bin`), bunny says so before anything
-starts. Answer **n**, then `bunny add www-client/firefox-bin`.
+starts. Answer **n**, then `bunny add www-client/firefox-bin`. (Firefox also
+comes in two kinds, the newest and a long-term one: see [Choose your
+Firefox](firefox.md).)
 
 While it installs you see one line that keeps moving:
 

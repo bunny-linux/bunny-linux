@@ -13,6 +13,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/etc/portage/repos.conf/bunny-<name>.conf` | One per repository in [`repositories`](config.md#repositories), with its git address from Gentoo's list. Removed when the repository leaves your config. A single-file `repos.conf` is moved into the folder as `00-yours.conf`. |
 | `/var/db/repos/<name>` | The repositories' files, downloaded with `emaint sync`. |
 | `/etc/portage/package.mask/zz-bunny-lock` | The [version pins](lock-and-pins.md) from `bunny.lock`. |
+| `/etc/portage/package.mask/zz-bunny-glibc` | Keeps out every glibc older than the one you have, because [glibc can't go back to an older one](../tasks/when-things-go-wrong.md#glibc-cant-go-back-to-an-older-version). Written again at each switch. |
 | `/etc/sudoers.d/bunny` or `/etc/doas.conf` | Admin rights for the `wheel` group, from [`[security]`](config.md#security). Only if that section is in your config. |
 | `/etc/group` (`wheel` only) | `admins` from `[security]` are added with `gpasswd`. Nobody is ever removed. |
 | `/etc/runlevels/default/*` | Services from `services` (and `[desktop]`), added with `rc-update`. `elogind` goes in `/etc/runlevels/boot/`. A service whose package a switch removed is taken out with `rc-update del`. |

@@ -678,6 +678,15 @@ after 28 and 29.
     back to a system that bunny hasn't set up. Fix: run one `bunny switch`
     first and check that `bunny diff` finds nothing, then start the cycles
     from there. Keep the check after each undo as strict as it is.
+56. [x] **No test started its installed system any more, and still said ✓**
+    (from the night of December 30: 0 of 19 on `main`; `daily/own-run`,
+    #613). `bunny install` shared `/run` with the system it runs on. A new
+    openssh in the new system then restarted the SSH server outside it,
+    which didn't come back. The runner took the VM's silence for "no start
+    wanted". Someone installing over SSH was locked out the same way. #613
+    (merged December 30) gives the new system its own `/run`, and the runner
+    says FAIL when it can't start the system. A ✓ from a real install in the
+    night of December 30 doesn't count as a full pass.
 
 Added December 17 (late) so the two spare night sessions find problems
 rather than add features: 6 and 7 are tests first.
@@ -721,6 +730,94 @@ the fix is in `daily/keep-glibc`):
     before the change with today's ready-made packages, or a stand-in for
     both; the first switch finishes. And the install tests must fail when
     the first switch didn't finish: `own-run.sh` said ✓ the same day.
+    (#618 accepted the installed version while the list called it testing.
+    #605's test found the case that misses: a list so old that it doesn't
+    have that glibc at all, on any computer that hasn't synced for a while.
+    `daily/glibc-old-list` masks every glibc older than the installed one
+    instead, which covers both.)
+
+59. [ ] **The full VM test can run on a fixes branch, not only on `main`.**
+    Needed before the first small release (January 9 or 10, see
+    `docs/RELEASING.md`): that one is made from `fixes/0.3`, and the full
+    test only knows `main` today ("VM tests of main", `tools/test-prs.sh
+    --main`). Add the branch as an input when it's started by hand, run that
+    branch's own tests on its own build, and say the branch's name in the
+    result. Only `main` and `fixes/…` branches of this repository, nothing
+    else, since it runs on the maintainer's computer. Nights keep testing
+    `main`. Then make the branch and copy this cycle's fixes onto it, with a
+    list of what's in and what waits, and why.
+
+60. [ ] **`bunny update`: a "no" after Portage was updated leaves the old
+    lock.** For the fixes week from January 4, before `bunny update <package>`
+    is built. Found in the code on December 30, not tried on a system yet.
+    `bunny update` updates Portage first, on its own, then shows the rest of
+    the list and asks. Say no there, and bunny says "Nothing was changed."
+    and puts back the pins of the old lock. But Portage was changed, and the
+    pins now forbid the version that's installed, so the next `bunny switch`
+    may want to go back to the older one. On December 30 that older one had a
+    security hole (GLSA 202612-02). Fix: when Portage was updated first,
+    write its new version into the lock and the pins, and say so: "Portage
+    was updated to …. Nothing else was changed." VM test: an older Portage, a
+    no at the list, then a switch that leaves Portage alone.
+
+61. [ ] **A security review of bunny, part by part** (the maintainer, December
+    30). From Monday, January 4, right after fix 60, so what it finds can go
+    into the small release around January 9. It's done together with the
+    maintainer, not by a daily session on its own. In this order:
+    1. **Text that root acts on:** the config (also someone else's), host
+       files, package, file and service names, and what other programs print.
+       Can any of it become a command, or a line in a file that a shell or
+       Portage reads?
+    2. **Secrets:** the disk password, Wi-Fi passwords and Secure Boot keys.
+       Not in logs, reports, recordings, the process list, backups or
+       `bunny publish`.
+    3. **Downloads:** the USB image, bunny itself, overlays, ready-made
+       packages. What checks each one, and what happens when the check fails?
+    4. **Files and rights:** who can write to the files and folders bunny uses
+       as root, temporary files, links that point somewhere else.
+    5. **GitHub and the test machine:** what a stranger's pull request, issue
+       or comment can reach, what the workflows' tokens may do, and what the
+       test machine lets in.
+    6. **What happens half-way:** a step that fails or is cut off. Is
+       something left open, unsigned or readable that shouldn't be, and does
+       bunny say what's really there, or only what it meant to do?
+    7. **Somebody else's config:** what does `bunny plan` show before a cloned
+       config is applied, and can anything happen before you've said yes?
+       Everything it can do as root has to be visible there.
+    - (6 and 7 came from an outside review of this plan by other AIs, December
+      30.)
+    - Several reviewers per part who don't see each other's findings. A finding
+      counts once a test shows it, and the test stays.
+    - **Serious findings aren't written in public before they're fixed:** no
+      issue, pull request, commit message or roadmap line. The maintainer
+      hears first, and they go through GitHub's private reports.
+    - At the end: what was looked at, what wasn't, and by whom, in
+      `SECURITY.md`. It's a review, not proof, and it doesn't replace someone
+      from outside.
+
+62. [ ] **Turning on ufw allows SSH on port 22, also when sshd listens
+    somewhere else.** Found in the code on December 30, after an outside
+    review asked about it. With another `Port` in `sshd_config`, the plan says
+    "allow SSH", but the real port stays shut, so someone connected over SSH is
+    cut off. Fix: read the port(s) sshd really uses, including the files
+    `sshd_config` includes, and allow those. VM test: sshd on 2222, ufw turned
+    on over that connection, a new connection still gets in; and port 22 stays
+    closed.
+
+63. [ ] **gcc never updates on a processor with fast and slow cores when
+    `cflags` has `-march=native`** (the G16, December 30). The two kinds of
+    cores report different cache sizes, and gcc's ebuild stops on purpose:
+    "Varying l1-cache-size found, aborting". bunny kept gcc back and said
+    "Often a newer version fixes it: run `bunny update` again in a few days".
+    That's wrong here: it stops the same way every time. Fix: recognise the
+    message, say what it is in plain words, and give the line to write, with
+    the processor's exact name (`-march=<name>`, which bunny can ask the
+    compiler for; the Guide's "Your processor's exact name instead of
+    -march=native" does it by hand). Better still, never get there: when this
+    computer has both kinds of cores, the installer's starter config and `bunny
+    hardware` write the exact name instead of `native`. The Guide's compiling
+    page gets an "If you see this" box. Test: the explanation from a saved log,
+    and the choice from a made-up list of cores (a VM has only one kind).
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
@@ -1715,7 +1812,9 @@ go into 0.2:
      what's missing. The installer last, if ever.
 
 23. [ ] **Update one program: `bunny update <package>`** (outside review,
-   December 30; the maintainer said yes the same day). `bunny update` always
+   December 30; the maintainer said yes the same day). **When:** the first new
+   feature of the building week from January 11, after fix 60, which is in the
+   same code (the maintainer, December 30). `bunny update` always
    updates everything, so a security fix for one program means taking every
    other update too. Update only the named package and what it needs, show
    the plan and ask as usual, save a generation first, and change only those
@@ -1723,7 +1822,10 @@ go into 0.2:
    them all and ask once (fix 54). When a Gentoo security advisory names an
    installed package, `bunny status` can then give the exact command. A word
    after `update` is a config file today, so decide first how the two are told
-   apart. VM test: one package moves and the rest of the lock stays the same;
+   apart. The short name works as well as the full one (`bunny update
+   portage`, `bunny update sys-apps/portage`: the maintainer asked on
+   December 30); when two packages share a short name, bunny lists both and
+   asks. VM test: one package moves and the rest of the lock stays the same;
    a name that isn't installed changes nothing and says so.
 24. [ ] **"Can I trust it?" on the website** (same review; two of the three
    said things were missing that exist, such as the bug tracker, the security
@@ -1734,6 +1836,26 @@ go into 0.2:
    a download, how AI is used, and plainly that there's one maintainer and no
    outside review of the code yet. One line each. Do it together with 4d
    ("The website's download section, honestly"), so each thing is said once.
+25. [ ] **Games need more memory pieces: on by default, in plain sight** (the
+   maintainer, December 30). Linux limits how many separate pieces of memory
+   one program may map (`vm.max_map_count`, 65530 unless something raises
+   it). Some Windows games need more and simply close: Fortnite did, when
+   leaving a match, and nothing on screen says why. Fedora, Ubuntu and Arch
+   already set 1048576 for everyone; Gentoo doesn't. It's a limit, not
+   memory: a program that doesn't need it never notices.
+   - A new install's `bunny.toml` has it as a line of its own, with a comment
+     saying what it is. Take the line out and it goes back to Linux's own
+     limit. Nothing is guessed from the programs in the config, and nothing
+     happens out of sight. The setting's name is still to choose.
+   - An existing system isn't changed by itself. The Guide says which line
+     to add.
+   - Someone who already sets it with their own file (as the Fortnite page
+     says today) keeps their value, and bunny says so if the two differ.
+   - The Fortnite page and any other page about games explain what it is, why
+     it matters and how to check it, and drop the steps done by hand.
+   - VM test: a new install has 1048576 after a restart; with the line taken
+     out, a switch and a restart give Linux's own limit back; an own file wins.
+
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
 
@@ -2402,10 +2524,12 @@ come. From 0.1 on:
   further), fixed where it's wrong or stale, its pages' "Last checked"
   line updated; and the test machine runs a fresh VM install using the
   install page's own commands (decided December 15).
-- **End of week 2: a release** (version tag, release notes, a new live USB
-  image).
-- A serious bug (the system doesn't start, data loss) is still merged right
-  away, with a fix-only release if needed (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
+- **End of week 2: a small release with only fixes** (the maintainer,
+  December 30: testers get a fix within days): version tag, release notes, a
+  new live USB image. How: `docs/RELEASING.md`, "A small release after every
+  fixes week". New features come in the big releases, when they're ready.
+- A serious bug (security, data loss, a system that doesn't start or
+  install) is merged right away, with a hotfix release (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
   0.2.1; see `docs/RELEASING.md`, "Two version numbers").
 
 Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
@@ -3680,6 +3804,17 @@ instead of assuming. btrfs stays required for undo.
         sign kernels with sbctl (that changes them and breaks the hashes).
         Both copies of Limine's EFI file (its own and the fallback
         `BOOTX64.EFI`) need the enrolled hash.
+        - [~] The hashes (`daily/limine-hashes`, `boot/limine_hashes.rs`):
+              with `secure_boot = true`, `bunny boot-menu`, the kernel hook
+              and an undo write them. A switch still refuses the setting.
+        - [ ] Then `limine enroll-config`, and the switch stops refusing.
+              To solve first: the menu and Limine's two copies are three
+              files, and a power cut between them leaves a Limine that
+              refuses its menu. Limine reads a `limine.conf` next to its own
+              program first, so each copy can have its own menu and be
+              replaced one after the other. Every rewrite of the menu (hook,
+              undo, clean) must then lock and sign again, and `bunny switch`
+              must not sign kernels after the hashes are made.
         - [~] First, the by-hand way for a computer that has both Bunny's
           start and the Fortnite one (the maintainer, December 28: switching
           Secure Boot on and off each time is the annoying part): only sign
@@ -3749,6 +3884,20 @@ instead of assuming. btrfs stays required for undo.
       removed from the config is reported, not removed, since that loses
       their files). Passwords stay out of the config (set with `passwd`, or
       a hashed password file outside the repo, the secrets layer).
+      **Default apps too** (the maintainer, December 30): which app opens a
+      web page, a picture, a PDF, as lines under that user, so the choice
+      follows you to a new computer. bunny writes them to the standard file
+      (`~/.config/mimeapps.list`), so they work on any desktop, with or
+      without Binky; Binky's Settings only edits the same lines. bunny manages
+      only the lines that are in the config and keeps everything else in that
+      file, which stays the user's own (never root's). Some desktops' own
+      settings write to it as well: when the two disagree, `bunny status`
+      says so and how to keep either one, and nothing is overwritten without
+      asking. An app that isn't installed is said, not written. The Guide
+      page says what it can't do: a desktop may have its own file that comes
+      first, and no X11 desktop is tested yet. VM test: a choice in the
+      config opens the right app, your own lines are still there after a
+      switch, and a change made outside bunny is reported, not undone.
 - [ ] **Mounts in bunny.toml instead of hand-editing fstab** (now part of
       `[disk]`, 0.3, decided December 15; the notes below still apply): the installer
       writes fstab today and nothing manages it after. `[mounts."/data"]
@@ -3767,6 +3916,92 @@ instead of assuming. btrfs stays required for undo.
       the old one on `/boot` with its own boot menu entry ("Bunny Linux,
       startup image from before <date>"), for when the rebuilt one doesn't
       start. Off by default (costs about 25 MB per kernel on `/boot`).
+
+- [ ] **A `[firewall]` section, one firewall at a time, ufw first** (the
+      maintainer, December 30). Today you add ufw's package and its service,
+      run `ufw enable` by hand, and open ports by hand; only SSH and KDE
+      Connect are opened for you. None of that is in the config, so it doesn't
+      follow you to another computer.
+
+      ```toml
+      [firewall]
+      use = "ufw"
+      allow = ["ssh", "kdeconnect", "25565/tcp"]
+      ```
+
+      The design is in `docs/DESIGN.md`, "The firewall", with the four small
+      steps it's built in. The firewalls that exist already come first (the
+      maintainer, December 30).
+
+      - **What bunny does with it:** the package, the service, turning it on
+        (nothing gets in unless it's listed, everything gets out), and the
+        ports. `bunny plan` shows each one. A computer's own file
+        (`hosts/<name>.toml`) adds ports to the shared ones.
+      - **Never lock anyone out.** Rules go in before the firewall goes up, as
+        today. If sshd starts here and its port isn't allowed, bunny says so
+        and asks before turning it on; with `--yes` it allows SSH.
+      - **Your own rules stay.** bunny marks the rules it added (ufw can keep a
+        comment with a rule) and only ever takes those away.
+      - **`bunny status`** says if the firewall in the config isn't really
+        running, and undo puts the rules back as they were.
+      - **One at a time.** If another firewall (firewalld, shorewall, the
+        nftables service) already starts here, bunny stops and says which:
+        two of them undo each other's rules.
+      - **Next ones, each with its own tests:** nftables for people who write
+        their own rules, then firewalld for different networks. Not both
+        started at once.
+      - **It's a risky part** (it can cut off a computer you reach over SSH),
+        so it goes on `tools/root-paths.list`. VM test: a listed port answers
+        from outside and another one doesn't, also after a restart; SSH is
+        still there after turning it on; a rule added by hand survives; undo.
+      - The ready-made setups below need this first.
+- [ ] **Ready-made setups: a few lines in bunny.toml instead of an evening of
+      setting up** (the maintainer, December 30: "setting up can be
+      annoying"). Installing a program is one line today, but making it work
+      often takes a config file, a service, a group, a USE flag and an opened
+      door in the firewall. NixOS puts all of that in one place, and it's what
+      people who use it like most. Samba (sharing folders on your network) is
+      only the example; the idea is for programs in general.
+      - **How it could look** (names not decided):
+
+        ```toml
+        [services.samba]
+        shares.music = { path = "/srv/music", users = ["you"], writable = false }
+
+        [programs.firefox]
+        quiet = true
+        ```
+
+      - **What bunny does with it:** the packages, their USE flags, the config
+        file, the service, the group and the firewall rule. `bunny plan` shows
+        each of them as if you had written them yourself, and undo takes all of
+        it back.
+      - **Never a box you can't open.** A command prints what a setup turns
+        into, as ordinary bunny.toml lines and files, so you can take it over
+        and change anything. Settings a setup doesn't know can be added to its
+        config file from bunny.toml.
+      - **Your own config file is never replaced quietly.** If there is one
+        already, bunny stops, shows the difference and asks.
+      - **A setup is a text file, not code in bunny,** so someone who knows a
+        program but not Rust can write one. It can only say which packages,
+        settings, files and services belong together; it can't run commands,
+        because bunny works as root. Each one comes with a VM test (the program
+        really does its job, a failure case, and undo) and a Guide page.
+      - **Few and tested, not many.** NixOS has thousands, written by a lot of
+        people over many years. Start with three, one at a time:
+        1. **Quieter Firefox:** a file and a USE flag, nothing else, and the
+           Guide has it by hand already. The smallest one that proves the idea.
+        2. **Syncthing** or **SSH:** adds a service and a firewall rule.
+        3. **Samba:** adds users, passwords (never in bunny.toml) and folder
+           permissions, so it's the hard one.
+
+        After that: printing (CUPS), a media server, WireGuard.
+      - **Needed first:** the `[firewall]` section above and "Users
+        in bunny.toml". Quieter Firefox needs neither.
+      - **First step: a design note in `docs/DESIGN.md`** ("Modules" is one
+        sentence there today), before any code: where the setups live, how they
+        get newer versions, and what happens when Gentoo changes a program's
+        config file.
 
 Moved from the fix lists on December 11 (features or hardware, not bugs that
 block alpha; the maintainer's call):

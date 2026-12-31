@@ -21,7 +21,9 @@ nothing you need.*
 | ASUS ROG Zephyrus G16 (GU605CM), encrypted disk | NVIDIA GeForce RTX 5060 Laptop, driver 620.85.02 | Limine | Every check passed, and the game runs well. Secure Boot stays on for both starts (step 9). Leaving a match crashed it until we [raised a memory limit](#raise-the-memory-limit) | December 27 to 29, 2026 |
 
 Not tried yet: a desktop computer, GRUB as the normal start, a fresh
-install without Steam.
+install without Steam, and **ugrd** as the tool that builds your startup image.
+It worked with dracut, which is what `bunny install` sets up. If you switched
+to ugrd yourself, expect surprises.
 
 **What you'll have at the end:** a second way to start the same computer,
 called **Gentoo EAC**. Same files, same programs, same desktop, but with a

@@ -229,6 +229,36 @@ download to keep you safe:
 Nothing is wrong with your computer or your connection. Wait a few minutes
 and run `bunny update` again; it usually gets a finished mirror.
 
+## "glibc can't go back to an older version"
+
+glibc is the library nearly every program on your computer needs. It refuses
+to be replaced by an older version, because programs made for the newer one
+would stop working.
+
+**Why it comes up:** Gentoo's prebuilt packages are often newer than the
+package list on your computer. One of them can bring a newer glibc along,
+which your list doesn't know yet, or still calls a testing version. Going by
+the list, Portage then wants to go back to the older one.
+
+**What bunny does:** it keeps out every glibc older than the one you have, so
+this doesn't come up. You don't have to do anything.
+
+> **If you see this:** `✗ glibc can't go back to an older version, so emerge
+> stopped.` usually comes from running plain `emerge`. Your system is fine and
+> keeps the glibc it has. Get a newer package list, tomorrow if yours is from
+> today:
+>
+> ```sh
+> sudo bunny update
+> ```
+>
+> A good result ends with `✓ Updated.`
+
+**bunny 0.3.0 and older** don't keep it yet: there, a switch (also the first
+one, during an install) can stop at glibc. The same command, the
+next day, fixes it. After an install that stopped, run `sudo bunny switch`
+once more after it.
+
 ## When a big download slows everything down
 
 A big download (a Steam game, a large update) can use the whole connection.

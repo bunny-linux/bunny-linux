@@ -48,6 +48,7 @@ code=$?
 status_is "the install finishes" 0
 expect "it says it's installed" "✓ Bunny Linux is installed on /dev/vdb."
 refuse "no service is said to have failed to start" "didn't start now"
+refuse "the first switch finished too" "The first bunny switch didn't finish"
 [ -n "$before" ] && [ "$(sshd_pid)" = "$before" ] && doas kill -0 "$before" 2>/dev/null \
     && pass "the same SSH server still runs here (process $before)" \
     || fail "the same SSH server still runs here" "before: ${before:-none}, now: $(sshd_pid)"
