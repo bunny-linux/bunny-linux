@@ -89,6 +89,18 @@ pub fn differences(locked: &Lock, now: &Lock) -> Vec<OtherFlags> {
     found
 }
 
+/// Writes this system's flags into the lock, for every package at the locked
+/// version. Versions and package trees stay as the lock has them.
+pub fn note(locked: &mut Lock, now: &Lock) {
+    for (package, flags) in &now.use_flags {
+        if locked.packages.contains_key(package)
+            && locked.packages.get(package) == now.packages.get(package)
+        {
+            locked.use_flags.insert(package.clone(), flags.clone());
+        }
+    }
+}
+
 /// The part of `bunny diff` and `bunny plan` about flags: the first `show`
 /// packages, then what it means. Another computer's lock can differ in
 /// hundreds, so `plan` shows a few and points to `diff`.

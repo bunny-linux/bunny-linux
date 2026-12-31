@@ -103,11 +103,20 @@ else
 fi
 
 section "A switch with nothing else to do notes them"
+# As if the package tree was synced after the lock was written.
+sed -i 's/^timestamp = ".*"/timestamp = "Sun, 01 Nov 2026 00:45:01 +0000"/' bunny.lock
 b switch bunny.toml
 status_is "the switch worked" 0
 expect "it says what changed" "bunny-test/flaggy: +tail -ears"
 b diff bunny.toml
-expect "then nothing differs" "No differences"
+refuse "then the flags don't differ" "built with other USE flags"
+if grep -q '^timestamp = "Sun, 01 Nov 2026' bunny.lock; then
+    expect "the moved package tree is still a difference" "package tree"
+else
+    look "Gentoo's tree has no timestamp in this lock, so the moved tree wasn't tried"
+fi
+cp before.lock bunny.lock
+b lock bunny.toml
 
 section "A lock from an older bunny, without flags"
 sed -i '/^\[use\]$/,$d' bunny.lock

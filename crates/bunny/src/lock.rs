@@ -534,8 +534,9 @@ pub fn ensure(root: &Path, lock_path: &Path) -> Result<Vec<String>> {
             change.path.display()
         ));
     } else {
-        let locked = load(lock_path)?;
-        let drift = compare(&locked, &from_system(root)?);
+        let mut locked = load(lock_path)?;
+        let now = from_system(root)?;
+        let drift = compare(&locked, &now);
         if drift.only_new_packages() {
             // Installed outside bunny (like bunny itself, from the overlay)
             // and wanted: nothing to put back, so the lock just records them.
@@ -559,13 +560,13 @@ pub fn ensure(root: &Path, lock_path: &Path) -> Result<Vec<String>> {
                     lock_path.display()
                 ));
             }
-            // Never while a version differs: writing the lock would accept
-            // that version too.
-            if drift.versions_match() {
-                if let Some(message) = flags_noted(&drift, lock_path) {
-                    relock(root, lock_path, Some(locked))?;
-                    messages.push(message);
-                }
+            // Only the flags: a moved package tree or another version is
+            // still a difference afterwards, never accepted by the way.
+            if let Some(message) = flags_noted(&drift, lock_path) {
+                lock_flags::note(&mut locked, &now);
+                std::fs::write(lock_path, render(&locked)?)
+                    .with_context(|| format!("Couldn't write {}", lock_path.display()))?;
+                messages.push(message);
             }
         }
     }
@@ -790,16 +791,46 @@ mod tests {
         let path = r.join("bunny.lock");
         build_tmux(r, "systemd\n");
         ensure(r, &path).unwrap();
-        let before = std::fs::read_to_string(&path).unwrap();
-        // tmux built differently, and another package at another version.
+        // tmux built differently, another package at another version, and a
+        // package tree that moved.
         build_tmux(r, "utempter\n");
         std::fs::rename(
             r.join("var/db/pkg/dev-lang/python-3.13.2"),
             r.join("var/db/pkg/dev-lang/python-3.13.3"),
         )
         .unwrap();
-        assert!(ensure(r, &path).unwrap().is_empty());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+        write(
+            r,
+            "var/db/repos/gentoo/metadata/timestamp.chk",
+            "Mon, 17 Nov 2026 00:45:01 +0000\n",
+        );
+        let said = ensure(r, &path).unwrap().join("\n");
+        assert!(said.contains("app-misc/tmux: +utempter -systemd"), "{said}");
+        let lock = load(&path).unwrap();
+        assert_eq!(lock.use_flags["app-misc/tmux"], "utempter");
+        assert_eq!(lock.packages["dev-lang/python:3.13"], "3.13.2");
+        let drift = compare(&lock, &from_system(r).unwrap());
+        assert!(drift.flags.is_empty(), "{drift:?}");
+        assert_eq!((drift.changed.len(), drift.repos.len()), (1, 1));
+    }
+
+    #[test]
+    fn an_older_lock_gets_the_flags_even_when_the_package_tree_moved() {
+        // The morning review of December 31: `bunny diff` promised it, and
+        // the switch said "Nothing to do" and left the lock alone.
+        let root = fake_system();
+        let r = root.path();
+        let path = r.join("bunny.lock");
+        ensure(r, &path).unwrap();
+        build_tmux(r, "utempter\n");
+        write(
+            r,
+            "var/db/repos/gentoo/metadata/timestamp.chk",
+            "Mon, 17 Nov 2026 00:45:01 +0000\n",
+        );
+        let said = ensure(r, &path).unwrap().join("\n");
+        assert!(said.contains("now also notes the USE flags"), "{said}");
+        assert_eq!(load(&path).unwrap().use_flags["app-misc/tmux"], "utempter");
     }
 
     #[test]

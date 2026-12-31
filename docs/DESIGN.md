@@ -173,8 +173,9 @@ the package's own `IUSE`, so profile and package defaults are in it too.
   often has other flags anyway. `bunny diff` lists every package and exits 1
   (two such computers aren't the same); `bunny plan` shows five; `bunny
   status` keeps its ✓, because the versions are right, and adds a line.
-- **A switch with nothing else to do notes changed flags and says so,** but
-  never while a version differs: writing the lock would accept that too.
+- **A switch with nothing else to do notes changed flags and says so.** It
+  writes only the flags, and only for packages at the locked version: another
+  version or a moved package tree is never accepted along the way.
 - **An older lock** has no `[use]`. That isn't a difference; `bunny diff` says
   the flags weren't compared, and the next switch adds them. An older bunny
   ignores the table, and leaves it out when it writes the lock.
