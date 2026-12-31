@@ -40,17 +40,16 @@ pub fn command(devices: bool, lsblk: Option<&Path>) -> anyhow::Result<ExitCode> 
             "Couldn't see this computer's drives. Nothing was changed.\n  \
              bunny asks the program lsblk for them. To see what's wrong with it, run: lsblk",
         )?;
-    // Only root may read a drive itself. (With a test file, there's none.)
-    let looked_closer = is_root() && lsblk.is_none();
-    if looked_closer {
-        disks::look_closer(&mut disks, &mut apply::SystemRunner)?;
+    // A made-up computer (`--lsblk`) has no drives to look at.
+    if lsblk.is_none() {
+        disks::look_closer(&mut disks, is_root(), &mut apply::SystemRunner);
     }
     let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let view = View {
         system: system_name(&os_release),
         devices,
         console: wifi::on_console(),
-        looked_closer,
+        root: is_root(),
     };
     print!("{}", view.render(&disks));
     Ok(ExitCode::SUCCESS)
@@ -64,8 +63,8 @@ pub struct View {
     pub devices: bool,
     /// The plain Linux console, whose fonts have fewer block characters.
     pub console: bool,
-    /// bunny read the drives itself (as root), not only what lsblk knew.
-    pub looked_closer: bool,
+    /// Running as root, so bunny could read the drives themselves.
+    pub root: bool,
 }
 
 /// One stretch of a drive.
@@ -124,7 +123,7 @@ impl View {
             out.push_str(&self.drive(disk, &pieces));
         }
         out.push_str("\nThis only looks: nothing was changed.\n");
-        if something_unknown && !self.looked_closer {
+        if something_unknown && !self.root {
             out.push_str(&format!(
                 "To let bunny look closer at what it can't tell: {} bunny disk\n",
                 security::admin()
@@ -564,7 +563,7 @@ mod tests {
             system: "Bunny Linux".into(),
             devices: false,
             console: false,
-            looked_closer: true,
+            root: true,
         }
     }
 
@@ -722,7 +721,7 @@ This computer  (SSD, 1.0 TB, Samsung SSD 990 PRO 1TB)
     fn says_how_to_let_it_look_closer_only_when_that_can_help() {
         let hint = "look closer";
         let as_you = View {
-            looked_closer: false,
+            root: false,
             ..view()
         };
         let disks = parse(LSBLK).unwrap();

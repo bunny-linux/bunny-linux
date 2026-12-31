@@ -65,25 +65,20 @@ printf 'label: gpt\nsize=20G\n' | doas sfdisk --quiet "$SPARE" >/dev/null 2>&1
 settle
 doas mkfs.ext4 -q -F -L Games "${SPARE}1"
 settle
-# lsblk only repeats what udev noted, and on the test machine udev didn't
-# note the new format (the first run, December 31). So first: whatever udev
-# knows, bunny as root looks at the drive itself.
-look "lsblk as your user, right after formatting: '$(lsblk -nro FSTYPE,LABEL "${SPARE}1")'; udev: '$(udevadm info -q property -n "${SPARE}1" 2>&1 | grep -E '^(ID_FS_TYPE|ID_FS_LABEL|USEC_INITIALIZED)=|not' | tr '\n' ' ')'; $(udevadm --version 2>&1 | head -n 1)"
+# Gentoo can build lsblk without udev, and then it shows your user no
+# formats (seen here on December 31). bunny has to know them anyway.
+look "lsblk as your user: '$(lsblk -nro FSTYPE,LABEL "${SPARE}1")'; as root: '$(doas lsblk -nro FSTYPE,LABEL "${SPARE}1")'; udev: '$(udevadm info -q property -n "${SPARE}1" 2>&1 | grep -E '^ID_FS_(TYPE|LABEL)=' | tr '\n' ' ')'"
 before=$(fingerprint)
 out=$(doas "$BUNNY" disk 2>&1)
 code=$?
 status_is "bunny disk works as root" 0
-expect "as root it sees the format and the name, whatever udev noted" "Games  (virtual disk, 43 GB)"
+expect "as root it sees the format and the name" "Games  (virtual disk, 43 GB)"
 if [ "$(fingerprint)" = "$before" ]; then
     pass "looking closer wrote nothing to the drive"
 else
     fail "looking closer wrote nothing to the drive" "its first 64 MB changed"
 fi
 
-# Then what your user sees once udev has noted it, as on a drive that's
-# plugged in with files on it.
-doas udevadm trigger --settle --action=add "$SPARE" "${SPARE}1"
-look "lsblk as your user, after asking udev to look: '$(lsblk -nro FSTYPE,LABEL "${SPARE}1")'"
 spare_drive "not mounted"
 expect "its name is the one on the drive" "Games  (virtual disk, 43 GB, $SPARE)"
 expect "it says it can't tell how full it is" "Not mounted (opened) now, so bunny can't see how full it is."
@@ -112,7 +107,9 @@ b install --dry-run --yes --user you --hostname vm --no-encrypt --disk vda
 failed_with_error "it stops for the system's own drive too"
 expect "because it's in use" "/dev/vda can't be used: it's in use"
 doas umount "$MNT"
-b install --list-disks
+# As root, as a real install runs: then lsblk reads the drives itself.
+out=$(doas "$BUNNY" install --list-disks 2>&1)
+code=$?
 status_is "the installer's own list works" 0
 expect "once it isn't mounted, the preview's list has what would be erased" "/dev/vdb1  21 GB  ext4 \\\"Games\\\""
 

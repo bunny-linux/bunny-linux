@@ -46,40 +46,74 @@ pub fn ask_lsblk(command: &[&str], file: Option<&Path>, runner: &mut dyn Runner)
     }
 }
 
-/// Asks the drives themselves about whatever lsblk shows no format for.
-/// lsblk only repeats what udev noted, which can be nothing (right after
-/// formatting, or when udev missed the drive). Needs root; it only reads.
-pub fn look_closer(disks: &mut [Disk], runner: &mut dyn Runner) -> Result<()> {
+/// Fills in the formats and names lsblk left blank. Gentoo can build lsblk
+/// without udev, and then it only knows them when root runs it: your user
+/// would see a computer full of drives with nothing recognisable on them.
+/// So your user asks udev, which noted them, and root asks the drive itself.
+/// It only reads.
+pub fn look_closer(disks: &mut [Disk], root: bool, runner: &mut dyn Runner) {
     for disk in disks {
         if disk.parts.is_empty() && disk.fstype.is_none() && disk.size > 0 {
-            let found = probe(&disk.path, runner)?;
+            let found = ask_about(&disk.path, root, runner);
             (disk.fstype, disk.label, disk.uuid) = (found.fstype, found.label, found.uuid);
         }
         for part in disk.parts.iter_mut().filter(|p| p.fstype.is_none()) {
-            let found = probe(&part.path, runner)?;
+            let found = ask_about(&part.path, root, runner);
             (part.fstype, part.label, part.uuid) = (found.fstype, found.label, found.uuid);
         }
     }
-    Ok(())
 }
 
-/// The format, label and number of what's on `device`, read from it with
-/// `blkid -p` (which prints `TYPE=ext4` lines, or fails when it finds none).
-fn probe(device: &str, runner: &mut dyn Runner) -> Result<Part> {
-    let cmd = ["blkid", "-p", "-o", "export", device].map(String::from);
-    let said = runner.output(&cmd)?.unwrap_or_default();
-    let value = |key: &str| {
+/// The format, name and number of what's on `device`. Both tools print
+/// `KEY=value` lines, udev's with other keys. One that isn't there or finds
+/// nothing leaves them blank: that's shown as "can't tell", not an error.
+fn ask_about(device: &str, root: bool, runner: &mut dyn Runner) -> Part {
+    let (cmd, keys) = if root {
+        (
+            vec!["blkid", "-p", "-o", "export", device],
+            ["TYPE", "LABEL", "UUID"],
+        )
+    } else {
+        (
+            vec!["udevadm", "info", "--query=property", "--name", device],
+            ["ID_FS_TYPE", "ID_FS_LABEL_ENC", "ID_FS_UUID"],
+        )
+    };
+    let cmd: Vec<String> = cmd.iter().map(|s| s.to_string()).collect();
+    let said = runner.output(&cmd).ok().flatten().unwrap_or_default();
+    let [fstype, label, uuid] = keys.map(|key| {
         said.lines()
             .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
-            // blkid writes a space in a name as "\\ ".
-            .map(|value| value.replace('\\', ""))
-    };
-    Ok(Part {
-        fstype: value("TYPE"),
-        label: value("LABEL"),
-        uuid: value("UUID"),
+            .map(unescape)
+    });
+    Part {
+        fstype,
+        label,
+        uuid,
         ..Default::default()
-    })
+    }
+}
+
+/// A space in a name is `\x20` from udev and `\ ` from blkid.
+fn unescape(value: &str) -> String {
+    let mut out = Vec::new();
+    let mut rest = value.as_bytes();
+    while let Some((&byte, after)) = rest.split_first() {
+        rest = after;
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        let code = after
+            .strip_prefix(b"x")
+            .and_then(|hex| std::str::from_utf8(hex.get(..2)?).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        if let Some(code) = code {
+            out.push(code);
+            rest = &after[3..];
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Where dracut mounts the USB drive the live system started from.
@@ -514,28 +548,53 @@ mod tests {
     }
 
     #[test]
-    fn looks_at_the_drive_itself_when_lsblk_doesnt_know() {
-        struct Blkid(Vec<String>);
-        impl Runner for Blkid {
+    fn fills_in_what_lsblk_left_blank() {
+        /// Knows one ext4 drive, called "Été games".
+        struct Tools(Vec<String>);
+        impl Runner for Tools {
             fn run(&mut self, cmd: &[String]) -> Result<bool> {
                 panic!("ran {cmd:?}");
             }
             fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
-                assert_eq!(cmd[..4], ["blkid", "-p", "-o", "export"]);
-                self.0.push(cmd[4].clone());
-                Ok((cmd[4] == "/dev/sda")
-                    .then(|| "DEVNAME=/dev/sda\nLABEL=My\\ games\nUUID=u\nTYPE=ext4\n".to_string()))
+                self.0.push(cmd.join(" "));
+                let said = match cmd[0].as_str() {
+                    "blkid" => "LABEL=Été\\ games\nUUID=u\nTYPE=ext4\n",
+                    _ => {
+                        "ID_FS_LABEL=_t__games\nID_FS_LABEL_ENC=\\xc3\\x89t\\xc3\\xa9\\x20games\n\
+                          ID_FS_UUID=u\nID_FS_TYPE=ext4\n"
+                    }
+                };
+                Ok((cmd.last().unwrap() == "/dev/sda").then(|| said.to_string()))
             }
         }
-        let mut disks = parse(LSBLK_JSON).unwrap();
-        let mut blkid = Blkid(Vec::new());
-        look_closer(&mut disks, &mut blkid).unwrap();
-        // Only what lsblk had no format for.
-        assert_eq!(blkid.0, ["/dev/sda", "/dev/nvme0n1p2"]);
-        assert_eq!(disks[0].fstype.as_deref(), Some("ext4"));
-        assert_eq!(disks[0].label.as_deref(), Some("My games"));
-        assert_eq!(disks[2].parts[1].fstype, None);
-        assert_eq!(disks[2].parts[2].label.as_deref(), Some("Windows"));
+        for (root, command) in [
+            (true, "blkid -p -o export"),
+            (false, "udevadm info --query=property --name"),
+        ] {
+            let mut disks = parse(LSBLK_JSON).unwrap();
+            let mut tools = Tools(Vec::new());
+            look_closer(&mut disks, root, &mut tools);
+            // Only about what lsblk had no format for.
+            assert_eq!(
+                tools.0,
+                [
+                    format!("{command} /dev/sda"),
+                    format!("{command} /dev/nvme0n1p2")
+                ]
+            );
+            assert_eq!(disks[0].fstype.as_deref(), Some("ext4"));
+            assert_eq!(disks[0].label.as_deref(), Some("Été games"));
+            assert_eq!(disks[0].uuid.as_deref(), Some("u"));
+            assert_eq!(disks[2].parts[1].fstype, None);
+            assert_eq!(disks[2].parts[2].label.as_deref(), Some("Windows"));
+        }
+    }
+
+    #[test]
+    fn a_name_that_ends_halfway_is_no_problem() {
+        assert_eq!(unescape("a\\x2"), "ax2");
+        assert_eq!(unescape("a\\"), "a");
+        assert_eq!(unescape("a\\x5cb"), "a\\b");
     }
 
     #[test]

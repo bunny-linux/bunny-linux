@@ -80,9 +80,9 @@ count in 1024s and show a smaller number for the same drive.
 
 ## When bunny can't tell what's on a drive
 
-As your user, bunny only knows what Linux already noted about each drive.
-Right after you format one, that can be nothing yet. The last lines then
-say how to let bunny read the drive itself:
+As your user, bunny only knows what Linux noted about each drive when it
+was plugged in or formatted. When that says nothing (a new drive, say), the
+last lines tell you how to let bunny read the drive itself:
 
 ```text
 To let bunny look closer at what it can't tell: doas bunny disk

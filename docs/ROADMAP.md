@@ -1715,10 +1715,11 @@ go into 0.2:
        first job. When #620 is in, its hint to run `lsblk` can say
        `bunny disk` too.
      - [ ] Erase it and start fresh. Before that, two things the first step
-       showed: **a blank from lsblk isn't proof** (it only repeats what udev
-       noted; `disks::look_closer` asks the drive itself, and the
-       installer's erase preview should use it too: today it can say "no
-       filesystem" for a drive with files on it), and
+       showed: **a blank from lsblk isn't proof** (`disks::look_closer` asks
+       udev or the drive itself; the installer should use it too: a real
+       install runs as root, where lsblk knows, but `bunny install
+       --dry-run` as your user can say "no filesystem" for a drive with
+       files on it), and
        **a btrfs over two drives** shows as mounted on only one of them, so
        `Disk::unusable` would offer the other one for erasing (the
        installer too, when it's run on a system that's in use; on the live
