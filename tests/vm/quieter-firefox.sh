@@ -12,7 +12,7 @@ yes_to_all() { printf 'y\ny\ny\ny\ny\ny\ny\ny\n'; }
 # What Firefox itself says: "active", "inactive" or "failed", the policies it
 # uses, and three settings they change.
 ask_firefox() {
-    out=$(timeout 180 python3 "$HOME/ask-firefox.py" 2>&1)
+    out=$(timeout 240 python3 "$HOME/ask-firefox.py" 2>&1)
     printf '%s\n' "$out" | sed 's/^/      | /'
 }
 cat > "$HOME/ask-firefox.py" <<'PY'
@@ -65,14 +65,28 @@ try:
           + "sponsored stories: " + is("browser.newtabpage.activity-stream.showSponsored") + "\\n"
           + "chatbot: " + is("browser.ml.chat.enabled");
     """}
-    # Firefox fills in some settings a while after it starts, later on a slow
-    # computer: ask again until they're all there, for a minute at most.
+    # Firefox sets the sponsored stories only once its new tab page has started,
+    # after the window: ask again until it's there, for a minute at most.
     for _ in range(20):
         time.sleep(3)
         said = tell("WebDriver:ExecuteScript", ask)["value"]
         if "not set" not in said:
             break
     print(said)
+    # Still not there: the new tab page is what sets the sponsored stories, so
+    # say whether it started, and what Firefox itself complained about.
+    if "not set" in said:
+        ask["script"] = """
+            const { AboutNewTab } = ChromeUtils.importESModule(
+              "resource:///modules/AboutNewTab.sys.mjs");
+            const errors = Services.console.getMessageArray()
+              .map(message => String(message.message))
+              .filter(text => /error|exception/i.test(text));
+            return "why not: new tab page started: "
+              + Boolean(AboutNewTab.activityStream?.initialized) + "\\n"
+              + errors.slice(-10).map(text => "why not: " + text.slice(0, 300)).join("\\n");
+        """
+        print(tell("WebDriver:ExecuteScript", ask)["value"])
 finally:
     firefox.terminate()
     firefox.wait()
