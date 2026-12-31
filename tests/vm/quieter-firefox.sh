@@ -7,6 +7,7 @@
 . "$HOME/lib.sh"
 
 here=/etc/firefox/policies/policies.json
+yes_to_all() { printf 'y\ny\ny\ny\ny\ny\ny\ny\n'; }
 
 # What Firefox itself says: "active", "inactive" or "failed", the policies it
 # uses, and three settings they change.
@@ -102,9 +103,16 @@ JSON
 
 config
 section "Firefox as it comes"
-sed -i '/^packages = \[/a\  "www-client/firefox-bin:rapid",' bunny.toml
-ANSWERS=$(printf 'y\ny\ny\ny\ny\n') b switch bunny.toml
+# The long-term one, which installs with nothing else to decide.
+sed -i '/^packages = \[/a\  "www-client/firefox-bin:esr",' bunny.toml
+ANSWERS=$(yes_to_all) b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
+if ! command -v firefox-bin >/dev/null; then
+    fail "Firefox is installed" "it isn't, so the rest wasn't tested; the end of the switch is above"
+    finish
+fi
+pass "Firefox is installed ($(firefox-bin --version 2>/dev/null))"
 ask_firefox
 expect "no policies yet" "policies inactive"
 expect "it shows sponsored stories" "sponsored stories: true"
@@ -116,8 +124,9 @@ policies > files/firefox-policies.json
 printf '\n[files]\n"%s" = "files/firefox-policies.json"\n' "$here" >> bunny.toml
 b plan bunny.toml
 expect "the plan's line in the Guide" "+ $here (new, from files/firefox-policies.json)"
-ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+ANSWERS=$(yes_to_all) b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
 [ "$(stat -c '%U %a' "$here" 2>/dev/null)" = "root 644" ] \
     && pass "it's root's, and everyone can read it" \
     || fail "it's root's, and everyone can read it" "$(stat -c '%U %a' "$here" 2>&1)"
@@ -135,16 +144,18 @@ expect "no chatbot" "chatbot: false"
 
 section "A missing comma (failure case)"
 policies | sed 's/"DisableTelemetry": true,/"DisableTelemetry": true/' > files/firefox-policies.json
-ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+ANSWERS=$(yes_to_all) b switch bunny.toml
 status_is "the switch worked" 0
+expect "it finished" "This system now matches"
 ask_firefox
 expect "Firefox ignores the whole file" "policies failed"
 expect "and shows sponsored stories again" "sponsored stories: true"
 policies > files/firefox-policies.json
-ANSWERS=$(printf 'y\ny\n') b switch bunny.toml
+ANSWERS=$(yes_to_all) b switch bunny.toml
+expect "it finished" "This system now matches"
 ask_firefox
 expect "fixed: it's used again" "policies active"
 
 look "Read the Guide's page: is every step clear?"
-look "NOT TESTED here: compiling www-client/firefox with -telemetry (hours)"
+look "NOT TESTED here: the newest Firefox (tried by hand: 162), compiling www-client/firefox with -telemetry (hours)"
 finish
