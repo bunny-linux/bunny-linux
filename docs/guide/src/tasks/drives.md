@@ -44,6 +44,7 @@ CT2000MX500SSD1  (SSD, 2.0 TB)
   Nothing on it that Linux recognises. It may be new.
 
 This only looks: nothing was changed.
+To let bunny look closer at what it can't tell: doas bunny disk
 To see device names too: bunny disk --devices
 ```
 
@@ -74,7 +75,25 @@ count in 1024s and show a smaller number for the same drive.
 | "Locked: it opens with its password." | It's encrypted (LUKS, Linux's own way). |
 | "bunny can't tell what's on it. It isn't empty: …" | It may be one of a set of drives that work together (RAID, LVM, ZFS), or in a format Linux doesn't know. Don't format it because it looks odd. |
 | "In use, together with another drive." | One btrfs spans both drives. |
+| "Kept free by Windows" (in the list) | A small part Windows sets aside for itself. No files are in it. |
 | "In use as swap" | Linux uses it as room for what doesn't fit in memory. |
+
+## When bunny can't tell what's on a drive
+
+As your user, bunny only knows what Linux already noted about each drive.
+Right after you format one, that can be nothing yet. The last lines then
+say how to let bunny read the drive itself:
+
+```text
+To let bunny look closer at what it can't tell: doas bunny disk
+```
+
+```sh
+doas bunny disk
+```
+
+It asks for your password, because only the administrator may read a whole
+drive. It still changes nothing. (With `sudo`, bunny says `sudo` there.)
 
 ## The device names
 

@@ -31,7 +31,7 @@ pub const LSBLK_WITH_SPACE: &[&str] = &[
     "--json",
     "--bytes",
     "--output",
-    "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL,ROTA,UUID,FSUSED,FSAVAIL",
+    "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL,ROTA,UUID,FSUSED,FSAVAIL,PARTTYPENAME",
 ];
 
 /// What `command` (one of the two above) prints, or what's in `file`
@@ -44,6 +44,42 @@ pub fn ask_lsblk(command: &[&str], file: Option<&Path>, runner: &mut dyn Runner)
             .output(&command.iter().map(|s| s.to_string()).collect::<Vec<_>>())?
             .context("Couldn't list the disks (lsblk failed)"),
     }
+}
+
+/// Asks the drives themselves about whatever lsblk shows no format for.
+/// lsblk only repeats what udev noted, which can be nothing (right after
+/// formatting, or when udev missed the drive). Needs root; it only reads.
+pub fn look_closer(disks: &mut [Disk], runner: &mut dyn Runner) -> Result<()> {
+    for disk in disks {
+        if disk.parts.is_empty() && disk.fstype.is_none() && disk.size > 0 {
+            let found = probe(&disk.path, runner)?;
+            (disk.fstype, disk.label, disk.uuid) = (found.fstype, found.label, found.uuid);
+        }
+        for part in disk.parts.iter_mut().filter(|p| p.fstype.is_none()) {
+            let found = probe(&part.path, runner)?;
+            (part.fstype, part.label, part.uuid) = (found.fstype, found.label, found.uuid);
+        }
+    }
+    Ok(())
+}
+
+/// The format, label and number of what's on `device`, read from it with
+/// `blkid -p` (which prints `TYPE=ext4` lines, or fails when it finds none).
+fn probe(device: &str, runner: &mut dyn Runner) -> Result<Part> {
+    let cmd = ["blkid", "-p", "-o", "export", device].map(String::from);
+    let said = runner.output(&cmd)?.unwrap_or_default();
+    let value = |key: &str| {
+        said.lines()
+            .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+            // blkid writes a space in a name as "\\ ".
+            .map(|value| value.replace('\\', ""))
+    };
+    Ok(Part {
+        fstype: value("TYPE"),
+        label: value("LABEL"),
+        uuid: value("UUID"),
+        ..Default::default()
+    })
 }
 
 /// Where dracut mounts the USB drive the live system started from.
@@ -66,6 +102,8 @@ pub struct Part {
     /// Bytes used and still free, when it's mounted.
     pub used: Option<u64>,
     pub free: Option<u64>,
+    /// What the partition table says it's for (`Microsoft reserved`).
+    pub purpose: Option<String>,
 }
 
 /// A whole disk.
@@ -284,6 +322,7 @@ fn collect_parts(children: Option<&Value>, out: &mut Vec<Part>) {
             uuid: text(child, "uuid"),
             used: maybe_number(child, "fsused"),
             free: maybe_number(child, "fsavail"),
+            purpose: text(child, "parttypename"),
         });
         collect_parts(child.get("children"), out);
     }
@@ -472,6 +511,31 @@ mod tests {
         assert_eq!(disks[0].size, 64_424_509_440);
         assert!(disks[0].read_only);
         assert_eq!(disks[0].describe(), "vda  64 GB (virtual disk)");
+    }
+
+    #[test]
+    fn looks_at_the_drive_itself_when_lsblk_doesnt_know() {
+        struct Blkid(Vec<String>);
+        impl Runner for Blkid {
+            fn run(&mut self, cmd: &[String]) -> Result<bool> {
+                panic!("ran {cmd:?}");
+            }
+            fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+                assert_eq!(cmd[..4], ["blkid", "-p", "-o", "export"]);
+                self.0.push(cmd[4].clone());
+                Ok((cmd[4] == "/dev/sda")
+                    .then(|| "DEVNAME=/dev/sda\nLABEL=My\\ games\nUUID=u\nTYPE=ext4\n".to_string()))
+            }
+        }
+        let mut disks = parse(LSBLK_JSON).unwrap();
+        let mut blkid = Blkid(Vec::new());
+        look_closer(&mut disks, &mut blkid).unwrap();
+        // Only what lsblk had no format for.
+        assert_eq!(blkid.0, ["/dev/sda", "/dev/nvme0n1p2"]);
+        assert_eq!(disks[0].fstype.as_deref(), Some("ext4"));
+        assert_eq!(disks[0].label.as_deref(), Some("My games"));
+        assert_eq!(disks[2].parts[1].fstype, None);
+        assert_eq!(disks[2].parts[2].label.as_deref(), Some("Windows"));
     }
 
     #[test]

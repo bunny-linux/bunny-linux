@@ -530,6 +530,9 @@ one is a bar with plain names, and device names only with `--devices`.
 - A drive's name: "This computer" for the one the system runs from, else
   the label of the biggest piece, else the model. Labels are cleaned of
   control characters: anyone can name a USB stick.
+- lsblk only repeats what udev noted, which can be nothing. As root, bunny
+  asks the drive itself about those (`blkid -p`, reading only); as your
+  user it says that `doas bunny disk` can. The installer doesn't yet.
 - It never says a drive is empty. lsblk showing nothing means "Nothing on
   it that Linux recognises. It may be new." The step that formats a drive
   must look at the drive itself first, not trust lsblk's blank.

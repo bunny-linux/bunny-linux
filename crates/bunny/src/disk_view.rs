@@ -11,10 +11,11 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 
+use crate::commands::is_root;
 use crate::disks::{self, fs_name, size, Disk, Part};
 use crate::progress::{say, wrap, MESSAGE_WIDTH};
 use crate::words::count;
-use crate::{apply, wifi};
+use crate::{apply, security, wifi};
 
 /// How many characters wide a drive's bar is.
 const BAR: usize = 60;
@@ -33,17 +34,23 @@ const NO_PARTITION: char = '·';
 
 /// `bunny disk`. `lsblk` is a file to read instead of asking lsblk.
 pub fn command(devices: bool, lsblk: Option<&Path>) -> anyhow::Result<ExitCode> {
-    let disks = disks::ask_lsblk(disks::LSBLK_WITH_SPACE, lsblk, &mut apply::SystemRunner)
+    let mut disks = disks::ask_lsblk(disks::LSBLK_WITH_SPACE, lsblk, &mut apply::SystemRunner)
         .and_then(|json| disks::parse(&json))
         .context(
             "Couldn't see this computer's drives. Nothing was changed.\n  \
              bunny asks the program lsblk for them. To see what's wrong with it, run: lsblk",
         )?;
+    // Only root may read a drive itself. (With a test file, there's none.)
+    let looked_closer = is_root() && lsblk.is_none();
+    if looked_closer {
+        disks::look_closer(&mut disks, &mut apply::SystemRunner)?;
+    }
     let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
     let view = View {
         system: system_name(&os_release),
         devices,
         console: wifi::on_console(),
+        looked_closer,
     };
     print!("{}", view.render(&disks));
     Ok(ExitCode::SUCCESS)
@@ -57,6 +64,8 @@ pub struct View {
     pub devices: bool,
     /// The plain Linux console, whose fonts have fewer block characters.
     pub console: bool,
+    /// bunny read the drives itself (as root), not only what lsblk knew.
+    pub looked_closer: bool,
 }
 
 /// One stretch of a drive.
@@ -107,11 +116,20 @@ impl View {
             "{} in this computer:\n",
             count(disks.len(), "drive", "drives")
         );
+        let mut something_unknown = false;
         for (disk, whole) in disks.iter().zip(&whole) {
+            let pieces = pieces(disk, whole, &several);
+            something_unknown |= pieces.is_empty() || pieces.iter().any(Piece::is_unknown);
             out.push('\n');
-            out.push_str(&self.drive(disk, &pieces(disk, whole, &several)));
+            out.push_str(&self.drive(disk, &pieces));
         }
         out.push_str("\nThis only looks: nothing was changed.\n");
+        if something_unknown && !self.looked_closer {
+            out.push_str(&format!(
+                "To let bunny look closer at what it can't tell: {} bunny disk\n",
+                security::admin()
+            ));
+        }
         if !self.devices {
             out.push_str("To see device names too: bunny disk --devices\n");
         }
@@ -244,7 +262,7 @@ impl View {
                 _ if piece.is_locked() => return "Locked (encrypted)".into(),
                 Some(format) if part_of_a_set(format) => "Part of a set of drives".into(),
                 Some(format) => clean(&fs_name(format)),
-                None => "Unknown".into(),
+                None => piece.purpose().unwrap_or("Unknown").into(),
             }
         };
         if piece.parts.iter().any(|p| p.kind == "crypt") {
@@ -322,6 +340,7 @@ fn whole_drive(disk: &Disk) -> Part {
         uuid: disk.uuid.clone(),
         used: disk.used,
         free: disk.free,
+        purpose: None,
     }
 }
 
@@ -379,20 +398,32 @@ impl Piece<'_> {
         self.parts[0].size
     }
 
-    /// Free space, when it's mounted. Over several drives the number is
-    /// for all of them together, so it says nothing about this one.
-    fn free(&self) -> Option<u64> {
-        self.parts
-            .iter()
-            .find_map(|p| p.free)
-            .filter(|_| !self.shared)
+    fn used(&self) -> Option<u64> {
+        self.used_and_free().map(|(used, _)| used)
     }
 
-    fn used(&self) -> Option<u64> {
-        self.parts
-            .iter()
-            .find_map(|p| p.used)
-            .filter(|_| !self.shared)
+    fn free(&self) -> Option<u64> {
+        self.used_and_free().map(|(_, free)| free)
+    }
+
+    /// Bytes used and free. LVM can hold several file systems in one piece,
+    /// so they're added up; if one isn't mounted nobody knows how full it
+    /// is, and then the piece only shows its size. The same goes for one
+    /// spread over several drives: its numbers are for all of them.
+    fn used_and_free(&self) -> Option<(u64, u64)> {
+        let (mut used, mut free) = (0, 0);
+        for part in self.parts.iter().filter(|p| !p.is_only_a_container()) {
+            if part.mounted.iter().any(|m| m == "[SWAP]") {
+                used += part.size;
+            } else {
+                used += part.used?;
+                free += part.free?;
+            }
+        }
+        // A little over is only rounding (a small read-only image).
+        let fits = used + free <= self.size() + self.size() / 20;
+        let known = used + free > 0 && fits;
+        (known && !self.shared).then_some((used, free))
     }
 
     /// "120 GB used", or its whole size when nobody can tell.
@@ -440,6 +471,20 @@ impl Piece<'_> {
         self.parts.len() == 1 && self.format() == Some("crypto_LUKS")
     }
 
+    /// No format, and the partition table doesn't say what it's for either.
+    fn is_unknown(&self) -> bool {
+        self.format().is_none() && self.purpose().is_none()
+    }
+
+    /// Plain words for small partitions that never hold files.
+    fn purpose(&self) -> Option<&'static str> {
+        match self.parts[0].purpose.as_deref() {
+            Some("Microsoft reserved") => Some("Kept free by Windows"),
+            Some("BIOS boot") => Some("Start-up files"),
+            _ => None,
+        }
+    }
+
     fn is_a_mystery(&self) -> bool {
         self.format().is_none_or(part_of_a_set)
     }
@@ -455,6 +500,15 @@ impl Piece<'_> {
             out.push_str(&format!(", at {}", folders.join(", ")));
         }
         out
+    }
+}
+
+impl Part {
+    /// It only holds what's opened on it (encryption, LVM, RAID).
+    fn is_only_a_container(&self) -> bool {
+        self.fstype
+            .as_deref()
+            .is_some_and(|f| f == "crypto_LUKS" || part_of_a_set(f))
     }
 }
 
@@ -510,6 +564,7 @@ mod tests {
             system: "Bunny Linux".into(),
             devices: false,
             console: false,
+            looked_closer: true,
         }
     }
 
@@ -637,6 +692,49 @@ This computer  (SSD, 1.0 TB, Samsung SSD 990 PRO 1TB)
         );
         // The numbers are for both drives together, so neither shows them.
         assert!(!out.contains("used\n") && !out.contains("Free"), "{out}");
+    }
+
+    #[test]
+    fn everything_on_lvm_counts() {
+        // The morning review's drive: / and /home on one LVM partition.
+        let home = r#","mountpoints":["/home"],"fsused":850000000000,"fsavail":3000000000"#;
+        let json = |home: &str| {
+            format!(
+                r#"{{"blockdevices": [{{"name":"sda","size":1000000000000,"type":"disk","rota":false,"children":[
+  {{"name":"sda1","size":1000000000000,"type":"part","fstype":"LVM2_member","children":[
+    {{"name":"vg-root","size":100000000000,"type":"lvm","fstype":"ext4","uuid":"r","mountpoints":["/"],"fsused":50000000000,"fsavail":45000000000}},
+    {{"name":"vg-home","size":899000000000,"type":"lvm","fstype":"ext4","uuid":"h"{home}}}]}}]}}]}}"#
+            )
+        };
+        let out = view().render(&parse(&json(home)).unwrap());
+        assert!(
+            out.contains("Bunny Linux and your files  900 GB used"),
+            "{out}"
+        );
+        assert!(out.contains("Free                        48 GB"), "{out}");
+        // One of them isn't mounted: nobody can tell, so only the size.
+        let out = view().render(&parse(&json("")).unwrap());
+        assert!(out.contains("█ Bunny Linux  1.0 TB\n"), "{out}");
+        assert!(!out.contains("used"), "{out}");
+    }
+
+    #[test]
+    fn says_how_to_let_it_look_closer_only_when_that_can_help() {
+        let hint = "look closer";
+        let as_you = View {
+            looked_closer: false,
+            ..view()
+        };
+        let disks = parse(LSBLK).unwrap();
+        assert!(as_you.render(&disks).contains(hint));
+        assert!(!view().render(&disks).contains(hint));
+        // Windows' reserved partition never has a format: that's no mystery.
+        let windows = r#"{"blockdevices": [{"name":"sda","size":500000000000,"type":"disk","children":[
+  {"name":"sda1","size":16777216,"type":"part","parttypename":"Microsoft reserved"},
+  {"name":"sda2","size":499000000000,"type":"part","fstype":"ntfs"}]}]}"#;
+        let out = as_you.render(&parse(windows).unwrap());
+        assert!(out.contains("Kept free by Windows"), "{out}");
+        assert!(!out.contains(hint), "{out}");
     }
 
     #[test]

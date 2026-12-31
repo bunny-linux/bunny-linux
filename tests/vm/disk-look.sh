@@ -3,7 +3,7 @@
 # `bunny disk` shows the drives in this computer (roadmap: after-alpha item
 # 20, first step), read by the same code as the installer's list of disks.
 # failure case: a drive that's in use is still refused by the installer, a locked or unreadable drive is never called new, and a failing lsblk stops both in plain words
-# shellcheck disable=SC2154 # $out and $code come from lib.sh
+# shellcheck disable=SC2154,SC2034 # $out and $code are lib.sh's
 . "$HOME/lib.sh"
 
 SPARE=/dev/vdb
@@ -49,6 +49,7 @@ expect "the system's drive has a plain name" "This computer  ("
 expect "and says what it is" "runs from it."
 expect "it says what's free" "░ Free"
 expect "the new drive isn't called empty for sure" "Nothing on it that Linux recognises. It may be new."
+expect "it says how to let it look closer" "doas bunny disk"
 expect "it says nothing was changed" "This only looks: nothing was changed."
 refuse "no device names unless asked" "/dev/"
 look "how it reads: $(printf '%s' "$out" | tr '\n' '|')"
@@ -64,7 +65,25 @@ printf 'label: gpt\nsize=20G\n' | doas sfdisk --quiet "$SPARE" >/dev/null 2>&1
 settle
 doas mkfs.ext4 -q -F -L Games "${SPARE}1"
 settle
+# lsblk only repeats what udev noted, and on the test machine udev didn't
+# note the new format (the first run, December 31). So first: whatever udev
+# knows, bunny as root looks at the drive itself.
+look "lsblk as your user, right after formatting: '$(lsblk -nro FSTYPE,LABEL "${SPARE}1")'; udev: '$(udevadm info -q property -n "${SPARE}1" 2>&1 | grep -E '^(ID_FS_TYPE|ID_FS_LABEL|USEC_INITIALIZED)=|not' | tr '\n' ' ')'; $(udevadm --version 2>&1 | head -n 1)"
 before=$(fingerprint)
+out=$(doas "$BUNNY" disk 2>&1)
+code=$?
+status_is "bunny disk works as root" 0
+expect "as root it sees the format and the name, whatever udev noted" "Games  (virtual disk, 43 GB)"
+if [ "$(fingerprint)" = "$before" ]; then
+    pass "looking closer wrote nothing to the drive"
+else
+    fail "looking closer wrote nothing to the drive" "its first 64 MB changed"
+fi
+
+# Then what your user sees once udev has noted it, as on a drive that's
+# plugged in with files on it.
+doas udevadm trigger --settle --action=add "$SPARE" "${SPARE}1"
+look "lsblk as your user, after asking udev to look: '$(lsblk -nro FSTYPE,LABEL "${SPARE}1")'"
 spare_drive "not mounted"
 expect "its name is the one on the drive" "Games  (virtual disk, 43 GB, $SPARE)"
 expect "it says it can't tell how full it is" "Not mounted (opened) now, so bunny can't see how full it is."
