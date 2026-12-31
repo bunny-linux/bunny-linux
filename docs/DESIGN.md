@@ -931,14 +931,25 @@ allow = ["ssh", "kdeconnect", "25565/tcp"]
 - **Not locking anyone out:** when sshd starts here and `ssh` isn't in
   `allow`, bunny says so before turning the firewall on and offers to add it.
   With `--yes` it allows SSH and says that it did.
-- `/etc/ufw` is saved before a change. Undo goes back to the rules from
-  before, and the same check runs again.
+  - `ssh` means the port sshd really listens on (`Port` and `ListenAddress` in
+    `sshd_config` and the files it includes), not always 22.
+  - A rule made by hand can still block it: ufw goes by the first rule that
+    fits. When one of yours denies the SSH port, bunny says so first.
+  - When you're connected over SSH, bunny asks after the change whether you
+    can still reach the computer, and puts the old rules back by itself if
+    nobody answers within a minute.
+- `/etc/ufw` is saved before a change. Undo puts the files back **and** loads
+  them into the running firewall, then the same check runs again.
 - **Moving over from today's way** (`ufw` in `packages` and `services`): it
   keeps working. `bunny import` writes a `[firewall]` section from the rules
   that are there.
 
 **`bunny status`** says one thing: is what's in the config really in force?
-`✓ Firewall  on (ufw), 3 things allowed in`, or what differs.
+`✓ Firewall  on (ufw), 3 things allowed in`, or what differs. It asks the
+running firewall, never only the files. "Not in the config" and "closed"
+aren't the same: a port that one of your own rules opens is shown as open, for
+IPv4 and IPv6. When bunny can't tell (not run as root), it says that instead of
+guessing.
 
 **Only one at a time.** When another one starts at boot already, bunny stops
 and names it. Programs that write rules of their own (Docker, virtual
