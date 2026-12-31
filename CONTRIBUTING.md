@@ -43,6 +43,8 @@ Some things one person can't do well alone:
   with, so we know where to start.
 - **Do you know Linux security?** Read the parts of bunny that run as root
   ([docs/ROOT-PATHS.md](docs/ROOT-PATHS.md)) and tell us what worries you.
+  Nobody from outside has done that yet, and [SECURITY.md](SECURITY.md) says
+  what has been checked and what hasn't.
   In time, we'd like a second person who can publish a security fix when
   the maintainer is away.
 - **Is someone in your life not a terminal person?** Watch them try Bunny

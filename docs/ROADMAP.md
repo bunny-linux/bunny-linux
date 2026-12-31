@@ -760,6 +760,33 @@ the fix is in `daily/keep-glibc`):
     was updated to …. Nothing else was changed." VM test: an older Portage, a
     no at the list, then a switch that leaves Portage alone.
 
+61. [ ] **A security review of bunny, part by part** (the maintainer, December
+    30). From Monday, January 4, right after fix 60, so what it finds can go
+    into the small release around January 9. It's done together with the
+    maintainer, not by a daily session on its own. In this order:
+    1. **Text that root acts on:** the config (also someone else's), host
+       files, package, file and service names, and what other programs print.
+       Can any of it become a command, or a line in a file that a shell or
+       Portage reads?
+    2. **Secrets:** the disk password, Wi-Fi passwords and Secure Boot keys.
+       Not in logs, reports, recordings, the process list, backups or
+       `bunny publish`.
+    3. **Downloads:** the USB image, bunny itself, overlays, ready-made
+       packages. What checks each one, and what happens when the check fails?
+    4. **Files and rights:** who can write to the files and folders bunny uses
+       as root, temporary files, links that point somewhere else.
+    5. **GitHub and the test machine:** what a stranger's pull request, issue
+       or comment can reach, what the workflows' tokens may do, and what the
+       test machine lets in.
+    - Several reviewers per part who don't see each other's findings. A finding
+      counts once a test shows it, and the test stays.
+    - **Serious findings aren't written in public before they're fixed:** no
+      issue, pull request, commit message or roadmap line. The maintainer
+      hears first, and they go through GitHub's private reports.
+    - At the end: what was looked at, what wasn't, and by whom, in
+      `SECURITY.md`. It's a review, not proof, and it doesn't replace someone
+      from outside.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
