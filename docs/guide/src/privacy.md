@@ -52,7 +52,8 @@ What to know before you do:
 
 - **Your name, home folder, computer's name and email addresses are swapped
   out first.** That's done by a program, and it can miss things, like a
-  private word in a file name. `bunny report --dry-run` shows exactly what
+  private word in a file name, or a name you gave a drive (`bunny disk`
+  shows those). `bunny report --dry-run` shows exactly what
   would be sent, and sends nothing.
 - **It's sent with your own GitHub account**, so your GitHub name is on it.
 - **Who can read it:** reports go to a private GitHub repository. The

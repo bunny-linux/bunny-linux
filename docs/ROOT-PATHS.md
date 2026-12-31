@@ -39,10 +39,10 @@ whole disk (or, with `--mounted`, uses partitions you made yourself).
 
 | | |
 |---|---|
-| **Modules** | `commands/install.rs` (questions, preview, confirmation), `install/disks.rs` (which disks can be used), `install/layout.rs` (partitions, LUKS2, btrfs subvolumes, fstab), `install/system.rs` (stage3, Portage settings, then `install/inside.sh` in a chroot), `install/mounted.rs` (`--mounted`), `install/first_config.rs` and `install/starter.rs` (the new system's `/etc/bunny`, its first switch, its git history) |
+| **Modules** | `commands/install.rs` (questions, preview, confirmation), `disks.rs` (which disks can be used; `bunny disk`, which only shows them, reads them with it too), `install/layout.rs` (partitions, LUKS2, btrfs subvolumes, fstab), `install/system.rs` (stage3, Portage settings, then `install/inside.sh` in a chroot), `install/mounted.rs` (`--mounted`), `install/first_config.rs` and `install/starter.rs` (the new system's `/etc/bunny`, its first switch, its git history) |
 | **What it runs and writes** | `wipefs --all --force`, a GPT with `sfdisk`, `mkfs.vfat`, `cryptsetup luksFormat`/`open`, `mkfs.btrfs --force`, subvolumes; downloads Gentoo's stage3 from `distfiles.gentoo.org` and unpacks it; writes fstab, make.conf, the kernel and GRUB inside the new system; with `--home-disk`, a key file for the second disk (kept out of git by `.gitignore`). |
 | **Safety net** | Only disks with nothing in use are offered (nothing mounted, including the USB it runs from; no swap; nothing opened on top). The preview lists everything on the disk that will be erased, and you **type the disk's name** to confirm. When the install ends for any reason (finished, a step failed, Ctrl+C: `install/mod.rs` `run` holds Ctrl+C until its clean-up has run), `system::finish` stops the processes whose root is under `/mnt/bunny` (`kill -TERM`, then `-KILL`; never with `--mounted`, where the partitions are yours), unmounts it and closes the LUKS mappings; `left_behind` says so plainly when something couldn't be put away. A config given with `--config` is checked before any disk is touched. The stage3's Gentoo signature (`.asc`) is checked with `gpgv` and the release key on the live system, then its SHA512 checksum; a refused download is deleted, never unpacked. `gpgv` and the key are looked for before any disk is touched. |
-| **Look at first** | `install/disks.rs` (the "in use" rules: a mistake here offers the wrong disk), the confirmation in `commands/install.rs`, and **`--yes`, which skips typing the disk's name** (it's for the graphical installer and tests: check every caller). The stage3 signature check in `install/signature.rs` (`verdict`: only GOODSIG + VALIDSIG pass; `BUNNY_GENTOO_KEY` can name another key file, so check every caller sets it on purpose); the file naming the newest stage3 isn't signature-checked. `--mounted`'s "is it empty" check in `install/mounted.rs`. |
+| **Look at first** | `disks.rs` (the "in use" rules: a mistake here offers the wrong disk), the confirmation in `commands/install.rs`, and **`--yes`, which skips typing the disk's name** (it's for the graphical installer and tests: check every caller). The stage3 signature check in `install/signature.rs` (`verdict`: only GOODSIG + VALIDSIG pass; `BUNNY_GENTOO_KEY` can name another key file, so check every caller sets it on purpose); the file naming the newest stage3 isn't signature-checked. `--mounted`'s "is it empty" check in `install/mounted.rs`. |
 
 ## Switch and update: Portage's files and emerge
 
@@ -192,7 +192,7 @@ nobody would notice until it's too late. These are the **hotspots**:
 
 | Area | Files | Why |
 |---|---|---|
-| Disk selection and confirmation | `install/disks.rs`, `install/layout.rs`, `install/mounted.rs`, `commands/install.rs`, the graphical installer (`crates/bunny-installer`) | A mistake erases the wrong disk |
+| Disk selection and confirmation | `disks.rs`, `install/layout.rs`, `install/mounted.rs`, `commands/install.rs`, the graphical installer (`crates/bunny-installer`) | A mistake erases the wrong disk |
 | `[files]` path checks | `files.rs` | A config decides where root writes |
 | Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`, `commands/secure_boot.rs` (keys into the firmware); the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh`; the USB startup image's run-from-memory progress line `tools/iso/ram-progress.sh` and its dracut module `tools/iso/dracut-ram-progress/` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts; a broken startup-image module stops the USB from starting |
 | Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
@@ -251,7 +251,7 @@ If you have an hour, in this order:
    something writes without it (or without `--root`), that's the first bug.
 2. `apply/mod.rs`: the order of a switch, and what runs before the snapshot
    (only step 0, the startup image).
-3. `install/disks.rs` and the confirmation in `commands/install.rs`.
+3. `disks.rs` and the confirmation in `commands/install.rs`.
 4. `apply/boot_code.rs` and `rollback.rs`: the two places the snapshot
    can't save you.
 5. `files.rs` and `wifi.rs`: paths that come from outside bunny.

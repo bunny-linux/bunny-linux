@@ -9,7 +9,8 @@
 //! your answers, or yours with `--config`) and `hosts/<host name>.toml`, and
 //! its first `bunny switch` and `bunny lock` run before you restart.
 //!
-//! - `disks`: which disks can be used, and what's on them
+//! - `crate::disks` (shared with `bunny disk`): which disks can be used, and
+//!   what's on them
 //! - `layout`: the partitions, encryption, subvolumes and fstab
 //! - `system`: the base system, its settings, and the rest inside it
 //! - `starter`: the starter `bunny.toml` and this computer's host file
@@ -22,7 +23,6 @@
 //! - `quiet`: a real install's runner: one line per step, the tools'
 //!   output in the install's log
 
-pub mod disks;
 pub mod first_config;
 pub mod layout;
 pub mod mounted;

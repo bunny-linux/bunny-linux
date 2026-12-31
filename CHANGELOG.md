@@ -19,6 +19,11 @@ a minor version can change how things work).
   deleted, and `--restore <number>` brings one back as a copy next to it,
   never over yours. `bunny status` says how old the newest is. They aren't
   a backup: a dead drive takes them too.
+- **See your drives: `bunny disk`.** Each drive is one long bar with plain
+  names ("Bunny Linux and your files, 250 GB used"), what it's for and
+  how much is free. It says so when a drive is locked or it can't tell
+  what's on it. Device names only with `--devices`. It only looks; setting
+  up and erasing drives come later.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's

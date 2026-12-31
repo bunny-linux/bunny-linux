@@ -1,15 +1,21 @@
-//! Which disks `bunny install` can use, from `lsblk --json`.
+//! This computer's disks and what's on them, from `lsblk --json`: for
+//! `bunny install` (which ones can be used) and `bunny disk` (which shows
+//! them, see `disk_view.rs`).
 //!
-//! A disk is offered only if nothing on it is in use: nothing mounted
+//! `bunny install` offers a disk only if nothing on it is in use: nothing mounted
 //! (that includes the USB drive the installer runs from), no active swap,
 //! and nothing opened on top of it (an unlocked encrypted partition, LVM,
 //! RAID). Everything on it is listed, so the preview can say exactly what
 //! will be erased.
 
+use std::path::Path;
+
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 
-/// The `lsblk` command that [`parse`] reads.
+use crate::apply::Runner;
+
+/// The `lsblk` command `bunny install` uses, for [`parse`].
 pub const LSBLK: &[&str] = &[
     "lsblk",
     "--json",
@@ -18,6 +24,28 @@ pub const LSBLK: &[&str] = &[
     "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL",
 ];
 
+/// The one `bunny disk` uses: also how full each file system is, and which
+/// kind of drive it is.
+pub const LSBLK_WITH_SPACE: &[&str] = &[
+    "lsblk",
+    "--json",
+    "--bytes",
+    "--output",
+    "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL,ROTA,UUID,FSUSED,FSAVAIL",
+];
+
+/// What `command` (one of the two above) prints, or what's in `file`
+/// instead (for testing).
+pub fn ask_lsblk(command: &[&str], file: Option<&Path>, runner: &mut dyn Runner) -> Result<String> {
+    match file {
+        Some(file) => std::fs::read_to_string(file)
+            .with_context(|| format!("Couldn't read {}", file.display())),
+        None => runner
+            .output(&command.iter().map(|s| s.to_string()).collect::<Vec<_>>())?
+            .context("Couldn't list the disks (lsblk failed)"),
+    }
+}
+
 /// Where dracut mounts the USB drive the live system started from.
 pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 
@@ -25,7 +53,7 @@ pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 pub const MIN_SIZE: u64 = 20_000_000_000;
 
 /// Something on a disk: a partition, or what's opened on top of one.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Part {
     pub path: String,
     pub size: u64,
@@ -33,6 +61,11 @@ pub struct Part {
     pub fstype: Option<String>,
     pub label: Option<String>,
     pub mounted: Vec<String>,
+    /// The file system's own number: the same on every drive it spans.
+    pub uuid: Option<String>,
+    /// Bytes used and still free, when it's mounted.
+    pub used: Option<u64>,
+    pub free: Option<u64>,
 }
 
 /// A whole disk.
@@ -46,11 +79,17 @@ pub struct Disk {
     pub transport: Option<String>,
     pub removable: bool,
     pub read_only: bool,
+    /// Whether it has spinning plates (a hard drive), when asked for.
+    pub rotational: Option<bool>,
     /// Its partitions, and anything opened on them, depth first.
     pub parts: Vec<Part>,
     /// Mount points directly on the disk (no partition table).
     pub mounted: Vec<String>,
     pub fstype: Option<String>,
+    pub label: Option<String>,
+    pub uuid: Option<String>,
+    pub used: Option<u64>,
+    pub free: Option<u64>,
 }
 
 impl Disk {
@@ -161,7 +200,7 @@ pub fn none_usable(disks: &[Disk]) -> String {
 }
 
 /// Filesystem types in words people know.
-fn fs_name(fstype: &str) -> String {
+pub fn fs_name(fstype: &str) -> String {
     match fstype {
         "vfat" => "FAT (EFI or USB)".into(),
         "ntfs" => "NTFS (Windows)".into(),
@@ -203,6 +242,11 @@ fn number(v: &Value, key: &str) -> u64 {
     }
 }
 
+/// A number lsblk leaves empty when it doesn't know (`null`).
+fn maybe_number(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).filter(|x| !x.is_null()).map(|_| number(v, key))
+}
+
 /// lsblk gives flags as booleans, or as "0"/"1" on older versions.
 fn flag(v: &Value, key: &str) -> bool {
     match v.get(key) {
@@ -237,6 +281,9 @@ fn collect_parts(children: Option<&Value>, out: &mut Vec<Part>) {
             fstype: text(child, "fstype"),
             label: text(child, "label"),
             mounted: mountpoints(child),
+            uuid: text(child, "uuid"),
+            used: maybe_number(child, "fsused"),
+            free: maybe_number(child, "fsavail"),
         });
         collect_parts(child.get("children"), out);
     }
@@ -265,9 +312,14 @@ pub fn parse(json: &str) -> Result<Vec<Disk>> {
             transport: text(d, "tran"),
             removable: flag(d, "rm"),
             read_only: flag(d, "ro"),
+            rotational: d.get("rota").map(|_| flag(d, "rota")),
             parts,
             mounted: mountpoints(d),
             fstype: text(d, "fstype"),
+            label: text(d, "label"),
+            uuid: text(d, "uuid"),
+            used: maybe_number(d, "fsused"),
+            free: maybe_number(d, "fsavail"),
         });
     }
     Ok(disks)
@@ -343,9 +395,7 @@ mod tests {
             path: "/dev/mapper/root".into(),
             size: 1,
             kind: "crypt".into(),
-            fstype: None,
-            label: None,
-            mounted: vec![],
+            ..Default::default()
         });
         assert_eq!(
             opened.unusable().unwrap(),
@@ -387,8 +437,8 @@ mod tests {
             size: 1,
             kind: "part".into(),
             fstype: Some("ext4".into()),
-            label: None,
             mounted: vec!["/mnt".into()],
+            ..Default::default()
         });
         let msg = none_usable(&[busy, disks[1].clone()]);
         assert!(msg.contains("unmount them first"), "{msg}");

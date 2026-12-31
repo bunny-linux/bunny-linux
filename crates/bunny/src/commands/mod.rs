@@ -2,6 +2,7 @@
 //! group, plus what they share: asking questions, running as root, and
 //! printing config problems.
 
+mod disk;
 mod inspect;
 mod install;
 mod packages;
@@ -14,6 +15,7 @@ mod switch;
 mod undo;
 mod wifi;
 
+pub(crate) use disk::disk_cmd;
 pub(crate) use inspect::{diff_cmd, explain_cmd, hardware_cmd, lock_cmd};
 pub(crate) use install::{install_cmd, Args as InstallArgs};
 pub(crate) use packages::{add_cmd, add_flatpak_cmd, remove_cmd, search_cmd};

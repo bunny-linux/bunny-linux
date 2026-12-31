@@ -23,6 +23,8 @@ mod dark;
 mod desktop;
 mod dev;
 mod diff;
+mod disk_view;
+mod disks;
 mod earlier;
 mod edit;
 mod emerge;
@@ -290,6 +292,15 @@ enum Command {
         /// System root (for testing on a fake system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
+    },
+    /// Show the drives in this computer: what's on each and how full it is (changes nothing)
+    Disk {
+        /// Also show each part's device name (/dev/sda1), format and folders
+        #[arg(long)]
+        devices: bool,
+        /// Read the list of drives from this file instead of lsblk (for testing)
+        #[arg(long, hide = true)]
+        lsblk: Option<PathBuf>,
     },
     /// Earlier versions of a file or folder in /home: list them, or bring one back as a copy next to it (changes nothing else)
     Rewind {
@@ -680,6 +691,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
+        Command::Disk { devices, lsblk } => commands::disk_cmd(devices, lsblk.as_deref()),
         Command::Rewind {
             path,
             restore,

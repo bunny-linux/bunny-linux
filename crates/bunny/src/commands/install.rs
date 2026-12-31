@@ -9,7 +9,7 @@ use anyhow::{bail, Context};
 
 use super::is_root;
 use crate::apply::{self, Runner};
-use crate::install::disks::{self, Disk};
+use crate::disks::{self, Disk};
 use crate::install::first_config;
 use crate::install::layout::{self, Choices};
 use crate::install::questions;
@@ -649,18 +649,11 @@ fn list_disks_json(args: &Args) -> anyhow::Result<String> {
 
 /// lsblk's answer, or `--lsblk`'s file.
 fn disks_json(args: &Args) -> anyhow::Result<String> {
-    match &args.lsblk {
-        Some(file) => std::fs::read_to_string(file)
-            .with_context(|| format!("Couldn't read {}", file.display())),
-        None => apply::SystemRunner
-            .output(
-                &disks::LSBLK
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect::<Vec<_>>(),
-            )?
-            .context("Couldn't list the disks (lsblk failed)"),
-    }
+    disks::ask_lsblk(
+        disks::LSBLK,
+        args.lsblk.as_deref(),
+        &mut apply::SystemRunner,
+    )
 }
 
 /// Whether a config (or its host file for `host`) says `loader` under
