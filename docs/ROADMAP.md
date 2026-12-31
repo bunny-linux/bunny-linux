@@ -730,6 +730,22 @@ the fix is in `daily/keep-glibc`):
     before the change with today's ready-made packages, or a stand-in for
     both; the first switch finishes. And the install tests must fail when
     the first switch didn't finish: `own-run.sh` said ✓ the same day.
+    (#618 accepted the installed version while the list called it testing.
+    #605's test found the case that misses: a list so old that it doesn't
+    have that glibc at all, on any computer that hasn't synced for a while.
+    `daily/glibc-old-list` masks every glibc older than the installed one
+    instead, which covers both.)
+
+59. [ ] **The full VM test can run on a fixes branch, not only on `main`.**
+    Needed before the first small release (January 9 or 10, see
+    `docs/RELEASING.md`): that one is made from `fixes/0.3`, and the full
+    test only knows `main` today ("VM tests of main", `tools/test-prs.sh
+    --main`). Add the branch as an input when it's started by hand, run that
+    branch's own tests on its own build, and say the branch's name in the
+    result. Only `main` and `fixes/…` branches of this repository, nothing
+    else, since it runs on the maintainer's computer. Nights keep testing
+    `main`. Then make the branch and copy this cycle's fixes onto it, with a
+    list of what's in and what waits, and why.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
@@ -2420,10 +2436,12 @@ come. From 0.1 on:
   further), fixed where it's wrong or stale, its pages' "Last checked"
   line updated; and the test machine runs a fresh VM install using the
   install page's own commands (decided December 15).
-- **End of week 2: a release** (version tag, release notes, a new live USB
-  image).
-- A serious bug (the system doesn't start, data loss) is still merged right
-  away, with a fix-only release if needed (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
+- **End of week 2: a small release with only fixes** (the maintainer,
+  December 30: testers get a fix within days): version tag, release notes, a
+  new live USB image. How: `docs/RELEASING.md`, "A small release after every
+  fixes week". New features come in the big releases, when they're ready.
+- A serious bug (security, data loss, a system that doesn't start or
+  install) is merged right away, with a hotfix release (Bunny Linux 0.1 → 0.1.1, bunny 0.2.0 →
   0.2.1; see `docs/RELEASING.md`, "Two version numbers").
 
 Change at alpha: the "two open PRs" rule in `CLAUDE.md` (the daily task
@@ -3778,6 +3796,20 @@ instead of assuming. btrfs stays required for undo.
       removed from the config is reported, not removed, since that loses
       their files). Passwords stay out of the config (set with `passwd`, or
       a hashed password file outside the repo, the secrets layer).
+      **Default apps too** (the maintainer, December 30): which app opens a
+      web page, a picture, a PDF, as lines under that user, so the choice
+      follows you to a new computer. bunny writes them to the standard file
+      (`~/.config/mimeapps.list`), so they work on any desktop, with or
+      without Binky; Binky's Settings only edits the same lines. bunny manages
+      only the lines that are in the config and keeps everything else in that
+      file, which stays the user's own (never root's). Some desktops' own
+      settings write to it as well: when the two disagree, `bunny status`
+      says so and how to keep either one, and nothing is overwritten without
+      asking. An app that isn't installed is said, not written. The Guide
+      page says what it can't do: a desktop may have its own file that comes
+      first, and no X11 desktop is tested yet. VM test: a choice in the
+      config opens the right app, your own lines are still there after a
+      switch, and a change made outside bunny is reported, not undone.
 - [ ] **Mounts in bunny.toml instead of hand-editing fstab** (now part of
       `[disk]`, 0.3, decided December 15; the notes below still apply): the installer
       writes fstab today and nothing manages it after. `[mounts."/data"]
@@ -3796,6 +3828,54 @@ instead of assuming. btrfs stays required for undo.
       the old one on `/boot` with its own boot menu entry ("Bunny Linux,
       startup image from before <date>"), for when the rebuilt one doesn't
       start. Off by default (costs about 25 MB per kernel on `/boot`).
+
+- [ ] **Ready-made setups: a few lines in bunny.toml instead of an evening of
+      setting up** (the maintainer, December 30: "setting up can be
+      annoying"). Installing a program is one line today, but making it work
+      often takes a config file, a service, a group, a USE flag and an opened
+      door in the firewall. NixOS puts all of that in one place, and it's what
+      people who use it like most. Samba (sharing folders on your network) is
+      only the example; the idea is for programs in general.
+      - **How it could look** (names not decided):
+
+        ```toml
+        [services.samba]
+        shares.music = { path = "/srv/music", users = ["you"], writable = false }
+
+        [programs.firefox]
+        quiet = true
+        ```
+
+      - **What bunny does with it:** the packages, their USE flags, the config
+        file, the service, the group and the firewall rule. `bunny plan` shows
+        each of them as if you had written them yourself, and undo takes all of
+        it back.
+      - **Never a box you can't open.** A command prints what a setup turns
+        into, as ordinary bunny.toml lines and files, so you can take it over
+        and change anything. Settings a setup doesn't know can be added to its
+        config file from bunny.toml.
+      - **Your own config file is never replaced quietly.** If there is one
+        already, bunny stops, shows the difference and asks.
+      - **A setup is a text file, not code in bunny,** so someone who knows a
+        program but not Rust can write one. It can only say which packages,
+        settings, files and services belong together; it can't run commands,
+        because bunny works as root. Each one comes with a VM test (the program
+        really does its job, a failure case, and undo) and a Guide page.
+      - **Few and tested, not many.** NixOS has thousands, written by a lot of
+        people over many years. Start with three, one at a time:
+        1. **Quieter Firefox:** a file and a USE flag, nothing else, and the
+           Guide has it by hand already. The smallest one that proves the idea.
+        2. **Syncthing** or **SSH:** adds a service and a firewall rule.
+        3. **Samba:** adds users, passwords (never in bunny.toml) and folder
+           permissions, so it's the hard one.
+
+        After that: printing (CUPS), a media server, WireGuard.
+      - **Needed first:** a `[firewall]` section (doesn't exist yet) and "Users
+        in bunny.toml". Quieter Firefox needs neither.
+      - **First step: a design note in `docs/DESIGN.md`** ("Modules" is one
+        sentence there today), before any code: where the setups live, how they
+        get newer versions, and what happens when Gentoo changes a program's
+        config file.
 
 Moved from the fix lists on December 11 (features or hardware, not bugs that
 block alpha; the maintainer's call):

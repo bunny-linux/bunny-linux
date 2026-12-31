@@ -11,6 +11,57 @@ while, not on every merge. Versions follow semantic versioning: while bunny is
 0.x, bump the minor version (`0.1.0` → `0.2.0`) for new features or changed
 behaviour, and the patch version (`0.2.0` → `0.2.1`) for fixes only.
 
+## A small release after every fixes week
+
+Decided December 30, 2026, so people testing Bunny Linux get a fix within
+days instead of waiting for the next big release. At the end of every fixes
+week there's a small release with that week's fixes and a fresh USB image:
+Bunny Linux 0.2 → 0.2.1 → 0.2.2, bunny 0.3.0 → 0.3.1 → 0.3.2.
+
+- **Only fixes.** `main` also holds new features that landed since the last
+  big release, so a small release isn't made from `main`. It's made from a
+  branch that starts at the last release's tag (`fixes/0.3` from `v0.3.0`)
+  and gets the fixes copied onto it (`git cherry-pick -x <commit>`), oldest
+  first. The branch stays for the next small release.
+- **What counts as a fix:** something that was broken in the released
+  version, or wrong in the Guide. A fix for a feature that isn't released
+  yet stays on `main`. A fix that needs a new feature to work waits too: say
+  so in the release PR.
+- **A fix lands on `main` first**, with its test, and is copied from there.
+  Never the other way round, or the next big release loses it.
+- **Tested like any release:** every VM test that belongs to the released
+  version, on the branch's own build (not `main`'s result), plus the walk on
+  real hardware below, at least steps 1 to 3.
+- **Nothing to fix? No release.** Skip it and say so, no empty versions.
+- **The changelog:** the fixes move from `## [Unreleased]` into the small
+  version's own section, on `main` as well.
+- **News:** a short entry, what's fixed and who should update. Known
+  problems that remain are named.
+- Tagging and publishing stay with the maintainer, as for every release.
+
+New features come in the big releases (Bunny Linux 0.3, bunny 0.4.0), when
+they're ready, not on a fixed date.
+
+### A hotfix: right away, whatever week it is
+
+Decided December 30, 2026. Three kinds of problems don't wait for the end of
+a fixes week:
+
+1. **Security:** someone could get into a computer, or get more rights on it,
+   because of something Bunny does.
+2. **Data loss:** files, or the way back to an earlier version, get lost.
+3. **It doesn't start or install:** a computer doesn't start any more, or a
+   new install doesn't finish.
+
+Everything else waits for the small release, however annoying. A hotfix is
+made the same way, from the same branch, with **only that one fix** in it,
+and takes the next small number. What it doesn't skip: a test that fails
+without the fix and passes with it, and the tests for installing, undoing and
+restarting. What it does skip: waiting for other fixes. A new USB image comes
+with it when the problem is in installing or starting. If there's a way
+around the problem, it goes on the News page and in the release's known
+problems right away, before the fix is ready.
+
 ## Two version numbers
 
 Bunny Linux (the distro, the live USB image) and bunny (the tool) each have
@@ -22,9 +73,9 @@ with bunny 0.2.0. Both follow the same rule (decided December 13, 2026):
   which image they have, and a bug report says exactly what's running. A
   fix-only bunny release goes `0.2.0` → `0.2.1`.
 - **New features** bump the middle number: Bunny Linux `0.2`, bunny `0.3.0`.
-- A serious bug (the system doesn't start, data loss) gets its fix-only
-  release right away, even in the middle of the two-week cycle (see the
-  roadmap).
+- A serious bug (security, data loss, a system that doesn't start or
+  install) gets its fix-only release right away, even in the middle of the
+  two-week cycle (see "A hotfix" above).
 
 A new Bunny Linux number means changing `tools/iso/distro-version`
 (`0.1 alpha` → `0.1.1 alpha`) in the release PR. A bunny-only fix (no new
