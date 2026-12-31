@@ -3856,9 +3856,12 @@ instead of assuming. btrfs stays required for undo.
       ```toml
       [firewall]
       use = "ufw"
-      allow_tcp = [22]
-      allow_udp = []
+      allow = ["ssh", "kdeconnect", "25565/tcp"]
       ```
+
+      The design is in `docs/DESIGN.md`, "The firewall", with the four small
+      steps it's built in. The firewalls that exist already come first (the
+      maintainer, December 30).
 
       - **What bunny does with it:** the package, the service, turning it on
         (nothing gets in unless it's listed, everything gets out), and the
