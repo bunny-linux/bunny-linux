@@ -3571,6 +3571,16 @@ to-do list. Appearance work comes last and a little at a time.
       shown.
     - This needs a small graphical session on the USB (a tiny compositor)
       instead of drawing straight to the screen. Measure what it adds.
+  - [ ] **"Advanced" on the disk step** (the maintainer, December 31): a quiet
+        link, so the step itself stays simple. Not in the mockups yet.
+    - **Encryption** on or off (on is recommended).
+    - **Swap:** compressed in memory (zram, recommended), a swap file as well,
+      one big enough to hibernate, or none. The terminal installer asks both
+      of these today.
+    - **Filesystem:** btrfs, recommended and chosen, because bunny's undo is
+      built on its snapshots. ext4 and XFS come with after-alpha item 20, last,
+      with a plain "you lose undo", from the boot menu too.
+    - Pressing Continue without opening it is still the recommended setup.
   - [ ] **When it goes wrong:**
     - **"The install stopped."** What happened in plain words, that the disk
       is already erased and the USB stick has to stay in, "Try again" (keeps
@@ -3621,8 +3631,7 @@ to-do list. Appearance work comes last and a little at a time.
           flowing into the boot animation. Esc shows the text underneath.
   - [ ] **Save bunny.toml…** on the summary screen (an idea): keep the
         config to install an identical second computer.
-  - [ ] **Later, not in the first version:** advanced disk options (each
-        showing the `bunny.toml` line it writes), a recommended server setup
+  - [ ] **Later, not in the first version:** a recommended server setup
         (SSH, firewall, advisory checks, time sync), each desktop's own tools
         to tick, and SSH for help from another computer (off by default, with
         a one-time password).
