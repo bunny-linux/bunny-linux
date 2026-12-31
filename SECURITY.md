@@ -21,6 +21,24 @@ Only you and the maintainers can see the report. We'll talk it through
 with you there, fix it, and credit you when the fix is out (unless you'd
 rather we didn't).
 
+## What has been checked, and what hasn't
+
+So you know where things stand:
+
+- **Checked on every change:** known security problems in the libraries bunny
+  uses, and extra rules for the parts that could erase a disk or stop a
+  computer from starting
+  ([docs/ROOT-PATHS.md](docs/ROOT-PATHS.md#review-gates-the-hotspots)).
+  Every night, bunny's tests run in virtual machines.
+- **Not checked yet:** nobody from outside the project has gone through bunny
+  for security. Most of the code was written with AI, and one person decides
+  what goes in. We're doing a first review of our own in January 2027, but
+  that's not the same as somebody else's eyes.
+
+If you know this kind of work, a look at one part is already a real help. You
+don't have to read all of it, and "this worries me, I'm not sure why" is worth
+sending.
+
 ## What counts
 
 - **bunny itself**: the `bunny` command and everything it does as root
@@ -51,9 +69,10 @@ what to look at first.
 
 ## Which versions get fixes
 
-Only the **latest release**. Bunny Linux is young and moves quickly, so a
-fix goes into the next release rather than back into older ones. If you're
-on an older version, updating is the fix.
+Only the **latest release**. Bunny Linux is young and moves quickly, so older
+versions don't get fixes of their own. If you're on one, updating is the fix.
+A security problem in bunny doesn't wait for the next planned release: it gets
+a small release of its own, with only that fix.
 
 ## What to expect
 
