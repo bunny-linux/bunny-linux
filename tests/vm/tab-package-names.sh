@@ -12,6 +12,8 @@
 # happens to be in the folder.
 # failure case: `bunny remove` doesn't offer a name two packages in the
 # config share, because it would take whichever comes first.
+# failure case: a name with a `;` in it, from somebody else's config, isn't
+# put on the command line, where the shell would run what comes after it.
 # failure case: a config that can't be read gives no names and no error on
 # the line being typed.
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
@@ -83,6 +85,7 @@ cat > "$HOME/tab.toml" <<'TOML'
 packages = [
   "app-admin/pip",
   "app-misc/tmux",
+  "app-misc/odd;touch-oops",
   "dev-python/pip",
   "www-client/firefox:rapid",
 ]
@@ -129,6 +132,9 @@ refuse "a name two packages share isn't finished" "tab.toml pip"
 type_into "$bash" 'bunny remove --config ~/tab.toml \t\t' '\0003'
 expect "they're listed by their full names instead: one" "app-admin/pip"
 expect "and the other" "dev-python/pip"
+
+type_into "$bash" 'bunny remove --config ~/tab.toml od\t' '\0003'
+refuse "a name that would run as a command isn't offered" "touch-oops"
 
 type_into "$bash" 'bunny remove --config ~/tab-broken.toml t\t\t' '\0003'
 refuse "a config that can't be read: no names" "tmux"

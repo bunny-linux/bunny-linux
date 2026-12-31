@@ -59,15 +59,23 @@ pub fn offers(words: &[String]) -> Option<Vec<Offer>> {
         "rollback" => Vec::new(),
         _ => return None,
     };
-    found.retain(|offer| !line.named.contains(&offer.word.as_str()));
+    found.retain(|offer| is_plain(&offer.word) && !line.named.contains(&offer.word.as_str()));
     Some(found)
+}
+
+/// bash puts an offer on the command line as it is, so a name with a `;` or
+/// `$( )` in it, from somebody else's config, would run as a command. Real
+/// names only have these characters.
+fn is_plain(word: &str) -> bool {
+    word.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "+-_./".contains(c))
 }
 
 /// The offers as the shells' scripts read them: a word, a tab, what it is.
 pub fn render(offers: &[Offer]) -> String {
     offers
         .iter()
-        .map(|o| format!("{}\t{}\n", o.word, o.about.replace(['\t', '\n'], " ")))
+        .map(|o| format!("{}\t{}\n", o.word, o.about.replace(char::is_control, " ")))
         .collect()
 }
 
@@ -304,6 +312,18 @@ mod tests {
             some(&["firefox", "app-admin/pip", "dev-python/pip", "tmux"])
         );
         assert_eq!(tab(dir.path(), "remove pi"), some(&[]));
+    }
+
+    #[test]
+    fn a_name_that_would_run_as_a_command_is_never_offered() {
+        let dir = system();
+        std::fs::write(
+            dir.path().join("bunny.toml"),
+            "packages = [\"app-misc/tmux\", \"app-misc/t;touch oops\", \"app-misc/t$(id)\"]\n",
+        )
+        .unwrap();
+        assert_eq!(tab(dir.path(), "remove t"), some(&["tmux"]));
+        assert_eq!(tab(dir.path(), "remove app"), some(&["app-misc/tmux"]));
     }
 
     #[test]
