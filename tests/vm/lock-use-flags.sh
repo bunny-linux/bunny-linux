@@ -15,7 +15,7 @@ echo bunny-test | doas tee "$repo/profiles/repo_name" "$repo/profiles/categories
 printf 'masters = gentoo\nthin-manifests = true\nsign-manifests = false\n' \
     | doas tee "$repo/metadata/layout.conf" >/dev/null
 printf '[bunny-test]\nlocation = %s\nauto-sync = no\n' "$repo" \
-    | doas tee /etc/portage/repos.conf/bunny-test.conf >/dev/null
+    | doas tee /etc/portage/repos.conf/eselect-flags-test.conf >/dev/null
 doas tee "$repo/bunny-test/flaggy/flaggy-1.ebuild" >/dev/null <<'EBUILD'
 EAPI=8
 DESCRIPTION="A stand-in with two USE flags"
@@ -37,7 +37,16 @@ fi
 noted() { sed -n '/^\[use\]$/,/^\[/p' bunny.lock | grep '^"'; }
 
 section "A switch notes the flags"
+# A new import, so the test repository is in the config too. (The smoke test
+# made bunny.toml before the repository was there, and then every switch
+# still has something to do: stop using it.)
+rm -f bunny.toml
 config
+if grep -q '"bunny-test"' bunny.toml; then
+    pass "the config has the test repository"
+else
+    fail "the config has the test repository" "$(grep repositories bunny.toml)"
+fi
 sed -i '/^packages = \[/a\  "bunny-test/flaggy",' bunny.toml
 # "Apply these changes?", then "Install these?": yes to both.
 ANSWERS=$(printf 'y\ny') b switch bunny.toml
