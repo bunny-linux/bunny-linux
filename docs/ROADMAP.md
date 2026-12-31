@@ -1907,6 +1907,37 @@ go into 0.2:
      keyboard only, and with JavaScript off (the text and the download still
      work).
 
+27. [ ] **Three everyday recipes for Hyprland in the Guide** (the maintainer,
+    December 31, after a look at what a small desktop lacks: "just things
+    that are essential and kind of make the quality of life"). For a building
+    week, from January 11. A full desktop does these by itself; Hyprland
+    doesn't. One recipe each, with ready-made tools, in this order:
+    1. **Copied text stays after you close the app.** On Wayland it's gone
+       with the app you copied from. `gui-apps/wl-clip-persist` (GURU),
+       started with Hyprland. Say that it's not a history: only the last
+       thing you copied. Check what it does with a password copied from a
+       password manager, and say so on the page.
+       Test: copy, close the app, paste. Failure case: without the tool the
+       paste is empty, so the test really tests it.
+    2. **A warning before the battery runs out, and sleep before it dies.**
+       `sys-power/upower` with `sys-power/poweralertd` (GURU) for the
+       warning. What puts the laptop to sleep on OpenRC still has to be found
+       out and tested: UPower does that part through the login manager. If the
+       laptop can stop charging at 80%, show that too (by hand; a line in
+       bunny.toml would be a feature of its own). Test with a pretend battery
+       in the VM, and the real thing on the maintainer's laptop. Failure case:
+       a computer without a battery shows nothing.
+    3. **Plug in a USB stick: open it, and take it out safely.**
+       `sys-fs/udiskie`: it opens the stick, says so, and "eject" says when
+       you can pull it out. It needs a notification program and, for some
+       sticks, a password prompt; both are in the same table on the Hyprland
+       page. Failure case: ejecting while a file is still being copied says
+       no, and why.
+    - They go on "What to add next" on the Hyprland page, each with its own
+      short page only if it needs more than a few lines. Check whether Sway
+      and Mango can use the same three.
+    - The tools were looked up on December 31, not tried on Bunny yet.
+    - Credit each one on the Credits page when its recipe goes in.
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
 
