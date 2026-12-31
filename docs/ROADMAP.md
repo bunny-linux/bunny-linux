@@ -2634,7 +2634,7 @@ everything. Bunny's likely shape, to be designed properly first:
 
 **From an outside review (November 23, 2026), worth keeping in mind:**
 
-- [ ] **The lock records versions, not build settings.** `bunny.lock` has
+- [~] **The lock records versions, not build settings.** `bunny.lock` has
       each repository's snapshot and each package's version; USE flags live
       in bunny.toml, but Gentoo's profile defaults, `make.conf` and CPU or
       video-card flags don't appear anywhere a second machine can compare.
