@@ -1745,8 +1745,8 @@ go into 0.2:
      install the format's tools).
    - **During an install, the same choices for every other drive.** The
      system's own drive keeps btrfs as the answer Enter gives, because undo
-     needs it. ext4 and XFS become a choice there too, under "More
-     choices", saying plainly what you give up: no undo, no earlier
+     needs it. ext4 and XFS become a choice there too, under
+     "Advanced", saying plainly what you give up: no undo, no earlier
      versions of your files. Each is a real install test, so they come
      last, one at a time. Until then `--mounted` is the way.
    - Hotspot: CLAUDE.md's review gates apply to every step.
