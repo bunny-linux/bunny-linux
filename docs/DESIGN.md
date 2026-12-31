@@ -890,6 +890,89 @@ admins = ["you"]
 - On doas systems an optional `sudo` shim covers scripts that hardcode `sudo`.
 - GUI permission prompts use polkit with a Bunny Linux-styled agent.
 
+### The firewall (planned, December 30, 2026)
+
+The firewall itself is part of Linux and does the blocking. ufw, nftables and
+firewalld are ways to tell it what to block. `bunny.toml` says what you want,
+and bunny tells the one you picked. Firewalls that exist already come first,
+one at a time: ufw, then nftables, then firewalld.
+
+```toml
+[firewall]
+use = "ufw"
+allow = ["ssh", "kdeconnect", "25565/tcp"]
+```
+
+**What it means, whichever one you use:**
+
+- Nothing comes in unless it's in `allow`. Everything can go out, and answers
+  to what you started come back in by themselves.
+- `allow` takes names and ports. A name (`ssh`, `kdeconnect`) stands for the
+  ports that program needs, from a short list in bunny. A port is
+  `<number>/tcp`, `<number>/udp` or a range, `1714-1764/udp`. A name bunny
+  doesn't know is an error with the nearest names, before anything changes.
+- `hosts/<name>.toml` adds to the shared list. It can't take one away: put a
+  port that only some computers need in their own files.
+- No `[firewall]` section: bunny does what it does today, nothing more.
+- Nothing in here may only make sense for ufw, so another one can take over
+  with the same lines.
+
+**With ufw:**
+
+- bunny brings `net-firewall/ufw` and its service. You don't list them.
+- Each rule is added with a comment that starts `bunny:`
+  (`ufw allow 22/tcp comment 'bunny: ssh'`). A rule without it was made by
+  hand: bunny shows it in `bunny status` as "added outside the config" and
+  never touches it. Taking a line out of `allow` removes only bunny's rule.
+- **Order:** the rules first, then `ufw --force enable`, then the service.
+  ufw can save a rule and still say "ERROR: problem running" before its
+  service has started, so bunny reads the saved rules, not only the exit
+  status (as `firewall.rs` does now).
+- **Not locking anyone out:** when sshd starts here and `ssh` isn't in
+  `allow`, bunny says so before turning the firewall on and offers to add it.
+  With `--yes` it allows SSH and says that it did.
+  - `ssh` means the port sshd really listens on (`Port` and `ListenAddress` in
+    `sshd_config` and the files it includes), not always 22.
+  - A rule made by hand can still block it: ufw goes by the first rule that
+    fits. When one of yours denies the SSH port, bunny says so first.
+  - When you're connected over SSH, bunny asks after the change whether you
+    can still reach the computer, and puts the old rules back by itself if
+    nobody answers within a minute.
+- `/etc/ufw` is saved before a change. Undo puts the files back **and** loads
+  them into the running firewall, then the same check runs again.
+- **Moving over from today's way** (`ufw` in `packages` and `services`): it
+  keeps working. `bunny import` writes a `[firewall]` section from the rules
+  that are there.
+
+**`bunny status`** says one thing: is what's in the config really in force?
+`✓ Firewall  on (ufw), 3 things allowed in`, or what differs. It asks the
+running firewall, never only the files. "Not in the config" and "closed"
+aren't the same: a port that one of your own rules opens is shown as open, for
+IPv4 and IPv6. When bunny can't tell (not run as root), it says that instead of
+guessing.
+
+**Only one at a time.** When another one starts at boot already, bunny stops
+and names it. Programs that write rules of their own (Docker, virtual
+machines) aren't held back by ufw: the Guide says so plainly.
+
+**The next ones, what's known so far:**
+
+- **nftables:** Gentoo's service loads one saved file and writes it again when
+  it stops (`SAVE_ON_STOP`), so rules put in by hand and bunny's would mix.
+  bunny has to keep its rules in a table of its own. To work out first.
+- **firewalld:** it thinks in zones (home, public), so the same `allow` has to
+  say which zone it goes in. It has a tool for changing rules while it isn't
+  running.
+
+**Built in small steps,** each with its own tests: (1) the section is read and
+checked, and `bunny plan` shows it; (2) turning ufw on and adding rules;
+(3) taking rules away, undo and `bunny status`; (4) `bunny import` and the
+Guide. Step 2 and later are a risky part (`tools/root-paths.list`), tested by
+connecting from outside the VM.
+
+**Later, not planned yet:** outgoing rules, rules per program, and bunny
+writing the rules itself.
+
 ### Hardware: graphics cards and CPU features (current behaviour)
 
 ```toml
@@ -1546,7 +1629,14 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   the command line from the menu's own header (not `/proc/cmdline`, which is
   the live USB's during the install's first switch). A kernel install keeps
   the block; a switch writes it, an undo writes it without the undo entry,
-  `bunny clean` refreshes it. BLAKE2B hashes only with Secure Boot.
+  `bunny clean` refreshes it. BLAKE2B hashes only with `[boot] secure_boot`
+  (`boot/limine_hashes.rs`): worked out each time the menu is written, for
+  every kernel and startup image in it. A file of the main entries that can't
+  be read keeps the old menu; a lost undo copy only goes without its hash.
+  With them comes `hash_mismatch_panic: no`: Limine then asks before starting
+  a file that changed, until the menu's own hash is locked into it, when it
+  refuses whatever that line says. A switch still refuses the setting with
+  Limine until bunny does that part (`limine enroll-config`, then sbctl).
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*
