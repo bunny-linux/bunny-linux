@@ -207,6 +207,15 @@ enum Command {
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
+    /// Show the drives in this computer: what's on each and how full it is (changes nothing)
+    Disk {
+        /// Also show each part's device name (/dev/sda1), format and folders
+        #[arg(long)]
+        devices: bool,
+        /// Read the list of drives from this file instead of lsblk (for testing)
+        #[arg(long, hide = true)]
+        lsblk: Option<PathBuf>,
+    },
     /// Run bunny's Portage helper directly and print its JSON (for checks and debugging)
     #[command(hide = true)]
     Helper {
@@ -292,15 +301,6 @@ enum Command {
         /// System root (for testing on a fake system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
-    },
-    /// Show the drives in this computer: what's on each and how full it is (changes nothing)
-    Disk {
-        /// Also show each part's device name (/dev/sda1), format and folders
-        #[arg(long)]
-        devices: bool,
-        /// Read the list of drives from this file instead of lsblk (for testing)
-        #[arg(long, hide = true)]
-        lsblk: Option<PathBuf>,
     },
     /// Earlier versions of a file or folder in /home: list them, or bring one back as a copy next to it (changes nothing else)
     Rewind {
@@ -668,6 +668,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Diff { config, root } => diff_cmd(&config, &root),
         Command::Hardware { root } => commands::hardware_cmd(&root),
+        Command::Disk { devices, lsblk } => disk_view::command(devices, lsblk.as_deref()),
         Command::BootCheck {
             quiet,
             after_sleep,
@@ -691,7 +692,6 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
-        Command::Disk { devices, lsblk } => commands::disk_cmd(devices, lsblk.as_deref()),
         Command::Rewind {
             path,
             restore,

@@ -6,10 +6,15 @@
 //! a person those are one thing.
 
 use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::ExitCode;
 
-use crate::disks::{fs_name, size, Disk, Part};
+use anyhow::Context;
+
+use crate::disks::{self, fs_name, size, Disk, Part};
 use crate::progress::{say, wrap, MESSAGE_WIDTH};
 use crate::words::count;
+use crate::{apply, wifi};
 
 /// How many characters wide a drive's bar is.
 const BAR: usize = 60;
@@ -25,6 +30,24 @@ const WORTH_SAYING: u64 = 1_000_000_000;
 /// Free space, and space in no partition, in the bar.
 const FREE: char = '░';
 const NO_PARTITION: char = '·';
+
+/// `bunny disk`. `lsblk` is a file to read instead of asking lsblk.
+pub fn command(devices: bool, lsblk: Option<&Path>) -> anyhow::Result<ExitCode> {
+    let disks = disks::ask_lsblk(disks::LSBLK_WITH_SPACE, lsblk, &mut apply::SystemRunner)
+        .and_then(|json| disks::parse(&json))
+        .context(
+            "Couldn't see this computer's drives. Nothing was changed.\n  \
+             bunny asks the program lsblk for them. To see what's wrong with it, run: lsblk",
+        )?;
+    let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    let view = View {
+        system: system_name(&os_release),
+        devices,
+        console: wifi::on_console(),
+    };
+    print!("{}", view.render(&disks));
+    Ok(ExitCode::SUCCESS)
+}
 
 /// How to show the drives.
 pub struct View {
