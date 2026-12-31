@@ -1844,6 +1844,28 @@ go into 0.2:
      it matters and how to check it, and drop the steps done by hand.
    - VM test: a new install has 1048576 after a restart; with the line taken
      out, a switch and a restart give Linux's own limit back; an own file wins.
+26. [ ] **A new front page for the website** (the maintainer, December 31, after
+   a design of it). **When:** the building week from January 11, next to item
+   23. The Guide's new look comes later, as an item of its own, because mdBook
+   builds its own sidebar.
+   - The headline, "Build it your way. Break it. Go back.", becomes three
+     parts to press. Each shows that moment: the plan, a screen that stays
+     black, and the boot menu. The rabbit from the logo makes one small hop to
+     the change and back. Nothing moves by itself, and nothing moves for people
+     who asked their computer for less motion.
+   - Below it, only real things: an error from Portage next to what bunny says
+     about it, a `bunny.toml`, and "What works today, and what doesn't yet",
+     checked again at every release.
+   - A light look and a dark one, following the computer's setting, and a
+     second dark theme to pick. The choice stays in the browser and is never
+     sent anywhere.
+   - The download, help and news pages share the same style file, so they get
+     the same colours in the same PR.
+   - Items 4d and 24 change this page too, so each thing is said once.
+   - Credits page: the keycap set the colours come from (GMK Olivia).
+   - Check: every page on a phone and on a wide screen, in each look, with the
+     keyboard only, and with JavaScript off (the text and the download still
+     work).
 
 
 ### The first ten minutes: a brainstorm (the maintainer, December 17)
