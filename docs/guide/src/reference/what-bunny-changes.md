@@ -78,7 +78,7 @@ config, nothing is lost:
 |---|---|
 | Snapshot | `btrfs subvolume snapshot -r / /.snapshots/bunny-<time>` |
 | Earlier versions of your files, if turned on (every hour, by the service) | `btrfs subvolume create /home/.earlier-versions` (the first time), `btrfs subvolume snapshot -r /home /home/.earlier-versions/<time>`, `btrfs subvolume delete /home/.earlier-versions/<time>` for the ones that go |
-| Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, then `rsync --archive --hard-links --numeric-ids -xx --link-dest=<the backup before> /home/ <the new one>/` |
+| Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/` |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |
 | See what's unused | bunny's Portage helper (`bunny-portage.py depclean`); `emerge --depclean --pretend` if it can't answer |

@@ -159,11 +159,15 @@ cp "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/<you>/<your file
 the same user name as before:
 
 ```sh
-doas rsync -aH "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /home/
+doas rsync -aHS "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /home/
 ```
 
 > **Warning:** this one writes over files with the same name in `/home`. It's
 > for a new system, not for one you've been using.
+
+`-a` and `-H` keep owners, permissions, times and links as they were. `-S`
+keeps a virtual machine's disk from growing: a disk that says 100 GB but has
+only 10 GB in it takes 10, in the backup and after this command.
 
 **Check it worked:** `ls ~` shows your files. Log out and back in, so your
 programs pick up their settings.
@@ -185,6 +189,10 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
 - **All of `/home`, or nothing:** leaving folders out is planned.
+- **A drive mounted with compression** (btrfs can do that) may have room for
+  more than bunny counts on. The first backup compares your files' size
+  without compression to the free space, so it can say they don't fit when
+  they just would.
 - **Extra file details** (access lists and extended attributes) aren't
   copied. Ordinary files in `/home` don't use them.
 - **If your files are on several drives joined with btrfs,** bunny checks

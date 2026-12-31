@@ -117,6 +117,9 @@ fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
         "--archive",
         "--hard-links",
         "--numeric-ids",
+        // A virtual machine's disk can say 100 GB and take 10: only what it
+        // takes is written. `room` counts it that way too.
+        "--sparse",
         // Not into other drives mounted in /home; it names the ones it skips.
         "-xx",
         "--info=mount1",
@@ -401,6 +404,12 @@ mod tests {
             cmd.iter().any(|a| a.contains("20261230-120039")),
             "the newest"
         );
+    }
+
+    #[test]
+    fn empty_parts_of_a_file_take_no_room_on_the_drive() {
+        let (_folder, ran, _) = backup(&[], "");
+        assert!(ran.iter().any(|a| a == "--sparse"), "{ran:?}");
     }
 
     #[test]

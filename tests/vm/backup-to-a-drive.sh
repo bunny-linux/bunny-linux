@@ -13,7 +13,7 @@ mine=$HOME/backup-test
 cleanup() {
     cd / || return
     doas umount -l "$drive" 2>/dev/null
-    rm -rf "$mine"
+    rm -rf "$mine" "$HOME/backup-test-back"
 }
 trap cleanup EXIT
 
@@ -33,6 +33,14 @@ newest() { finished | tail -n 1; }
 count_is() {
     n=$(finished | grep -c .)
     if [ "$n" = "$2" ]; then pass "$1"; else fail "$1" "$n finished backups, expected $2: $(named '*' | tr '\n' ' ')"; fi
+}
+# A virtual machine's disk says 1 GB and takes a few KB. Its copy may take
+# at most 1 MB.
+stays_small() {
+    size=$(doas du -k "$2" 2>/dev/null | cut -f1)
+    if [ -n "$size" ] && [ "$size" -le 1024 ]; then pass "$1"; else
+        fail "$1" "it takes ${size:-?} KB: $(doas ls -ls "$2" 2>&1)"
+    fi
 }
 same_files() {
     if diff_said=$(doas diff -r --no-dereference "$mine" "$(folder)/$2$mine" 2>&1); then
@@ -75,6 +83,8 @@ echo "the first version" >"$mine/notes.txt"
 chmod 600 "$mine/notes.txt"
 head -c 20M /dev/urandom >"$mine/a folder/film"
 ln -s notes.txt "$mine/link"
+echo "a system inside" >"$mine/machine.img"
+truncate -s 1G "$mine/machine.img"
 
 section "Refused, with nothing changed"
 backup /mnt/there-is-no-such-folder
@@ -110,6 +120,7 @@ for format in ext4 btrfs; do
     count_is "there's one backup" 1
     first=$(newest)
     same_files "it has the same files" "$first"
+    stays_small "a virtual machine's empty disk takes no room" "$(folder)/$first$mine/machine.img"
     if [ "$(doas stat -c '%a %U' "$(folder)/$first$mine/notes.txt")" = "600 $(id -un)" ]; then
         pass "with their owner and permissions"
     else
@@ -215,5 +226,16 @@ count_is "there are three backups" 3
 same_files "the new one has everything" "$(newest)"
 unfinished_gone "the unfinished one is gone"
 look "how it reads: $out"
+
+section "Getting everything back (the Guide's command)"
+back=$HOME/backup-test-back
+mkdir -p "$back"
+if said=$(doas rsync -aHS "$(folder)/$(newest)$mine/" "$back/" 2>&1 \
+    && diff -r --no-dereference "$mine" "$back" 2>&1); then
+    pass "the files are the same"
+else
+    fail "the files are the same" "$(printf '%s' "$said" | head -n 5)"
+fi
+stays_small "the virtual machine's disk is still small" "$back/machine.img"
 
 finish
