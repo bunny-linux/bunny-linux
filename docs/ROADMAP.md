@@ -1701,6 +1701,8 @@ go into 0.2:
      `doas bunny backup <folder>` copies `/home` to a mounted ext4 or btrfs
      drive that already has files, with a history. rsync, not `btrbk`
      (DESIGN.md says why). Next, each its own PR:
+     - [~] On a full drive, name what a cut-short backup left behind
+       (`daily/backup-full-drive`).
      - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
        it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
        and old backups thinned out like the earlier versions. Before
