@@ -534,6 +534,14 @@ after 28 and 29.
     non-empty, the plan removes what the backup's world file still had
     installed, and `bunny plan` / `bunny diff` say a switch didn't finish.
     (#558's copy of this list has the same item as `[ ]`.)
+    - [~] **A power cut while it installs: what was left never comes**
+      (`daily/finish-the-install`; the daytime test `power-cuts-random`,
+      December 31, worked out January 1 on the issue "Daytime tests"). The
+      switch had written its files and installed the package you asked for,
+      so nothing differed from the config: bunny said it was done, with other
+      packages still waiting. Now finishing a stopped switch always asks
+      emerge what's left. Not in this fix: a cleanup that emerge refuses
+      still counts as success, with only a note that doesn't say why.
 45. [~] **"VM didn't start": the VM's software TPM wasn't ready in time**
     (`daily/swtpm-ready`; the runs of main, six times up to December 25,
     10:20 UTC, boot-tools-first that time). `tools/bunny-vm.sh run`

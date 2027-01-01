@@ -178,20 +178,27 @@ apply_and_cut() {
 }
 
 # After an apply that ran to its end ($1 names it): bunny's note is gone
-# and Go is installed exactly when the config lists it. A cut while Go was
-# being removed breaks both until fix 44 (daily/finish-unfinished-removal).
+# and Go is installed exactly when the config lists it.
 finished_whole() {
     if doas test -e "$NOTE"; then
-        fail "$1 left no note behind" "the note is still there, so bunny status keeps saying a switch didn't finish (after a cut while Go was being removed, that's fix 44)"
+        fail "$1 left no note behind" "the note is still there, so bunny status keeps saying a switch didn't finish"
     else
         pass "$1 left no note behind"
     fi
-    if has_go; then
-        command -v go >/dev/null 2>&1 && pass "$1: Go is installed, as the config says" ||
-            fail "$1: Go is installed, as the config says"
+    go_as_the_config_says "$1: "
+}
+
+# Go is installed exactly when the config lists it. If not, what the apply
+# before this said (in $out) is shown: why emerge refused, for example.
+# $1 goes in front of the check's name.
+go_as_the_config_says() {
+    if has_go; then want="installed"; else want="gone"; fi
+    if command -v go >/dev/null 2>&1; then is="installed"; else is="gone"; fi
+    if [ "$is" = "$want" ]; then
+        pass "$1Go is $want, as the config says"
     else
-        command -v go >/dev/null 2>&1 && fail "$1: Go is gone, as the config says" "go is still there (fix 44, if a cut came while Go was being removed)" ||
-            pass "$1: Go is gone, as the config says"
+        fail "$1Go is $want, as the config says" "it's $is; what bunny apply said:"
+        show
     fi
 }
 
@@ -292,21 +299,14 @@ phase_last() {
     status_is "bunny apply finishes" 0
     refuse "the lock wasn't left held" "Another bunny command is changing this system"
     refuse "no panic" "panicked at"
-    # A cut while Go was being taken out leaves the note behind until fix 44
-    # (daily/finish-unfinished-removal) is merged; the hint says so, so a red
-    # result there doesn't send anyone looking for a new bug.
-    doas test -e "$NOTE" && fail "bunny's note is gone" "it's still there (after a cut while Go was being removed, that's fix 44, daily/finish-unfinished-removal)" ||
+    doas test -e "$NOTE" && fail "bunny's note is gone" "it's still there" ||
         pass "bunny's note is gone"
+    go_as_the_config_says ""
     b diff bunny.toml
     status_is "the system matches the config (bunny diff finds nothing)" 0
     if has_go; then
-        command -v go >/dev/null 2>&1 && pass "Go is installed, as the config says" ||
-            fail "Go is installed, as the config says"
         grep -q 'dev-lang/go' "$HOME/bunny.lock" 2>/dev/null && pass "bunny.lock records Go" ||
             fail "bunny.lock records Go" "$(ls -l "$HOME/bunny.lock" 2>&1)"
-    else
-        command -v go >/dev/null 2>&1 && fail "Go is gone, as the config says" "go is still there" ||
-            pass "Go is gone, as the config says"
     fi
     b status bunny.toml
     refuse "status no longer says Unfinished" "Unfinished"

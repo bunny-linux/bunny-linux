@@ -670,9 +670,13 @@ fn put_back_after(
 
 /// Whether the switch has to run emerge: something to install, other
 /// features or versions, or a new profile (its defaults change features,
-/// so packages are downloaded again or rebuilt to match).
+/// so packages are downloaded again or rebuilt to match). Finishing a
+/// stopped switch always asks emerge: the files it wrote first (the world
+/// file, the USE flags) already match the config, even when packages were
+/// still waiting to be installed.
 fn needs_emerge(plan: &Plan, opts: &Options) -> bool {
     opts.update_all
+        || plan.unfinished.is_some()
         || !plan.add_packages.is_empty()
         || !plan.use_changes.is_empty()
         || !plan.hardware_changes.is_empty()

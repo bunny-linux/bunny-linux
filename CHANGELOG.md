@@ -164,6 +164,11 @@ a minor version can change how things work).
   held the new one back, bunny took the old one for it: it installed nothing,
   offered to remove the old one, and said the system matched. Now it asks
   whether to let the new one in.
+- **After a power cut or a stopped switch, the same command now installs
+  everything that was left.** When the package you asked for was already in,
+  bunny said it was done and left the others out, and a changed USE flag could
+  be written down without its package being rebuilt. `bunny update` caught up
+  on both.
 
 ## [0.3.0] - 2026-12-28
 

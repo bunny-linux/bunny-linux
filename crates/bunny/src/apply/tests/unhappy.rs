@@ -385,6 +385,49 @@ fn a_cut_during_the_removal_is_finished_by_the_same_switch() {
     assert_eq!(state.at, "20261116-130000");
 }
 
+/// The power went off while emerge was installing, after the package you
+/// asked for was in and before the others were (found by the
+/// power-cuts-random VM test, December 31). Nothing differs from the config
+/// any more, so only asking emerge again finds what was still waiting.
+#[test]
+fn a_cut_during_the_install_installs_what_was_still_waiting() {
+    let root = fake_system();
+    let r = root.path();
+    let config = Config::parse(r#"packages = ["app-editors/neovim"]"#).unwrap();
+    write(r, portage::WORLD_FILE, "app-editors/neovim\n");
+    write(r, "var/db/pkg/app-editors/neovim-0.11.5/CONTENTS", "");
+    std::fs::remove_file(r.join("etc/portage/package.use/mine")).unwrap();
+    let note = crate::unfinished::Unfinished {
+        what: crate::unfinished::What::Switch,
+        at: "20261116-110000".into(),
+        summary: "+ neovim".into(),
+        generation: None,
+        stopped: None,
+    };
+    crate::unfinished::start(r, &note).unwrap();
+    let plan = plan::make(&config, r).unwrap();
+    assert!(plan.nothing_else(), "{}", plan.render());
+
+    let mut runner = Scripted {
+        replies: vec![(
+            "--pretend --update",
+            true,
+            "[binary     U  ] net-misc/curl-8.23.0-r1::gentoo [8.22.0::gentoo]\n".into(),
+        )],
+        ..Scripted::default()
+    };
+    switch(&config, r, &plan, &mut runner, &quiet(false, true)).unwrap();
+    assert!(
+        runner
+            .commands
+            .iter()
+            .any(|c| c.contains("--quiet-build=y")),
+        "the rest is installed: {:#?}",
+        runner.commands
+    );
+    assert_eq!(crate::unfinished::read(r), None);
+}
+
 #[test]
 fn a_stopped_switch_with_nothing_left_still_runs_its_last_steps() {
     // The removal had finished; the cut came after it (services, the boot
