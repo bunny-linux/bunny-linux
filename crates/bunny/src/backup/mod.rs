@@ -13,9 +13,11 @@
 //! - [`drive`]: whether a folder is on a drive that can hold them.
 //! - [`named`]: finding and mounting the drive that's named in the config.
 //! - [`copy`]: making one.
+//! - [`last`]: when the last one was made, for `bunny status`.
 
 pub mod copy;
 pub mod drive;
+pub mod last;
 pub mod named;
 
 use std::path::{Path, PathBuf};

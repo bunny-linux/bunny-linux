@@ -16,7 +16,8 @@ At the end of this page you'll have:
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
 - the same command to run again whenever you like: plug the drive in, run
-  `bunny backup`, unplug it.
+  `bunny backup`, unplug it;
+- a line in `bunny status` that says how long ago that was.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
 > it, unless the drive itself is encrypted.
@@ -186,7 +187,7 @@ doas nano /etc/bunny/bunny.toml
 
 (If you already have a `[backup]` section, the message shows only the `drive`
 line, and it goes right under `[backup]`.) You don't need `bunny switch`:
-only `bunny backup` reads it.
+only `bunny backup` and `bunny status` read it.
 
 **What a UUID is:** a number the drive got when it was formatted. Names like
 `sdb1` can change each time you plug something in; this one stays. If the
@@ -234,6 +235,30 @@ where: close it there before you unplug the drive.
 > bunny was stopped from outside before it could unmount the drive, and a
 > program still has a file on it open. Restarting the computer clears that.
 
+**How old is the last one?** On your computer, as your user, with or without
+the drive:
+
+```sh
+bunny status
+```
+
+You should see this line among the others:
+
+```text
+✓ Backup        backed up 20 minutes ago
+```
+
+When the last one is more than 7 days old, the line warns you instead:
+
+```text
+⚠ Backup        last backed up 9 days ago
+                Plug the drive in, then run:
+                  bunny backup
+```
+
+It only warns when your config names a drive. Without one, the line starts
+with `·` and only says how old the last backup is.
+
 ## 4. Get files back
 
 Mount the drive as in step 1, also when bunny mounts it for backups: bunny
@@ -274,8 +299,11 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 ## What it can't do
 
 - **It's not automatic yet.** You run it. Every hour, or when you plug the
-  drive in, is planned, and so is a line in `bunny status` that says how old
-  the last backup is.
+  drive in, is planned.
+- **`bunny status` doesn't look at the drive.** It says when a backup last
+  finished, not whether the drive still works. Once in a while, mount it and
+  open a file from the newest backup.
+- **The 7 days before it warns can't be changed yet.**
 - **bunny doesn't unlock an encrypted drive.** Unlock it first, then run
   `bunny backup`.
 - **One drive in the config,** and only in `bunny.toml`, not in a computer's

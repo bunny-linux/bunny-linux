@@ -7,7 +7,7 @@ use anyhow::{bail, Context, Result};
 
 use super::{confirm, Default};
 use crate::apply::Runner;
-use crate::backup::{self, copy, drive, named};
+use crate::backup::{self, copy, drive, last, named};
 use crate::config::Config;
 use crate::earlier::{is_uuid, HOME};
 
@@ -131,7 +131,16 @@ fn back_up(
     }
     copy::make_folder(&to)?;
     let _only_one = copy::lock(&to)?;
-    copy::make(root, &to, &super::timestamp(), runner)
+    let name = super::timestamp();
+    let mut said = copy::make(root, &to, &name, runner)?;
+    // The files are safe on the drive, so this is no reason to fail.
+    if let Err(err) = last::record(root, &name) {
+        said.push_str(&format!(
+            "\n⚠ Couldn't write down when this was ({err}), so `bunny status` won't know \
+             about this backup."
+        ));
+    }
+    Ok(said)
 }
 
 /// The first backup to a drive: says what will happen and asks. Returns
