@@ -858,6 +858,23 @@ the fix is in `daily/keep-glibc`):
       Gentoo's bookmarks; the line in `bunny.toml` brings them back; and the
       failure case, somebody's own `policies.json` is the same, byte for byte,
       after the switch.
+65. [ ] **The known problems next to the download, and two more questions in
+    the bug form** (an outside review, January 1). For the fixes week from
+    January 4, and merged together with the small release at its end, because
+    the list has to match the version people download.
+    - `site/download.html`, in "Before you install": the release's known
+      problems, one line each in plain words, with a link to the release
+      notes. Only what is still true: the unfinished package removal (fix 44)
+      and `bunny diff` missing changes (fix 47) are fixed on `main` since
+      0.3.0, so they leave the list when the release has them.
+    - `docs/RELEASING.md`: one step, "the download page's known problems match
+      the release notes", so the list doesn't go out of date.
+    - `.github/ISSUE_TEMPLATE/something-went-wrong.md` also asks for the bunny
+      version (`bunny --version`) and, for an install, whether it finished and
+      where it stopped.
+    - Test: `website-download-honest.sh` checks that the list is there and
+      links to the release notes. Failure case: the test fails on a page
+      without it.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
@@ -1902,6 +1919,14 @@ go into 0.2:
    a download, how AI is used, and plainly that there's one maintainer and no
    outside review of the code yet. One line each. Do it together with 4d
    ("The website's download section, honestly"), so each thing is said once.
+   - **Plain links, no live panel** (another outside review, January 1, asked
+     for a status panel). The newest release, the open issues, the nightly
+     test results and how security problems are handled: links only. A panel
+     with live numbers would load something from another site for every
+     visitor, or go out of date.
+   - **The tested computers in short** on the download page: machine,
+     graphics, Wi-Fi, Secure Boot and the date, taken from "Tested on" in the
+     Guide, with a link to the whole list.
 25. [ ] **Games need more memory pieces: on by default, in plain sight** (the
    maintainer, December 30). Linux limits how many separate pieces of memory
    one program may map (`vm.max_map_count`, 65530 unless something raises
@@ -1938,7 +1963,16 @@ go into 0.2:
      sent anywhere.
    - The download, help and news pages share the same style file, so they get
      the same colours in the same PR.
+   - **"A good fit" and "Not yet"** (an outside review, January 1): two short
+     lists near the top, so people know before they download. Good fit: you
+     like Gentoo or NixOS, you're fine in a terminal, you have a VM or a spare
+     computer. Not yet: you need a graphical installer, your only computer, or
+     Secure Boot on from the start. Checked again at every release.
    - Items 4d and 24 change this page too, so each thing is said once.
+   - **Afterwards, a pull request of its own: a first try in pictures.** Real
+     screenshots from a VM, in the new look: install, write the config, see
+     the plan, change something, undo it. Each step says whether it's only
+     looking or changes the computer.
    - Credits page: the keycap set the colours come from (GMK Olivia).
    - Check: every page on a phone and on a wide screen, in each look, with the
      keyboard only, and with JavaScript off (the text and the download still
