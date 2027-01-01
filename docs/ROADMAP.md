@@ -1764,6 +1764,8 @@ go into 0.2:
        a folder.
      - [~] How far along the first backup is, as a percentage
        (`daily/backup-percent`).
+     - [~] Two computers with the same name each keep a folder of their own
+       (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you

@@ -56,11 +56,13 @@ fn to_folder(
     runner: &mut dyn Runner,
 ) -> Result<String> {
     need_rsync(runner)?;
-    let to = backup::folder_for(on_drive, root);
-    let first = backup::list(&to).finished.is_empty();
-    let mut said = back_up(on_drive, &to.display().to_string(), yes, root, runner)?;
+    let place = backup::whose::place(on_drive, root, runner)?;
+    let to = &place.folder;
+    let first = backup::list(to).finished.is_empty();
+    let shown = to.display().to_string();
+    let mut said = back_up(on_drive, &place, &shown, yes, root, runner)?;
     // Once, and only after it worked.
-    if first && !backup::list(&to).finished.is_empty() {
+    if first && !backup::list(to).finished.is_empty() {
         said.push_str(&how_to_name_it(on_drive, config, runner)?);
     }
     Ok(said)
@@ -78,9 +80,13 @@ fn to_named_drive(
     // Ctrl+C stops the backup, not bunny: it still has to unmount the drive.
     let _careful = crate::interrupt::Careful::start();
     let drive = named::mount(root, device, runner)?;
-    let to = backup::folder_for(Path::new(""), root);
-    let shown = format!("{}, on {}", to.display(), drive.device().display());
-    let done = back_up(drive.at(), &shown, yes, root, runner);
+    let done = backup::whose::place(drive.at(), root, runner).and_then(|place| {
+        // Shown from the drive's top: where bunny mounts it is no help to you.
+        let folder = &place.folder;
+        let from_top = folder.strip_prefix(drive.at()).unwrap_or(folder);
+        let shown = format!("{}, on {}", from_top.display(), drive.device().display());
+        back_up(drive.at(), &place, &shown, yes, root, runner)
+    });
     drive.end(done, runner)
 }
 
@@ -112,24 +118,27 @@ fn need_rsync(runner: &mut dyn Runner) -> Result<()> {
     Ok(())
 }
 
-/// Makes one backup on the drive mounted at `on_drive`. `shown` is where
-/// it goes, for the question before the first one.
+/// Makes one backup on the drive mounted at `on_drive`, in this computer's
+/// `place` there. `shown` is that folder, for the question before the first
+/// one.
 fn back_up(
     on_drive: &Path,
+    place: &backup::whose::Place,
     shown: &str,
     yes: bool,
     root: &Path,
     runner: &mut dyn Runner,
 ) -> Result<String> {
-    let to = backup::folder_for(on_drive, root);
+    let to = place.folder.clone();
     if runner.dry() {
         return copy::make(root, &to, &super::timestamp(), runner);
     }
     drive::check(on_drive, &root.join(HOME), root, runner)?;
-    if backup::list(&to).is_empty() && !first_one(root, on_drive, shown, yes, runner)? {
+    if backup::list(&to).is_empty() && !first_one(root, on_drive, place, shown, yes, runner)? {
         return Ok("Nothing was changed.".to_string());
     }
     copy::make_folder(&to)?;
+    place.write_note()?;
     let _only_one = copy::lock(&to)?;
     copy::make(root, &to, &super::timestamp(), runner)
 }
@@ -139,6 +148,7 @@ fn back_up(
 fn first_one(
     root: &Path,
     on_drive: &Path,
+    place: &backup::whose::Place,
     shown: &str,
     yes: bool,
     runner: &mut dyn Runner,
@@ -161,6 +171,12 @@ fn first_one(
         size(room.needed),
         size(room.free)
     );
+    if let Some(name) = &place.name_taken {
+        println!(
+            "  The folder \"{name}\" there is from another computer with that name, or from\n  \
+             this one before it was installed again. This computer gets its own."
+        );
+    }
     Ok(yes || confirm("Back up now?", Default::Yes)?)
 }
 

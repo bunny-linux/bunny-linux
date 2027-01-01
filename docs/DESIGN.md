@@ -559,6 +559,14 @@ and never touches `@home`; bringing back a file never touches the system.
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
   FAT and exFAT). It never deletes a finished backup.
+- Whose a `<computer>` folder is: `which-home.txt` in it holds the UUID of
+  the file system `/home` is on. The folder with yours is used whatever it's
+  called; otherwise it's the computer's name, or `<computer> 2` when another
+  `/home` has that one. Two computers with one name would otherwise mix
+  their files, and each would remove what the other left unfinished. Not
+  `/etc/machine-id`: that's on `@`, and the files are what the backups are
+  of. A reinstall makes a new `/home`, so it starts a new folder and the old
+  backups stay whole. A folder without the file is taken over.
 - `[backup] drive = "<UUID>"` names the drive, and `bunny backup` without a
   folder uses it. bunny mounts it for the length of one backup in a folder of
   its own (`/run/bunny-backup/drive`, root only), also when a file manager has
