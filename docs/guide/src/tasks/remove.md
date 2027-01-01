@@ -58,4 +58,7 @@ bunny remove mpv yt-dlp
 bunny only removes what's in your config. If something is installed but not
 in `bunny.toml`, it's a dependency of something else, or it was installed
 outside bunny. `bunny plan` shows anything installed that isn't in your
-config, under "Packages not in your config".
+config, under "Packages not in your config", with the lines to add to
+`bunny.toml` if you want to keep it.
+
+*Last checked with bunny 0.3.0.*

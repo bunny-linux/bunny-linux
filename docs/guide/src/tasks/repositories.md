@@ -223,7 +223,8 @@ sudo emaint sync --repo myrepo
 You should see git's download lines, then `=== Sync completed for myrepo`.
 Then add `"myrepo"` to `repositories` in `bunny.toml` too. bunny sees the
 repository is already set up and uses it as it is; without that, `bunny plan`
-lists it as "Also set up, but not in your config's repositories". The catch:
+lists it as "Also set up, but not in your config's repositories", and shows
+the line to add and where it goes. The catch:
 this file isn't part of `bunny.toml`, so on another computer you write it
 again by hand.
 
@@ -299,3 +300,5 @@ switch, `bunny rollback` undoes it.
 
 Every setting on this page, exactly: [`repositories`](../reference/config.md#repositories)
 and [`[pkg]`](../reference/config.md#pkgcategoryname).
+
+*Last checked with bunny 0.3.0.*
