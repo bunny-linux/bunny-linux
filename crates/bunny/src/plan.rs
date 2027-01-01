@@ -1365,8 +1365,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         anyhow::bail!(
             "[boot] secure_boot works with GRUB for now, and this computer starts with Limine.\n  \
              With Secure Boot, Limine's menu has to be locked into Limine itself, which \
-             bunny doesn't do yet.\n  Fix: take `secure_boot = true` out of [boot] until \
-             then; nothing was changed."
+             bunny can't keep right through updates and undo yet.\n  Fix: take \
+             `secure_boot = true` out of [boot] until then; nothing was changed."
         );
     }
     let current_world = portage::read_world(root).context("Couldn't read the world set")?;

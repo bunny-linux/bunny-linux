@@ -28,11 +28,11 @@
 //! right under this system's own entry.
 //!
 //! With `[boot] secure_boot`, each file in the menu has its hash behind it
-//! ([`super::limine_hashes`]). A switch still refuses that setting with
-//! Limine (`plan.rs`) until bunny also locks the menu into Limine itself;
-//! `bunny boot-menu` follows it already.
+//! ([`super::limine_hashes`]), and the menu is locked into Limine itself
+//! ([`super::limine_lock`]). A switch still refuses that setting with Limine
+//! (`plan.rs`); `bunny boot-menu` follows it already.
 
-use super::{limine_hashes, other_starts};
+use super::{limine_hashes, limine_lock, other_starts};
 use anyhow::{Context, Result};
 use std::path::Path;
 
@@ -50,8 +50,10 @@ bunny boot-menu || echo \"bunny couldn't update Limine's boot menu. Run: doas bu
 exit 0
 ";
 
-const HEADER: &str = "# Limine's boot menu, written by bunny. Changes here are replaced:
-# change [boot] in bunny.toml instead (bunny rewrites this after each switch
+/// How every menu bunny writes starts.
+pub(super) const FIRST_LINE: &str =
+    "# Limine's boot menu, written by bunny. Changes here are replaced:";
+const HEADER: &str = "# change [boot] in bunny.toml instead (bunny rewrites this after each switch
 # and each kernel install).";
 const ROOT_LINE: &str = "# root options: ";
 const BACK_BEGIN: &str = "# BEGIN bunny: going back (written by bunny)";
@@ -61,6 +63,11 @@ const OPTIONS_LINE: &str = "# kernel options: ";
 /// Whether this system starts with Limine (bunny's menu is there).
 pub fn in_use(root: &Path) -> bool {
     root.join(CONF).is_file()
+}
+
+/// Whether bunny wrote this menu.
+pub(super) fn is_bunnys(menu: &str) -> bool {
+    menu.starts_with(FIRST_LINE)
 }
 
 /// The options bunny sets itself, taken from a kernel command line: the root
@@ -269,7 +276,7 @@ pub fn render(
         .collect::<Vec<_>>()
         .join(" ");
     let mut out = format!(
-        "{HEADER}\n{ROOT_LINE}{root_opts}\n{OPTIONS_LINE}{}\n\ntimeout: 3\ninterface_branding: Bunny Linux\n",
+        "{FIRST_LINE}\n{HEADER}\n{ROOT_LINE}{root_opts}\n{OPTIONS_LINE}{}\n\ntimeout: 3\ninterface_branding: Bunny Linux\n",
         options.join(" ")
     );
     let entry = |out: &mut String, slashes: &str, title: &str, ver: &str| {
@@ -361,6 +368,8 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
         limine_hashes::remove(&new)
     };
     if new == old {
+        // Limine may still have the one before, when locking it stopped.
+        limine_lock::follow(root, &new)?;
         return Ok(false);
     }
     if let Some(parent) = path.parent() {
@@ -375,6 +384,7 @@ pub fn write(root: &Path, inputs: &Inputs) -> Result<bool> {
     // half a minute, so a power cut then could leave Limine with no menu.
     crate::atomic::write(&path, &new)
         .with_context(|| format!("Couldn't write {}", path.display()))?;
+    limine_lock::follow(root, &new)?;
     Ok(true)
 }
 

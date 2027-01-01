@@ -3,8 +3,8 @@
 //! With Secure Boot on, the firmware checks only Limine itself. Limine then
 //! checks what it starts: each kernel and startup image has its BLAKE2B hash
 //! behind its name in the menu (`path: boot():/vmlinuz-6.18.10#<hash>`), and
-//! the menu's own hash is locked into Limine's program (`limine
-//! enroll-config`; bunny doesn't do that part yet).
+//! the menu's own hash is locked into Limine's program
+//! ([`super::limine_lock`]).
 //!
 //! The hashes go in every time the menu is written, on the finished text, so
 //! the entries themselves are made without knowing about them. They're only
@@ -96,7 +96,7 @@ fn boot_file(line: &str) -> Option<&str> {
 
 /// A file's BLAKE2B hash, from coreutils' `b2sum`. It reads the file as its
 /// input, so nothing in the file's name can change what it prints.
-fn blake2b(path: &Path) -> Result<String> {
+pub(super) fn blake2b(path: &Path) -> Result<String> {
     let file = std::fs::File::open(path)?;
     let out = Command::new("b2sum")
         .stdin(file)

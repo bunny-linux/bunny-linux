@@ -23,7 +23,7 @@ What works today, and what doesn't yet:
 | | |
 |---|---|
 | GRUB (the default boot menu) | ✓ |
-| Limine | not yet: bunny refuses, and says why (Limine's menu has to be locked into Limine itself, which bunny doesn't do yet). If you play Fortnite with the Guide's second start, you can sign Limine [by hand](fortnite.md#9-leave-secure-boot-on-limine-only), and bunny [keeps it signed](update.md#when-limine-itself-has-an-update) when Limine is updated |
+| Limine | not yet: `bunny switch` refuses, and says why. Limine's menu has to be locked into Limine itself; `bunny boot-menu` can do that now, but updates and undo can't keep it right yet. If you play Fortnite with the Guide's second start, you can sign Limine [by hand](fortnite.md#9-leave-secure-boot-on-limine-only), and bunny [keeps it signed](update.md#when-limine-itself-has-an-update) when Limine is updated |
 | The newest kernel | ✓ signed with your key when it's installed, and on every update |
 | A computer without a TPM (or with it turned off) | **not possible yet:** GRUB needs a TPM to start Linux with your own keys; `bunny secure-boot enroll` checks and refuses without one |
 | The boot menu's "Undo the last change" entries | ✓ their kernel copies (in `/boot/bunny/files`) are signed with your key at every `bunny apply`. One made before your first `bunny apply` with `secure_boot = true` is signed then. Check: `doas sbctl verify` lists `/boot/bunny/files/vmlinuz-…` as signed |

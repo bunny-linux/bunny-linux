@@ -29,9 +29,9 @@ use crate::secureboot;
 /// The package whose update this is about.
 pub const LIMINE: &str = "sys-boot/limine";
 /// Where the package puts Limine's program.
-const SOURCE: &str = "usr/share/limine/BOOTX64.EFI";
+pub(crate) const SOURCE: &str = "usr/share/limine/BOOTX64.EFI";
 /// The copies `bunny install` makes, on the EFI partition.
-const COPIES: [&str; 2] = ["EFI/limine/BOOTX64.EFI", "EFI/BOOT/BOOTX64.EFI"];
+pub(crate) const COPIES: [&str; 2] = ["EFI/limine/BOOTX64.EFI", "EFI/BOOT/BOOTX64.EFI"];
 /// The EFI partition of a Bunny Linux that starts with Limine: Limine reads
 /// only FAT, so the kernels are on it too.
 const EFI: &str = "/boot";
@@ -203,7 +203,7 @@ fn is_mounted(root: &Path) -> bool {
 }
 
 /// Whether these bytes are Limine, as an EFI program.
-fn is_limine(bytes: &[u8]) -> bool {
+pub(crate) fn is_limine(bytes: &[u8]) -> bool {
     bytes.starts_with(b"MZ") && bytes.windows(MARK.len()).any(|w| w == MARK)
 }
 
