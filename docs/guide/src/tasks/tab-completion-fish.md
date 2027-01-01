@@ -38,6 +38,14 @@ bunny generati
 and press **Tab**. **What you should see:** the line becomes `bunny
 generations `. Press Ctrl+C to clear the line.
 
+## Names it knows
+
+| Type this, then Tab | What Tab offers |
+|---|---|
+| `bunny add fire` | Every package whose name starts with `fire`, from all the repositories you have. Full names work too: `bunny add www-client/fire`. |
+| `bunny remove ` | Only what's in your `bunny.toml`. |
+| `bunny rollback ` | The numbers from `bunny generations`, with when each was saved and what it was saved before. |
+
 ## How it works
 
 `bunny completions fish` prints fish `complete` commands, one for each
@@ -46,12 +54,22 @@ of commands (the one `bunny --help` shows). `| source` runs them at each
 start, so Tab always knows the commands of the bunny you have now, even
 after an update.
 
-## What it can't do yet
+Package names and generations change, so for those it asks bunny at the
+moment you press Tab. bunny only reads the package list on your disk and your
+config: nothing is changed or sent anywhere, and it needs no password.
 
-- **Package names aren't completed yet** (planned) for `bunny add` and
-  `bunny remove`; `bunny search` finds them.
-- **Generation numbers aren't completed yet** (planned) for `bunny
-  rollback`; `bunny generations` lists them.
+## What it can't do
+
+- **Tab only knows how a name starts.** For a word in the middle, use
+  `bunny search`.
+- **`bunny add` and Tab with nothing typed yet offers nothing**: Gentoo has
+  about 19,000 packages. Type a letter or two first.
+- **Names from a repository you haven't downloaded yet** aren't there until
+  the switch that adds it.
+- **When two packages in your config share a short name**, `bunny remove`
+  offers only their full names (`app-admin/pip` and `dev-python/pip`), so you
+  don't remove the wrong one.
+- **Flatpak apps** (`bunny add --flatpak`) aren't completed.
 - **It isn't set up for you yet** (planned): bunny's package will put the
   file where fish finds it by itself. Until then, the line above is how.
 
@@ -74,4 +92,4 @@ isn't.
 Delete the line `bunny completions fish | source` from
 `~/.config/fish/config.fish` and open a new terminal.
 
-*Last checked with bunny 0.3.0 (a build of `main` with `bunny completions`).*
+*Last checked with bunny 0.3.0 (a build of `main` with names for Tab).*

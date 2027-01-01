@@ -67,6 +67,7 @@ mod security;
 mod space;
 mod status;
 mod sync;
+mod tab_names;
 mod toml_help;
 mod udev_ready;
 mod unfinished;
@@ -566,6 +567,13 @@ enum Command {
         #[arg(value_enum)]
         shell: completions::Shell,
     },
+    /// Package names and generations for Tab, asked by the script above
+    #[command(hide = true)]
+    TabNames {
+        /// The words after "bunny", up to the one Tab was pressed on
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        words: Vec<String>,
+    },
     /// Write a bunny.toml that describes this system as it is now (changes nothing)
     Import {
         /// Save to this file instead of printing it
@@ -864,7 +872,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Command::Completions { shell } => {
-            completions::write(shell, Cli::command(), &mut std::io::stdout());
+            completions::write(shell, Cli::command(), &mut std::io::stdout())?;
             // Someone who typed it to see what it does gets told how to use
             // it. A shell's start-up file reads it through a pipe and sees
             // only the script.
@@ -873,6 +881,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        // Silent when no name goes there: the shell then completes it itself.
+        Command::TabNames { words } => Ok(match tab_names::offers(&words) {
+            Some(offers) => {
+                print!("{}", tab_names::render(&offers));
+                ExitCode::SUCCESS
+            }
+            None => ExitCode::FAILURE,
+        }),
     }
 }
 
@@ -885,7 +901,7 @@ mod tests {
     #[test]
     fn completions_cover_bunny_s_own_commands() {
         let mut out = Vec::new();
-        completions::write(completions::Shell::Bash, Cli::command(), &mut out);
+        completions::write(completions::Shell::Bash, Cli::command(), &mut out).unwrap();
         let script = String::from_utf8(out).unwrap();
         for word in [
             "status",
@@ -898,5 +914,7 @@ mod tests {
         }
         assert!(!script.contains("in-session"));
         assert!(!script.contains("elevated"));
+        // Asked by the script, never offered: only its own call has it.
+        assert_eq!(script.matches("tab-names").count(), 1);
     }
 }

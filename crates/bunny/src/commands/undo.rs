@@ -14,12 +14,6 @@ pub(crate) fn generations(root: &Path) -> anyhow::Result<ExitCode> {
         println!("No generations yet. One is saved every time you run `bunny switch`.");
         return Ok(ExitCode::SUCCESS);
     }
-    let number = |name: &str| {
-        gens.iter()
-            .position(|g| g.name == name)
-            .map(|i| format!("#{}", i + 1))
-            .unwrap_or_else(|| name.to_string())
-    };
     let state = notes::read_state(root);
     let running = match &state {
         Some(notes::State {
@@ -32,11 +26,7 @@ pub(crate) fn generations(root: &Path) -> anyhow::Result<ExitCode> {
 
     println!("Saved generations (oldest first):\n");
     for (i, g) in gens.iter().enumerate() {
-        let what = what_came_after(
-            notes::read_note(root, &g.name),
-            g.is_pre_rollback(),
-            &number,
-        );
+        let what = saved_before(root, &gens, g);
         let marker = if running == Some(g.name.as_str()) {
             "   ← running a copy of this"
         } else {
@@ -77,6 +67,25 @@ pub(crate) fn generations(root: &Path) -> anyhow::Result<ExitCode> {
         ))
     );
     Ok(ExitCode::SUCCESS)
+}
+
+/// What `generation` was saved before, as `bunny generations` and Tab say it.
+pub(crate) fn saved_before(
+    root: &Path,
+    all: &[rollback::Generation],
+    generation: &rollback::Generation,
+) -> String {
+    let number = |name: &str| {
+        all.iter()
+            .position(|g| g.name == name)
+            .map(|i| format!("#{}", i + 1))
+            .unwrap_or_else(|| name.to_string())
+    };
+    what_came_after(
+        notes::read_note(root, &generation.name),
+        generation.is_pre_rollback(),
+        &number,
+    )
 }
 
 /// What a generation was the version before, for `bunny generations`:

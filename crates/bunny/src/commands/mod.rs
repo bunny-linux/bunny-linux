@@ -25,7 +25,9 @@ pub(crate) use repos::{repo_add, repo_list, repo_remove};
 pub(crate) use rewind::rewind_cmd;
 pub(crate) use secure_boot::enroll_cmd;
 pub(crate) use switch::{switch, update_cmd};
-pub(crate) use undo::{boot_menu_cmd, clean_cmd, finish_undo_cmd, generations, rollback_cmd};
+pub(crate) use undo::{
+    boot_menu_cmd, clean_cmd, finish_undo_cmd, generations, rollback_cmd, saved_before,
+};
 pub(crate) use wifi::wifi_cmd;
 
 use std::path::Path;

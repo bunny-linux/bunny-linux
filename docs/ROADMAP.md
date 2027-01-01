@@ -1666,9 +1666,10 @@ go into 0.2:
    ebuild so it works with no setup, with a Guide line and a VM test that
    presses Tab in bash. (Part 1 in `daily/tab-completion`: the command,
    the Guide pages and the VM test; the ebuilds' lines come with the next
-   release, see `docs/RELEASING.md`.) Part 2, after: package names for `bunny add` and
-   `bunny remove` (from bunny's own search, so short names like `firefox`
-   complete too), and generation names for `bunny rollback`.
+   release, see `docs/RELEASING.md`.) Part 2 (`daily/tab-package-names`):
+   package names for `bunny add` and `bunny remove` (short names like
+   `firefox` complete too), and the generations for `bunny rollback`. Later,
+   if it's missed: names for `bunny repo add` and `bunny repo remove`.
 19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:

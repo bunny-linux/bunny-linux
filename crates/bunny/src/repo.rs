@@ -44,6 +44,23 @@ pub fn all(root: &Path) -> Vec<Package> {
         .collect()
 }
 
+/// The same packages without their descriptions: only the folders are read,
+/// not a file per version, so it's quick enough for Tab.
+pub fn names(root: &Path) -> Vec<Package> {
+    let mut found = BTreeMap::new();
+    for repo in std::fs::read_dir(root.join("var/db/repos"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        from_layout(&repo.path(), &mut found);
+    }
+    found
+        .into_iter()
+        .map(|(name, description)| Package { name, description })
+        .collect()
+}
+
 /// `metadata/md5-cache/<category>/<name>-<version>` files have a
 /// `DESCRIPTION=` line.
 fn from_cache(cache: &Path, found: &mut BTreeMap<String, Option<String>>) {
@@ -214,7 +231,7 @@ pub fn similar(packages: &[Package], name: &str) -> Vec<String> {
 
 /// Packages that exist for other packages' sake: system accounts and
 /// virtuals. Nobody types `git` meaning acct-user/git.
-fn is_helper_package(name: &str) -> bool {
+pub fn is_helper_package(name: &str) -> bool {
     name.starts_with("acct-group/")
         || name.starts_with("acct-user/")
         || name.starts_with("virtual/")
