@@ -1189,7 +1189,8 @@ and why (principle 8: people who want one can still build it by hand).
   left to contributors, who add them as a new `InitSystem` implementation.
 
 **Software that needs systemd is skipped on OpenRC (decided December 16,
-2026; planned).** On an OpenRC system bunny never installs systemd to make a
+2026; the explanation and the resolver's part are built, the mask and
+installing the rest of the request are planned).** On an OpenRC system bunny never installs systemd to make a
 package work. A package that only works with systemd is left out, said
 plainly, and everything else still installs. The rule follows the init
 system, not a blanket ban, so a future systemd install isn't touched by it.

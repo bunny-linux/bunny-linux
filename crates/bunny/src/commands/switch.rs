@@ -296,7 +296,12 @@ fn add_resolution(
     resolution: &crate::helper::Resolution,
 ) -> anyhow::Result<Switched> {
     use crate::config::NeededSettings;
-    print!("\n{}", render_resolution(resolution));
+    let message = resolver_message(root, resolution);
+    // Settings don't help when something needs systemd, so they aren't shown.
+    let systemd = !resolution.resolved && crate::explain::needs_systemd(&message);
+    if !systemd {
+        print!("\n{}", render_resolution(resolution));
+    }
     let text = std::fs::read_to_string(config)
         .with_context(|| format!("Couldn't read {}", config.display()))?;
     let new = crate::edit::apply_resolution(&text, resolution)?;
@@ -305,28 +310,17 @@ fn add_resolution(
         // What's still in the way may be bunny.lock holding something back:
         // that's a choice to offer, not a dead end. The resolver's settings
         // are found again on the next try.
-        let holds = crate::lock_hold::find(&resolver_message(root, resolution));
+        let holds = crate::lock_hold::find(&message);
         if !holds.is_empty() {
             return held_by_lock(config, yes, root, removal_requested, tries, let_in, &holds);
         }
-        eprintln!(
-            "{}",
-            crate::progress::say(&format!(
-            "\n✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
-             What it says is wrong:\n\n{}\n\n  {}\
-             Have bunny explain emerge's message: {}\n\n\
-             The settings above may still be needed once that's fixed. {}",
-            indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
-            match &resolution.log {
-                Some(log) => format!("emerge's whole message is in {log}.\n  "),
-                None => String::new(),
-            },
-            match &resolution.log {
-                Some(log) => format!("bunny explain {log}"),
-                None => "paste it into `bunny explain`".to_string(),
-            },
-            lines.by_hand(config).trim_end()
-        ))
+        eprint!(
+            "\n{}",
+            crate::progress::say(&still_in_the_way(
+                &lines.by_hand(config),
+                resolution,
+                &message
+            ))
         );
         return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
@@ -382,6 +376,46 @@ fn add_resolution(
         }
         done => Ok(done),
     }
+}
+
+/// Why emerge still has no plan with the resolver's settings: in bunny's
+/// words, or emerge's own when bunny doesn't know the message. `by_hand` is
+/// how to write those settings yourself.
+fn still_in_the_way(
+    by_hand: &str,
+    resolution: &crate::helper::Resolution,
+    message: &str,
+) -> String {
+    let causes: Vec<String> = crate::explain::explain(message)
+        .into_iter()
+        .filter(|e| e.severity != crate::explain::Severity::Info)
+        .map(|e| e.render())
+        .collect();
+    let log = match &resolution.log {
+        Some(log) => format!("emerge's whole message is in {log}.\n"),
+        None => String::new(),
+    };
+    if crate::explain::needs_systemd(message) {
+        return format!("{}\nNothing was changed.\n{log}", causes.join("\n"));
+    }
+    if causes.is_empty() {
+        let explain = match &resolution.log {
+            Some(log) => format!("bunny explain {log}"),
+            None => "paste it into `bunny explain`".to_string(),
+        };
+        return format!(
+            "✗ Even with these, emerge still can't work out a plan, so nothing was changed.\n  \
+             What it says is wrong:\n\n{}\n\n{log}\
+             Have bunny explain emerge's message: {explain}\n\n\
+             The settings above may still be needed once that's fixed. {by_hand}",
+            indent(resolution.stuck.as_deref().unwrap_or("(no message)")),
+        );
+    }
+    format!(
+        "✗ Those settings aren't enough, so nothing was changed. Also in the way:\n\n{}\n{log}\n\
+         Fix that first. The settings above are needed too. {by_hand}",
+        causes.join("\n")
+    )
 }
 
 /// emerge's last message from the resolver: the whole one from its log when
@@ -1008,8 +1042,49 @@ pub(crate) fn update_cmd(
 
 #[cfg(test)]
 mod tests {
-    use super::{fresh_tips, lock_change_text, render_resolution};
+    use super::{fresh_tips, lock_change_text, render_resolution, still_in_the_way};
     use crate::lock;
+
+    /// What the switch says when the resolver's settings don't help.
+    fn stuck_on(message: &str) -> String {
+        let resolution = crate::helper::Resolution {
+            stuck: Some(message.to_string()),
+            log: Some("/var/log/bunny/x-resolve.txt".into()),
+            ..Default::default()
+        };
+        still_in_the_way(
+            "Add these lines at the end of bunny.toml:\n",
+            &resolution,
+            message,
+        )
+    }
+
+    #[test]
+    fn a_stuck_resolver_is_explained_in_bunnys_words() {
+        let said = stuck_on(include_str!("../../tests/fixtures/blocker.txt"));
+        assert!(
+            said.contains("fish and fishfetch can't be installed"),
+            "{said}"
+        );
+        assert!(said.contains("Fix: pick one."), "{said}");
+        assert!(!said.contains("[blocks"), "{said}");
+        assert!(said.contains("Add these lines at the end of"), "{said}");
+    }
+
+    #[test]
+    fn a_stuck_resolver_that_needs_systemd_suggests_no_settings() {
+        let said = stuck_on(include_str!("../../tests/fixtures/systemd-needed.txt"));
+        assert!(said.starts_with("✗ needs-systemd needs systemd"), "{said}");
+        assert!(!said.contains("settings above"), "{said}");
+        assert!(!said.contains("Add these lines"), "{said}");
+    }
+
+    #[test]
+    fn a_message_bunny_does_not_know_is_still_quoted() {
+        let said = stuck_on("!!! Something new");
+        assert!(said.contains("    !!! Something new\n"), "{said}");
+        assert!(said.contains("bunny explain /var/log/bunny/x-resolve.txt"));
+    }
 
     #[test]
     fn the_resolver_lists_licences_in_their_own_block() {
