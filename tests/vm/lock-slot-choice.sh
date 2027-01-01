@@ -94,7 +94,7 @@ section "Keep what you have (1)"
 ANSWERS=$(printf 'y\n1\ny\ny') b switch bunny.toml
 status_is "the switch worked" 0
 expect "it finished" "This system now matches"
-expect "it added the flags" "Added it to"
+expect "it added the flags" "Added them to"
 grep -q '"slotty_slot_1", "-slotty_slot_2"' bunny.toml && pass "bunny.toml has the flags" \
     || fail "bunny.toml has the flags" "$(grep -A2 needs-slotty bunny.toml)"
 [ -d /usr/share/bunny-test/needs-slotty ] && pass "needs-slotty is installed" \

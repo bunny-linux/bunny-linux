@@ -87,7 +87,7 @@ fn work_out(
     }
     // Usually only a testing version, or a USE flag it needs: the resolver
     // can say exactly what, by asking for them by name.
-    if let Some(resolution) = resolve_settings(runner, plan, &left_out) {
+    if let Some(resolution) = resolve_settings(root, runner, plan, &left_out) {
         return Err(NeedsChanges(resolution).into());
     }
     Err(explain_left_out(root, plan, &left_out, runner, opts)?)
@@ -169,7 +169,7 @@ fn ask_portage(
         // all at once, on a copy of the settings. The files bunny just
         // wrote are what it starts from, so this happens before they're
         // put back.
-        if let Some(resolution) = resolve_settings(runner, plan, &[]) {
+        if let Some(resolution) = resolve_settings(root, runner, plan, &[]) {
             return Err(NeedsChanges(resolution).into());
         }
         // The helper found nothing more, but emerge itself still lists USE
@@ -188,9 +188,11 @@ fn ask_portage(
 }
 
 /// Asks bunny's resolver what would let emerge work out a plan. Only an
-/// answer with changes in it counts: no python3, an old helper, or "nothing
-/// I can change" all mean "explain emerge's message as before".
+/// answer with changes in it counts, or one that names what bunny.lock holds
+/// back (all of it at once): no python3, an old helper, or "nothing I can
+/// change" all mean "explain emerge's message as before".
 fn resolve_settings(
+    root: &Path,
     runner: &mut dyn Runner,
     plan: &Plan,
     names: &[String],
@@ -199,7 +201,8 @@ fn resolve_settings(
         return None;
     }
     println!("A few settings have to change first. Finding them (a minute or two)…");
-    crate::helper::resolve(runner, &plan.compile_from_source, names).filter(|r| !r.is_empty())
+    crate::helper::resolve(runner, &plan.compile_from_source, names)
+        .filter(|r| !r.is_empty() || !crate::lock_hold::find(&r.message(root)).is_empty())
 }
 
 /// Packages you added that emerge's plan doesn't install. Updating

@@ -173,6 +173,12 @@ a minor version can change how things work).
   bunny said it was done and left the others out, and a changed USE flag could
   be written down without its package being rebuilt. `bunny update` caught up
   on both.
+- **When `bunny.lock` holds back several packages, bunny asks once.** A newer
+  Firefox can need newer versions of three or four others. bunny used to ask
+  about each in a round of its own, show the whole plan again every time, and
+  give up after the fourth. Now it finds all of them first, shows one list, and
+  after your yes goes straight on to the install. A program that also needed a
+  testing version stopped there without offering the choice; now it does.
 
 ## [0.3.0] - 2026-12-28
 

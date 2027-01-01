@@ -205,6 +205,19 @@ newer" across every slot otherwise: pinning per slot would let `--deep`
 pull new slots (Rust, LLVM) into an ordinary switch. With `--yes` it stops
 and prints the `[pkg]` lines.
 
+**All of them, then one question** (January 1, 2027, fix 54; the G16's
+Firefox needed nspr, nss and libaom, and got a round for each). emerge names
+only the first package it can't have, so `apply/held.rs` lifts the pins of
+what's found so far, asks again with `--pretend`, and puts the pins back
+before the question. It edits the real pin file for that moment, because
+emerge reads it from there; Ctrl+C is held until it's back, and after a power
+cut the next switch writes the pins from the lock anyway. The resolver's
+message lists everything at once ("The following mask changes are
+necessary"), so `lock_hold::find` reads that too. A yes to letting them in
+goes on without showing the plan again, only while the plan is word for word
+the one you agreed to. Letting in doesn't count towards the limit on tries:
+each round lets in something new, so it ends.
+
 **`bunny update` keeps going** (decided December 13, 2026; NixOS users'
 top complaint is one broken package stopping an update). Only `bunny
 update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`

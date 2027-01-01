@@ -106,7 +106,9 @@ fn to_unmask(lines: &[&str]) -> Vec<Hold> {
         if let Some(comment) = line.strip_prefix("# ") {
             by_bunny |= is_pin_file_line(comment);
             if let (None, Some(needer)) = (&needed_by, comment.strip_prefix("required by ")) {
-                needed_by = (!needer.starts_with('@')).then(|| base_name(needer));
+                // "(argument)": what you asked for, not a package that needs it.
+                let asked = needer.starts_with('@') || needer.ends_with("(argument)");
+                needed_by = (!asked).then(|| base_name(needer));
             }
         } else if let Some(versioned) = line.strip_prefix('=') {
             if by_bunny {
@@ -619,8 +621,8 @@ For more information, see the MASKED PACKAGES section in the emerge manpage
     }
 
     /// What emerge 3.0.78 told the resolver (January 1), with stand-in
-    /// packages: one from a newer slot, one newer in its slot, and one that
-    /// Gentoo masks itself.
+    /// packages: one from a newer slot, one newer in its slot, one that
+    /// Gentoo masks itself, and one you asked for.
     const TO_UNMASK: &str = "\
 [ebuild  NS   #] bunny-test/slotty-2:2::gentoo [1:1::gentoo] 0 KiB
 [ebuild     U #] bunny-test/two-3::gentoo [1::gentoo] 0 KiB
@@ -643,6 +645,10 @@ The following mask changes are necessary to proceed:
 # /tmp/bunny-resolve-x/etc/portage/package.mask/zz-bunny-lock:
 # Managed by bunny: keeps packages at the versions in bunny.lock.
 =bunny-test/two-3
+# required by bunny-test/twoslots:new (argument)
+# /tmp/bunny-resolve-x/etc/portage/package.mask/zz-bunny-lock:
+# Managed by bunny: keeps packages at the versions in bunny.lock.
+=bunny-test/twoslots-2
 
 NOTE: The --autounmask-keep-masks option will prevent emerge
 ";
@@ -658,7 +664,11 @@ NOTE: The --autounmask-keep-masks option will prevent emerge
             find(TO_UNMASK),
             [
                 hold("bunny-test/slotty", Some("2")),
-                hold("bunny-test/two", None)
+                hold("bunny-test/two", None),
+                Hold {
+                    needed_by: None,
+                    ..hold("bunny-test/twoslots", None)
+                }
             ]
         );
     }

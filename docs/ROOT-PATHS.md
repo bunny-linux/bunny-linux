@@ -67,7 +67,7 @@ in `apply/mod.rs`; each starts only when the one before worked.
 | `package.use/zz-bunny`, `package.use/00-bunny-kept` (the takeover moves your own files into the backup) | `apply/package_use.rs`, `portage.rs`, `hardware.rs` (`*/*` lines) | Backup of the whole folder, put back on refusal, snapshot |
 | make.conf: bunny's block between `# BEGIN bunny` and `# END bunny` (or `make.conf/zz-bunny`) | `make_conf.rs` | Only written when a value differs; the rest of the file kept word for word; backup, put back on refusal, snapshot. The plan warns when `FEATURES` would drop `getbinpkg` |
 | `package.accept_keywords/zz-bunny`, `package.license/zz-bunny` (a single file is moved in as `00-yours`) | `portage.rs` | Backup, snapshot |
-| `package.mask/zz-bunny-lock` (version pins) | `lock.rs` | Snapshot |
+| `package.mask/zz-bunny-lock` (version pins) | `lock.rs`; `apply/held.rs` lifts some for a moment, to ask emerge what else the lock holds back | Snapshot; put back before anyone is asked, and after Ctrl+C or a no |
 | `repos.conf/bunny-<name>.conf`, then `emaint sync --repo <name>` into `/var/db/repos/<name>` | `apply/repositories.rs`, `overlays.rs` | Snapshot (taken just before); the address comes from Gentoo's list at `api.gentoo.org` |
 | `package.env/bunny-grub`, `env/bunny-grub.conf`, `env/sys-boot/grub:2` (keeps GRUB's menu tidy on reinstall) | `boot/tidy.rs` | Backup, snapshot |
 | The Gentoo profile (`[system] profile`): the `/etc/portage/make.profile` link | `profile.rs` | Only between "minimal" and "desktop"; any other profile is left alone; the old link is backed up and put back if the switch stops; snapshot |
