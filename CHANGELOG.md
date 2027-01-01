@@ -12,6 +12,8 @@ a minor version can change how things work).
 
 ### Added
 
+- **The Guide has a page for a quieter Firefox**: no telemetry, no sponsored
+  shortcuts or stories, no AI buttons. One small file, kept with your config.
 - **Earlier versions of your files.** With `earlier_versions = true` under
   `[backup]`, bunny keeps a snapshot of `/home` every hour (one an hour for
   a day, one a day for a month, then one a week), on the same drive.
