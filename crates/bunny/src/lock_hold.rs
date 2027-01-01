@@ -18,10 +18,13 @@
 //!   beside it, and the lock records both afterwards. Everything else stays
 //!   pinned.
 //!
+//! When the lock holds back several packages, they're one list with one
+//! question ([`Question`]).
+//!
 //! The same works for any `*_slot_*` or `*_single_target_*` choice (a
 //! Python or Lua version), since those flags name the slot they pick.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -43,12 +46,22 @@ pub struct Hold {
     pub needed_by: Option<String>,
 }
 
-/// Every package in emerge's text whose versions are all masked, where the
-/// mask comes from bunny's pin file. Each package once.
+/// Every package in emerge's text that bunny's pin file holds back. Each
+/// package once.
 pub fn find(output: &str) -> Vec<Hold> {
     let output = crate::explain::strip_ansi(output);
     let lines: Vec<&str> = output.lines().map(str::trim_end).collect();
-    let mut found: Vec<Hold> = Vec::new();
+    let mut found = all_masked(&lines);
+    found.extend(to_unmask(&lines));
+    let mut seen = BTreeSet::new();
+    found.retain(|h| seen.insert(h.package.clone()));
+    found
+}
+
+/// What emerge says normally: "All ebuilds that could satisfy … have been
+/// masked". It stops at the first package, so this is usually one.
+fn all_masked(lines: &[&str]) -> Vec<Hold> {
+    let mut found = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         let Some(rest) = line.strip_prefix("!!! All ebuilds that could satisfy \"") else {
             continue;
@@ -69,16 +82,61 @@ pub fn find(output: &str) -> Vec<Hold> {
             let atom = quoted.split('"').next()?;
             (!atom.starts_with('@')).then(|| base_name(atom))
         });
-        let hold = Hold {
+        found.push(Hold {
             package: base_name(atom),
             wanted_slot: slot_of(atom),
             needed_by,
-        };
-        if !found.iter().any(|h| h.package == hold.package) {
-            found.push(hold);
+        });
+    }
+    found
+}
+
+/// What emerge says to bunny's resolver, which asks it for suggestions: a
+/// list of packages to unmask, each below comments with what needs it and
+/// the file that masks it.
+fn to_unmask(lines: &[&str]) -> Vec<Hold> {
+    let section = lines
+        .iter()
+        .skip_while(|l| !l.starts_with("The following mask changes are necessary"))
+        .skip(2); // the heading and "(see "package.unmask" …)"
+    let mut found = Vec::new();
+    let mut by_bunny = false;
+    let mut needed_by = None;
+    for line in section {
+        if let Some(comment) = line.strip_prefix("# ") {
+            by_bunny |= is_pin_file_line(comment);
+            if let (None, Some(needer)) = (&needed_by, comment.strip_prefix("required by ")) {
+                needed_by = (!needer.starts_with('@')).then(|| base_name(needer));
+            }
+        } else if let Some(versioned) = line.strip_prefix('=') {
+            if by_bunny {
+                found.push(Hold {
+                    package: base_name(versioned),
+                    wanted_slot: listed_slot(lines, versioned),
+                    needed_by: needed_by.take(),
+                });
+            }
+            by_bunny = false;
+            needed_by = None;
+        } else {
+            break; // an empty line ends the list
         }
     }
     found
+}
+
+/// The slot of `versioned` in emerge's install list, which names it unless
+/// it's 0: `[ebuild  NS  #] llvm-core/lld-23.1.2:23/23.1::gentoo`.
+fn listed_slot(lines: &[&str], versioned: &str) -> Option<String> {
+    lines
+        .iter()
+        .filter(|l| l.starts_with('['))
+        .flat_map(|l| l.split_whitespace())
+        .find(|word| {
+            word.strip_prefix(versioned)
+                .is_some_and(|rest| rest.starts_with(':'))
+        })
+        .and_then(slot_of)
 }
 
 /// emerge's "/etc/portage/package.mask/zz-bunny-lock:" line, which comes
@@ -239,8 +297,25 @@ impl Choices {
         }
     }
 
+    fn let_in_option(&self) -> String {
+        let name = short(&self.hold.package);
+        match (&self.let_in.keep_slot, &self.hold.wanted_slot) {
+            (Some(have), Some(_)) => format!(
+                "Let {} in for this switch, beside {name} {have}. Only {name} is let \
+                 through;\n       everything else stays as bunny.lock says, and the lock \
+                 then records both.",
+                self.wanted()
+            ),
+            _ => format!(
+                "Let {name} move to a newer version for this switch. Only {name} is let \
+                 through;\n       everything else stays as bunny.lock says, and the lock \
+                 then records the new version."
+            ),
+        }
+    }
+
     /// What happened, in plain words (before the question).
-    pub fn render(&self) -> String {
+    fn render(&self) -> String {
         let name = short(&self.hold.package);
         let mut out = match &self.hold.needed_by {
             Some(needer) => format!(
@@ -273,44 +348,89 @@ impl Choices {
         }
         out
     }
+}
 
-    /// The bunny.toml lines for staying on the slot you have.
-    pub fn keep_snippet(&self) -> Option<String> {
-        self.keep.as_ref().map(|k| {
-            format!(
-                "[pkg.\"{}\"]\nuse = [\"{}\", \"-{}\"]",
-                k.package, k.on, k.off
-            )
-        })
+/// USE flags to write, per package: flag → on.
+pub type Flags = BTreeMap<String, BTreeMap<String, bool>>;
+
+/// Everything the lock holds back for one switch, asked about once.
+pub struct Question(pub Vec<Choices>);
+
+impl Question {
+    pub fn new(root: &Path, holds: &[Hold]) -> Self {
+        Self(holds.iter().map(|h| choices(root, h)).collect())
     }
 
-    /// The options to choose from, in order. The first is what Enter does.
-    pub fn options(&self) -> Vec<(Pick, String)> {
-        let name = short(&self.hold.package);
-        let mut options = Vec::new();
-        if let (Some(keep), Some((slot, _)), Some(snippet)) =
-            (&self.keep, &self.have, self.keep_snippet())
-        {
-            let snippet: String = snippet.lines().map(|l| format!("\n       {l}")).collect();
-            options.push((
-                Pick::Keep,
-                format!(
-                    "Keep {name} {slot}: {} uses the one you have. Adds to bunny.toml:{snippet}",
-                    short(&keep.package)
-                ),
-            ));
+    /// What happened, in plain words (before the question).
+    pub fn render(&self) -> String {
+        if let [one] = self.0.as_slice() {
+            return one.render();
         }
-        let let_in = match (&self.let_in.keep_slot, &self.hold.wanted_slot) {
-            (Some(have), Some(_)) => format!(
-                "Let {} in for this switch, beside {name} {have}. Only {name} is let \
-                 through;\n       everything else stays as bunny.lock says, and the lock \
-                 then records both.",
-                self.wanted()
-            ),
-            _ => format!(
-                "Let {name} move to a newer version for this switch. Only {name} is let \
-                 through;\n       everything else stays as bunny.lock says, and the lock \
-                 then records the new version."
+        let mut out = format!("✗ bunny.lock is holding back {} packages:\n", self.0.len());
+        for c in &self.0 {
+            let _ = write!(out, "    {}", c.wanted());
+            if let Some(needer) = &c.hold.needed_by {
+                let _ = write!(out, ", which {} needs", short(needer));
+            }
+            if let Some((_, version)) = &c.have {
+                let _ = write!(out, " (you have {version})");
+            }
+            out.push('\n');
+        }
+        out.push_str(
+            "  bunny.lock keeps every package at the version you have. Anything newer\n  \
+             counts as an update, and updates wait for `bunny update`.\n",
+        );
+        out
+    }
+
+    /// The flags that keep the slots you have, where there are any.
+    pub fn keep(&self) -> Flags {
+        let mut flags = Flags::new();
+        for k in self.0.iter().filter_map(|c| c.keep.as_ref()) {
+            let package = flags.entry(k.package.clone()).or_default();
+            package.insert(k.on.clone(), true);
+            package.insert(k.off.clone(), false);
+        }
+        flags
+    }
+
+    /// [`Question::keep`] as lines for bunny.toml.
+    fn keep_lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for (package, flags) in self.keep() {
+            let on = flags
+                .iter()
+                .filter(|f| *f.1)
+                .map(|f| format!("\"{}\"", f.0));
+            let off = flags
+                .iter()
+                .filter(|f| !*f.1)
+                .map(|f| format!("\"-{}\"", f.0));
+            let all: Vec<String> = on.chain(off).collect();
+            lines.push(format!("[pkg.\"{package}\"]"));
+            lines.push(format!("use = [{}]", all.join(", ")));
+        }
+        lines
+    }
+
+    /// The options to choose from, in order.
+    pub fn options(&self) -> Vec<(Pick, String)> {
+        let mut options = Vec::new();
+        if let Some(keep) = self.keep_option() {
+            let lines: String = self
+                .keep_lines()
+                .iter()
+                .map(|l| format!("\n       {l}"))
+                .collect();
+            options.push((Pick::Keep, format!("{keep} Adds to bunny.toml:{lines}")));
+        }
+        let let_in = match self.0.as_slice() {
+            [one] => one.let_in_option(),
+            all => format!(
+                "Let all {} in for this switch. Only these are let through; everything\n       \
+                 else stays as bunny.lock says, and the lock then records the new versions.",
+                all.len()
             ),
         };
         options.push((Pick::LetIn, let_in));
@@ -318,24 +438,53 @@ impl Choices {
         options
     }
 
+    fn keep_option(&self) -> Option<String> {
+        // "lld 22": what stays.
+        let kept: Vec<String> = self
+            .0
+            .iter()
+            .filter(|c| c.keep.is_some())
+            .filter_map(|c| Some(format!("{} {}", short(&c.hold.package), c.have.as_ref()?.0)))
+            .collect();
+        match (self.0.as_slice(), kept.len()) {
+            (_, 0) => None,
+            ([one], _) => one.keep.as_ref().map(|k| {
+                format!(
+                    "Keep {}: {} uses the one you have.",
+                    kept[0],
+                    short(&k.package)
+                )
+            }),
+            (all, n) if n == all.len() => Some(format!("Keep {}.", kept.join(", "))),
+            _ => Some(format!(
+                "Keep {}. If something is still held back then, bunny asks again.",
+                kept.join(", ")
+            )),
+        }
+    }
+
     /// What to do when bunny can't ask (`--yes`).
     pub fn without_asking(&self) -> String {
         let mut out =
             String::from("  bunny didn't ask, because of --yes. Nothing was changed. Either:\n");
-        if let Some(snippet) = self.keep_snippet() {
+        let lines = self.keep_lines();
+        if !lines.is_empty() {
             let _ = writeln!(
                 out,
                 "  - keep the version you have: add this to bunny.toml and run it again:"
             );
-            for line in snippet.lines() {
+            for line in lines {
                 let _ = writeln!(out, "      {line}");
             }
         }
+        let wanted = match self.0.as_slice() {
+            [one] => one.wanted(),
+            _ => "them".to_string(),
+        };
         let _ = writeln!(
             out,
-            "  - run the same command without --yes, and choose to let {} in, or\n  \
-             - update everything on purpose: `bunny update`.",
-            self.wanted()
+            "  - run the same command without --yes, and choose to let {wanted} in, or\n  \
+             - update everything on purpose: `bunny update`."
         );
         out
     }
@@ -469,6 +618,51 @@ For more information, see the MASKED PACKAGES section in the emerge manpage
         assert_eq!(find(&format!("{GENTOO_MASK}\n{FIREFOX_LLD}")).len(), 1);
     }
 
+    /// What emerge 3.0.78 told the resolver (January 1), with stand-in
+    /// packages: one from a newer slot, one newer in its slot, and one that
+    /// Gentoo masks itself.
+    const TO_UNMASK: &str = "\
+[ebuild  NS   #] bunny-test/slotty-2:2::gentoo [1:1::gentoo] 0 KiB
+[ebuild     U #] bunny-test/two-3::gentoo [1::gentoo] 0 KiB
+[ebuild  N    ~] bunny-test/newest-1::gentoo  0 KiB
+
+The following mask changes are necessary to proceed:
+ (see \"package.unmask\" in the portage(5) man page for more details)
+# required by bunny-test/newest-1::gentoo
+# required by @selected
+# required by @world (argument)
+# /tmp/bunny-resolve-x/etc/portage/package.mask/zz-bunny-lock:
+# Managed by bunny: keeps packages at the versions in bunny.lock.
+# Run `bunny update` to move to newer versions on purpose.
+=bunny-test/slotty-2
+# required by @selected
+# /var/db/repos/gentoo/profiles/package.mask:
+# Broken, removal in 30 days.
+=bunny-test/broken-1
+# required by bunny-test/newest-1::gentoo
+# /tmp/bunny-resolve-x/etc/portage/package.mask/zz-bunny-lock:
+# Managed by bunny: keeps packages at the versions in bunny.lock.
+=bunny-test/two-3
+
+NOTE: The --autounmask-keep-masks option will prevent emerge
+";
+
+    #[test]
+    fn finds_what_the_lock_holds_back_in_the_resolvers_message() {
+        let hold = |package: &str, slot: Option<&str>| Hold {
+            package: package.into(),
+            wanted_slot: slot.map(String::from),
+            needed_by: Some("bunny-test/newest".into()),
+        };
+        assert_eq!(
+            find(TO_UNMASK),
+            [
+                hold("bunny-test/slotty", Some("2")),
+                hold("bunny-test/two", None)
+            ]
+        );
+    }
+
     #[test]
     fn reads_slots_from_atoms() {
         assert_eq!(slot_of("llvm-core/lld:23").as_deref(), Some("23"));
@@ -573,7 +767,8 @@ For more information, see the MASKED PACKAGES section in the emerge manpage
         );
         assert!(text.contains("lld 22.1.3 (slot 22)"), "{text}");
         assert!(text.contains("with its USE flag llvm_slot_23"), "{text}");
-        let options = c.options();
+        let question = Question(vec![c]);
+        let options = question.options();
         assert_eq!(
             options.iter().map(|o| o.0).collect::<Vec<_>>(),
             vec![Pick::Keep, Pick::LetIn, Pick::Stop]
@@ -595,7 +790,7 @@ For more information, see the MASKED PACKAGES section in the emerge manpage
         );
         assert!(menu.contains("3) Stop here."), "{menu}");
         assert_eq!(default_pick(&options), 0);
-        let yes = c.without_asking();
+        let yes = question.without_asking();
         assert!(
             yes.contains("use = [\"llvm_slot_22\", \"-llvm_slot_23\"]"),
             "{yes}"
@@ -615,16 +810,72 @@ For more information, see the MASKED PACKAGES section in the emerge manpage
         assert_eq!(c.keep, None);
         // The newer version may be in the slot you have: no pin is kept.
         assert_eq!(c.let_in.keep_slot, None);
-        let options = c.options();
+        let question = Question(vec![c]);
+        let options = question.options();
         assert_eq!(
             options.iter().map(|o| o.0).collect::<Vec<_>>(),
             vec![Pick::LetIn, Pick::Stop]
         );
         // Enter doesn't let anything new in by itself.
         assert_eq!(default_pick(&options), 1);
-        assert!(c
+        assert!(question
             .render()
             .starts_with("✗ bunny.lock is holding back a newer lld, which firefox needs."));
+    }
+
+    /// A hold on `package`, needed by Firefox.
+    fn hold(package: &str, slot: Option<&str>) -> Hold {
+        Hold {
+            package: package.into(),
+            wanted_slot: slot.map(String::from),
+            needed_by: Some("www-client/firefox".into()),
+        }
+    }
+
+    #[test]
+    fn several_packages_are_one_list_and_one_question() {
+        let root = g16();
+        write(root.path(), "var/db/pkg/dev-libs/nss-3.120/SLOT", "0\n");
+        write(root.path(), "var/db/pkg/dev-libs/nspr-4.38.2/SLOT", "0\n");
+        let holds = [hold("dev-libs/nspr", None), hold("dev-libs/nss", None)];
+        let question = Question::new(root.path(), &holds);
+        assert_eq!(
+            question.render(),
+            "✗ bunny.lock is holding back 2 packages:\n    \
+             a newer nspr, which firefox needs (you have 4.38.2)\n    \
+             a newer nss, which firefox needs (you have 3.120)\n  \
+             bunny.lock keeps every package at the version you have. Anything newer\n  \
+             counts as an update, and updates wait for `bunny update`.\n"
+        );
+        let options = question.options();
+        let menu = render_options(&options);
+        assert!(menu.contains("1) Let all 2 in for this switch."), "{menu}");
+        assert!(menu.contains("2) Stop here."), "{menu}");
+        // Enter doesn't let anything new in by itself.
+        assert_eq!(default_pick(&options), 1);
+        let yes = question.without_asking();
+        assert!(yes.contains("choose to let them in"), "{yes}");
+    }
+
+    #[test]
+    fn what_can_stay_is_offered_even_when_the_rest_cant() {
+        let root = g16();
+        let holds = [
+            hold("llvm-core/lld", Some("23")),
+            hold("dev-libs/nss", None),
+        ];
+        let question = Question::new(root.path(), &holds);
+        let options = question.options();
+        assert_eq!(options[0].0, Pick::Keep);
+        assert!(
+            options[0].1.starts_with(
+                "Keep lld 22. If something is still held back then, bunny asks again. \
+                 Adds to bunny.toml:\n       [pkg.\"www-client/firefox\"]"
+            ),
+            "{}",
+            options[0].1
+        );
+        assert_eq!(default_pick(&options), 0);
     }
 
     #[test]

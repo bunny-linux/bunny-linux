@@ -55,6 +55,10 @@ struct Tries<'a> {
     /// The config as it was before the first ones: if you stop later, all
     /// of them are taken out again, so all of them are shown.
     before: Option<&'a str>,
+    /// The plan you already said yes to, as it was shown. It isn't shown or
+    /// asked about again while it's still the same, so a yes to letting
+    /// something past bunny.lock goes straight on.
+    agreed: Option<&'a str>,
 }
 
 /// `let_in`: packages you chose to let past bunny.lock for this switch
@@ -78,7 +82,11 @@ fn switch_with(
     let mut plan = plan::make(&cfg, root).map_err(apply::nothing_changed)?;
     plan.removal_requested = removal_requested;
     plan.decided_flags = crate::use_check::decided_flags(&cfg, runner_for(real_system).as_mut());
-    print!("{}", crate::progress::say(&plan.render()));
+    let shown = plan.render();
+    let agreed = tries.agreed == Some(shown.as_str());
+    if !agreed {
+        print!("{}", crate::progress::say(&shown));
+    }
     if !plan.unknown_packages.is_empty() {
         eprintln!(
             "{}",
@@ -147,7 +155,7 @@ fn switch_with(
     }
 
     let foreign = apply::foreign_package_use_files(root);
-    if !foreign.is_empty() {
+    if !agreed && !foreign.is_empty() {
         println!(
             "\nbunny will take over your USE flag settings. These package.use files will be\n\
              moved to a backup and replaced by one generated from your config:\n  {}\n\
@@ -155,7 +163,7 @@ fn switch_with(
             foreign.join(", ")
         );
     }
-    if lock_path.exists() {
+    if !agreed && lock_path.exists() {
         println!(
             "{}",
             crate::progress::say(&format!(
@@ -169,6 +177,7 @@ fn switch_with(
     }
 
     if !yes
+        && !agreed
         && !confirm(
             "\nApply these changes?",
             // Enter only means yes when a snapshot makes this undoable.
@@ -228,11 +237,15 @@ fn switch_with(
             );
         }
         Err(e) if e.is::<apply::HeldByLock>() => {
-            let Ok(apply::HeldByLock(holds)) = e.downcast::<apply::HeldByLock>() else {
+            let Ok(held) = e.downcast::<apply::HeldByLock>() else {
                 unreachable!("checked just above");
             };
             drop(changing);
-            return held_by_lock(config, yes, root, removal_requested, tries, let_in, &holds);
+            let tries = Tries {
+                agreed: Some(&shown),
+                ..tries
+            };
+            return held_by_lock(config, yes, root, removal_requested, tries, let_in, &held);
         }
         result => result?,
     };
@@ -296,7 +309,7 @@ fn add_resolution(
     resolution: &crate::helper::Resolution,
 ) -> anyhow::Result<Switched> {
     use crate::config::NeededSettings;
-    let message = resolver_message(root, resolution);
+    let message = resolution.message(root);
     // Settings don't help when something needs systemd, so they aren't shown.
     let systemd = !resolution.resolved && crate::explain::needs_systemd(&message);
     if !systemd {
@@ -307,13 +320,6 @@ fn add_resolution(
     let new = crate::edit::apply_resolution(&text, resolution)?;
     let lines = crate::lines_to_write::Lines::between(tries.before.unwrap_or(&text), &new)?;
     if !resolution.resolved {
-        // What's still in the way may be bunny.lock holding something back:
-        // that's a choice to offer, not a dead end. The resolver's settings
-        // are found again on the next try.
-        let holds = crate::lock_hold::find(&message);
-        if !holds.is_empty() {
-            return held_by_lock(config, yes, root, removal_requested, tries, let_in, &holds);
-        }
         eprint!(
             "\n{}",
             crate::progress::say(&still_in_the_way(
@@ -361,15 +367,31 @@ fn add_resolution(
             return Ok(Switched::NotApplied(ExitCode::SUCCESS));
         }
     }
-    std::fs::write(config, &new).with_context(|| format!("Couldn't write {}", config.display()))?;
+    try_with(config, yes, root, removal_requested, tries, let_in, &new)
+}
+
+/// Writes `new` as the config and runs the switch again. If nothing comes of
+/// it, the config is put back as it was.
+fn try_with(
+    config: &Path,
+    yes: bool,
+    root: &Path,
+    removal_requested: bool,
+    tries: Tries,
+    let_in: &[LetIn],
+    new: &str,
+) -> anyhow::Result<Switched> {
+    let text = std::fs::read_to_string(config)
+        .with_context(|| format!("Couldn't read {}", config.display()))?;
+    std::fs::write(config, new).with_context(|| format!("Couldn't write {}", config.display()))?;
     println!("Added them to {}. Trying again…\n", config.display());
     let next = Tries {
         done: tries.done + 1,
         before: tries.before.or(Some(&text)),
+        agreed: None,
     };
     match switch_with(config, yes, root, removal_requested, next, let_in)? {
         Switched::NotApplied(code) => {
-            // Keep the config as it was if nothing came of it.
             std::fs::write(config, &text)
                 .with_context(|| format!("Couldn't put {} back", config.display()))?;
             Ok(Switched::NotApplied(code))
@@ -418,21 +440,10 @@ fn still_in_the_way(
     )
 }
 
-/// emerge's last message from the resolver: the whole one from its log when
-/// that can be read, otherwise the part it kept.
-fn resolver_message(root: &Path, resolution: &crate::helper::Resolution) -> String {
-    resolution
-        .log
-        .as_deref()
-        .and_then(|log| std::fs::read_to_string(root.join(log.trim_start_matches('/'))).ok())
-        .or_else(|| resolution.stuck.clone())
-        .unwrap_or_default()
-}
-
-/// bunny.lock holds back something this switch needs: says what, and asks
-/// whether to keep what you have (a USE flag on the package that wants the
-/// newer slot, written to the config), to let it in for this switch, or to
-/// stop. Then runs the switch again. Nothing was changed before this.
+/// bunny.lock holds back what this switch needs: says what, and asks once for
+/// all of it. Keep what you have (a USE flag on the package that wants the
+/// newer slot, written to the config), let it in for this switch, or stop.
+/// Then the switch goes on. Nothing was changed before this.
 fn held_by_lock(
     config: &Path,
     yes: bool,
@@ -440,88 +451,77 @@ fn held_by_lock(
     removal_requested: bool,
     tries: Tries,
     let_in: &[LetIn],
-    holds: &[crate::lock_hold::Hold],
+    held: &apply::HeldByLock,
 ) -> anyhow::Result<Switched> {
     use crate::lock_hold::Pick;
-    let mut let_in = let_in.to_vec();
-    let mut keep = crate::helper::Resolution::default();
-    for hold in holds {
-        let choices = crate::lock_hold::choices(root, hold);
-        print!("\n{}", crate::progress::say(&choices.render()));
-        if let_in.iter().any(|l| l.package == hold.package) {
-            eprintln!(
-                "{}",
-                crate::progress::say(
-                    "  It was already let in for this switch, and emerge still can't use it, so \
-                     nothing was changed.\n  Run with --verbose to see emerge's whole message, \
-                     or update everything on purpose: `bunny update`."
-                )
-            );
-            return Ok(Switched::NotApplied(ExitCode::FAILURE));
-        }
-        if yes {
-            eprint!("{}", crate::progress::say(&choices.without_asking()));
-            return Ok(Switched::NotApplied(ExitCode::FAILURE));
-        }
-        if tries.done >= RESOLVE_TRIES {
-            eprintln!(
-                "{}",
-                crate::progress::say(&format!(
-                    "  bunny already tried {} times, so it stopped here (nothing was changed).\n  \
-                     {}",
-                    tries.done,
-                    choices.without_asking().trim_start()
-                ))
-            );
-            return Ok(Switched::NotApplied(ExitCode::FAILURE));
-        }
-        let options = choices.options();
-        print!("{}", crate::lock_hold::render_options(&options));
-        let Some(pick) = ask_pick(&options)? else {
-            println!("Nothing was changed.");
-            return Ok(Switched::NotApplied(ExitCode::SUCCESS));
-        };
-        match pick {
-            Pick::Keep => {
-                if let Some(k) = &choices.keep {
-                    let flags = keep.use_flags.entry(k.package.clone()).or_default();
-                    flags.insert(k.on.clone(), true);
-                    flags.insert(k.off.clone(), false);
-                }
-            }
-            Pick::LetIn => let_in.push(choices.let_in.clone()),
-            Pick::Stop => {
-                println!("Nothing was changed.");
-                return Ok(Switched::NotApplied(ExitCode::SUCCESS));
-            }
-        }
+    let question = crate::lock_hold::Question::new(root, &held.holds);
+    print!("\n{}", crate::progress::say(&question.render()));
+    let again = held
+        .holds
+        .iter()
+        .find(|h| let_in.iter().any(|l| l.package == h.package));
+    if let Some(hold) = again {
+        eprintln!(
+            "{}",
+            crate::progress::say(&format!(
+                "  {} was already let in for this switch, and emerge still can't use it, so \
+                 nothing was changed.\n  Run with --verbose to see emerge's whole message, \
+                 or update everything on purpose: `bunny update`.",
+                hold.package
+            ))
+        );
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
     }
-    let text = if keep.use_flags.is_empty() {
-        None
-    } else {
-        let text = std::fs::read_to_string(config)
-            .with_context(|| format!("Couldn't read {}", config.display()))?;
-        let new = crate::edit::apply_resolution(&text, &keep)?;
-        std::fs::write(config, &new)
-            .with_context(|| format!("Couldn't write {}", config.display()))?;
-        println!("Added it to {}.", config.display());
-        Some(text)
-    };
-    println!("Trying again…\n");
-    let next = Tries {
-        done: tries.done + 1,
-        before: tries.before.or(text.as_deref()),
-    };
-    match switch_with(config, yes, root, removal_requested, next, &let_in)? {
-        Switched::NotApplied(code) => {
-            // Keep the config as it was if nothing came of it.
-            if let Some(text) = text {
-                std::fs::write(config, &text)
-                    .with_context(|| format!("Couldn't put {} back", config.display()))?;
-            }
-            Ok(Switched::NotApplied(code))
+    if yes {
+        eprint!("{}", crate::progress::say(&question.without_asking()));
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
+    }
+    if tries.done >= RESOLVE_TRIES {
+        eprintln!(
+            "{}",
+            crate::progress::say(&format!(
+                "  bunny already tried {} times, so it stopped here (nothing was changed).\n  \
+                 {}",
+                tries.done,
+                question.without_asking().trim_start()
+            ))
+        );
+        return Ok(Switched::NotApplied(ExitCode::FAILURE));
+    }
+    let options = question.options();
+    print!("{}", crate::lock_hold::render_options(&options));
+    match ask_pick(&options)? {
+        None | Some(Pick::Stop) => {
+            println!("Nothing was changed.");
+            Ok(Switched::NotApplied(ExitCode::SUCCESS))
         }
-        done => Ok(done),
+        Some(Pick::LetIn) => {
+            let mut let_in = let_in.to_vec();
+            let_in.extend(question.0.into_iter().map(|c| c.let_in));
+            if let Some(settings) = &held.settings {
+                return add_resolution(
+                    config,
+                    yes,
+                    root,
+                    removal_requested,
+                    tries,
+                    &let_in,
+                    settings,
+                );
+            }
+            // No try used up: each round lets in something new, so it ends.
+            switch_with(config, yes, root, removal_requested, tries, &let_in)
+        }
+        Some(Pick::Keep) => {
+            let text = std::fs::read_to_string(config)
+                .with_context(|| format!("Couldn't read {}", config.display()))?;
+            let keep = crate::helper::Resolution {
+                use_flags: question.keep(),
+                ..std::default::Default::default()
+            };
+            let new = crate::edit::apply_resolution(&text, &keep)?;
+            try_with(config, yes, root, removal_requested, tries, let_in, &new)
+        }
     }
 }
 
