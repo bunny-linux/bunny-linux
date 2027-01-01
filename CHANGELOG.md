@@ -19,7 +19,9 @@ a minor version can change how things work).
   a day, one a day for a month, then one a week), on the same drive.
   `bunny rewind <file>` lists a file's earlier versions, even one you
   deleted, and `--restore <number>` brings one back as a copy next to it,
-  never over yours. `bunny status` says how old the newest is. They aren't
+  never over yours. When a file has none, it lists the same name in your
+  other folders, so you can pick the one you meant.
+  `bunny status` says how old the newest is. They aren't
   a backup: a dead drive takes them too.
 - **Back up your files to another drive** with one command: `doas bunny
   backup <the drive's folder>`. Each backup is a plain folder with all of
