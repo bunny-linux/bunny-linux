@@ -40,6 +40,7 @@
   - [Licences: which software may be installed](tasks/licences.md)
 - [Keeping it healthy]()
   - [Check that everything is in order](tasks/status.md)
+  - [See your drives and how full they are](tasks/drives.md)
   - [Update your system](tasks/update.md)
   - [Pick faster download servers (mirrors)](tasks/mirrors.md)
   - [Undo a change](tasks/undo.md)

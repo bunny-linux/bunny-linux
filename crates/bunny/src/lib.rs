@@ -24,6 +24,8 @@ mod dark;
 mod desktop;
 mod dev;
 mod diff;
+mod disk_view;
+mod disks;
 mod earlier;
 mod edit;
 mod emerge;
@@ -205,6 +207,15 @@ enum Command {
         /// System root to look at (for testing against another system)
         #[arg(long, default_value = "/")]
         root: PathBuf,
+    },
+    /// Show the drives in this computer: what's on each and how full it is (changes nothing)
+    Disk {
+        /// Also show each part's device name (/dev/sda1), format and folders
+        #[arg(long)]
+        devices: bool,
+        /// Read the list of drives from this file instead of lsblk (for testing)
+        #[arg(long, hide = true)]
+        lsblk: Option<PathBuf>,
     },
     /// Run bunny's Portage helper directly and print its JSON (for checks and debugging)
     #[command(hide = true)]
@@ -669,6 +680,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Diff { config, root } => diff_cmd(&config, &root),
         Command::Hardware { root } => commands::hardware_cmd(&root),
+        Command::Disk { devices, lsblk } => disk_view::command(devices, lsblk.as_deref()),
         Command::BootCheck {
             quiet,
             after_sleep,

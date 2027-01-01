@@ -530,6 +530,28 @@ and never touches `@home`; bringing back a file never touches the system.
   a blank drive, a NAS, the space limit; the schedule and leave-out list
   from the maintainer's choices come with them.
 
+### Seeing your drives (current behaviour, the first step of `bunny disk`)
+
+`bunny disk` only looks. It starts from the drive, not the partition: each
+one is a bar with plain names, and device names only with `--devices`.
+
+- `disks.rs` reads `lsblk` for both `bunny disk` and `bunny install`, so
+  there's one place that knows what a drive holds and whether it's in use.
+  The installer asks lsblk for exactly what it did before.
+- `disk_view.rs` turns that into words. A partition and what's opened on it
+  (encryption, LVM, RAID) are one piece.
+- A drive's name: "This computer" for the one the system runs from, else
+  the label of the biggest piece, else the model. Labels are cleaned of
+  control characters: anyone can name a USB stick.
+- Gentoo can build lsblk without udev; it then knows formats and names only
+  when root runs it. Where lsblk leaves them blank, bunny asks udev as your
+  user (`udevadm info`), or the drive itself as root (`blkid -p`). Both only
+  read (`disks::look_closer`). What's still unknown to your user gets a
+  line saying `doas bunny disk` can look closer.
+- It never says a drive is empty. lsblk showing nothing means "Nothing on
+  it that Linux recognises. It may be new." The step that formats a drive
+  must look at the drive itself first, not trust lsblk's blank.
+
 ### Explaining and fixing errors
 
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
@@ -709,6 +731,7 @@ makes either one work.
 | `bunny serve` | Share this machine's builds |
 | `bunny boot list/preview` | Inspect boot entries; preview the theme in a VM |
 | `bunny reboot windows` | Reboot into another OS once |
+| `bunny disk` | Show the drives: what's on each, how full (changes nothing). Setting up and erasing them come later (roadmap, after-alpha item 20) |
 | `bunny disk backup-header` | Back up the LUKS header |
 
 Read-only commands never need root. (`bunny plan` as yourself can't read a

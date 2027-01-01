@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Result};
 
-use super::disks::partition;
 use super::say;
 use crate::apply::Runner;
+use crate::disks::partition;
 
 /// btrfs mount options for every subvolume.
 pub const BTRFS_OPTS: &str = "compress=zstd:1,noatime";

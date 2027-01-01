@@ -44,6 +44,11 @@ a minor version can change how things work).
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works
   for Windows too.
+- **See your drives: `bunny disk`.** Each drive is one long bar with plain
+  names ("Bunny Linux and your files, 250 GB used"), what it's for and
+  how much is free. It says so when a drive is locked or it can't tell
+  what's on it. Device names only with `--devices`. It only looks; setting
+  up and erasing drives come later.
 - The Guide has a page to **choose your Firefox**: the newest (recommended)
   or the long-term one, what each does differently, and how to move from one
   to the other.

@@ -1,15 +1,21 @@
-//! Which disks `bunny install` can use, from `lsblk --json`.
+//! This computer's disks and what's on them, from `lsblk --json`: for
+//! `bunny install` (which ones can be used) and `bunny disk` (which shows
+//! them, see `disk_view.rs`).
 //!
-//! A disk is offered only if nothing on it is in use: nothing mounted
+//! `bunny install` offers a disk only if nothing on it is in use: nothing mounted
 //! (that includes the USB drive the installer runs from), no active swap,
 //! and nothing opened on top of it (an unlocked encrypted partition, LVM,
 //! RAID). Everything on it is listed, so the preview can say exactly what
 //! will be erased.
 
+use std::path::Path;
+
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 
-/// The `lsblk` command that [`parse`] reads.
+use crate::apply::Runner;
+
+/// The `lsblk` command `bunny install` uses, for [`parse`].
 pub const LSBLK: &[&str] = &[
     "lsblk",
     "--json",
@@ -18,6 +24,98 @@ pub const LSBLK: &[&str] = &[
     "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL",
 ];
 
+/// The one `bunny disk` uses: also how full each file system is, and which
+/// kind of drive it is.
+pub const LSBLK_WITH_SPACE: &[&str] = &[
+    "lsblk",
+    "--json",
+    "--bytes",
+    "--output",
+    "NAME,PATH,SIZE,TYPE,MODEL,TRAN,RM,RO,MOUNTPOINTS,FSTYPE,LABEL,ROTA,UUID,FSUSED,FSAVAIL,PARTTYPENAME",
+];
+
+/// What `command` (one of the two above) prints, or what's in `file`
+/// instead (for testing).
+pub fn ask_lsblk(command: &[&str], file: Option<&Path>, runner: &mut dyn Runner) -> Result<String> {
+    match file {
+        Some(file) => std::fs::read_to_string(file)
+            .with_context(|| format!("Couldn't read {}", file.display())),
+        None => runner
+            .output(&command.iter().map(|s| s.to_string()).collect::<Vec<_>>())?
+            .context("Couldn't list the disks (lsblk failed)"),
+    }
+}
+
+/// Fills in the formats and names lsblk left blank. Gentoo can build lsblk
+/// without udev, and then it only knows them when root runs it: your user
+/// would see a computer full of drives with nothing recognisable on them.
+/// So your user asks udev, which noted them, and root asks the drive itself.
+/// It only reads.
+pub fn look_closer(disks: &mut [Disk], root: bool, runner: &mut dyn Runner) {
+    for disk in disks {
+        if disk.parts.is_empty() && disk.fstype.is_none() && disk.size > 0 {
+            let found = ask_about(&disk.path, root, runner);
+            (disk.fstype, disk.label, disk.uuid) = (found.fstype, found.label, found.uuid);
+        }
+        for part in disk.parts.iter_mut().filter(|p| p.fstype.is_none()) {
+            let found = ask_about(&part.path, root, runner);
+            (part.fstype, part.label, part.uuid) = (found.fstype, found.label, found.uuid);
+        }
+    }
+}
+
+/// The format, name and number of what's on `device`. Both tools print
+/// `KEY=value` lines, udev's with other keys. One that isn't there or finds
+/// nothing leaves them blank: that's shown as "can't tell", not an error.
+fn ask_about(device: &str, root: bool, runner: &mut dyn Runner) -> Part {
+    let (cmd, keys) = if root {
+        (
+            vec!["blkid", "-p", "-o", "export", device],
+            ["TYPE", "LABEL", "UUID"],
+        )
+    } else {
+        (
+            vec!["udevadm", "info", "--query=property", "--name", device],
+            ["ID_FS_TYPE", "ID_FS_LABEL_ENC", "ID_FS_UUID"],
+        )
+    };
+    let cmd: Vec<String> = cmd.iter().map(|s| s.to_string()).collect();
+    let said = runner.output(&cmd).ok().flatten().unwrap_or_default();
+    let [fstype, label, uuid] = keys.map(|key| {
+        said.lines()
+            .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+            .map(unescape)
+    });
+    Part {
+        fstype,
+        label,
+        uuid,
+        ..Default::default()
+    }
+}
+
+/// A space in a name is `\x20` from udev and `\ ` from blkid.
+fn unescape(value: &str) -> String {
+    let mut out = Vec::new();
+    let mut rest = value.as_bytes();
+    while let Some((&byte, after)) = rest.split_first() {
+        rest = after;
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        let code = after
+            .strip_prefix(b"x")
+            .and_then(|hex| std::str::from_utf8(hex.get(..2)?).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        if let Some(code) = code {
+            out.push(code);
+            rest = &after[3..];
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// Where dracut mounts the USB drive the live system started from.
 pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 
@@ -25,7 +123,7 @@ pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 pub const MIN_SIZE: u64 = 20_000_000_000;
 
 /// Something on a disk: a partition, or what's opened on top of one.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Part {
     pub path: String,
     pub size: u64,
@@ -33,6 +131,13 @@ pub struct Part {
     pub fstype: Option<String>,
     pub label: Option<String>,
     pub mounted: Vec<String>,
+    /// The file system's own number: the same on every drive it spans.
+    pub uuid: Option<String>,
+    /// Bytes used and still free, when it's mounted.
+    pub used: Option<u64>,
+    pub free: Option<u64>,
+    /// What the partition table says it's for (`Microsoft reserved`).
+    pub purpose: Option<String>,
 }
 
 /// A whole disk.
@@ -46,11 +151,17 @@ pub struct Disk {
     pub transport: Option<String>,
     pub removable: bool,
     pub read_only: bool,
+    /// Whether it has spinning plates (a hard drive), when asked for.
+    pub rotational: Option<bool>,
     /// Its partitions, and anything opened on them, depth first.
     pub parts: Vec<Part>,
     /// Mount points directly on the disk (no partition table).
     pub mounted: Vec<String>,
     pub fstype: Option<String>,
+    pub label: Option<String>,
+    pub uuid: Option<String>,
+    pub used: Option<u64>,
+    pub free: Option<u64>,
 }
 
 impl Disk {
@@ -161,7 +272,7 @@ pub fn none_usable(disks: &[Disk]) -> String {
 }
 
 /// Filesystem types in words people know.
-fn fs_name(fstype: &str) -> String {
+pub fn fs_name(fstype: &str) -> String {
     match fstype {
         "vfat" => "FAT (EFI or USB)".into(),
         "ntfs" => "NTFS (Windows)".into(),
@@ -203,6 +314,11 @@ fn number(v: &Value, key: &str) -> u64 {
     }
 }
 
+/// A number lsblk leaves empty when it doesn't know (`null`).
+fn maybe_number(v: &Value, key: &str) -> Option<u64> {
+    v.get(key).filter(|x| !x.is_null()).map(|_| number(v, key))
+}
+
 /// lsblk gives flags as booleans, or as "0"/"1" on older versions.
 fn flag(v: &Value, key: &str) -> bool {
     match v.get(key) {
@@ -237,6 +353,10 @@ fn collect_parts(children: Option<&Value>, out: &mut Vec<Part>) {
             fstype: text(child, "fstype"),
             label: text(child, "label"),
             mounted: mountpoints(child),
+            uuid: text(child, "uuid"),
+            used: maybe_number(child, "fsused"),
+            free: maybe_number(child, "fsavail"),
+            purpose: text(child, "parttypename"),
         });
         collect_parts(child.get("children"), out);
     }
@@ -265,9 +385,14 @@ pub fn parse(json: &str) -> Result<Vec<Disk>> {
             transport: text(d, "tran"),
             removable: flag(d, "rm"),
             read_only: flag(d, "ro"),
+            rotational: d.get("rota").map(|_| flag(d, "rota")),
             parts,
             mounted: mountpoints(d),
             fstype: text(d, "fstype"),
+            label: text(d, "label"),
+            uuid: text(d, "uuid"),
+            used: maybe_number(d, "fsused"),
+            free: maybe_number(d, "fsavail"),
         });
     }
     Ok(disks)
@@ -343,9 +468,7 @@ mod tests {
             path: "/dev/mapper/root".into(),
             size: 1,
             kind: "crypt".into(),
-            fstype: None,
-            label: None,
-            mounted: vec![],
+            ..Default::default()
         });
         assert_eq!(
             opened.unusable().unwrap(),
@@ -387,8 +510,8 @@ mod tests {
             size: 1,
             kind: "part".into(),
             fstype: Some("ext4".into()),
-            label: None,
             mounted: vec!["/mnt".into()],
+            ..Default::default()
         });
         let msg = none_usable(&[busy, disks[1].clone()]);
         assert!(msg.contains("unmount them first"), "{msg}");
@@ -422,6 +545,56 @@ mod tests {
         assert_eq!(disks[0].size, 64_424_509_440);
         assert!(disks[0].read_only);
         assert_eq!(disks[0].describe(), "vda  64 GB (virtual disk)");
+    }
+
+    #[test]
+    fn fills_in_what_lsblk_left_blank() {
+        /// Knows one ext4 drive, called "Été games".
+        struct Tools(Vec<String>);
+        impl Runner for Tools {
+            fn run(&mut self, cmd: &[String]) -> Result<bool> {
+                panic!("ran {cmd:?}");
+            }
+            fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+                self.0.push(cmd.join(" "));
+                let said = match cmd[0].as_str() {
+                    "blkid" => "LABEL=Été\\ games\nUUID=u\nTYPE=ext4\n",
+                    _ => {
+                        "ID_FS_LABEL=_t__games\nID_FS_LABEL_ENC=\\xc3\\x89t\\xc3\\xa9\\x20games\n\
+                          ID_FS_UUID=u\nID_FS_TYPE=ext4\n"
+                    }
+                };
+                Ok((cmd.last().unwrap() == "/dev/sda").then(|| said.to_string()))
+            }
+        }
+        for (root, command) in [
+            (true, "blkid -p -o export"),
+            (false, "udevadm info --query=property --name"),
+        ] {
+            let mut disks = parse(LSBLK_JSON).unwrap();
+            let mut tools = Tools(Vec::new());
+            look_closer(&mut disks, root, &mut tools);
+            // Only about what lsblk had no format for.
+            assert_eq!(
+                tools.0,
+                [
+                    format!("{command} /dev/sda"),
+                    format!("{command} /dev/nvme0n1p2")
+                ]
+            );
+            assert_eq!(disks[0].fstype.as_deref(), Some("ext4"));
+            assert_eq!(disks[0].label.as_deref(), Some("Été games"));
+            assert_eq!(disks[0].uuid.as_deref(), Some("u"));
+            assert_eq!(disks[2].parts[1].fstype, None);
+            assert_eq!(disks[2].parts[2].label.as_deref(), Some("Windows"));
+        }
+    }
+
+    #[test]
+    fn a_name_that_ends_halfway_is_no_problem() {
+        assert_eq!(unescape("a\\x2"), "ax2");
+        assert_eq!(unescape("a\\"), "a");
+        assert_eq!(unescape("a\\x5cb"), "a\\b");
     }
 
     #[test]

@@ -191,7 +191,7 @@ pub fn console_bars(n: u8) -> String {
 
 /// Whether this is the plain Linux console (a live USB, a computer without
 /// a desktop), not a graphical terminal or SSH from one.
-fn on_console() -> bool {
+pub(crate) fn on_console() -> bool {
     // Tests don't depend on the terminal running them (render_for takes it).
     !cfg!(test) && std::env::var("TERM").is_ok_and(|t| t == "linux")
 }

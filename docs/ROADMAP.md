@@ -1753,11 +1753,29 @@ go into 0.2:
      later: the last copy, and the slider through time. VM tests: a deleted
      file brought back, a full disk, the backup drive pulled out halfway,
      and a drive with files on it left untouched by just pressing Enter.
-20. [ ] **A simple drive tool, `bunny disk`** (the maintainer, December 23:
+20. [~] **A simple drive tool, `bunny disk`** (the maintainer, December 23:
    Linux has many partitioning tools and none is easy to use; macOS's Disk
    Utility comes closest but is very limited: "I don't want to reinvent
    it. I just want to refine it"). Right after 19, whose drive setup is its
    first piece.
+   - [~] **First step: see your drives** (`daily/disk-look`). `bunny disk`
+     shows each drive as a bar with plain names and changes nothing. The
+     code that reads the drives moved out of the installer, so both use it.
+     Next, each its own PR:
+     - [ ] Ask "which drive?" and "what would you like to do?", with "use
+       it as it is" (mount it, and say how to keep it that way) as the
+       first job. When #620 is in, its hint to run `lsblk` can say
+       `bunny disk` too.
+     - [ ] Erase it and start fresh. Before that, two things the first step
+       showed: **a blank from lsblk isn't proof** (`disks::look_closer` asks
+       udev or the drive itself; the installer should use it too: a real
+       install runs as root, where lsblk knows, but `bunny install
+       --dry-run` as your user can say "no filesystem" for a drive with
+       files on it), and
+       **a btrfs over two drives** shows as mounted on only one of them, so
+       `Disk::unusable` would offer the other one for erasing (the
+       installer too, when it's run on a system that's in use; on the live
+       USB nothing is mounted, and the preview still lists it).
    - **Terminal first, then Binky on top** (decided): everything works as a
      bunny command, with no desktop, over SSH and on the live USB. Binky
      shows the same thing and bunny does the work.
@@ -1775,7 +1793,7 @@ go into 0.2:
    - **Shared with `bunny install`** (the maintainer's idea, December 23;
      the details are still being worked out). The installer already reads
      the drives, leaves out ones in use, lists what will be erased and
-     asks for the drive's name (`install/disks.rs`, `install/layout.rs`).
+     asks for the drive's name (`disks.rs`, `install/layout.rs`).
      Step one moves that into code both use, with the installer behaving
      exactly as before (every install test passes before and after). Later
      the installer can show the same bar, offer a second drive for
