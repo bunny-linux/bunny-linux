@@ -2,16 +2,20 @@
 # needs: spare-disk
 # needs: file tests/vm/helpers/limine-start.sh
 # changes: firmware
-# failure case: Secure Boot on, with your keys in the firmware, and kernels nobody signed with them: with GRUB they wouldn't start, with Limine they do, so bunny status must not ask to sign them
+# failure case: Secure Boot on, with your keys in the firmware, and kernels nobody signed with them: with GRUB they wouldn't start, with Limine they do, so bunny status must not ask to sign them. Then Limine's second copy is replaced by an unsigned one: that one the firmware won't start, so status must warn
 # `bunny status` with Limine: it used to suggest `secure_boot = true`, which
 # bunny then refuses, and as root it asked to sign kernels that start fine.
+# And it said ✓ when one of Limine's two copies wasn't signed, the one file
+# the firmware does check. (Until December 30: status-limine-secure-boot.sh.)
 #
 # First on the test VM itself, only by what the config says. Then a real
 # install with Limine: only Limine gets signed (as the Guide's Fortnite page
 # says), the keys go into this VM's firmware, and the runner starts it with
 # Secure Boot on. That it starts with that kernel is the proof that the old
-# advice was wrong. The other side, a GRUB system that must still get the
-# warning, is tests/vm/status-unsigned-kernel.sh.
+# advice was wrong. There, the package's unsigned Limine is copied over the
+# second copy, as a person might after an update, and the command status then
+# gives has to put it right. The other side, a GRUB system that must still
+# get the warning about its kernels, is tests/vm/status-unsigned-kernel.sh.
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 . "$HOME/limine-start.sh"
@@ -100,12 +104,12 @@ for k in $kernels; do
     fi
 done
 # /boot is root's only on a Bunny install. For this test only, tester may
-# run bunny as root without a password.
+# run anything as root without a password.
 if doas test -f "$m/etc/doas.conf"; then
-    echo "permit nopass tester as root cmd bunny" | doas tee -a "$m/etc/doas.conf" >/dev/null
+    echo "permit nopass tester as root" | doas tee -a "$m/etc/doas.conf" >/dev/null
 fi
 if doas test -d "$m/etc/sudoers.d"; then
-    echo "tester ALL=(root) NOPASSWD: /usr/bin/bunny, /usr/local/bin/bunny" |
+    echo "tester ALL=(root) NOPASSWD: ALL" |
         doas tee "$m/etc/sudoers.d/zz-bunny-test" >/dev/null
     doas chmod 440 "$m/etc/sudoers.d/zz-bunny-test"
 fi
@@ -144,18 +148,39 @@ has "as your user: Secure Boot is on" "✓ Secure Boot   on"
 hasnt "as your user: nothing about kernels to check as root" "Whether every kernel"
 hasnt "as your user: no secure_boot = true" "secure_boot = true"
 
-if command -v doas >/dev/null && doas -n bunny --version >/dev/null 2>&1; then
-    out=$(doas -n bunny status 2>&1)
-else
-    out=$(sudo -n bunny status 2>&1)
-fi
-part=$(printf '%s\n' "$out" | sed -n '/Secure Boot  /,$p')
-echo "      As root:"
-printf '%s\n' "$part" | sed 's/^/      | /'
+if command -v doas >/dev/null && doas -n true 2>/dev/null; then admin="doas -n"; else admin="sudo -n"; fi
+# The Secure Boot part of status as root, in $part; $1 says when.
+root_status() {
+    part=$($admin bunny status 2>&1 | sed -n '/Secure Boot  /,$p')
+    echo "      As root, $1:"
+    printf '%s\n' "$part" | sed 's/^/      | /'
+}
+root_status "both copies of Limine signed"
 has "as root: on, with your own keys" "✓ Secure Boot   on, with your own keys"
 has "as root: it says how far that goes" "The firmware checks only Limine itself."
 hasnt "as root: it doesn't ask to sign the kernels" "sbctl sign"
 hasnt "as root: no warning about them" "signed with your key"
+
+second=/boot/EFI/BOOT/BOOTX64.EFI
+if $admin cp /usr/share/limine/BOOTX64.EFI "$second"; then
+    ok "Limine's second copy is now an unsigned one"
+else
+    no "Limine's second copy is now an unsigned one"
+fi
+root_status "the second copy not signed"
+has "status warns about it" "⚠ Secure Boot   on, but 1 copy of Limine in /boot isn't signed with your key:"
+has "and says something needs a look" "Things marked ⚠ or ✗ need a look"
+has "it gives the command that signs it" "sbctl sign -s $second"
+hasnt "it leaves the signed copy alone" "sbctl sign -s /boot/EFI/limine"
+hasnt "and the kernels" "sbctl sign -s /boot/vmlinuz"
+# The command as status printed it, without its doas or sudo.
+fix=$(printf '%s\n' "$part" | sed -n 's/^ *\(doas\|sudo\) \(sbctl sign -s .*\)$/\2/p')
+echo "      Running: $fix"
+# shellcheck disable=SC2086 # the command's words, split on purpose
+said=$($admin ${fix:-false} 2>&1) && ok "that command works" || no "that command works" "$said"
+root_status "after that command"
+has "and status is content again" "✓ Secure Boot   on, with your own keys"
+hasnt "with no warning left" "signed with your key"
 CHECK
     pass "the installed system is ready to be started by the runner"
 else

@@ -170,6 +170,28 @@ fn copies(root: &Path) -> Vec<&'static str> {
         .collect()
 }
 
+/// The copies that aren't signed with your key, for `bunny status`. With
+/// Secure Boot on, Limine is the one file the firmware checks, so the
+/// computer may not start with such a copy. Names are inside /boot.
+///
+/// `None` when it can't be told: no certificate to compare with, or a copy
+/// can't be read, as on a Bunny install when you're not root.
+pub fn not_yours(root: &Path) -> Option<Vec<String>> {
+    let cert = secureboot::your_certificate(root)?;
+    let mut not_yours = Vec::new();
+    for copy in COPIES {
+        let bytes = match std::fs::read(on_efi(root, copy)) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Err(_) => return None,
+        };
+        if is_limine(&bytes) && !secureboot::pe_signed_by(&bytes, &cert) {
+            not_yours.push(copy.to_string());
+        }
+    }
+    Some(not_yours)
+}
+
 fn on_efi(root: &Path, copy: &str) -> PathBuf {
     root.join(EFI.trim_start_matches('/')).join(copy)
 }

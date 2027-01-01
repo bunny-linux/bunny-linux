@@ -339,6 +339,16 @@ problem.
   kernels. There's no ⚠ about unsigned kernels: Limine starts them without
   asking the firmware. bunny 0.3.0 and older give GRUB's advice here too;
   ignore it.
+- **⚠** "on, but 1 copy of Limine in /boot isn't signed with your key:" and
+  which one. Limine is in two places, `EFI/limine/BOOTX64.EFI` and
+  `EFI/BOOT/BOOTX64.EFI`, and the firmware may use either. With Secure Boot
+  on and your keys in the firmware, it won't start one without a signature
+  it knows. Under it, the command to sign it: `doas sbctl sign -s
+  /boot/EFI/BOOT/BOOTX64.EFI`. Run `doas bunny status` again afterwards: the
+  ✓ is back. Another program in the second place (Windows can put its own
+  there) is left out. bunny can only look as root on a Bunny install, so
+  check with `doas bunny status`. bunny 0.3.0 and older don't look at
+  Limine's signature.
 
 See [Secure Boot](../tasks/secure-boot.md) for what works with it on today.
 
