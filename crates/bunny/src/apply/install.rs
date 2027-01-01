@@ -122,6 +122,11 @@ fn ask_portage(
             discard(root, runner, outcome)?;
             return Err(HeldByLock(holds).into());
         }
+        // The resolver would only turn `systemd` on for more packages.
+        if explain::needs_systemd(&output) {
+            discard(root, runner, outcome)?;
+            return Err(Refused(refusal_message(&output, &problems, log)).into());
+        }
         // A circle of packages that need each other to be built: the
         // prebuilt copies of them break it (asked first), then emerge is
         // asked again, once.

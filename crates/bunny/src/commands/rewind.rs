@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 
-use crate::earlier::{self, find};
+use crate::earlier::{self, find, same_name};
 
 fn now() -> i64 {
     std::time::SystemTime::now()
@@ -55,6 +55,9 @@ pub(crate) fn rewind_cmd(
             "{}",
             find::render_list(&shown, &found, !earlier::list(root).is_empty(), now())
         );
+        if found.is_empty() {
+            print!("{}", in_other_folders(root, &shown, &cwd));
+        }
         return Ok(ExitCode::SUCCESS);
     };
     let Some(version) = number.checked_sub(1).and_then(|i| found.get(i)) else {
@@ -70,4 +73,15 @@ pub(crate) fn rewind_cmd(
     let said = find::restore(root, &rel, &shown, version, runner.as_mut(), now())?;
     println!("{said}");
     Ok(ExitCode::SUCCESS)
+}
+
+/// Where else the person has a file of that name, or nothing when their
+/// home folder isn't in /home (root's isn't).
+fn in_other_folders(root: &Path, shown: &Path, cwd: &Path) -> String {
+    let home = std::env::var_os("HOME")
+        .and_then(|home| find::inside_home(&find::absolute(Path::new(&home), cwd)).ok());
+    let (Some(home), Some(name)) = (home, shown.file_name()) else {
+        return String::new();
+    };
+    same_name::render(&same_name::look(root, &home, name, same_name::LOOK_FOR))
 }

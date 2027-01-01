@@ -7,6 +7,9 @@ system](update.md).*
 **What you'll have at the end:** the Firefox that suits you, and you'll know
 what the other one does differently.
 
+To turn off its telemetry, sponsored shortcuts and AI features afterwards:
+[Quieter Firefox](quieter-firefox.md).
+
 Gentoo has two kinds of Firefox. You can only have one of the two from the
 same package at a time.
 

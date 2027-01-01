@@ -15,6 +15,8 @@ use crate::portage;
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
     pub init_name: &'static str,
+    /// Where the config's lists are, to show the lines that go in them.
+    pub lists: crate::lines_to_write::Lists,
     /// Packages in the config but not in the world set.
     pub add_packages: Vec<String>,
     /// Packages in the world set but not in the config, and
@@ -501,6 +503,20 @@ impl Plan {
         })
     }
 
+    /// The lines that add `names` to the config's list `key`, and where they
+    /// go. `why` is how the sentence starts, with `{}` for "it" or "them".
+    fn lines_to_add(&self, why: &str, key: &str, names: &[String]) -> String {
+        let why = why.replace("{}", if names.len() == 1 { "it" } else { "them" });
+        let (place, lines) = self.lists.add_to(key, names);
+        let lines = crate::lines_to_write::indented(&lines, 4);
+        let left_out = crate::lines_to_write::left_out(names.len());
+        let mut out = format!("  {why}, {place}\n\n{lines}\n");
+        if !left_out.is_empty() {
+            let _ = writeln!(out, "  {left_out}\n");
+        }
+        out
+    }
+
     /// The plan, explained for humans.
     pub fn render(&self) -> String {
         let mut out = String::new();
@@ -618,9 +634,10 @@ impl Plan {
                 &self.remove_packages,
             );
             if !self.removal_requested {
-                out.push_str("  Add them to `packages` if you want to keep them.\n");
+                out.push_str(&self.lines_to_add("To keep {}", "packages", &self.remove_packages));
+            } else {
+                out.push('\n');
             }
-            out.push('\n');
         }
 
         let stop_services: Vec<&(String, String)> = self
@@ -1134,7 +1151,16 @@ impl Plan {
             for name in &self.extra_repositories {
                 let _ = writeln!(out, "  · {name}");
             }
-            out.push_str("  Add them to `repositories` to keep track of them in your config.\n\n");
+            out.push_str(&self.lines_to_add(
+                "To have {} in your config too",
+                "repositories",
+                &self.extra_repositories,
+            ));
+            out.push_str(
+                "  That's enough for a repository on Gentoo's list (https://repos.gentoo.org).\n  \
+                 bunny can't get any other one by itself: on your next computer, set it up\n  \
+                 there first (its own page or GitHub says how).\n\n",
+            );
         }
 
         if !self.extra_services.is_empty() {
@@ -1142,7 +1168,11 @@ impl Plan {
             for name in &self.extra_services {
                 let _ = writeln!(out, "  · {name}");
             }
-            out.push('\n');
+            out.push_str(&self.lines_to_add(
+                "To have {} in your config too",
+                "services",
+                &self.extra_services,
+            ));
         }
 
         out.trim_end().to_string() + "\n"
@@ -1445,6 +1475,7 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
     let build_changes = crate::make_conf::changes(&config.wanted_build(), root);
     Ok(Plan {
         init_name: init.name(),
+        lists: crate::lines_to_write::Lists::of(config),
         network_takes_over_from,
         use_not_installed,
         compile_from_source: config.compile_from_source(),
@@ -1747,6 +1778,67 @@ mod tests {
         }
         std::fs::write(root.join("etc/runlevels/default/elogind"), "").unwrap();
         dir
+    }
+
+    /// The lines the plan shows for the list `key`, as someone would copy
+    /// them: the four-space block after the sentence that names it.
+    fn lines_to_copy(text: &str, key: &str) -> String {
+        text.lines()
+            .skip_while(|l| !l.contains(&format!("right after the `[` of `{key}`:")))
+            .skip(2)
+            .take_while(|l| l.starts_with("    "))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    }
+
+    #[test]
+    fn whats_only_on_the_system_shows_lines_that_work_when_pasted() {
+        let root = fake_root();
+        let conf = root.path().join("etc/portage/repos.conf");
+        std::fs::create_dir_all(&conf).unwrap();
+        std::fs::write(
+            conf.join("eselect-repo.conf"),
+            "[guru]\nlocation = /var/db/repos/guru\n",
+        )
+        .unwrap();
+        let file = root.path().join("bunny.toml");
+        let mut toml = "packages = [\"app-editors/neovim\"]\nservices = [\"sshd\"]\n\
+                        repositories = [\"bunny\"]\n"
+            .to_string();
+        std::fs::write(&file, &toml).unwrap();
+        let load = || Config::load_for_host(&file, None).unwrap();
+        let text = make(&load(), root.path()).unwrap().render();
+        assert!(
+            text.contains(&format!(
+                "  To keep it, add this line to {}, right after the `[` of `packages`:\n\n    \
+                 \"app-misc/old-thing\",\n\n",
+                file.display()
+            )),
+            "{text}"
+        );
+        assert!(text.contains("https://repos.gentoo.org"), "{text}");
+
+        for key in ["packages", "services", "repositories"] {
+            let lines = lines_to_copy(&text, key);
+            assert_eq!(lines.lines().count(), 1, "{key}: {text}");
+            let list = format!("{key} = [");
+            toml = toml.replace(&list, &format!("{list}\n{lines}"));
+        }
+        std::fs::write(&file, &toml).unwrap();
+        let after = make(&load(), root.path()).unwrap();
+        assert!(after.remove_packages.is_empty(), "{toml}");
+        assert!(after.extra_services.is_empty(), "{toml}");
+        assert!(after.extra_repositories.is_empty(), "{toml}");
+    }
+
+    #[test]
+    fn a_removal_you_asked_for_shows_no_lines_to_keep_it() {
+        let plan = Plan {
+            remove_packages: vec!["app-misc/old-thing".into()],
+            removal_requested: true,
+            ..Default::default()
+        };
+        assert!(!plan.render().contains("To keep it"));
     }
 
     #[test]

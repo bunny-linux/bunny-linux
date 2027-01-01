@@ -7,6 +7,8 @@ use std::fmt::Write as _;
 
 use crate::import::strip_version;
 
+mod needs_systemd;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Severity {
     /// emerge stopped because of this.
@@ -92,7 +94,16 @@ enum Kind {
     Use,
     Keywords,
     Masked,
+    Systemd,
     Other,
+}
+
+/// Whether emerge stopped because something would bring in systemd. No USE
+/// flag or testing version bunny could add changes that.
+pub fn needs_systemd(output: &str) -> bool {
+    recognise(output)
+        .iter()
+        .any(|(kind, _)| *kind == Kind::Systemd)
 }
 
 /// Everything recognised in emerge's text, with the kind of each.
@@ -100,6 +111,11 @@ fn recognise(output: &str) -> Vec<(Kind, Explanation)> {
     // Color codes are invisible on screen but break reading the text.
     let output = strip_ansi(output);
     let lines: Vec<&str> = output.lines().map(str::trim_end).collect();
+    // The cause of everything else in the message, so it's said alone.
+    let systemd = needs_systemd::explain(&lines);
+    if !systemd.is_empty() {
+        return systemd.into_iter().map(|e| (Kind::Systemd, e)).collect();
+    }
     let mut found = Vec::new();
     let mut add = |kind, list: Vec<Explanation>| found.extend(list.into_iter().map(|e| (kind, e)));
     add(Kind::Use, use_changes(&lines));
@@ -132,6 +148,9 @@ pub fn explain_with_problems(
 ) -> Vec<Explanation> {
     let text = recognise(output);
     let mut data = from_problems(problems);
+    if text.iter().any(|(kind, _)| *kind == Kind::Systemd) {
+        data.clear();
+    }
     if text
         .iter()
         .any(|(kind, e)| *kind == Kind::Use && is_rules_conflict(e))
@@ -347,7 +366,10 @@ pub fn base_name(atom: &str) -> String {
     let atom = atom.split('[').next().unwrap_or(atom);
     let atom = atom.split(':').next().unwrap_or(atom);
     let atom = atom.trim_end_matches('*');
-    strip_version(atom).unwrap_or(atom).to_string()
+    let name = strip_version(atom).unwrap_or(atom);
+    // A prebuilt package can have a build number after its version
+    // ("foo-9-r2-2"), and only that was cut. Names never end in a version.
+    strip_version(name).unwrap_or(name).to_string()
 }
 
 /// `net-libs/gnutls` → `gnutls`
@@ -1926,6 +1948,9 @@ For more information, see the MASKED PACKAGES section in the emerge
             "dev-libs/openssl"
         );
         assert_eq!(base_name("app-crypt/swtpm"), "app-crypt/swtpm");
+        // Prebuilt packages, with a build number after the version.
+        assert_eq!(base_name("app-misc/foo-9-r2-2:0/0::gentoo"), "app-misc/foo");
+        assert_eq!(base_name("app-misc/foo-3.5a-1"), "app-misc/foo");
     }
 
     #[test]
