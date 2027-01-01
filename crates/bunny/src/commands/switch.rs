@@ -815,8 +815,17 @@ pub(crate) fn lock_change_text(change: &lock::LockChange, list: bool) -> String 
         return out;
     }
     let d = &change.drift;
+    // Once, after an older bunny's lock.
+    let first_flags = "the USE flags each package was built with";
     if d.is_empty() {
-        let _ = writeln!(out, "  {path} is unchanged.");
+        let _ = if d.flags_not_noted {
+            writeln!(
+                out,
+                "  Updated {path}: it now also notes\n    {first_flags}."
+            )
+        } else {
+            writeln!(out, "  {path} is unchanged.")
+        };
         return out;
     }
     if !list {
@@ -835,6 +844,9 @@ pub(crate) fn lock_change_text(change: &lock::LockChange, list: bool) -> String 
             let names: Vec<&str> = d.repos.iter().map(|(r, _, _)| r.as_str()).collect();
             parts.push(format!("newer package tree ({})", names.join(", ")));
         }
+        if !d.flags.is_empty() {
+            parts.push(format!("~ {} with other USE flags", d.flags.len()));
+        }
         let _ = writeln!(out, "  Updated {path}: {}", parts.join(", "));
         out.push_str("    The list is in the lock file; add --verbose to see it here.\n");
         return out;
@@ -851,6 +863,12 @@ pub(crate) fn lock_change_text(change: &lock::LockChange, list: bool) -> String 
     }
     for (repo, old, new) in &d.repos {
         let _ = writeln!(out, "    ~ {repo} package tree: {old} → {new}");
+    }
+    for package in &d.flags {
+        let _ = writeln!(out, "    ~ {}", package.as_change());
+    }
+    if d.flags_not_noted {
+        let _ = writeln!(out, "    + {first_flags}");
     }
     out
 }
@@ -1071,7 +1089,7 @@ mod tests {
                 extra: (0..140).map(pkg).collect(),
                 missing: vec![pkg(900), pkg(901)],
                 changed: vec![("app-misc/tmux".into(), "3.4".into(), "3.5".into())],
-                repos: vec![],
+                ..Default::default()
             },
         };
         let short = lock_change_text(&change, false);
@@ -1092,6 +1110,41 @@ mod tests {
             ..change
         };
         assert!(lock_change_text(&one, false).contains(": + 1 package\n"));
+    }
+
+    #[test]
+    fn the_lock_summary_says_when_only_use_flags_changed() {
+        let change = |drift| lock::LockChange {
+            path: "/etc/bunny/bunny.lock".into(),
+            created: false,
+            drift,
+        };
+        let rebuilt = change(lock::Drift {
+            flags: vec![crate::lock_flags::OtherFlags {
+                package: "app-misc/tmux".into(),
+                only_here: vec!["utempter".into()],
+                only_locked: vec!["systemd".into()],
+            }],
+            ..Default::default()
+        });
+        let short = lock_change_text(&rebuilt, false);
+        assert!(short.contains(": ~ 1 with other USE flags\n"), "{short}");
+        let long = lock_change_text(&rebuilt, true);
+        assert!(
+            long.contains("    ~ app-misc/tmux: +utempter -systemd\n"),
+            "{long}"
+        );
+
+        // A lock from an older bunny, and nothing else to say.
+        let first = change(lock::Drift {
+            flags_not_noted: true,
+            ..Default::default()
+        });
+        assert_eq!(
+            lock_change_text(&first, false),
+            "  Updated /etc/bunny/bunny.lock: it now also notes\n    \
+             the USE flags each package was built with.\n"
+        );
     }
 
     #[test]

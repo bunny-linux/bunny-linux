@@ -16,6 +16,12 @@ timestamp = "Mon, 16 Nov 2026 22:15:00 +0000"
 "dev-lang/python:3.12" = "3.12.8_p1"
 "dev-lang/python:3.13" = "3.13.2"
 "sys-libs/glibc" = "2.42-r1"
+
+[use]
+"app-misc/tmux" = "utempter"
+"dev-lang/python:3.12" = "ensurepip gdbm ncurses readline sqlite ssl"
+"dev-lang/python:3.13" = "ensurepip gdbm ncurses readline sqlite ssl"
+"sys-libs/glibc" = "multiarch ssp"
 ```
 
 - **`[repos]`**: each package repository and the snapshot it was at: the git
@@ -23,6 +29,45 @@ timestamp = "Mon, 16 Nov 2026 22:15:00 +0000"
 - **`[packages]`**: the exact version of **every** installed package, not just
   the ones in your config. Packages installed in several
   [slots](../glossary.md#slot) are listed per slot.
+- **`[use]`**: the [USE flags](../tasks/use-flags.md) each package was really
+  built with: the ones that are on, wherever they came from (your config, the
+  host file, Gentoo's profile or the package itself). `""` means it has flags
+  and all are off. A package that isn't listed has no flags.
+
+The versions are **held**: bunny doesn't let them move until `bunny update`.
+The flags are only **noted**. Your config, the host file and Gentoo's profile
+decide them, so to change a flag, change it there.
+
+### Same versions, other flags
+
+Two computers can have the same version of everything and still differ,
+because their packages were built with other flags. `bunny diff` lists those:
+
+```
+Same versions, built with other USE flags (bunny.lock)
+  app-misc/tmux
+    system only   utempter
+    lock only     systemd
+  bunny.lock notes these flags, it doesn't hold them: your config, this
+  computer's host file and Gentoo's profile decide them. The next `bunny switch`
+  (or `bunny lock`) notes the ones this system has.
+```
+
+`system only` is on in the package installed here and not in the lock's;
+`lock only` is the other way round. `bunny plan` shows the first five.
+
+- **On the computer the lock came from,** this means a package was built again
+  outside bunny (`USE="…" emerge …`).
+- **On another computer,** it's often right: another graphics card or
+  processor in its host file (`video_cards_…`, `cpu_flags_x86_…`). Anything
+  else on the list is a setting only one of the two has.
+
+> **If you see this:** "bunny.lock doesn't note USE flags yet (an older bunny
+> wrote it), so they weren't compared." Your lock is from bunny 0.3.0 or
+> older. Nothing is wrong: the next `bunny switch` adds the flags.
+
+What the lock doesn't say yet is whether a package was compiled on the
+computer or downloaded ready-made.
 
 ## How the lock holds your system in place: pins
 
@@ -79,7 +124,7 @@ the question.
 
 | Command | Effect on the lock |
 |---|---|
-| `bunny switch` / `add` / `remove` | Locked packages stay put (unless you let one in, see above). New packages are added to the lock, removed ones taken out. A switch with nothing else to do still records packages installed outside bunny (like bunny itself from the overlay), as long as nothing locked has moved. Afterwards it says how many went in and out (`Updated /etc/bunny/bunny.lock: + 140 packages, - 2`); add `--verbose` to list each one (`bunny update` always lists them). |
+| `bunny switch` / `add` / `remove` | Locked packages stay put (unless you let one in, see above). The USE flags are noted as they are after the switch. New packages are added to the lock, removed ones taken out. A switch with nothing else to do still records packages installed outside bunny (like bunny itself from the overlay), as long as nothing locked has moved. Afterwards it says how many went in and out (`Updated /etc/bunny/bunny.lock: + 140 packages, - 2`); add `--verbose` to list each one (`bunny update` always lists them). |
 | `bunny update` | Removes the pins, updates everything, then writes the new versions and pins. If the update fails, the old pins are put back. |
 | `bunny lock` | Accepts the system as it is right now. |
 | `bunny plan` | Doesn't change it; shows differences. |
@@ -98,3 +143,5 @@ identical; bunny aims for "same recipe", which is what matters day to day.
   moves past it.
 - A locked version that has a security problem stays installed until you run
   `bunny update`. Update regularly.
+
+*Last checked with bunny 0.3.0 (a build of `main` with USE flags in the lock).*

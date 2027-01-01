@@ -42,6 +42,12 @@ a minor version can change how things work).
   installed, so a newer one never got there. If you signed Limine with your
   own Secure Boot keys, bunny signs the new one too, before it goes in
   place. If anything goes wrong, the old one stays and still starts.
+- **`bunny.lock` also notes the USE flags each package was built with.** Two
+  computers with the same versions can still be built differently, and bunny
+  used to call them the same. `bunny diff` now lists those packages and which
+  flags differ; `bunny plan` and `bunny status` mention them. The flags are
+  only noted, not held. A lock you already have gets them at the next
+  `bunny switch`.
 - **Your other systems in Bunny's boot menu** (Limine only, for now):
   `other_starts = { Fortnite = "Gentoo EAC" }` under `[boot]` adds an entry.
   Picking it restarts the computer once, straight into that start. It works

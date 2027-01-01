@@ -64,7 +64,10 @@ service the line names).
 ### Versions
 
 **✓** "all 812 packages match bunny.lock": installed versions are the ones
-the lockfile records.
+the lockfile records. A second line, "3 were built with other USE flags than
+bunny.lock notes", means the versions are right but some packages were built
+differently: `bunny diff` lists them, and it isn't a problem by itself
+([Same versions, other flags](lock-and-pins.md#same-versions-other-flags)).
 
 **⚠** "3 differences from bunny.lock": `bunny switch` puts them back;
 `bunny lock` accepts them as they are. "3 installed packages not in
