@@ -181,7 +181,7 @@ pub fn no_versions_yet() -> String {
 
 /// A path for a command line: in single quotes when it has spaces or
 /// other characters the shell would read.
-fn quoted(path: &Path) -> String {
+pub(super) fn quoted(path: &Path) -> String {
     let text = path.display().to_string();
     if text
         .chars()

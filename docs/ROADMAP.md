@@ -1683,7 +1683,7 @@ go into 0.2:
 19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+   - [x] **Part 1, on the same drive** (#588, merged December 30: `[backup]
      earlier_versions`, the `bunny-earlier-versions` service, `bunny
      rewind <file>` and `--restore`, the status line; the schedule
      choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
@@ -1738,7 +1738,7 @@ go into 0.2:
      btrfs quotas cost in speed first); on other drives bunny keeps count
      and deletes the oldest copies. Making room by shrinking a partition
      that's in use isn't planned: it can lose data.
-   - [ ] **Which `note.txt`?** (the maintainer, December 29: "How does it
+   - [~] **Which `note.txt`?** (`daily/which-file`; the maintainer, December 29: "How does it
      know which is which that I want to pull?") Right after part 1 (#588)
      is merged, before the drive steps, in one small PR:
      - **The Guide page** ("Get back an earlier version of a file") says
