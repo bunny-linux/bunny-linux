@@ -160,10 +160,12 @@ fn finish_words(note: &crate::unfinished::Unfinished, nothing_else: bool) -> Str
         format!(" (it was doing: {})", note.summary)
     };
     let rest = if nothing_else {
-        "Everything else already matches your config, so a switch only runs its\n  \
-         last steps again (services, the boot menu) and clears the note."
+        "Everything else already matches your config. A switch installs what was\n  \
+         still waiting (if anything was), runs its last steps again (services,\n  \
+         the boot menu) and clears the note."
     } else {
-        "A switch finishes it: what it hadn't done yet is listed below."
+        "A switch finishes it: what's listed below, and packages that were still\n  \
+         waiting to be installed."
     };
     format!("A switch didn't finish{doing}.\n  {rest}\n\n")
 }

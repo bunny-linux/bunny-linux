@@ -70,20 +70,27 @@ It's safe to stop bunny at any point:
   only brought up to date once a switch finishes.
 
   Running the same command again finishes it wherever it stopped, even
-  if the power went off while bunny was removing packages, or after the
-  packages were done. Its preview then starts with what's left:
+  if the power went off while bunny was installing or removing packages, or
+  after the packages were done. Its preview then starts with what's left:
 
   ```
   A switch didn't finish (it was doing: - go).
-    A switch finishes it: what it hadn't done yet is listed below.
+    A switch finishes it: what's listed below, and packages that were still
+    waiting to be installed.
 
   Packages not in your config (would be removed):
     - dev-lang/go
   ```
 
-  When nothing else is left, it says "Everything else already matches
-  your config, so a switch only runs its last steps again (services, the
-  boot menu) and clears the note." Say yes, and the Unfinished line goes.
+  When nothing else differs from your config, it says "Everything else
+  already matches your config. A switch installs what was still waiting (if
+  anything was), runs its last steps again (services, the boot menu) and
+  clears the note." Say yes. If packages were still waiting, bunny lists them
+  and asks "Install these?" before it installs them. Then the Unfinished line
+  goes.
+
+  (bunny 0.3.0 and older could leave out packages that were still waiting.
+  The next `doas bunny update` installs them.)
 - **During `bunny install`** (on the live USB), bunny stops what's running
   in the new system, unmounts it and locks the disk again, so the same
   `bunny install` command can be run again from the beginning. See

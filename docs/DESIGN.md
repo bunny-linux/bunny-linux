@@ -394,7 +394,10 @@ isolated = false       # compile inside a clean container
   removes what the world file in the switch's backup folder listed and
   neither the config nor today's world file does, if it's still installed
   (`unfinished::removals_left`); with no backup, emerge's cleanup runs and
-  asks first. An update's note is left to `bunny update`, which always
+  asks first. It also asks emerge again what to install, even when nothing
+  differs from the config (January 1): a cut during the install can come
+  after the package you asked for and before others, and a changed USE flag
+  is written down before its package is rebuilt. An update's note is left to `bunny update`, which always
   runs everything. `bunny.toml` and `bunny.lock` are untouched by a stopped switch
   (the lock is only refreshed after one finishes).
 - `bunny clean [--keep N]` removes old generations (keeps the newest 5 by
