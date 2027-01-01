@@ -161,6 +161,17 @@ expect "it says the drive is full" "Not backed up: the drive is full."
 expect "and that the ones before are whole" "The 2 backups before it are still whole."
 count_is "it isn't counted as a backup" 2
 unfinished_gone "its part was removed again"
+# A backup cut short earlier still takes room: bunny names it, and leaves it.
+left=$(folder)/20260101-000000.unfinished
+doas mkdir -p "$left/home"
+backup "$drive"
+failed_with_error "it fails too with an unfinished backup on the drive"
+expect "it names what's left of that one" "a backup that was cut short before: $left"
+refuse "and not a whole backup to delete" "The oldest:"
+if doas test -d "$left"; then pass "bunny didn't delete it"; else fail "bunny didn't delete it" "$left is gone"; fi
+count_is "the whole backups are all there" 2
+doas rm -r "$left"
+unfinished_gone "after deleting it nothing unfinished is left"
 rm "$mine/bigger than the room left"
 doas rm "$drive/fill"
 # On the drive for good, or the sudden cut below would bring the file back.
