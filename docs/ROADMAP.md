@@ -1710,8 +1710,9 @@ go into 0.2:
        and old backups thinned out like the earlier versions. Before
        anything is thinned: two computers with the same name must not share
        a folder.
-     - [ ] A drive in Windows' format (exFAT, NTFS), and how far along the
-       first backup is (a percentage; today only the time it has taken).
+     - [~] How far along the first backup is, as a percentage
+       (`daily/backup-percent`).
+     - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing

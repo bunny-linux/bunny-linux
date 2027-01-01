@@ -70,9 +70,18 @@ The first backup to this drive:
 Back up now? [Y/n]
 ```
 
-Press Enter. The first one copies everything, so it can take hours; the
-spinner keeps turning and shows how long it has taken. **It worked** when it
-says:
+Press Enter. The first one copies everything, so it can take hours. The line
+shows how far along it is and how long it has taken:
+
+```text
+  ⠹ Backing up your files  ·  37%  ·  1h 12m
+```
+
+The percentage is how much fuller the drive got, compared to the size of your
+files. So it can be off a little, and it appears once there's something to
+show. On a btrfs drive it moves in steps, about every half a minute. At the end,
+`Writing the last of it to the drive` can take a few minutes on a slow drive.
+**It worked** when it says:
 
 ```text
 ✓ Backed up your files to:
@@ -188,6 +197,9 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   another computer are planned.
 - **Your config isn't in it.** `/etc/bunny` belongs on GitHub or copied by
   hand: [Back up your files and your config](backup.md).
+- **Only the first backup shows a percentage.** How much a later one will copy
+  isn't known until bunny has looked at every file. That includes the one
+  after a first backup that was cut short.
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
 - **All of `/home`, or nothing:** leaving folders out is planned.

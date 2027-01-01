@@ -5,11 +5,11 @@
 //! On a terminal it's redrawn several times a second by its own thread, so
 //! the spinner keeps turning while a long build prints nothing. It shows how
 //! long the current package has taken, a percentage when the build log has
-//! counters, and otherwise how long the same package took last time. It's
-//! cut to the terminal's width, because a wrapped line can't be redrawn in
+//! counters (or when it's known how much will be copied), and otherwise how
+//! long the same package took last time. It's cut to the terminal's width, because a wrapped line can't be redrawn in
 //! place. When the output isn't a terminal, each step is one plain line.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,33 @@ struct Step {
     build_log: Option<PathBuf>,
     /// How long this package took last time, in seconds.
     usually: Option<u64>,
+    /// The drive this step copies to (a backup).
+    filling: Option<Filling>,
+}
+
+/// A drive that's being copied to. How far along that is shows in how much
+/// fuller the drive got, so the program that copies needn't say.
+struct Filling {
+    drive: PathBuf,
+    free_before: u64,
+    /// How much will be copied.
+    needed: u64,
+}
+
+impl Filling {
+    fn percent(&self) -> Option<u8> {
+        let (_, free) = crate::space::usage(&self.drive)?;
+        filled(self.free_before, free, self.needed)
+    }
+}
+
+/// How much of `needed` has arrived. At most 99: the step is only done when
+/// the program that copies says so. Nothing below 1: btrfs counts new files
+/// up to half a minute late, and a 0 that stays looks stuck.
+fn filled(free_before: u64, free: u64, needed: u64) -> Option<u8> {
+    let arrived = free_before.saturating_sub(free);
+    let percent = arrived.saturating_mul(100).checked_div(needed)?;
+    (percent > 0).then_some(percent.min(99) as u8)
 }
 
 struct Shared {
@@ -70,7 +97,23 @@ impl Ticker {
                 started: Some(Instant::now()),
                 build_log,
                 usually,
+                filling: None,
             };
+        }
+    }
+
+    /// Adds a percentage to the step that's running: `needed` bytes are about
+    /// to be copied to the drive that holds `folder`.
+    pub fn will_copy(&mut self, folder: &Path, needed: u64) {
+        let Some((_, free_before)) = crate::space::usage(folder) else {
+            return;
+        };
+        if let Ok(mut s) = self.shared.lock() {
+            s.step.filling = Some(Filling {
+                drive: folder.to_path_buf(),
+                free_before,
+                needed,
+            });
         }
     }
 
@@ -124,7 +167,7 @@ fn draw_loop(shared: &Mutex<Shared>) {
                 FRAMES[frame % FRAMES.len()],
                 &s.step.text,
                 started.elapsed().as_secs(),
-                percent,
+                percent.or_else(|| s.step.filling.as_ref()?.percent()),
                 s.step.usually,
             )
         };
@@ -423,6 +466,18 @@ mod tests {
         );
         assert_eq!(cut.chars().count(), 30);
         assert!(cut.ends_with('…'));
+    }
+
+    #[test]
+    fn a_copy_s_percentage_comes_from_how_full_the_drive_got() {
+        assert_eq!(filled(1000, 1000, 400), None);
+        assert_eq!(filled(1000, 900, 400), Some(25));
+        // Something else on the drive was deleted meanwhile.
+        assert_eq!(filled(1000, 1200, 400), None);
+        // All there, and more: not done until the copying program says so.
+        assert_eq!(filled(1000, 600, 400), Some(99));
+        assert_eq!(filled(1000, 0, 400), Some(99));
+        assert_eq!(filled(1000, 1000, 0), None, "nothing to copy");
     }
 
     #[test]

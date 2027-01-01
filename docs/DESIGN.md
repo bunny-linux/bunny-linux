@@ -547,7 +547,10 @@ and never touches `@home`; bringing back a file never touches the system.
   (`--checksum`), not size and date: a pulled drive can leave a file with
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
-  FAT and exFAT). It never deletes a finished backup.
+  FAT and exFAT). It never deletes a finished backup. The first one shows a
+  percentage: how much fuller the drive got, out of what `du` measured. Not
+  rsync's own, which counts a file with two names (hard links: Flatpak, git)
+  twice and so can end at 50%.
 - Next steps (roadmap item 19, in order): `[backup]` names the drive and
   backups run by themselves, with a `bunny status` line; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
