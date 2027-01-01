@@ -138,6 +138,16 @@ only gone when every backup that has it is.
 > ```
 >
 > The other backups stay complete.
+>
+> If a backup was cut short before, bunny names what's left of it instead:
+> a folder ending in `.unfinished`. That was never a whole backup, so delete
+> it first, with the same command and that folder's name. (It can hold a file
+> you've since deleted from your home folder. If you want that one back, copy
+> it out first.)
+>
+> **Check it worked:** run the backup again. It ends with `✓ Backed up your
+> files to:`. If the drive is still full, bunny names the oldest
+> backup.
 
 > **If you see this:** `bunny copies your files with rsync, which isn't
 > installed`: run `bunny add net-misc/rsync`, then the backup again.

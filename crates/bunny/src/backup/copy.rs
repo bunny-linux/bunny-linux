@@ -316,13 +316,23 @@ fn cut_short(full: bool, have: &Have, folder: &Path, working: &Path) -> String {
         } else {
             "What was copied this time couldn't be removed."
         };
-        let oldest = have.finished.first().map_or(String::new(), |name| {
+        // First what's no backup at all: with only that on the drive, there
+        // would be nothing else to delete.
+        let to_delete = if !have.unfinished.is_empty() {
             format!(
-                "\n  To make room, delete a backup you don't need any more. The oldest:\n    {}",
-                folder.join(name).display()
+                "\n  To make room, delete what's left of a backup that was cut short \
+                 before:{}",
+                paths(folder, &have.unfinished)
             )
-        });
-        return format!("Not backed up: the drive is full. {room}{before}{oldest}");
+        } else if let Some(oldest) = have.finished.first() {
+            format!(
+                "\n  To make room, delete a backup you don't need any more. The oldest:{}",
+                paths(folder, std::slice::from_ref(oldest))
+            )
+        } else {
+            String::new()
+        };
+        return format!("Not backed up: the drive is full. {room}{before}{to_delete}");
     }
     let why = if crate::interrupt::happened() {
         "you stopped it (Ctrl+C)"
@@ -335,6 +345,14 @@ fn cut_short(full: bool, have: &Have, folder: &Path, working: &Path) -> String {
          again.\n  That one takes longer: it checks what's already on the drive, \
          and copies the rest."
     )
+}
+
+/// The full path of each of `names`, each on its own line.
+fn paths(folder: &Path, names: &[String]) -> String {
+    names
+        .iter()
+        .map(|name| format!("\n    {}", folder.join(name).display()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -469,6 +487,26 @@ mod tests {
         assert!(list(folder.path()).unfinished.is_empty());
         assert!(said.starts_with("Not backed up: the drive is full."));
         assert!(said.contains("20261229-120000"), "names the oldest: {said}");
+    }
+
+    #[test]
+    fn a_drive_kept_full_by_an_unfinished_one_says_so() {
+        for before in [
+            &["20261230-120000.unfinished"][..],
+            &["20261229-120000", "20261230-120000.unfinished"],
+        ] {
+            let (folder, _, said) = backup(
+                before,
+                "rsync: [receiver] write failed on \"/mnt/b\": No space left on device (28)\n\
+                 rsync error: error in file IO (code 11) at receiver.c(381)",
+            );
+            let left = folder.path().join("20261230-120000.unfinished");
+            assert!(left.is_dir(), "never removed without a finished backup");
+            assert!(
+                said.ends_with(&format!("cut short before:\n    {}", left.display())),
+                "{said}"
+            );
+        }
     }
 
     #[test]
