@@ -12,6 +12,8 @@ a minor version can change how things work).
 
 ### Added
 
+- **The Guide's Sound page covers programs that only know ALSA**, such as some
+  games: one more word in `bunny.toml`, and how to tell when it's missing.
 - **The Guide has a page for a quieter Firefox**: no telemetry, no sponsored
   shortcuts or stories, no AI buttons. One small file, kept with your config.
 - **Earlier versions of your files.** With `earlier_versions = true` under
