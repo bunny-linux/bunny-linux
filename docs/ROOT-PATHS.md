@@ -174,6 +174,17 @@ runs as root all the time; `doas bunny rewind --now` does one turn by hand.
 | **Safety net** | Only names shaped `YYYYMMDD-HHMMSS` inside `/home/.earlier-versions` are ever deleted, and the newest always stays. A `/home` that isn't its own btrfs subvolume is refused before anything changes. Bringing back never writes over a file. Not part of a generation: a rollback doesn't touch them. |
 | **Look at first** | `take.rs` `steps` and `keep.rs` `to_remove`: they decide what is deleted. `stamp_time` in `mod.rs`: the only names they can see. |
 
+## Backups to another drive
+
+**`doas bunny backup <folder>`**, only when someone runs it.
+
+| | |
+|---|---|
+| **Modules** | `commands/backup.rs` (the order of things, the question), `backup/drive.rs` (whether the folder is on a drive that can be used), `backup/copy.rs` (rsync, and what's removed) |
+| **What it runs and writes** | `rsync` from `/home` into `<folder>/Bunny backups/<computer>/<time>.unfinished/home`, renamed to `<time>` once it's all on the drive (`syncfs`). Nothing is formatted, mounted or unmounted. |
+| **Safety net** | Refused before anything is written: a folder on the same disk as `/` or `/home` (also when the drive isn't mounted), a network folder, any format but ext4 and btrfs, and a link where bunny's folders go. The first backup to a drive asks. A second one at the same time is kept out (`flock`). Only folders named `<time>.unfinished` in this computer's own folder are ever removed. |
+| **Look at first** | `drive.rs` `problem` (a mistake here fills the system's drive), and `copy.rs` `how_it_ended`: it decides whether a backup counts as finished. Known gap: with btrfs over several drives, only the one `findmnt` names is compared. |
+
 ## Small writes worth knowing
 
 - `/var/lib/bunny/applied/` (`applied.rs`), `/var/lib/bunny/news-seen`

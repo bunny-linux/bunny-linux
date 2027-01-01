@@ -1,0 +1,204 @@
+# Back up your files to another drive, with one command
+
+*For anyone with Bunny Linux and a USB drive (or a second drive) who wants
+copies of their files that a dead computer can't take. Before this: [Back up
+your files and your config](backup.md), which covers your config and does
+the same by hand. After this: [Set up the same system on another
+computer](another-computer.md).*
+
+> **New after bunny 0.3.0:** this comes in the next release. With bunny
+> 0.3.0, `bunny backup` isn't there yet: use [the page
+> before](backup.md#3-copy-your-files-and-config-to-the-drive).
+
+At the end of this page you'll have:
+
+- everything in `/home` on another drive, next to what's already on it;
+- **a history:** each backup is a folder with all your files as they were
+  that day, and a file that didn't change takes no room twice;
+- the same command to run again whenever you like.
+
+> **Warning:** the backup isn't encrypted. Anyone who has the drive can read
+> it, unless the drive itself is encrypted.
+
+## 1. Mount the drive
+
+On your computer, as your user. Plug the drive in, then list your drives:
+
+```sh
+lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS
+```
+
+You should see your own disk (with `/` and `/home` under MOUNTPOINTS) and
+the other drive, usually `sda` or `sdb`, with a partition under it (`sdb1`).
+Look at that partition's FSTYPE, its **format**:
+
+- **`ext4` or `btrfs`:** go on. The files on the drive stay as they are.
+- **Anything else** (`exfat`, `ntfs`, `vfat`: usual on a drive from Windows,
+  a Mac or the shop): bunny can't back up to it yet. Use another drive, or
+  format this one, **which erases everything on it**: [Get a USB drive
+  ready](backup.md#2-get-a-usb-drive-ready-once).
+
+**To mount** a drive is to connect it to a folder, so you can see what's on
+it. Put the partition's name where it says `<your drive's partition>`:
+
+```sh
+doas mkdir -p /mnt/backup
+doas mount /dev/<your drive's partition> /mnt/backup
+```
+
+Neither prints anything when it worked. If a file manager already opened the
+drive, it's mounted: use the folder under MOUNTPOINTS instead of
+`/mnt/backup` below.
+
+## 2. Back up
+
+Close big programs first (the browser, mail): a file that changes while it's
+copied can be copied half-written. Then:
+
+```sh
+doas bunny backup /mnt/backup
+```
+
+The first time, it measures your files, says where they go and asks:
+
+```text
+The first backup to this drive:
+  from  /home (48.2 GB)
+  to    /mnt/backup/Bunny backups/desktop (412.0 GB free)
+  What's already on the drive stays as it is.
+  Anyone who has the drive can read the backup, unless the drive is encrypted.
+Back up now? [Y/n]
+```
+
+Press Enter. The first one copies everything, so it can take hours; the
+spinner keeps turning and shows how long it has taken. **It worked** when it
+says:
+
+```text
+✓ Backed up your files to:
+  /mnt/backup/Bunny backups/desktop/20261230-190500
+  363.8 GB free on the drive, 1 backup on it.
+```
+
+Then disconnect the drive before you unplug it, so nothing is left
+half-written:
+
+```sh
+doas umount /mnt/backup
+```
+
+**Next time:** plug the drive in, then the `doas mount`, `doas bunny backup`
+and `doas umount` lines again. It doesn't ask any more, and copies only what
+changed.
+
+**What the names mean:** `desktop` is your computer's name, so one drive can
+hold several computers' backups. The last folder is when the backup was made:
+year, month, day, then the time, in UTC (the world's common time, so the
+folders stay in order when the clocks change).
+
+**Why each backup is complete but takes little room:** bunny uses `rsync`.
+A file that's the same as in the backup before isn't copied again: both
+folders point at the one copy on the drive (a **hard link**). The file is
+only gone when every backup that has it is.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: /mnt/backup is on the same drive as your system or your files, so a dead drive would take the backup too.
+> ```
+>
+> Usually the drive isn't mounted, so `/mnt/backup` is only an empty folder
+> on your own disk. Do step 1 again. Nothing was changed.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: it stopped halfway. Was the drive unplugged?
+> ```
+>
+> The backups before it are whole. Plug the drive in, mount it (`doas umount
+> /mnt/backup` first if `mount` says it's already mounted), and run the same
+> command again. That one takes longer: a file that was being written when
+> the drive went can look right and be damaged, so bunny reads all your files
+> and what's already on the drive, and copies only what's missing or
+> different. Until then the folder's name ends in `.unfinished`.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: the drive is full. What was copied this time was removed again.
+> ```
+>
+> bunny never deletes a backup by itself. It names the oldest one; if you
+> don't need it any more, delete it, with its folder's name where it says
+> `<the oldest backup>` (check the name twice: this can't be undone):
+>
+> ```sh
+> doas rm -r "/mnt/backup/Bunny backups/<your computer>/<the oldest backup>"
+> ```
+>
+> The other backups stay complete.
+
+> **If you see this:** `bunny copies your files with rsync, which isn't
+> installed`: run `bunny add net-misc/rsync`, then the backup again.
+
+## 3. Get files back
+
+With the drive mounted as in step 1, the backups are ordinary folders. To
+see them:
+
+```sh
+ls "/mnt/backup/Bunny backups/<your computer>"
+```
+
+**One file:** copy it to where you want it. In a file manager, or:
+
+```sh
+cp "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/<you>/<your file>" ~/
+```
+
+**Everything, on a new install:** once you've logged in as your user, with
+the same user name as before:
+
+```sh
+doas rsync -aHS "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /home/
+```
+
+> **Warning:** this one writes over files with the same name in `/home`. It's
+> for a new system, not for one you've been using.
+
+`-a` and `-H` keep owners, permissions, times and links as they were. `-S`
+keeps a virtual machine's disk from growing: a disk that says 100 GB but has
+only 10 GB in it takes 10, in the backup and after this command.
+
+**Check it worked:** `ls ~` shows your files. Log out and back in, so your
+programs pick up their settings.
+
+**Why the same user name:** your files keep the number of the user they
+belong to. The first user on a Bunny install has the same number every time.
+If your files turn out to belong to someone else, `doas chown -R <you>:
+/home/<you>` makes them yours.
+
+## What it can't do
+
+- **It's not automatic yet.** You run it. Every hour, or when you plug the
+  drive in, is planned, and so is a line in `bunny status` that says how old
+  the last backup is.
+- **Only `ext4` and `btrfs` drives.** Drives in Windows' formats, a NAS and
+  another computer are planned.
+- **Your config isn't in it.** `/etc/bunny` belongs on GitHub or copied by
+  hand: [Back up your files and your config](backup.md).
+- **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
+  subvolume you made there. bunny names each one it left out.
+- **All of `/home`, or nothing:** leaving folders out is planned.
+- **A drive mounted with compression** (btrfs can do that) may have room for
+  more than bunny counts on. The first backup compares your files' size
+  without compression to the free space, so it can say they don't fit when
+  they just would.
+- **Extra file details** (access lists and extended attributes) aren't
+  copied. Ordinary files in `/home` don't use them.
+- **If your files are on several drives joined with btrfs,** bunny checks
+  only the first of them when it makes sure the backup goes to another
+  drive.
+
+*Last checked with bunny 0.3.0 (and this branch, before its release).*

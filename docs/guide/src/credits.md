@@ -71,7 +71,8 @@ The [desktop pages](desktops/plasma.md) set up other people's work:
 [Sway](https://swaywm.org) and
 [Quickshell](https://quickshell.org).
 
-[Back up your files and your config](tasks/backup.md) copies them with
+[Back up your files and your config](tasks/backup.md) and `bunny backup`
+copy them with
 [rsync](https://rsync.samba.org), by Andrew Tridgell, Paul Mackerras and
 Wayne Davison.
 

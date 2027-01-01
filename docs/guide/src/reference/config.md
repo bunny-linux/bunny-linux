@@ -757,8 +757,9 @@ New after bunny 0.3.0.
 | `bunny status` | `File versions`: how old the newest is and how many are kept; ⚠ when the newest is more than two hours and ten minutes old, or there's none. |
 | Undo | The service is part of the system, so a rollback can take it away or put it back; the earlier versions are in `/home` and a rollback never touches them. |
 
-Not yet: copies on another drive or a NAS, a schedule other than hourly,
-leaving folders out, a space limit, and a right-click "Earlier versions" in
+For copies on another drive, run [`bunny backup`](../tasks/backup-to-a-drive.md);
+it has no setting here yet. Not yet: making those by itself, a NAS, a
+schedule other than hourly, leaving folders out, a space limit, and a right-click "Earlier versions" in
 the file manager (all planned, in this order of the roadmap's "Your files,
 back in time").
 

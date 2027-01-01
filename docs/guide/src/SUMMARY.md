@@ -45,6 +45,7 @@
   - [Undo a change](tasks/undo.md)
   - [Get back an earlier version of a file](tasks/earlier-versions.md)
   - [Back up your files and your config](tasks/backup.md)
+  - [Back up your files to another drive, with one command](tasks/backup-to-a-drive.md)
   - [Free up space](tasks/free-space.md)
   - [When something goes wrong](tasks/when-things-go-wrong.md)
 - [Games]()
