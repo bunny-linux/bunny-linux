@@ -12,12 +12,16 @@ a minor version can change how things work).
 
 ### Added
 
+- **The Guide has a page for a quieter Firefox**: no telemetry, no sponsored
+  shortcuts or stories, no AI buttons. One small file, kept with your config.
 - **Earlier versions of your files.** With `earlier_versions = true` under
   `[backup]`, bunny keeps a snapshot of `/home` every hour (one an hour for
   a day, one a day for a month, then one a week), on the same drive.
   `bunny rewind <file>` lists a file's earlier versions, even one you
   deleted, and `--restore <number>` brings one back as a copy next to it,
-  never over yours. `bunny status` says how old the newest is. They aren't
+  never over yours. When a file has none, it lists the same name in your
+  other folders, so you can pick the one you meant.
+  `bunny status` says how old the newest is. They aren't
   a backup: a dead drive takes them too.
 - **Back up your files to another drive** with one command: `doas bunny
   backup <the drive's folder>`. Each backup is a plain folder with all of
@@ -37,6 +41,10 @@ a minor version can change how things work).
   bunny write them; `n` shows every line again with the file they go in, so
   you can write them yourself. With `needed_settings = "show"` under
   `[system]`, bunny never asks and only shows them.
+- When a package, service or repository is on your system but not in
+  `bunny.toml`, `bunny plan` and `bunny status` now **show the lines that add
+  it**, the file they go in and where to paste them, instead of only "Add them
+  to `services`". `bunny diff` says how to keep a repository too.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
@@ -110,6 +118,13 @@ a minor version can change how things work).
   what to look for. Found by the new daily fuzz run, which throws millions
   of random configs at bunny on GitHub's machines to make sure none makes
   it crash.
+- A program that needs systemd, which Bunny Linux doesn't use, now gets a
+  plain answer: which USE flag to turn off, or that it can't be installed
+  here. Before, bunny suggested turning `systemd` on for more packages, then
+  showed emerge's list of blocked packages. Found by the tinderbox, the
+  daytime test that installs random packages with random flags.
+- When the settings bunny finds aren't enough to install something, it now
+  explains what's still in the way itself, instead of quoting emerge.
 - `bunny diff` could say the system didn't match your config, and
   exit with 1, without listing anything. That happened when the only
   differences were things bunny sets up itself (the console font, waiting

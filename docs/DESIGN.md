@@ -533,6 +533,11 @@ and never touches `@home`; bringing back a file never touches the system.
   YYYY-MM-DD HH.MM).<ext>` in local time (` 2`… when taken), never over the
   file there; a path that's gone comes back under its own name. `bunny
   rewind` alone counts them; `doas bunny rewind --now` takes one.
+- When a path has none, `earlier::same_name` looks for its name in the
+  newest snapshot of the person's own home folder (`$HOME`, only when it's
+  inside `/home`): folders nearest the top first, hidden ones last, links
+  not followed, at most five, for at most a second. It lists them as
+  commands to paste and never picks one.
 - Turning it off stops and removes the service; the versions stay.
 - `bunny status`: `File versions`, ⚠ when the newest is over two hours
   and ten minutes old or there's none.
@@ -1189,7 +1194,8 @@ and why (principle 8: people who want one can still build it by hand).
   left to contributors, who add them as a new `InitSystem` implementation.
 
 **Software that needs systemd is skipped on OpenRC (decided December 16,
-2026; planned).** On an OpenRC system bunny never installs systemd to make a
+2026; the explanation and the resolver's part are built, the mask and
+installing the rest of the request are planned).** On an OpenRC system bunny never installs systemd to make a
 package work. A package that only works with systemd is left out, said
 plainly, and everything else still installs. The rule follows the init
 system, not a blanket ban, so a future systemd install isn't touched by it.

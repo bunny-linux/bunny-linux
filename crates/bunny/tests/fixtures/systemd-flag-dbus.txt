@@ -1,0 +1,36 @@
+These are the packages that would be merged, in order:
+
+Calculating dependencies  ... done!
+Dependency resolution took 0.27 s (backtrack: 0/20).
+
+[ebuild  N     ] sys-apps/systemd-257.9::gentoo  USE="sysv-utils -udev" 0 KiB
+[ebuild   R    ] sys-apps/dbus-1.16.2::gentoo  USE="systemd* -elogind*" 0 KiB
+[uninstall     ] sys-apps/systemd-utils-257.9::gentoo  USE="tmpfiles udev" 
+[blocks b      ] sys-apps/systemd-utils ("sys-apps/systemd-utils" is soft blocking sys-apps/systemd-257.9)
+[uninstall     ] sys-auth/elogind-255::gentoo 
+[blocks b      ] sys-auth/elogind ("sys-auth/elogind" is soft blocking sys-apps/systemd-257.9)
+[blocks b      ] sys-apps/systemd ("sys-apps/systemd" is soft blocking sys-apps/systemd-utils-257.9, sys-auth/elogind-255)
+[ebuild   R    ] app-misc/tmux-3.5a::gentoo  USE="systemd* -selinux" 0 KiB
+[blocks B      ] sys-apps/sysvinit ("sys-apps/sysvinit" is soft blocking sys-apps/systemd-257.9)
+[blocks B      ] sys-apps/systemd[sysv-utils(+)] ("sys-apps/systemd[sysv-utils(+)]" is soft blocking sys-apps/sysvinit-3.14)
+
+Total: 3 packages (1 new, 2 reinstalls, 2 uninstalls), Size of downloads: 0 KiB
+Conflict: 5 blocks (2 unsatisfied)
+
+ * Error: The above package list contains packages which cannot be
+ * installed at the same time on the same system.
+
+  (sys-apps/sysvinit-3.14:0/0::gentoo, installed) pulled in by
+    sys-apps/sysvinit required by (sys-apps/openrc-0.62:0/0::gentoo, installed) USE="sysvinit"
+
+  (sys-apps/systemd-257.9:0/0::gentoo, ebuild scheduled for merge) pulled in by
+    sys-apps/systemd:0= required by (app-misc/tmux-3.5a:0/0::gentoo, ebuild scheduled for merge) USE="systemd -selinux"
+    >=sys-apps/systemd-217 required by (virtual/udev-217:0/0::gentoo, installed) USE=""
+    sys-apps/systemd:0= required by (sys-apps/dbus-1.16.2:0/0::gentoo, ebuild scheduled for merge) USE="systemd -elogind"
+
+
+For more information about Blocked Packages, please refer to the following
+section of the Gentoo Linux x86 Handbook (architecture is irrelevant):
+
+https://wiki.gentoo.org/wiki/Handbook:X86/Working/Portage#Blocked_packages
+

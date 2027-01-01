@@ -225,8 +225,8 @@ it finds becomes its own fix here.
       `use.mask` or `package.use.mask` (or forced on, for a `-flag`) needs
       the same ⚠ in `bunny check` and the plan, saying the profile decides
       it and how to see why (`portageq` or `emerge -pv`).
-    - **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
-      (December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
+    - [~] **`systemd` on a package, on OpenRC: emerge's blocker text, unexplained**
+      (`daily/systemd-flag-on-openrc`; December 27). `[pkg."app-misc/tmux"] use = ["systemd"]` pulls in
       sys-apps/systemd, which blocks systemd-utils; bunny suggested turning
       `systemd` on for dbus too, then quoted emerge's "Conflict: 2 blocks"
       wall ("Even with these, emerge still can't work out a plan"). The
@@ -639,8 +639,9 @@ after 28 and 29.
       "show"`, `daily/show-the-lines`): bunny then only shows the lines and
       stops. The default stays "ask". No setting that writes them without
       asking.
-    - **"Add them to `services`" / `repositories` / `packages`** for what's
-      set up but not in the config (`plan.rs`, `status.rs`). A repository
+    - [~] **"Add them to `services`" / `repositories` / `packages`** for what's
+      set up but not in the config (`plan.rs`, `status.rs`,
+      `daily/lines-for-lists`). A repository
       on Gentoo's list needs only its name, so show that line. For one that
       isn't, say to look at its own page or GitHub. bunny never adds a
       repository by itself.
@@ -1060,6 +1061,9 @@ unattended sessions.
     request still installed. Guide box on "Install a program". Check: a VM
     `bunny add` of a package that hard-needs systemd next to one that
     doesn't; the second installs, the first is explained.
+    (The explanation, the resolver's part and the Guide section are in
+    `daily/systemd-flag-on-openrc`, fixes list 17. Still to do: the mask, so
+    nothing can pull systemd in, and installing the rest of the request.)
 4j. **Use the desktop's idle nights for more testing** (the maintainer,
     December 16: "push my hardware… I barely make use of it"). The PR tests
     already use 15 of the desktop's 16 threads, so more testing comes from
@@ -1696,7 +1700,7 @@ go into 0.2:
 19. [~] **Your files, back in time** (the maintainer, December 23: Time
    Machine for the files in `/home`, such as Blender work). Today bunny
    saves the system, never your files. Three parts, each useful alone:
-   - [~] **Part 1, on the same drive** (`daily/earlier-versions`: `[backup]
+   - [x] **Part 1, on the same drive** (#588, merged December 30: `[backup]
      earlier_versions`, the `bunny-earlier-versions` service, `bunny
      rewind <file>` and `--restore`, the status line; the schedule
      choices and the leave-out list come with the drive steps). Snapshots of `/home` every hour (it's
@@ -1751,7 +1755,7 @@ go into 0.2:
      btrfs quotas cost in speed first); on other drives bunny keeps count
      and deletes the oldest copies. Making room by shrinking a partition
      that's in use isn't planned: it can lose data.
-   - [ ] **Which `note.txt`?** (the maintainer, December 29: "How does it
+   - [~] **Which `note.txt`?** (`daily/which-file`; the maintainer, December 29: "How does it
      know which is which that I want to pull?") Right after part 1 (#588)
      is merged, before the drive steps, in one small PR:
      - **The Guide page** ("Get back an earlier version of a file") says

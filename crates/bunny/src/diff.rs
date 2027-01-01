@@ -422,6 +422,10 @@ impl Diff<'_> {
         if !items.is_empty() {
             let _ = writeln!(edits, "    • take out of `packages`: {}", quoted(&items));
         }
+        if !p.extra_repositories.is_empty() {
+            let items: Vec<&String> = p.extra_repositories.iter().collect();
+            let _ = writeln!(edits, "    • add to `repositories`: {}", quoted(&items));
+        }
         if !p.extra_services.is_empty() {
             let items: Vec<&String> = p.extra_services.iter().collect();
             let _ = writeln!(edits, "    • add to `services`: {}", quoted(&items));
@@ -1253,6 +1257,22 @@ mod tests {
         );
         assert!(!text.contains("take out of `packages`"), "{text}");
         assert!(!text.contains("[pkg.\"sys-auth/pambase\"]"), "{text}");
+    }
+
+    #[test]
+    fn a_repository_set_up_outside_bunny_says_how_to_keep_it() {
+        let mut p = plan();
+        p.extra_repositories = vec!["guru".into()];
+        let text = Diff {
+            config: "bunny.toml",
+            plan: &p,
+            drift: None,
+        }
+        .render();
+        assert!(
+            text.contains("    • add to `repositories`: \"guru\"\n"),
+            "{text}"
+        );
     }
 
     #[test]
