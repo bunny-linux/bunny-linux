@@ -6,8 +6,10 @@
 #   tools/test-box/main-report.sh <folder> [link to the run]
 #
 # What failed comes first, each with the end of what its test printed; then
-# the things to look at; then every test's result. GitHub comments hold up
-# to 65536 characters, so each failed test's output is cut to fit.
+# the tests that have no result (tests.txt says what the run was meant to
+# test); then the things to look at; then every test's result. GitHub
+# comments hold up to 65536 characters, so each failed test's output is cut
+# to fit.
 set -eu
 dir="$1"
 run="${2:-}"
@@ -22,6 +24,13 @@ for md in "$dir"/main-*.md; do
     looks=$((looks + $(grep -c '^    LOOK' "$md" || true)))
 done
 
+# A run that ran out of time leaves tests without a result.
+untested=""
+for name in $(cat "$dir/tests.txt" 2>/dev/null || true); do
+    [ -f "$dir/$name.md" ] || untested="$untested $name"
+done
+missing=$(printf '%s' "$untested" | wc -w)
+
 echo "<!-- bunny-main-test -->"
 printf '**Automated VM tests of main** on the test machine'
 [ -n "$sha" ] && printf ', commit %s' "$(printf '%s' "$sha" | cut -c1-7)"
@@ -33,11 +42,14 @@ if [ "$count" -eq 0 ]; then
     echo "✗ No test ran: the run left no results. Its log on GitHub says why."
     exit 0
 fi
-if [ "$failed" -eq 0 ]; then
-    printf '✓ All %s tests passed' "$count"
-else
+if [ "$failed" -gt 0 ]; then
     printf '✗ %s of %s tests failed' "$failed" "$count"
+elif [ "$missing" -gt 0 ]; then
+    printf '⚠ %s tests passed' "$count"
+else
+    printf '✓ All %s tests passed' "$count"
 fi
+[ "$missing" -gt 0 ] && printf ', %s not tested' "$missing"
 [ "$looks" -gt 0 ] && printf ' (%s things to look at)' "$looks"
 printf '\n'
 
@@ -68,6 +80,20 @@ if [ "$failed" -gt 0 ]; then
             echo
             echo "</details>"
         fi
+    done
+fi
+
+if [ "$missing" -gt 0 ]; then
+    echo
+    echo "### Not tested"
+    echo
+    echo "The run stopped before these had a result, most likely because its time ran out. Nothing is known about them:"
+    echo
+    for name in $untested; do
+        # A test that was cut off has printed something already.
+        half=""
+        [ -s "$dir/$name.txt" ] && half=" (started, not finished)"
+        printf -- '- %s%s\n' "${name#main-}" "$half"
     done
 fi
 

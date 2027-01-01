@@ -876,6 +876,17 @@ the fix is in `daily/keep-glibc`):
     - Test: `website-download-honest.sh` checks that the list is there and
       links to the release notes. Failure case: the test fails on a page
       without it.
+66. [~] **The full test of `main` lost its results when its time ran out**
+    (the night of January 1; `daily/main-test-time-limit`). The installs were
+    slow that night. At 8 hours GitHub stopped the run: 14 of its tests were
+    done, all real installs, and even those results were thrown away. The
+    night before had finished with only 20 minutes to spare. Now no new test
+    starts after 8 hours, the ones running get to finish, and the comment
+    names what wasn't tested. The quick tests go first, so a slow night
+    misses a few installs instead of everything else. Why the installs were
+    slow isn't known yet. Still to do when that's known, or when normal
+    nights reach 8 hours too: make the full test shorter (33 real installs
+    take most of it).
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a

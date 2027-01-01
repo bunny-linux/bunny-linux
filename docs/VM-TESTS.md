@@ -191,8 +191,8 @@ tools/test-prs.sh --main --list                # only say which it would run
 It builds `main` once (once per lane with `JOBS`), and runs each test in
 its own fresh VM after the smoke test, exactly as for a PR. The tests come
 from that commit of `main`; the list comes from your checkout's
-`tests/vm` (all of them but `lib.sh` and `smoke.sh`, real installs first so
-they spread over the lanes). A name main doesn't have says so in the report
+`tests/vm` (all of them but `lib.sh` and `smoke.sh`, the quick tests first
+and the real installs last). A name main doesn't have says so in the report
 instead of being skipped quietly. The report is the same
 `~/bunny-test-report.md`, one heading per test (`## main: limine`).
 
@@ -209,9 +209,16 @@ main") does the same:
   the full test already started since midnight in Toronto, and the run stops
   there. A run by hand always goes on, and a run of only some tests doesn't
   count as the full test.
-- **How long:** all of them take about three and a half hours with three
-  lanes: eleven real installs of 20–40 minutes each, and about fifty quick
-  tests of a few minutes.
+- **How long:** all of them take about seven and a half hours with three
+  lanes: 33 real installs of 20 minutes to an hour each, and about 125
+  quick tests of a few minutes.
+- **When the time runs out:** after 8 hours (`STOP_AFTER`, in minutes) no new
+  test starts. The ones running finish, and the comment on the issue says how
+  many weren't tested and names them, so a short run never looks like a full
+  one. GitHub's own limit for the job is 10 hours; results that were finished
+  by then are kept as well. (On January 1, a night with slow installs, the
+  limit was 8 hours without a result.) To test only the missing ones, start
+  it by hand with their names.
 - **Results:** a new comment on the issue "Automated VM tests of main"
   (label `main-test`; the first run opens it): what failed first, each with
   the end of what it printed, then the things to look at, then every
