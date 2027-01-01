@@ -37,6 +37,8 @@
 #   JOBS=3            test 3 PRs side by side, each in its own VM (a fresh
 #                     layer over one copy of clean-install-auto, with its
 #                     own SSH port); MEM and CPUS are then per VM
+#   STOP_AFTER=480    after this many minutes, start no more tests: the ones
+#                     running finish, and the report names those not tested
 # With --main, BUNNY_BUILDS has one build, dir/bunny-main/, used for every
 # test, and each test's results are named main-<test> (main-limine.md, …).
 # .github/workflows/main-tests.yml runs it that way.
@@ -69,8 +71,10 @@ is_main_test() { case "$1" in main-?*) return 0 ;; *) return 1 ;; esac; }
 # The tests --main runs when none are named: every tests/vm/*.sh in this
 # checkout but the helpers, the smoke test (which runs with each anyway) and
 # the daytime tests (# schedule: daytime).
-# Real installs (# needs: spare-disk) first: they take 20–40 minutes, so
-# starting them first spreads them over the lanes and the run ends sooner.
+# Real installs (# needs: spare-disk) last: they take 20 minutes to over an
+# hour. On a slow night the time runs out, and then a few installs are missing
+# instead of every quick test (January 1: 14 installs done, nothing else).
+# Kept together in the list, they still spread evenly over the lanes.
 main_tests() {
     for f in "$here"/tests/vm/*.sh; do
         name=$(basename "$f" .sh)
@@ -78,7 +82,7 @@ main_tests() {
         # Daytime tests (an hour or more each) run only when named: the
         # daytime runs name them (tools/test-box/daytime.sh).
         grep -q '^# schedule: daytime' "$f" && continue
-        if grep -q '^# needs: spare-disk' "$f"; then echo "0 $name"; else echo "1 $name"; fi
+        if grep -q '^# needs: spare-disk' "$f"; then echo "1 $name"; else echo "0 $name"; fi
     done | sort | cut -d' ' -f2
 }
 
@@ -279,7 +283,8 @@ boot_installed() {
 # other's locks. A problem goes to $work/pr-<number>.err (title, result).
 prepare() {
     pr="$1"
-    rm -f "$work/pr-$pr.info" "$work/pr-$pr.err" "$results/$pr.sha"
+    # An earlier run's result must never look like this run's.
+    rm -f "$work/pr-$pr.info" "$work/pr-$pr.err" "$results/$pr.sha" "$results/$pr.md" "$results/$pr.txt"
     if [ "$pr" = main ]; then
         info=$(printf 'main\tmain branch\t')
     elif is_main_test "$pr"; then
@@ -694,10 +699,18 @@ if [ $# -gt 0 ]; then prs="$*"; else prs=$(open_prs) || die "couldn't list the o
 
 jobs="${JOBS:-1}"
 case "$jobs" in ''|*[!0-9]*|0) die "JOBS should be a number, like 3." ;; esac
+stop_after="${STOP_AFTER:-}"
+case "$stop_after" in *[!0-9]*) die "STOP_AFTER should be a number of minutes, like 480." ;; esac
+began=$(date +%s)
+# Whether another test may start (STOP_AFTER).
+time_left() { [ -z "$stop_after" ] || [ "$(date +%s)" -lt $((began + stop_after * 60)) ]; }
 git -C "$here" for-each-ref --format='%(refname)' refs/bunny-test/ | while read -r old; do
     git -C "$here" update-ref -d "$old"
 done
 for pr in $prs; do prepare "$pr"; done
+# What this run is meant to test, so whoever reads the results sees what's
+# missing, even when the run itself is stopped (tools/test-box/main-report.sh).
+printf '%s\n' $prs >"$results/tests.txt"
 
 # One PR: its test, and its part of the report in $results/<number>.md.
 run_one() {
@@ -720,7 +733,10 @@ if [ "$jobs" -le 1 ]; then
     lane_dir="$work/lane-1"
     lane_target="$work/target"
     mkdir -p "$lane_dir"
-    for pr in $prs; do run_one "$pr"; done
+    for pr in $prs; do
+        time_left || break
+        run_one "$pr"
+    done
 else
     base="$work/base.qcow2"
     say "→ $jobs VMs side by side: preparing their shared starting point"
@@ -741,6 +757,7 @@ else
             export VM_DIR="$lane_dir/vm" VM_NAME="$name0-$lane" PORT=$((port0 + 10 + lane))
             exec >"$results/lane-$lane.log" 2>&1
             for pr in $lane_prs; do
+                time_left || break
                 run_one "$pr"
                 printf '  %s: %s\n' "$heading" "$result" >&3
             done
@@ -755,9 +772,14 @@ else
     rm -f "$base"
 fi
 
-for pr in $prs; do cat "$results/$pr.md" >>"$report"; done
+untested=""
+for pr in $prs; do
+    if [ -f "$results/$pr.md" ]; then cat "$results/$pr.md" >>"$report"; else untested="$untested $pr"; fi
+done
+[ -z "$untested" ] || printf '## Not tested: the time ran out\n\n%s\n' "${untested# }" >>"$report"
 git -C "$here" for-each-ref --format='%(refname)' refs/bunny-test/ | while read -r old; do
     git -C "$here" update-ref -d "$old"
 done
 say ""
+[ -z "$untested" ] || say "⚠ The time ran out ($stop_after minutes), so these weren't tested:$untested"
 say "✓ Done. The report is in $report"

@@ -14,7 +14,7 @@ refuse "no panic" "panicked at"
 b status bunny.toml
 refuse "bunny status doesn't panic" "panicked at"
 
-look "On the desktop: tools/test-prs.sh --main --list names every test in tests/vm but lib and smoke, real installs first"
+look "On the desktop: tools/test-prs.sh --main --list names every test in tests/vm but lib and smoke, real installs last"
 look "On the desktop: tools/test-prs.sh --main trust-docs review-gates runs both against main, each after the smoke test, report headings '## main: trust-docs'"
 look "Actions → 'VM tests of main' → Run workflow with 'trust-docs review-gates': the issue 'Automated VM tests of main' gets a comment with both results"
 

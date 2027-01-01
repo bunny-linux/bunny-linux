@@ -114,9 +114,11 @@ jobs:
     needs: build
     # Any runner with the bunny-vm label (tools/test-box/setup-runner.sh).
     runs-on: [self-hosted, bunny-vm]
-    # Every test is about 3.5 hours with three lanes (eleven real installs
-    # of 20-40 minutes each, about fifty quick tests of a few minutes).
-    timeout-minutes: 480
+    # Every test takes about 7.5 hours with three lanes (33 real installs,
+    # about 125 quick tests), and longer when Gentoo's downloads are slow.
+    # After STOP_AFTER (below) no new test starts; the two hours on top are
+    # for the ones still running, so the run ends by itself, with a result.
+    timeout-minutes: 600
     outputs:
       ran: ${{ steps.vm.outputs.ran }}
     steps:
@@ -156,6 +158,7 @@ jobs:
           CPUS: 5
           VM_NAME: bunny-runner-vm
           PORT: "2299"
+          STOP_AFTER: "480"
         run: |
           if [ ! -f "$HOME/bunny-vm/disk.qcow2" ]; then
             echo "::warning title=No test VM yet::The test machine has no test VM yet, so nothing was tested. Set it up once: docs/VM-TESTS.md, \"Setting it up\"."
@@ -172,7 +175,9 @@ jobs:
           tools/test-prs.sh --main $TESTS
           cat "$TEST_OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.vm.outputs.ran == 'yes' }}
+        # Also when the job was stopped (on January 1 its time ran out, and
+        # the results of the 14 tests that had finished were lost).
+        if: ${{ always() && steps.vm.outputs.ran == 'yes' }}
         with:
           name: main-test-results
           path: results
