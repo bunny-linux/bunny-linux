@@ -860,6 +860,19 @@ the fix is in `daily/keep-glibc`):
       failure case, somebody's own `policies.json` is the same, byte for byte,
       after the switch.
 
+65. [ ] **After a power cut, the same command doesn't install what was left**
+    (the daytime test `power-cuts-random`, December 31; worked out January 1
+    on the issue "Daytime tests"). The power goes while `bunny apply`
+    installs several packages, after the one you asked for is in. The same
+    command then says it finished, and never installs the rest: `needs_emerge`
+    (`apply/mod.rs`) doesn't look at `plan.unfinished`. The next removal can
+    fail quietly because of it. Ask emerge again when a switch was cut short,
+    and correct the plan's words about it. VM test: a stand-in `emerge` that
+    kills bunny when the real install starts, a changed USE flag on a small
+    installed package, and after the same command the flag is really in
+    `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
+    still there.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
@@ -1705,8 +1718,9 @@ go into 0.2:
      `doas bunny backup <folder>` copies `/home` to a mounted ext4 or btrfs
      drive that already has files, with a history. rsync, not `btrbk`
      (DESIGN.md says why). Next, each its own PR:
-     - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
-       it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
+     - [~] `[backup]` names the drive by its UUID, so bunny finds it, mounts
+       it and unmounts it (`daily/backup-named-drive`).
+     - [ ] Hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
        and old backups thinned out like the earlier versions. Before
        anything is thinned: two computers with the same name must not share
        a folder.

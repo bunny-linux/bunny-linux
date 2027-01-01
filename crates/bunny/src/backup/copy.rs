@@ -331,8 +331,8 @@ fn cut_short(full: bool, have: &Have, folder: &Path, working: &Path) -> String {
     };
     format!(
         "Not backed up: {why}{before}\n  \
-         Check that the drive is plugged in and mounted, then run the same command \
-         again.\n  That one takes longer: it checks what's already on the drive, \
+         Check that the drive is plugged in (and mounted, if you gave its folder), then \
+         run the same command again.\n  That one takes longer: it checks what's already on the drive, \
          and copies the rest."
     )
 }

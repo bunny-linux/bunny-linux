@@ -1,4 +1,4 @@
-//! Copies of your files on another drive (`bunny backup <folder>`).
+//! Copies of your files on another drive (`bunny backup`).
 //!
 //! Each backup is a plain folder that holds all of `/home` as it was, so
 //! any computer can open it without bunny:
@@ -11,10 +11,12 @@
 //! that was cut short (the drive pulled out) never looks like a whole one.
 //!
 //! - [`drive`]: whether a folder is on a drive that can hold them.
+//! - [`named`]: finding and mounting the drive that's named in the config.
 //! - [`copy`]: making one.
 
 pub mod copy;
 pub mod drive;
+pub mod named;
 
 use std::path::{Path, PathBuf};
 

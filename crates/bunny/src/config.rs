@@ -709,6 +709,7 @@ impl Config {
         problems.extend(crate::files::problems(&self.files, &self.files_dir()));
         problems.extend(self.network.problems(&self.wanted_services()));
         problems.extend(self.flatpak.problems());
+        problems.extend(self.backup.problems());
 
         for atom in &self.packages {
             if !is_package_name(atom) {

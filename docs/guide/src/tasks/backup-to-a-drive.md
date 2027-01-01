@@ -15,7 +15,8 @@ At the end of this page you'll have:
 - everything in `/home` on another drive, next to what's already on it;
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
-- the same command to run again whenever you like.
+- the same command to run again whenever you like: plug the drive in, run
+  `bunny backup`, unplug it.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
 > it, unless the drive itself is encrypted.
@@ -87,9 +88,9 @@ half-written:
 doas umount /mnt/backup
 ```
 
-**Next time:** plug the drive in, then the `doas mount`, `doas bunny backup`
-and `doas umount` lines again. It doesn't ask any more, and copies only what
-changed.
+**Next time** it doesn't ask any more, and copies only what changed. You can
+run the `doas mount`, `doas bunny backup` and `doas umount` lines again, or let
+bunny do all three: that's the next step.
 
 **What the names mean:** `desktop` is your computer's name, so one drive can
 hold several computers' backups. The last folder is when the backup was made:
@@ -142,10 +143,82 @@ only gone when every backup that has it is.
 > **If you see this:** `bunny copies your files with rsync, which isn't
 > installed`: run `bunny add net-misc/rsync`, then the backup again.
 
-## 3. Get files back
+## 3. Let bunny mount the drive from now on
 
-With the drive mounted as in step 1, the backups are ordinary folders. To
-see them:
+*Optional. Without it, you mount and unmount the drive yourself each time.*
+
+The first backup to a drive ends with the lines that name it in your config:
+
+```text
+Next time, bunny can mount this drive by itself. Add this at the end of /etc/bunny/bunny.toml:
+
+    [backup]
+    drive = "<your drive's UUID>"
+
+Then plug the drive in and run `bunny backup`, without a folder.
+```
+
+Open the config and paste them where the message says, with the long number
+it printed for you:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+(If you already have a `[backup]` section, the message shows only the `drive`
+line, and it goes right under `[backup]`.) You don't need `bunny switch`:
+only `bunny backup` reads it.
+
+**What a UUID is:** a number the drive got when it was formatted. Names like
+`sdb1` can change each time you plug something in; this one stays. If the
+message is gone, plug the drive in and look for it in the last column:
+
+```sh
+lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID
+```
+
+From now on, plug the drive in and run:
+
+```sh
+bunny backup
+```
+
+It asks for your password, mounts the drive, backs up, and unmounts it again.
+**It worked** when it says:
+
+```text
+✓ Backed up your files to:
+  Bunny backups/desktop/20270102-090500
+  363.1 GB free on the drive, 2 backups on it.
+You can unplug the drive now.
+```
+
+If your file manager has the drive open too, bunny leaves that alone and says
+where: close it there before you unplug the drive.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: the drive named in your config isn't there.
+> ```
+>
+> Plug it in and run the same command again. An encrypted drive has to be
+> unlocked first: clicking it in your file manager does that. If you
+> formatted the drive again, it has a new UUID: put that one in `drive`.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: the drive of an earlier backup is still mounted, and something is using it.
+> ```
+>
+> bunny was stopped from outside before it could unmount the drive, and a
+> program still has a file on it open. Restarting the computer clears that.
+
+## 4. Get files back
+
+Mount the drive as in step 1, also when bunny mounts it for backups: bunny
+unmounts it again each time. The backups are ordinary folders. To see them:
 
 ```sh
 ls "/mnt/backup/Bunny backups/<your computer>"
@@ -184,6 +257,12 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **It's not automatic yet.** You run it. Every hour, or when you plug the
   drive in, is planned, and so is a line in `bunny status` that says how old
   the last backup is.
+- **bunny doesn't unlock an encrypted drive.** Unlock it first, then run
+  `bunny backup`.
+- **One drive in the config,** and only in `bunny.toml`, not in a computer's
+  own file in `hosts/`. Computers that share a config can share the drive:
+  each has its own folder on it. For a second drive, give its folder, as in
+  step 2.
 - **Only `ext4` and `btrfs` drives.** Drives in Windows' formats, a NAS and
   another computer are planned.
 - **Your config isn't in it.** `/etc/bunny` belongs on GitHub or copied by
