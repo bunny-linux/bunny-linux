@@ -126,6 +126,38 @@ To get one back as a copy next to it (yours stays as it is):
 The times are when you saved each version, not when the snapshot was
 taken. A file that didn't change for hours is listed once.
 
+**Which `notes.txt`?** You can have many files with the same name, so the
+folder is part of what you type:
+
+- `bunny rewind ~/Documents/notes.txt` is the one in `Documents`. (`~` is
+  short for your home folder, `/home/you`.)
+- `bunny rewind notes.txt`, only a name, is the one in **the folder your
+  terminal is in**. `pwd` prints which folder that is.
+- The first line of the answer always gives the full path, so check there
+  that it's the file you mean.
+- **A file you moved** keeps its older versions under its **old** path. If
+  you moved `notes.txt` from `Documents` to `Work`, ask for both.
+
+> **If you see this:**
+>
+> ```text
+> No earlier versions of /home/you/notes.txt were kept.
+>   They're taken every hour, so a file made and deleted between two of them isn't in any.
+>
+> The same name is elsewhere in your home folder. To see its earlier versions:
+>   bunny rewind /home/you/Documents/notes.txt
+>   bunny rewind '/home/you/My files/notes.txt'
+> ```
+>
+> There was no `notes.txt` in the folder you named, but bunny found that
+> name in other folders of yours. Copy the line for the one you mean and
+> run it. bunny lists up to five, and never picks one for you.
+>
+> It looks for about a second, only in your own home folder, and only in
+> the newest earlier version. So a file you deleted or moved before that
+> one was taken isn't in this list: name its folder yourself. If there was
+> too much to look through, bunny says so.
+
 Pick the one you want and put its number where it says `<number>`:
 
 ```sh
