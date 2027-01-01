@@ -3,56 +3,135 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use anyhow::Context;
+use anyhow::{bail, Context, Result};
 
 use super::{confirm, Default};
-use crate::backup::{self, copy, drive};
-use crate::earlier::HOME;
+use crate::apply::Runner;
+use crate::backup::{self, copy, drive, named};
+use crate::config::Config;
+use crate::earlier::{is_uuid, HOME};
 
-pub(crate) fn backup_cmd(folder: &Path, yes: bool, root: &Path) -> anyhow::Result<ExitCode> {
+pub(crate) fn backup_cmd(
+    folder: Option<&Path>,
+    config: &Path,
+    yes: bool,
+    root: &Path,
+) -> Result<ExitCode> {
     let real_system = root == Path::new("/");
-    // The full path, so a mistyped folder is found before the password.
-    let on_drive = folder.canonicalize().with_context(|| {
-        format!(
-            "Not backed up: there's no folder {}.\n  Name the folder where the drive is \
-             mounted, like: bunny backup /mnt/backup",
-            folder.display()
-        )
-    })?;
-    if let Some(code) = super::elevate(real_system)? {
-        return Ok(code);
-    }
-    let mut runner = super::runner_for(real_system);
-    let to = backup::folder_for(&on_drive, root);
-    if !real_system {
-        println!(
-            "{}",
-            copy::make(root, &to, &super::timestamp(), runner.as_mut())?
-        );
-        return Ok(ExitCode::SUCCESS);
-    }
+    // Mistakes are found before the password is asked for.
+    let said = match folder {
+        Some(folder) => {
+            let on_drive = folder.canonicalize().with_context(|| {
+                format!(
+                    "Not backed up: there's no folder {}.\n  Name the folder where the drive is \
+                     mounted, like: bunny backup /mnt/backup",
+                    folder.display()
+                )
+            })?;
+            if let Some(code) = super::elevate(real_system)? {
+                return Ok(code);
+            }
+            let mut runner = super::runner_for(real_system);
+            to_folder(&on_drive, config, yes, root, runner.as_mut())?
+        }
+        None => {
+            let device = named::find(root, &named_drive(config)?)?;
+            if let Some(code) = super::elevate(real_system)? {
+                return Ok(code);
+            }
+            let mut runner = super::runner_for(real_system);
+            to_named_drive(device, yes, root, runner.as_mut())?
+        }
+    };
+    println!("{said}");
+    Ok(ExitCode::SUCCESS)
+}
 
-    if runner
-        .output(&["rsync".to_string(), "--version".to_string()])
-        .is_err()
-    {
-        anyhow::bail!(
+/// A backup to a drive that's mounted already.
+fn to_folder(
+    on_drive: &Path,
+    config: &Path,
+    yes: bool,
+    root: &Path,
+    runner: &mut dyn Runner,
+) -> Result<String> {
+    need_rsync(runner)?;
+    let to = backup::folder_for(on_drive, root);
+    let first = backup::list(&to).finished.is_empty();
+    let mut said = back_up(on_drive, &to.display().to_string(), yes, root, runner)?;
+    // Once, and only after it worked.
+    if first && !backup::list(&to).finished.is_empty() {
+        said.push_str(&how_to_name_it(on_drive, config, runner)?);
+    }
+    Ok(said)
+}
+
+/// A backup to the drive named in the config, which is only mounted while
+/// it runs.
+fn to_named_drive(
+    device: std::path::PathBuf,
+    yes: bool,
+    root: &Path,
+    runner: &mut dyn Runner,
+) -> Result<String> {
+    need_rsync(runner)?;
+    // Ctrl+C stops the backup, not bunny: it still has to unmount the drive.
+    let _careful = crate::interrupt::Careful::start();
+    let drive = named::mount(root, device, runner)?;
+    let to = backup::folder_for(Path::new(""), root);
+    let shown = format!("{}, on {}", to.display(), drive.device().display());
+    let done = back_up(drive.at(), &shown, yes, root, runner);
+    drive.end(done, runner)
+}
+
+/// The UUID of the drive in the config.
+fn named_drive(config: &Path) -> Result<String> {
+    let cfg = Config::load(config)?;
+    if let Some(problem) = cfg.backup.problems().first() {
+        bail!("Not backed up: {}", cfg.show(problem));
+    }
+    cfg.backup.drive.with_context(|| {
+        format!(
+            "Not backed up: which drive? {} doesn't name one yet.\n  \
+             The first time, mount the drive and say where it is:\n    \
+             bunny backup /mnt/backup\n  \
+             bunny then shows the lines that name it, so `bunny backup` is enough.",
+            config.display()
+        )
+    })
+}
+
+fn need_rsync(runner: &mut dyn Runner) -> Result<()> {
+    let asked = runner.output(&["rsync".to_string(), "--version".to_string()]);
+    if asked.is_err() {
+        bail!(
             "Not backed up: bunny copies your files with rsync, which isn't installed.\n  \
              To install it: bunny add net-misc/rsync"
         );
     }
-    drive::check(&on_drive, &root.join(HOME), root, runner.as_mut())?;
-    if backup::list(&to).is_empty() && !first_one(root, &on_drive, &to, yes, runner.as_mut())? {
-        println!("Nothing was changed.");
-        return Ok(ExitCode::SUCCESS);
+    Ok(())
+}
+
+/// Makes one backup on the drive mounted at `on_drive`. `shown` is where
+/// it goes, for the question before the first one.
+fn back_up(
+    on_drive: &Path,
+    shown: &str,
+    yes: bool,
+    root: &Path,
+    runner: &mut dyn Runner,
+) -> Result<String> {
+    let to = backup::folder_for(on_drive, root);
+    if runner.dry() {
+        return copy::make(root, &to, &super::timestamp(), runner);
+    }
+    drive::check(on_drive, &root.join(HOME), root, runner)?;
+    if backup::list(&to).is_empty() && !first_one(root, on_drive, shown, yes, runner)? {
+        return Ok("Nothing was changed.".to_string());
     }
     copy::make_folder(&to)?;
     let _only_one = copy::lock(&to)?;
-    println!(
-        "{}",
-        copy::make(root, &to, &super::timestamp(), runner.as_mut())?
-    );
-    Ok(ExitCode::SUCCESS)
+    copy::make(root, &to, &super::timestamp(), runner)
 }
 
 /// The first backup to a drive: says what will happen and asks. Returns
@@ -60,25 +139,115 @@ pub(crate) fn backup_cmd(folder: &Path, yes: bool, root: &Path) -> anyhow::Resul
 fn first_one(
     root: &Path,
     on_drive: &Path,
-    to: &Path,
+    shown: &str,
     yes: bool,
-    runner: &mut dyn crate::apply::Runner,
-) -> anyhow::Result<bool> {
+    runner: &mut dyn Runner,
+) -> Result<bool> {
     println!("Measuring your files…");
     let room = copy::room(root, on_drive, runner)?;
+    if crate::interrupt::happened() {
+        return Ok(false);
+    }
     if let Some(why) = copy::wont_fit(&room) {
-        anyhow::bail!(why);
+        bail!(why);
     }
     let size = |bytes: Option<u64>| bytes.map_or("unknown".to_string(), crate::space::size);
     println!(
         "\nThe first backup to this drive:\n  \
          from  /{HOME} ({})\n  \
-         to    {} ({} free)\n  \
+         to    {shown} ({} free)\n  \
          What's already on the drive stays as it is.\n  \
          Anyone who has the drive can read the backup, unless the drive is encrypted.",
         size(room.needed),
-        to.display(),
         size(room.free)
     );
     Ok(yes || confirm("Back up now?", Default::Yes)?)
+}
+
+/// After the first backup to a folder: the lines that name its drive in the
+/// config. Empty when it names one already, when the config can't be read, or
+/// when the folder isn't the drive's top (bunny would start again there).
+fn how_to_name_it(on_drive: &Path, config: &Path, runner: &mut dyn Runner) -> Result<String> {
+    let folder = on_drive.display().to_string();
+    let ask = ["findmnt", "-nvro", "FSROOT,UUID", "--mountpoint", &folder];
+    let said = runner.output(&ask.map(str::to_string))?.unwrap_or_default();
+    let uuid = match said.trim().split_once(' ') {
+        Some(("/", uuid)) if is_uuid(uuid) => uuid,
+        _ => return Ok(String::new()),
+    };
+    Ok(match Config::load(config) {
+        Ok(cfg) if cfg.backup.drive.is_none() => {
+            let text = cfg.sources.first().map_or("", |main| main.text.as_str());
+            lines_to_name_it(uuid, config, text)
+        }
+        _ => String::new(),
+    })
+}
+
+fn lines_to_name_it(uuid: &str, config: &Path, text: &str) -> String {
+    let (place, section) = if crate::edit::has_section(text, "backup") {
+        ("right under the line `[backup]` in", "")
+    } else {
+        ("at the end of", "    [backup]\n")
+    };
+    format!(
+        "\n\nNext time, bunny can mount this drive by itself. Add this {place} {}:\n\n\
+         {section}    drive = \"{uuid}\"\n\n\
+         Then plug the drive in and run `bunny backup`, without a folder.",
+        config.display()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UUID: &str = "0f3a1c52-8d1e-4f0b-9a55-1c2d3e4f5a6b";
+
+    /// Pastes the lines where the message says, as you would.
+    fn pasted(text: &str) -> String {
+        let said = lines_to_name_it(UUID, Path::new("bunny.toml"), text);
+        let lines: String = said
+            .lines()
+            .filter_map(|l| l.strip_prefix("    "))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        if said.contains("right under the line `[backup]`") {
+            text.replace("[backup]\n", &format!("[backup]\n{lines}"))
+        } else {
+            format!("{text}{lines}")
+        }
+    }
+
+    #[test]
+    fn the_lines_name_the_drive_when_pasted_where_it_says() {
+        for text in [
+            "packages = []\n",
+            "packages = []\n[boot]\n",
+            "[backup]\nearlier_versions = true\n[boot]\n",
+        ] {
+            let cfg = Config::parse(&pasted(text)).unwrap();
+            assert_eq!(cfg.backup.drive.as_deref(), Some(UUID), "{text}");
+            assert!(cfg.backup.problems().is_empty());
+        }
+    }
+
+    #[test]
+    fn without_a_folder_the_config_has_to_name_a_drive() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("bunny.toml");
+        std::fs::write(&config, "packages = []\n").unwrap();
+        let why = named_drive(&config).unwrap_err().to_string();
+        assert!(why.contains("doesn't name one yet"), "{why}");
+        // A device name can be another drive tomorrow, and a path could lead
+        // anywhere.
+        for wrong in ["sdb1", "/dev/sdb1", "../../sda1-aaaa", "My Passport", ""] {
+            std::fs::write(&config, format!("[backup]\ndrive = \"{wrong}\"\n")).unwrap();
+            let why = named_drive(&config).unwrap_err().to_string();
+            assert!(why.contains("isn't a drive's UUID"), "{wrong}: {why}");
+            assert!(why.contains("bunny.toml, line 2"), "{wrong}: {why}");
+        }
+        std::fs::write(&config, format!("[backup]\ndrive = \"{UUID}\"\n")).unwrap();
+        assert_eq!(named_drive(&config).unwrap(), UUID);
+    }
 }

@@ -740,14 +740,17 @@ apps (all planned).
 ```toml
 [backup]
 earlier_versions = true
+drive = "<your drive's UUID>"
 ```
 
-Step by step: [Get back an earlier version of a file](../tasks/earlier-versions.md).
+Step by step: [Get back an earlier version of a file](../tasks/earlier-versions.md)
+and [Back up your files to another drive](../tasks/backup-to-a-drive.md).
 New after bunny 0.3.0.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `earlier_versions` | `false` | Every hour, a read-only btrfs snapshot of `/home` in `/home/.earlier-versions/<YYYYMMDD-HHMMSS>` (UTC), taken by the `bunny-earlier-versions` service (OpenRC, watched by `supervise-daemon`; it writes only problems, to `/var/log/bunny/earlier-versions.log`). Kept: every one from the last day (one an hour, and any taken by hand), then the newest in each day (UTC) for 30 days, then in each week. With less than 2 GB or 5% free on the drive, none is taken and the oldest one goes each hour instead (the newest always stays). `.earlier-versions` is a subvolume of its own, so a snapshot doesn't hold the ones before it. Needs `/home` to be the top of its own btrfs subvolume (`@home`, as `bunny install` makes it): otherwise `bunny plan` says why and `bunny switch` stops before changing anything. `false` stops and removes the service; the versions already kept stay. |
+| `drive` | not set | The drive `bunny backup` uses when you give no folder, by the UUID of its file system (`lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID`). Only `bunny backup` reads it; a switch changes nothing for it. `bunny check` says when it isn't a UUID. Backups go in `Bunny backups` at the top of the drive. `bunny import` can't know it, so copy this line over yourself. Not possible yet in a host file. |
 
 | | |
 |---|---|
@@ -758,8 +761,7 @@ New after bunny 0.3.0.
 | `bunny import` | Writes `earlier_versions = true` when the service is there, so the next switch leaves it on. |
 | Undo | The service is part of the system, so a rollback can take it away or put it back; the earlier versions are in `/home` and a rollback never touches them. |
 
-For copies on another drive, run [`bunny backup`](../tasks/backup-to-a-drive.md);
-it has no setting here yet. Not yet: making those by itself, a NAS, a
+Not yet: backups to the other drive by themselves, a NAS, a
 schedule other than hourly, leaving folders out, a space limit, and a right-click "Earlier versions" in
 the file manager (all planned, in this order of the roadmap's "Your files,
 back in time").

@@ -541,7 +541,7 @@ and never touches `@home`; bringing back a file never touches the system.
 - Turning it off stops and removes the service; the versions stay.
 - `bunny status`: `File versions`, ⚠ when the newest is over two hours
   and ten minutes old or there's none.
-- **On another drive** (`doas bunny backup <folder>`, module `backup`; by
+- **On another drive** (`bunny backup <folder>`, module `backup`; by
   hand for now): `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
   next to what's on the drive. rsync with `--link-dest`, not `btrbk` or
   btrfs send: it works on ext4 as well as btrfs, each backup is a plain
@@ -553,8 +553,16 @@ and never touches `@home`; bringing back a file never touches the system.
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
   FAT and exFAT). It never deletes a finished backup.
-- Next steps (roadmap item 19, in order): `[backup]` names the drive and
-  backups run by themselves, with a `bunny status` line; other formats,
+- `[backup] drive = "<UUID>"` names the drive, and `bunny backup` without a
+  folder uses it. bunny mounts it for the length of one backup in a folder of
+  its own (`/run/bunny-backup/drive`, root only), also when a file manager has
+  it open: so the backups are always at the top of the drive, and bunny never
+  unmounts what it didn't mount. It's checked before it's mounted, so the
+  system's own drive or a wrong format never gets that far. A UUID, not a
+  label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
+  reads the setting; `plan`, `diff` and `switch` have nothing to do for it.
+- Next steps (roadmap item 19, in order): backups
+  run by themselves, with a `bunny status` line; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
   from the maintainer's choices come with them.
 

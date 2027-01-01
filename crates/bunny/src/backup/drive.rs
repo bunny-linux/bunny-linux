@@ -29,12 +29,55 @@ struct On {
 /// files in `home`. Changes nothing.
 pub fn check(folder: &Path, home: &Path, system: &Path, runner: &mut dyn Runner) -> Result<()> {
     let to = what_is_under(folder, runner)?;
-    let mut in_use = what_is_under(home, runner)?.disks;
-    in_use.extend(what_is_under(system, runner)?.disks);
+    let in_use = disks_in_use(home, system, runner)?;
     match problem(folder, &to, &in_use) {
         Some(why) => bail!("Not backed up: {why}\n  Nothing was changed."),
         None => Ok(()),
     }
+}
+
+/// The same for a drive that isn't mounted yet (`/dev/sdb1`). Returns its
+/// format.
+pub fn check_device(
+    device: &Path,
+    home: &Path,
+    system: &Path,
+    runner: &mut dyn Runner,
+) -> Result<String> {
+    let shown = device.display().to_string();
+    let format = ask(runner, &["lsblk", "-ndro", "FSTYPE", &shown])?
+        .trim()
+        .to_string();
+    let disks = disks_under(&shown, runner)?;
+    let in_use = disks_in_use(home, system, runner)?;
+    // Without the system's own disks there's nothing to compare with.
+    if disks.is_empty() || in_use.is_empty() {
+        bail!("Not backed up: couldn't tell which drive {shown} is on. Nothing was changed.");
+    }
+    if disks.iter().any(|d| in_use.contains(d)) {
+        bail!(
+            "Not backed up: the drive named in your config ({shown}) is the one your system \
+             or your files are on, so a dead drive would take the backup too.\n  \
+             Nothing was changed. Name another drive under [backup]."
+        );
+    }
+    if !FORMATS.contains(&format.as_str()) {
+        bail!(
+            "Not backed up: {}\n  Nothing was changed.",
+            wrong_format(
+                &format!("the drive named in your config ({shown})"),
+                &format
+            )
+        );
+    }
+    Ok(format)
+}
+
+/// The disks that hold your files and the system.
+fn disks_in_use(home: &Path, system: &Path, runner: &mut dyn Runner) -> Result<Vec<String>> {
+    let mut disks = what_is_under(home, runner)?.disks;
+    disks.extend(what_is_under(system, runner)?.disks);
+    Ok(disks)
 }
 
 fn problem(folder: &Path, to: &On, in_use: &[String]) -> Option<String> {
@@ -56,15 +99,22 @@ fn problem(folder: &Path, to: &On, in_use: &[String]) -> Option<String> {
         ));
     }
     if !FORMATS.contains(&to.format.as_str()) {
-        return Some(format!(
-            "the drive at {shown} is formatted as {}, and bunny can only back up to \
-             ext4 and btrfs drives for now.\n  \
-             Others (like a Windows drive) can't keep your files' owners and permissions \
-             the same way. They're planned.",
-            to.format
-        ));
+        return Some(wrong_format(&format!("the drive at {shown}"), &to.format));
     }
     None
+}
+
+fn wrong_format(drive: &str, format: &str) -> String {
+    let format = match format {
+        "" => "in a way bunny doesn't know",
+        name => &format!("as {name}"),
+    };
+    format!(
+        "{drive} is formatted {format}, and bunny can only back up to ext4 and btrfs \
+         drives for now.\n  \
+         Others (like a Windows drive) can't keep your files' owners and permissions \
+         the same way. They're planned."
+    )
 }
 
 fn what_is_under(path: &Path, runner: &mut dyn Runner) -> Result<On> {
@@ -79,8 +129,7 @@ fn what_is_under(path: &Path, runner: &mut dyn Runner) -> Result<On> {
         bail!("Not backed up: couldn't tell which drive {path} is on. Nothing was changed.");
     };
     let disks = if source.starts_with("/dev/") {
-        // -s goes from the partition down to the disk it's on.
-        whole_disks(&ask(runner, &["lsblk", "-nslo", "NAME,TYPE", source])?)
+        disks_under(source, runner)?
     } else {
         Vec::new()
     };
@@ -88,6 +137,15 @@ fn what_is_under(path: &Path, runner: &mut dyn Runner) -> Result<On> {
         format: format.to_string(),
         disks,
     })
+}
+
+/// The whole disks a partition is on.
+fn disks_under(device: &str, runner: &mut dyn Runner) -> Result<Vec<String>> {
+    // -s goes from the partition down to the disk it's on.
+    Ok(whole_disks(&ask(
+        runner,
+        &["lsblk", "-nslo", "NAME,TYPE", device],
+    )?))
 }
 
 /// What a command that only reads printed (nothing when it failed).
@@ -120,6 +178,15 @@ mod tests {
         }
 
         fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+            if cmd.contains(&"FSTYPE".to_string()) {
+                let format = match cmd.last().unwrap().as_str() {
+                    "/dev/sda1" => "ext4\n",
+                    "/dev/sdb1" => "exfat\n",
+                    "/dev/nvme0n1p3" => "btrfs\n",
+                    _ => "\n",
+                };
+                return Ok(Some(format.to_string()));
+            }
             let said = match cmd.last().unwrap().as_str() {
                 "/" | "/home" | "/mnt/not-mounted" => "/dev/mapper/root btrfs\n",
                 "/mnt/usb" => "/dev/sda1 ext4\n",
@@ -128,6 +195,9 @@ mod tests {
                 "/dev/mapper/root" => "root crypt\nnvme0n1p2 part\nnvme0n1 disk\n",
                 "/dev/sda1" => "sda1 part\nsda  disk\n",
                 "/dev/sdb1" => "sdb1 part\nsdb  disk\n",
+                "/dev/nvme0n1p3" => "nvme0n1p3 part\nnvme0n1 disk\n",
+                "/dev/sdc1" => "sdc1 part\nsdc disk\n",
+                "/dev/gone" => "",
                 other => panic!("asked about {other}"),
             };
             Ok(Some(said.to_string()))
@@ -163,5 +233,31 @@ mod tests {
         assert!(why.contains("is formatted as exfat"), "{why}");
         let why = answer("/mnt/nas").unwrap_err();
         assert!(why.contains("network folder"), "{why}");
+    }
+
+    #[test]
+    fn a_named_drive_is_checked_before_its_mounted() {
+        let answer = |device: &str| {
+            check_device(
+                Path::new(device),
+                Path::new("/home"),
+                Path::new("/"),
+                &mut Computer,
+            )
+            .map_err(|err| err.to_string())
+        };
+        assert_eq!(answer("/dev/sda1"), Ok("ext4".to_string()));
+        // Another partition on the disk the system runs from.
+        let why = answer("/dev/nvme0n1p3").unwrap_err();
+        assert!(why.contains("is the one your system or your files are on"));
+        let why = answer("/dev/sdb1").unwrap_err();
+        assert!(why.contains("is formatted as exfat"), "{why}");
+        let why = answer("/dev/sdc1").unwrap_err();
+        assert!(
+            why.contains("formatted in a way bunny doesn't know"),
+            "{why}"
+        );
+        let why = answer("/dev/gone").unwrap_err();
+        assert!(why.contains("couldn't tell which drive"), "{why}");
     }
 }

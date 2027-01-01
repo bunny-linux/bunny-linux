@@ -28,7 +28,9 @@ a minor version can change how things work).
   `/home`, next to what's already on the drive, and a file that didn't
   change takes no room twice. A drive pulled out halfway never leaves
   something that looks like a finished backup. ext4 and btrfs drives, run by
-  hand for now.
+  hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
+  first backup shows the lines) and `bunny backup` is enough: it mounts the
+  drive, backs up and unmounts it again.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's

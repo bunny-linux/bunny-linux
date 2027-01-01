@@ -43,6 +43,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/var/log/bunny/<time>-services.log` | What OpenRC printed (`rc-update`, `rc-service`) when a switch enabled and started services or set up the console font. |
 | `/var/log/bunny/<time>-download-<name>.log` | `emaint sync`'s full output when a new repository is downloaded. |
 | `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home`. bunny removes only ones that were cut short, never a finished one. |
+| `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
 
 ## The package.use takeover
@@ -78,7 +79,7 @@ config, nothing is lost:
 |---|---|
 | Snapshot | `btrfs subvolume snapshot -r / /.snapshots/bunny-<time>` |
 | Earlier versions of your files, if turned on (every hour, by the service) | `btrfs subvolume create /home/.earlier-versions` (the first time), `btrfs subvolume snapshot -r /home /home/.earlier-versions/<time>`, `btrfs subvolume delete /home/.earlier-versions/<time>` for the ones that go |
-| Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/` |
+| Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/` |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |
 | See what's unused | bunny's Portage helper (`bunny-portage.py depclean`); `emerge --depclean --pretend` if it can't answer |

@@ -28,6 +28,8 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::apply::Runner;
+use crate::config::Problem;
+use crate::place::Key;
 
 /// `[backup]` in bunny.toml.
 #[derive(Debug, Default, Deserialize, PartialEq, Clone)]
@@ -37,6 +39,30 @@ pub struct Backup {
     /// drive.
     #[serde(default)]
     pub earlier_versions: bool,
+    /// The drive `bunny backup` copies them to, by the UUID of what it's
+    /// formatted with: unlike `sdb1`, that stays the same.
+    pub drive: Option<String>,
+}
+
+impl Backup {
+    pub fn problems(&self) -> Vec<Problem> {
+        match &self.drive {
+            Some(drive) if !is_uuid(drive) => vec![Problem {
+                what: format!("`drive` in [backup] is \"{drive}\", and that isn't a drive's UUID."),
+                fix: "Plug the drive in and copy its UUID (letters, digits and dashes) from: \
+                      lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID"
+                    .into(),
+                at: Key::entry(&["backup", "drive"]),
+            }],
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// Whether this can be a drive's UUID: 36 characters on Linux's formats,
+/// shorter on Windows'. It becomes part of a path, so nothing else is let in.
+pub fn is_uuid(text: &str) -> bool {
+    text.len() >= 8 && text.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 
 /// The folder that's snapshotted.
@@ -353,6 +379,7 @@ mod tests {
         let bare = tempfile::tempdir().unwrap();
         let on = Backup {
             earlier_versions: true,
+            drive: None,
         };
         assert_eq!(change(&on, bare.path()), None);
     }

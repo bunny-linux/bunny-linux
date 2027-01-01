@@ -307,8 +307,11 @@ enum Command {
     },
     /// Back up the files in /home to another drive, next to what's already on it (nothing is formatted)
     Backup {
-        /// The folder where the drive is mounted, like /mnt/backup
-        folder: PathBuf,
+        /// The folder where the drive is mounted, like /mnt/backup. Without it: the drive named in the config (`drive` under [backup]), which bunny finds and mounts by itself
+        folder: Option<PathBuf>,
+        /// Path to the config
+        #[arg(long, default_value = "/etc/bunny/bunny.toml")]
+        config: PathBuf,
         /// Don't ask before the first backup to a drive
         #[arg(short, long)]
         yes: bool,
@@ -713,7 +716,12 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Command::Switch { config, yes, root } => switch(&config, yes, &root),
         Command::Generations { root } => generations(&root),
         Command::Rollback { name, yes, root } => rollback_cmd(name, yes, &root),
-        Command::Backup { folder, yes, root } => commands::backup_cmd(&folder, yes, &root),
+        Command::Backup {
+            folder,
+            config,
+            yes,
+            root,
+        } => commands::backup_cmd(folder.as_deref(), &config, yes, &root),
         Command::Rewind {
             path,
             restore,

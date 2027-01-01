@@ -877,6 +877,19 @@ the fix is in `daily/keep-glibc`):
       links to the release notes. Failure case: the test fails on a page
       without it.
 
+66. [ ] **After a power cut, the same command doesn't install what was left**
+    (the daytime test `power-cuts-random`, December 31; worked out January 1
+    on the issue "Daytime tests"). The power goes while `bunny apply`
+    installs several packages, after the one you asked for is in. The same
+    command then says it finished, and never installs the rest: `needs_emerge`
+    (`apply/mod.rs`) doesn't look at `plan.unfinished`. The next removal can
+    fail quietly because of it. Ask emerge again when a switch was cut short,
+    and correct the plan's words about it. VM test: a stand-in `emerge` that
+    kills bunny when the real install starts, a changed USE flag on a small
+    installed package, and after the same command the flag is really in
+    `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
+    still there.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
@@ -1726,7 +1739,8 @@ go into 0.2:
        (`daily/backup-full-drive`).
      - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
        it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
-       and old backups thinned out like the earlier versions. Before
+       and old backups thinned out like the earlier versions. The first part,
+       naming the drive, is in `daily/backup-named-drive` [~]. Before
        anything is thinned: two computers with the same name must not share
        a folder.
      - [ ] A drive in Windows' format (exFAT, NTFS), and how far along the

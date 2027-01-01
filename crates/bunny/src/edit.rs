@@ -160,6 +160,12 @@ pub fn top_level_lists(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether the config has this `[section]` already. A second one is a
+/// mistake in TOML.
+pub fn has_section(text: &str, name: &str) -> bool {
+    parse(text).is_ok_and(|doc| doc.contains_key(name))
+}
+
 /// Each `[pkg]` section of the config as text, comments left out, by
 /// package: for showing how a section is written.
 pub fn pkg_sections(text: &str) -> Result<std::collections::BTreeMap<String, String>> {
