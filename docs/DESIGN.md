@@ -546,7 +546,10 @@ and never touches `@home`; bringing back a file never touches the system.
   next to what's on the drive. rsync with `--link-dest`, not `btrbk` or
   btrfs send: it works on ext4 as well as btrfs, each backup is a plain
   folder any computer opens, one cut short can be gone on from, and it needs
-  no config of its own. What it costs: a big file that changes a little is
+  no config of its own. The first one shows a percentage: how much fuller the
+  drive got, out of what `du` measured. Not rsync's own, which counts a file
+  with two names (hard links: Flatpak, git) twice and so can end at 50%.
+  What it costs: a big file that changes a little is
   copied whole. It's `<stamp>.unfinished` until `syncfs` says it's on the
   drive. When there's an unfinished one, the next backup compares contents
   (`--checksum`), not size and date: a pulled drive can leave a file with

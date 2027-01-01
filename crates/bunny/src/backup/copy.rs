@@ -37,7 +37,8 @@ pub struct Room {
 }
 
 /// Measures your files and the drive: for the first backup, which copies
-/// everything.
+/// everything. Files with several names (hard links) count once, and a virtual
+/// machine's disk counts what it takes, as in the copy.
 pub fn room(root: &Path, drive: &Path, runner: &mut dyn Runner) -> Result<Room> {
     let measure = [
         "du",
@@ -206,6 +207,26 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
              Nothing was changed. Run the same command again."
         );
     }
+    let mut progress = crate::progress::Ticker::new();
+    let doing = if have.unfinished.is_empty() {
+        "Backing up your files"
+    } else {
+        "Backing up your files, after checking what the unfinished backup has"
+    };
+    progress.step(doing, None, None);
+    // Ctrl+C stops du or rsync; bunny stays to say where that leaves things.
+    let careful = crate::interrupt::Careful::start();
+    // The first one copies everything, so it can say how far along it is. How
+    // much a later one will copy isn't known before it has looked at every file.
+    if have.is_empty() {
+        let needed = room(root, folder, runner).ok().and_then(|r| r.needed);
+        if crate::interrupt::happened() {
+            bail!("Not backed up: you stopped it (Ctrl+C). Nothing was copied.");
+        }
+        if let Some(needed) = needed {
+            progress.will_copy(folder, needed);
+        }
+    }
     std::fs::create_dir(&working).with_context(|| {
         format!(
             "Not backed up: couldn't write to {} (is the drive read-only?). Nothing was copied",
@@ -215,18 +236,8 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
     let on_drive = std::fs::File::open(folder)
         .with_context(|| format!("Not backed up: couldn't open {}", folder.display()))?;
 
-    let mut progress = crate::progress::Ticker::new();
-    let doing = if have.unfinished.is_empty() {
-        "Backing up your files"
-    } else {
-        "Backing up your files, after checking what the unfinished backup has"
-    };
-    progress.step(doing, None, None);
-    let (ok, said) = {
-        // Ctrl+C stops rsync; bunny stays to say where that leaves things.
-        let _careful = crate::interrupt::Careful::start();
-        runner.run_quiet(&cmd, &mut |_| {})?
-    };
+    let (ok, said) = runner.run_quiet(&cmd, &mut |_| {})?;
+    drop(careful);
     let unread = match how_it_ended(ok, &said) {
         End::Done { unread } => unread,
         End::CutShort { full } => {
@@ -527,6 +538,15 @@ mod tests {
         let said = "file has vanished: \"/home/you/.cache/x\"\n\
                     rsync warning: some files vanished before they could be transferred (code 24)";
         assert_eq!(how_it_ended(false, said), End::Done { unread: vec![] });
+    }
+
+    #[test]
+    fn ctrl_c_while_measuring_copies_nothing() {
+        crate::interrupt::press_ctrl_c_in_this_test();
+        let (folder, ran, said) = backup(&[], "");
+        assert!(ran.is_empty(), "rsync never started: {ran:?}");
+        assert!(list(folder.path()).is_empty());
+        assert!(said.ends_with("Nothing was copied."), "{said}");
     }
 
     #[test]
