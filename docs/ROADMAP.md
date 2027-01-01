@@ -877,7 +877,7 @@ the fix is in `daily/keep-glibc`):
       links to the release notes. Failure case: the test fails on a page
       without it.
 
-65. [ ] **After a power cut, the same command doesn't install what was left**
+66. [ ] **After a power cut, the same command doesn't install what was left**
     (the daytime test `power-cuts-random`, December 31; worked out January 1
     on the issue "Daytime tests"). The power goes while `bunny apply`
     installs several packages, after the one you asked for is in. The same
