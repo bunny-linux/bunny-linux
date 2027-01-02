@@ -939,14 +939,21 @@ the fix is in `daily/keep-glibc`):
     - Going back to an older change undoes the newer ones as well, because the
       whole system goes back. Its line says so: "Yes, undo this and the 2
       newer ones above it".
+    - The line at the bottom of the screen says it before anything is opened:
+      "Goes back to before this. Newer changes go too. Asks first". Three AIs
+      got the same menu without an explanation (January 2): one expected only
+      that one change to go. All three understood the "Yes" line.
+    - It also says that an undo can be undone. bunny keeps the system from
+      before it, but nothing in the menu said so, and none of the three was
+      sure. So "Yes" gets "Your own files stay, and you can come back from
+      this too", and the system from before an undo is first in the list.
     - The mouse stays on: the maintainer likes it. Limine has a setting to turn
       it off (`mouse: no`), so that can be a line in `bunny.toml` later.
     - Limine 12.9.3 shows folders in folders well (tried in a VM), at most 11
       lines with everything open.
     - To settle while building: versions older than the five stay reachable
-      with `bunny rollback list`, and the menu or the Guide says so; where the
-      system from before an undo goes in the list; whether GRUB's menu, which
-      has no mouse, works the same way.
+      with `bunny rollback list`, and the menu or the Guide says so; whether
+      GRUB's menu, which has no mouse, works the same way.
     - The Guide's "Undo a change" page shows the new steps, and everything that
       names the old entries follows (`boot/limine.rs`, its tests, the VM tests
       that start them).
