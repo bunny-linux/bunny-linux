@@ -200,12 +200,15 @@ switch) installs a new `sys-boot/limine`, bunny puts it in both places
 and after it, a note says where it went. If you signed Limine with your own
 Secure Boot keys ([how](fortnite.md#9-leave-secure-boot-on-limine-only)),
 bunny signs the new one before it goes in place, and the note says that too.
-You don't have to do anything.
+If the menu is locked into Limine (`bunny boot-menu` does that with
+`secure_boot = true`, which `bunny switch`
+[doesn't take with Limine yet](secure-boot.md)), the new one is locked to the
+same menu. You don't have to do anything.
 
 Good to know:
 
-- **If something goes wrong** (the EFI partition is full, or signing
-  fails), the old Limine stays where it is and the computer starts with it.
+- **If something goes wrong** (the EFI partition is full, or locking or
+  signing fails), the old Limine stays where it is and the computer starts with it.
   The note says why, with the commands to run once it's fixed.
 - **Only those two files.** Other programs on the EFI partition, like
   Windows' or the Fortnite start's, are never changed or signed.

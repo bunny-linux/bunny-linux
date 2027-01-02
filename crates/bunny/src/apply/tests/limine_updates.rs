@@ -24,6 +24,18 @@ fn signed_limine(version: &str, cert: &str) -> Vec<u8> {
     bytes
 }
 
+/// A menu's hash, as it is in a Limine locked to that menu.
+fn menu_hash() -> String {
+    "0123456789abcdef".repeat(8)
+}
+
+/// Limine with this menu hash in it, signed with your key.
+fn locked_limine(version: &str, hash: &str) -> Vec<u8> {
+    let mut bytes = signed_limine(version, OWN);
+    bytes.extend(format!("++{hash}\0").into_bytes());
+    bytes
+}
+
 fn put(r: &Path, path: &str, bytes: &[u8]) {
     let path = r.join(path);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -60,11 +72,13 @@ fn your_keys(r: &Path) {
     write(r, DB_CERT, OWN);
 }
 
-/// Records commands; `sbctl sign` signs the file, unless `sbctl_fails`.
+/// Records commands; `sbctl sign` signs the file, unless `sbctl_fails`, and
+/// `limine enroll-config` writes the hash into it, unless `lock_does_nothing`.
 #[derive(Default)]
 struct SbctlRunner {
     commands: Vec<String>,
     sbctl_fails: bool,
+    lock_does_nothing: bool,
     dry: bool,
 }
 
@@ -76,12 +90,22 @@ impl Runner for SbctlRunner {
 
     fn run_quiet(&mut self, cmd: &[String], _: &mut dyn FnMut(&str)) -> Result<(bool, String)> {
         self.commands.push(cmd.join(" "));
+        if cmd[0] == "limine" {
+            let mut bytes = std::fs::read(&cmd[2]).unwrap();
+            assert_eq!(bytes, limine("2"), "the new one, not signed yet");
+            if !self.lock_does_nothing {
+                bytes.extend(format!("++{}\0", cmd[3]).into_bytes());
+                std::fs::write(&cmd[2], bytes).unwrap();
+            }
+            return Ok((true, String::new()));
+        }
         if self.sbctl_fails {
             return Ok((false, "✗ failed signing: no space left\n".into()));
         }
         let file = Path::new(cmd.last().unwrap());
-        assert_eq!(std::fs::read(file).unwrap(), limine("2"), "the new one");
-        std::fs::write(file, signed_limine("2", OWN)).unwrap();
+        let new = std::fs::read(file).unwrap();
+        assert!(new.starts_with(&limine("2")), "the new one");
+        std::fs::write(file, [pe_signed_with(OWN), new].concat()).unwrap();
         Ok((true, String::new()))
     }
 
@@ -171,6 +195,61 @@ fn a_limine_the_package_signed_isnt_signed_again() {
     refresh(r, &mut runner, "sys-boot/limine");
     assert_eq!(read(r, MAIN), signed_limine("2", OWN));
     assert!(runner.commands.is_empty(), "{:?}", runner.commands);
+}
+
+/// Without the lock, a signed Limine would start any menu.
+#[test]
+fn a_locked_limine_stays_locked_to_the_same_menu() {
+    let hash = menu_hash();
+    let root = installed_with_limine(&locked_limine("1", &hash));
+    let r = root.path();
+    your_keys(r);
+    // Somebody changed the menu: the new Limine must not accept this one.
+    write(r, "boot/EFI/limine/limine.conf", "/Evil\n");
+    write(r, "boot/EFI/BOOT/limine.conf", "/Evil\n");
+    let mut runner = SbctlRunner::default();
+    let notes = refresh(r, &mut runner, "sys-boot/limine");
+    for copy in [MAIN, FALLBACK] {
+        assert_eq!(read(r, copy), locked_limine("2", &hash));
+    }
+    // Locked first: the other way round, the lock would break the signature.
+    let tools: Vec<&str> = runner.commands.iter().map(|c| &c[..6]).collect();
+    assert_eq!(tools, ["limine", "sbctl ", "limine", "sbctl "]);
+    assert!(
+        notes.contains("Its menu is locked into it, as before."),
+        "{notes}"
+    );
+}
+
+#[test]
+fn when_the_new_limine_cant_be_locked_the_old_one_stays() {
+    let hash = menu_hash();
+    let old = locked_limine("1", &hash);
+    let root = installed_with_limine(&old);
+    let r = root.path();
+    your_keys(r);
+    // The tool says it worked, but the hash isn't in there.
+    let mut runner = SbctlRunner {
+        lock_does_nothing: true,
+        ..Default::default()
+    };
+    let notes = refresh(r, &mut runner, "sys-boot/limine");
+    for copy in [MAIN, FALLBACK] {
+        assert_eq!(read(r, copy), old);
+    }
+    assert!(!runner.commands.iter().any(|c| c.starts_with("sbctl")));
+    assert!(
+        notes.contains("locking its menu into it didn't work"),
+        "{notes}"
+    );
+    // By hand, the lock comes before the signature too, and it's the old
+    // Limine's: the menu that's there now could be one somebody changed.
+    let lock = notes.find(&format!(
+        "limine enroll-config /boot/EFI/limine/new.efi {hash}\n"
+    ));
+    let sign = notes.find("sbctl sign /boot/EFI/limine/new.efi");
+    assert!(lock.is_some() && lock < sign, "{notes}");
+    no_leftovers(r);
 }
 
 #[test]

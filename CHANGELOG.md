@@ -66,7 +66,7 @@ a minor version can change how things work).
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
   own Secure Boot keys, bunny signs the new one too, before it goes in
-  place. If anything goes wrong, the old one stays and still starts.
+  place, and a menu that's locked into Limine stays locked. If anything goes wrong, the old one stays and still starts.
 - **`bunny.lock` also notes the USE flags each package was built with.** Two
   computers with the same versions can still be built differently, and bunny
   used to call them the same. `bunny diff` now lists those packages and which

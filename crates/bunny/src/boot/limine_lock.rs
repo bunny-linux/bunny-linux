@@ -41,6 +41,17 @@ pub fn is_locked(root: &Path) -> bool {
     !copies.is_empty() && copies.iter().all(|copy| copy.own_menu().is_some())
 }
 
+/// The hash of the menu locked into this Limine, if there is one.
+///
+/// Limine keeps room for it as text: 128 digits, all zeros until a menu is
+/// locked in. Nothing else in the program is that long and made of hex digits.
+pub(crate) fn locked_hash(program: &[u8]) -> Option<&str> {
+    program
+        .split(|byte| !byte.is_ascii_hexdigit())
+        .find(|digits| digits.len() == 128 && digits.iter().any(|digit| *digit != digits[0]))
+        .and_then(|digits| std::str::from_utf8(digits).ok())
+}
+
 /// Turns a fresh Limine (the file) into the one to start with: with the
 /// menu's hash in it, if there is one, and signed.
 type MakeReady = dyn Fn(&Path, Option<&str>) -> Result<()>;
@@ -59,8 +70,9 @@ fn follow_with(root: &Path, menu: &str, make_ready: &MakeReady) -> Result<()> {
         copy.follow(root, lock.then_some(menu), make_ready)
             .map_err(|why| {
                 anyhow!(
-                    "Limine's menu was written, but /boot/{} still has the one from before: \
-                     {why:#}. Once that's fixed, and before you restart, run: {} bunny boot-menu",
+                    "Your boot menu couldn't be locked into /boot/{}: {why:#}. Limine still has \
+                     the menu from before, so what just changed may not start. Once that's \
+                     fixed, run this before you restart: {} bunny boot-menu",
                     copy.name,
                     crate::security::admin()
                 )
@@ -330,6 +342,17 @@ mod tests {
         let program = r.join(folder).join("BOOTX64.EFI");
         assert!(fits(r, &program, Some(&hash)).unwrap(), "{folder}");
         assert_eq!(std::fs::read_dir(r.join(folder)).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn the_lock_is_found_in_the_program() {
+        let hash = "0123456789abcdef".repeat(8);
+        let program = |room: &str| format!("MZ Limine ++{room}\0more").into_bytes();
+        assert_eq!(locked_hash(&program(&hash)), Some(hash.as_str()));
+        // Nothing locked in, and something that's only part of a hash.
+        assert_eq!(locked_hash(&program(&"0".repeat(128))), None);
+        assert_eq!(locked_hash(&program(&hash[1..])), None);
+        assert_eq!(locked_hash(&limine("first")), None);
     }
 
     #[test]

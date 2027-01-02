@@ -4147,8 +4147,11 @@ instead of assuming. btrfs stays required for undo.
                 the menu can't be locked again, while the kernels in `/boot`
                 did change. Keep the keys through an undo, or undo without
                 touching what the locked menu starts.
-              - An update of Limine (`apply/limine_code.rs`) has to build the
-                locked copies anew, not put a signed one without a lock there.
+              - [~] An update of Limine (`apply/limine_code.rs`) has to build
+                the locked copies anew, not put a signed one without a lock
+                there (`daily/limine-update-locked`).
+                Still open: when `/boot` isn't mounted during the update,
+                the commands bunny gives don't lock the menu.
               - `bunny switch` must not sign kernels after the hashes are made.
               - `bunny status` and `bunny secure-boot enroll` know a locked
                 menu, and the Guide's page says what it protects.
