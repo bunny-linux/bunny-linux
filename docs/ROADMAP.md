@@ -1841,6 +1841,8 @@ go into 0.2:
        (`daily/backup-leave-out`).
      - [~] Two computers with the same name each keep a folder of their own
        (`daily/backup-same-name`), so old backups can be thinned out safely.
+     - [~] Old backups thinned out like the earlier versions, after each new
+       one (`daily/backup-thin-out`).
      - [ ] A drive in Windows' format (exFAT, NTFS).
      - [~] Your bunny config (`/etc/bunny`) goes along in each backup, and
        the Guide says how to install a new computer from it

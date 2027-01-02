@@ -16,6 +16,7 @@
 //! - [`named`]: finding and mounting the drive that's named in the config.
 //! - [`leave_out`]: what the config says not to copy.
 //! - [`copy`]: making one.
+//! - [`thin`]: removing old ones, so the drive doesn't fill up.
 //! - [`last`]: when the last one was made, for `bunny status`.
 
 pub mod restore;
@@ -25,6 +26,7 @@ pub mod drive;
 pub mod last;
 pub mod leave_out;
 pub mod named;
+pub mod thin;
 pub mod whose;
 
 use std::path::Path;

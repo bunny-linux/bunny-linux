@@ -1,4 +1,5 @@
-//! Which earlier versions to keep as they age.
+//! Which earlier versions to keep as they age. Backups on another drive go by
+//! the same rule ([`crate::backup::thin`]).
 //!
 //! Everything from the last day (the service takes one an hour, and one
 //! taken by hand stays too), then one a day for a month, then one a week.
