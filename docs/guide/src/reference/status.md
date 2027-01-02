@@ -151,6 +151,11 @@ when your config names a drive. Plug the drive in and run `bunny backup`.
 To stop the warning, take `drive` out of `[backup]`. The 7 days can't be
 changed yet.
 
+**⚠** "backed up 5 hours ago, but the last try didn't work": a backup bunny
+started by itself ([`[backup] every`](config.md#backup)) failed, for example
+because the drive is full. The command under it shows why. It goes away with
+the next backup that works, by itself or by hand.
+
 bunny doesn't look at the drive for this, because it's usually unplugged. It
 writes the time down in `/var/log/bunny/last-backup` after each backup. So
 backups you deleted from the drive, or a drive that broke, don't show here;

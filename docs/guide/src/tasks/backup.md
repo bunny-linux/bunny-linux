@@ -205,8 +205,9 @@ programs pick up your settings.
 
 ## What it can't do
 
-- **It's not automatic.** You run step 3 yourself. Bunny Linux doesn't
-  schedule backups (yet); a weekly reminder in your calendar works.
+- **It's not automatic.** You run step 3 yourself. After bunny 0.3.0, [`bunny
+  backup`](backup-to-a-drive.md#4-back-up-by-itself-every-hour) can back up
+  your files by itself; until then, a weekly reminder in your calendar works.
 - **One copy, not a history.** The drive has the newest version of each
   file; a file you changed by mistake is overwritten at the next copy. For
   older versions on the same drive, turn on [earlier

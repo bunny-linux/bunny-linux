@@ -44,12 +44,13 @@ Everything bunny writes, so nothing is a mystery.
 | `/mnt/<a drive's name>` | Only when you run [`bunny disk --use`](../tasks/open-a-drive.md): an empty folder, and the drive mounted there. If mounting fails, the folder is removed again. bunny shows the line for `/etc/fstab` and doesn't write it. |
 | `/var/log/bunny/<time>-services.log` | What OpenRC printed (`rc-update`, `rc-service`) when a switch enabled and started services or set up the console font. |
 | `/var/log/bunny/<time>-download-<name>.log` | `emaint sync`'s full output when a new repository is downloaded. |
-| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home` except what's in `[backup] leave_out`. After each new one, bunny removes ones that were cut short and [old ones](../tasks/backup-to-a-drive.md#old-backups-go-by-themselves): it keeps one a day for a month, then one a week. |
-| `/var/log/bunny/last-backup` | When the last `bunny backup` that finished was started, for the **Backup** line of `bunny status`. |
+| `/etc/init.d/bunny-backup`, `/etc/runlevels/default/bunny-backup` | Only with [`[backup] every`](config.md#backup): the service that runs `bunny backup` by itself. Removed when you turn it off. It writes only problems, to `/var/log/bunny/backup.log`. |
+| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md), or turned on `[backup] every`: one folder per backup, with all of `/home` except what's in `[backup] leave_out`. After each new one, bunny removes ones that were cut short and [old ones](../tasks/backup-to-a-drive.md#old-backups-go-by-themselves): it keeps one a day for a month, then one a week. |
+| `/var/log/bunny/last-backup` | When the last `bunny backup` that finished was started, for the **Backup** line of `bunny status`. `last-backup-failed` next to it is there when the last one by itself failed. |
 | `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
 | `Bunny backups/<computer>/which-home.txt` on another drive | With the first `bunny backup`: the UUID of the file system `/home` is on, so a second computer with the same name gets a folder of its own (`<computer> 2`). |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
-| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#5-get-files-back): a new folder with all the files one backup has from `/home`, never one that was there already. |
+| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#6-get-files-back): a new folder with all the files one backup has from `/home`, never one that was there already. |
 
 ## The package.use takeover
 
@@ -87,7 +88,7 @@ config, nothing is lost:
 |---|---|
 | Snapshot | `btrfs subvolume snapshot -r / /.snapshots/bunny-<time>` |
 | Earlier versions of your files, if turned on (every hour, by the service) | `btrfs subvolume create /home/.earlier-versions` (the first time), `btrfs subvolume snapshot -r /home /home/.earlier-versions/<time>`, `btrfs subvolume delete /home/.earlier-versions/<time>` for the ones that go |
-| Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/`, and `rm -rf --one-file-system` for each old backup that goes |
+| Back up your files to another drive (only when you run `bunny backup`, or with `[backup] every`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/`, and `rm -rf --one-file-system` for each old backup that goes |
 | Open a drive (only when you run `bunny disk --use`) | `lsblk` and `blkid -p` to see what's on each drive, then `mount -t <its format> -o nosuid,nodev UUID=<its number> /mnt/<its name>` (`mount <folder>` if `/etc/fstab` has it already) |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |

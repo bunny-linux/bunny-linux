@@ -17,7 +17,7 @@ use crate::apply::Runner;
 const EVERY: i64 = 3_600;
 /// How often the loop looks at the clock. Short, because a computer that
 /// slept doesn't count the time asleep in a plain wait.
-const LOOK_EVERY: Duration = Duration::from_secs(60);
+pub(crate) const LOOK_EVERY: Duration = Duration::from_secs(60);
 /// Below this much free room no new one is taken…
 const LOW_FREE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// …or below this share of the disk free.
@@ -149,19 +149,20 @@ pub fn take_now(root: &Path, runner: &mut dyn Runner, now: i64) -> Result<String
     Ok(said.join("; "))
 }
 
-/// Whether it's time for a new one: an hour after the last try (it may
+/// Whether it's time for a new one, when there's one every `every` seconds
+/// (an hour, in what follows): an hour after the last try (it may
 /// have failed: then it waits an hour too, rather than trying every
 /// minute), or, when the service has only just started, an hour after the
 /// newest there is. Also when that time is in the future: the clock went
 /// back.
-pub fn due(newest: Option<i64>, last_try: Option<i64>, now: i64) -> bool {
+pub fn due(newest: Option<i64>, last_try: Option<i64>, now: i64, every: i64) -> bool {
     match last_try.or(newest) {
         None => true,
-        Some(last) => now - last >= EVERY || last > now + LOOK_EVERY.as_secs() as i64,
+        Some(last) => now - last >= every || last > now + LOOK_EVERY.as_secs() as i64,
     }
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
@@ -181,7 +182,7 @@ pub fn keep_taking(root: &Path) -> ! {
     loop {
         let now = now();
         let newest = list(root).last().map(|v| v.taken);
-        if due(newest, last_try, now) {
+        if due(newest, last_try, now, EVERY) {
             last_try = Some(now);
             let stamp = crate::commands::timestamp_at(now);
             match take_now(root, &mut runner, now) {
@@ -264,14 +265,14 @@ mod tests {
 
     #[test]
     fn due_once_an_hour_and_when_the_clock_went_back() {
-        assert!(due(None, None, NOW));
-        assert!(!due(Some(NOW - 1_800), None, NOW));
-        assert!(due(Some(NOW - 3_600), None, NOW));
+        assert!(due(None, None, NOW, EVERY));
+        assert!(!due(Some(NOW - 1_800), None, NOW, EVERY));
+        assert!(due(Some(NOW - 3_600), None, NOW, EVERY));
         // A failed try waits an hour too, instead of trying every minute.
-        assert!(!due(Some(NOW - 7_200), Some(NOW - 60), NOW));
-        assert!(!due(None, Some(NOW - 60), NOW));
+        assert!(!due(Some(NOW - 7_200), Some(NOW - 60), NOW, EVERY));
+        assert!(!due(None, Some(NOW - 60), NOW, EVERY));
         // The clock was set back a day: the newest is "tomorrow".
-        assert!(due(Some(NOW + 86_400), None, NOW));
+        assert!(due(Some(NOW + 86_400), None, NOW, EVERY));
     }
 
     #[test]

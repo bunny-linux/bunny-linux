@@ -578,6 +578,15 @@ impl Diff<'_> {
             }
             None => {}
         }
+        match p.backup_service {
+            Some(crate::backup::by_itself::Change::Add(_)) => {
+                edits.push_str("    • take `every` out of [backup]\n");
+            }
+            Some(crate::backup::by_itself::Change::Remove) => {
+                edits.push_str("    • set `every = \"hour\"` (or \"day\") under [backup]\n");
+            }
+            None => {}
+        }
         if !p.security.is_empty() {
             edits.push_str(
                 "    • remove the [security] section (bunny then leaves admin rights as they are)\n",
@@ -730,6 +739,22 @@ fn other_settings(p: &Plan) -> String {
             "config only",
             "earlier versions of your files",
             &format!("can't be kept here: {why}"),
+        ),
+        None => {}
+    }
+    let backup_service = format!("the {} service", crate::backup::by_itself::SERVICE);
+    match p.backup_service {
+        Some(crate::backup::by_itself::Change::Add(_)) => side_line(
+            &mut lines,
+            "config only",
+            &backup_service,
+            "backs up your files by itself; not set up yet",
+        ),
+        Some(crate::backup::by_itself::Change::Remove) => side_line(
+            &mut lines,
+            "system only",
+            &backup_service,
+            "no `every` under [backup] in your config; a switch removes it",
         ),
         None => {}
     }
@@ -1021,6 +1046,13 @@ mod tests {
         });
         add("earlier_versions can't", &|p| {
             p.earlier_versions = Some(crate::earlier::Change::CantHere("why".into()))
+        });
+        add("backup_service add", &|p| {
+            let every = crate::backup::by_itself::Every::Hour;
+            p.backup_service = Some(crate::backup::by_itself::Change::Add(every))
+        });
+        add("backup_service remove", &|p| {
+            p.backup_service = Some(crate::backup::by_itself::Change::Remove)
         });
         add("microcode_images", &|p| {
             p.microcode_images = vec!["6.12.1".into()]

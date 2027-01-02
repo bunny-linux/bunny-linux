@@ -30,15 +30,16 @@ a minor version can change how things work).
   `/home`, next to what's already on the drive, and a file that didn't
   change takes no room twice. Two computers can share a drive, also when they
   have the same name. A drive pulled out halfway never leaves
-  something that looks like a finished backup. ext4 and btrfs drives, run by
-  hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
+  something that looks like a finished backup. ext4 and btrfs drives. Name the
+  drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the
   drive, backs up and unmounts it again. Folders you don't need a copy of stay
   out with `leave_out = ["~/Downloads"]` under `[backup]`. Old backups go by
   themselves after each new one: bunny keeps one a day for a month, then one a
-  week. `bunny status` says how long
+  week. With `every = "hour"` (or `"day"`) it backs up by itself whenever the
+  drive is plugged in. `bunny status` says how long
   ago the last backup was, and warns after 7 days when the config names a
-  drive.
+  drive, or at once when a backup by itself failed.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's

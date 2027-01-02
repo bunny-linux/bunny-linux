@@ -10,6 +10,9 @@ use std::path::Path;
 /// One line: the name of the newest finished backup (`YYYYMMDD-HHMMSS`, UTC).
 const RECORD: &str = "var/log/bunny/last-backup";
 
+/// There when the last backup that bunny started by itself failed.
+const FAILED: &str = "var/log/bunny/last-backup-failed";
+
 /// The last backup is this old (seconds) before `bunny status` warns.
 pub const LATE_AFTER: i64 = 7 * 86_400;
 
@@ -21,6 +24,8 @@ pub struct Shown {
     /// The config names a drive. Without one, backups are something you do
     /// now and then by hand, and an old one is no reason to warn.
     pub drive_named: bool,
+    /// The last one bunny started by itself didn't work.
+    pub failed: bool,
 }
 
 impl Shown {
@@ -34,7 +39,11 @@ pub fn shown(root: &Path, drive_named: bool) -> Option<Shown> {
     let made = std::fs::read_to_string(root.join(RECORD))
         .ok()
         .and_then(|name| crate::earlier::stamp_time(name.trim()));
-    (drive_named || made.is_some()).then_some(Shown { made, drive_named })
+    (drive_named || made.is_some()).then_some(Shown {
+        made,
+        drive_named,
+        failed: drive_named && root.join(FAILED).exists(),
+    })
 }
 
 /// Writes down that the backup called `name` is finished.
@@ -44,7 +53,21 @@ pub fn record(root: &Path, name: &str) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     // Readable for everyone: `bunny status` runs as your user.
-    crate::atomic::write_with_mode(&path, format!("{name}\n"), 0o644)
+    crate::atomic::write_with_mode(&path, format!("{name}\n"), 0o644)?;
+    match std::fs::remove_file(root.join(FAILED)) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err),
+        _ => Ok(()),
+    }
+}
+
+/// Writes down that a backup bunny started by itself failed, until the next
+/// one that works.
+pub fn record_failure(root: &Path) -> std::io::Result<()> {
+    let path = root.join(FAILED);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, "")
 }
 
 #[cfg(test)]
@@ -64,8 +87,27 @@ mod tests {
         let made = crate::earlier::stamp_time("20270101-190500");
         assert!(made.is_some());
         for drive_named in [true, false] {
-            assert_eq!(shown(r, drive_named), Some(Shown { made, drive_named }));
+            assert_eq!(
+                shown(r, drive_named),
+                Some(Shown {
+                    made,
+                    drive_named,
+                    failed: false
+                })
+            );
         }
+    }
+
+    #[test]
+    fn a_failure_counts_until_a_backup_works() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        record(r, "20261230-120000").unwrap();
+        record_failure(r).unwrap();
+        let after = shown(r, true).unwrap();
+        assert!(after.failed && after.made.is_some());
+        record(r, "20261230-130000").unwrap();
+        assert!(!shown(r, true).unwrap().failed);
     }
 
     #[test]
@@ -83,6 +125,7 @@ mod tests {
             Shown {
                 made: Some(now - age),
                 drive_named,
+                failed: false,
             }
             .late(now)
         };

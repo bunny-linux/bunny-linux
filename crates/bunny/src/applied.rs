@@ -80,6 +80,15 @@ pub fn save(root: &Path, config: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Where the config of the last switch lives; nothing before the first one.
+pub fn config_path(root: &Path) -> Option<PathBuf> {
+    let dir = root.join(DIR);
+    let path = std::fs::read_to_string(dir.join(PATH_FILE)).ok()?;
+    dir.join(CONFIG)
+        .is_file()
+        .then(|| PathBuf::from(path.trim()))
+}
+
 /// Keeps `text`, the config as it was before `bunny add`/`remove` edited
 /// it, for undoing the very first switch. Only when no switch has kept an
 /// applied copy yet (after that, each switch's copy is the one to go back to).

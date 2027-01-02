@@ -1,0 +1,40 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# Bunny Linux: backs up your files by itself (installed by bunny).
+#
+# When the last backup is old enough (`every` under [backup] in bunny.toml)
+# and the drive named there is plugged in, it does what `bunny backup` does.
+# To turn it off: take `every` out of [backup], then `doas bunny switch`.
+
+# shellcheck disable=SC2034  # read by openrc-run
+description="Backs up your files to the drive in your config (bunny)"
+supervisor=supervise-daemon
+# start_pre picks the bunny that's there; this is for stopping.
+command="/usr/bin/bunny"
+command_args="backup --keep-going"
+# What goes well is in `bunny status`; only problems are written down.
+error_log="/var/log/bunny/backup.log"
+# After everything else: you shouldn't notice that it's running.
+supervise_daemon_args="--nicelevel 19 --ionice 2:7"
+# If it stops by itself, try again after a minute.
+respawn_delay=60
+# Stopped during a backup, it still has to unmount the drive, and a slow one
+# takes a while to write the last of it.
+retry="SIGTERM/60/SIGKILL/5"
+
+depend() {
+    need localmount
+    after bootmisc
+}
+
+start_pre() {
+    checkpath -d -m 0755 /var/log/bunny
+    for bunny in /usr/bin/bunny /usr/local/bin/bunny; do
+        if [ -x "$bunny" ]; then
+            command="$bunny"
+            return 0
+        fi
+    done
+    eerror "bunny isn't installed, so your files aren't backed up"
+    return 1
+}

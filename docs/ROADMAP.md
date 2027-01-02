@@ -1828,8 +1828,9 @@ go into 0.2:
      (DESIGN.md says why). Next, each its own PR:
      - [~] On a full drive, name what a cut-short backup left behind
        (`daily/backup-full-drive`).
-     - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
-       it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
+     - [~] `[backup]` names the drive (by its UUID, so bunny finds and mounts
+       it), hourly by itself (`daily/backup-hourly`),
+       "Backed up 20 minutes ago" in `bunny status`,
        and old backups thinned out like the earlier versions. The first part,
        naming the drive, is in `daily/backup-named-drive` [~]; the `bunny
        status` line is in `daily/backup-status` [~]. Before
@@ -1843,6 +1844,10 @@ go into 0.2:
        (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [~] Old backups thinned out like the earlier versions, after each new
        one (`daily/backup-thin-out`).
+     - [ ] `bunny import` leaves `drive`, `every` and `leave_out` out of the
+       config it writes, so the next switch would turn hourly backups off
+       (the plan shows it). bunny keeps the config of the last switch
+       (`applied.rs`): take them from there.
      - [ ] A drive in Windows' format (exFAT, NTFS).
      - [~] Your bunny config (`/etc/bunny`) goes along in each backup, and
        the Guide says how to install a new computer from it

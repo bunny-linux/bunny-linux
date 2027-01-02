@@ -18,7 +18,8 @@ At the end of this page you'll have:
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
 - the same command to run again whenever you like: plug the drive in, run
-  `bunny backup`, unplug it;
+  `bunny backup`, unplug it. Or no command at all: every hour, or every day,
+  by itself;
 - a line in `bunny status` that says how long ago that was.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
@@ -258,8 +259,8 @@ doas nano /etc/bunny/bunny.toml
 ```
 
 (If you already have a `[backup]` section, the message shows only the `drive`
-line, and it goes right under `[backup]`.) You don't need `bunny switch`:
-only `bunny backup` and `bunny status` read it.
+line, and it goes right under `[backup]`.) You don't need `bunny switch`
+for this line.
 
 **What a UUID is:** a number the drive got when it was formatted. Names like
 `sdb1` can change each time you plug something in; this one stays. If the
@@ -331,7 +332,95 @@ When the last one is more than 7 days old, the line warns you instead:
 It only warns when your config names a drive. Without one, the line starts
 with `·` and only says how old the last backup is.
 
-## 4. Leave folders out
+## 4. Back up by itself, every hour
+
+*Optional. Without it, your files are only backed up when you run `bunny
+backup`, and `bunny status` reminds you after 7 days.*
+
+This needs the `drive` line from step 3, and one backup on that drive that you
+started yourself. On your computer, as your user:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add an `every` line under `[backup]`, above or below the `drive` line you have:
+
+```toml
+[backup]
+every = "hour"
+```
+
+`"day"` instead of `"hour"` backs up once a day. Save, close, then:
+
+```sh
+bunny switch
+```
+
+It shows what it will do, and asks:
+
+```text
+Backups by themselves ([backup] every):
+  + the bunny-backup service: every hour, when the drive in your config is
+    plugged in, what `bunny backup` does.
+    The first backup to a drive is still yours to start: bunny backup
+```
+
+From now on, a **service** (a program that runs in the background) looks once a
+minute. When the last backup is an hour old and the drive is there, it mounts
+the drive, backs up, and unmounts it again.
+
+- **You can leave the drive plugged in,** or plug it in now and then. When it's
+  there again and the last backup is over an hour old, a new one starts within
+  a minute or two.
+- **Before you unplug it,** see whether a backup is running: `pgrep -x rsync`
+  prints nothing when there's none. If you do pull it out halfway, the backups
+  before it stay whole, and the next one goes on from there.
+- **You shouldn't notice it.** Everything else on the computer goes first.
+- **The same rules as by hand:** the folders in `leave_out` stay out, old
+  backups go, and a full drive loses none of your backups. Changing `drive`,
+  `leave_out`, or `"hour"` to `"day"` counts from the next backup on, without a
+  switch.
+
+**Check it worked:** an hour later, with the drive plugged in:
+
+```sh
+bunny status
+```
+
+You should see:
+
+```text
+✓ Backup        backed up 20 minutes ago
+```
+
+> **If you see this:**
+>
+> ```text
+> ⚠ Backup        backed up 5 hours ago, but the last try didn't work
+>                 What went wrong:
+>                   doas tail /var/log/bunny/backup.log
+> ```
+>
+> The command under it shows why, in the same words as `bunny backup`. The boxes
+> in steps 2 and 3 say what to do. bunny tries again an hour later (with
+> `"day"`, a day later), or as soon as you unplug the drive and plug it in
+> again. To try right away: `bunny backup`.
+
+> **If you see this** in that log:
+>
+> ```text
+> ✗ Not backed up: this computer has no backup on that drive yet, and the first one is yours to start.
+> ```
+>
+> A new drive, or one you formatted again. bunny doesn't fill a drive you didn't
+> say yes to. Run `bunny backup` once and answer the question; the rest goes by
+> itself.
+
+**To turn it off,** take the `every` line out and run `bunny switch`. The
+backups on the drive stay.
+
+## 5. Leave folders out
 
 *Optional. Without it, everything in `/home` is copied, also downloads and
 games you could get again, so the drive fills up sooner.*
@@ -359,7 +448,7 @@ leave_out = ["~/Downloads", "~/.cache"]
   name somewhere else, like `~/work/Downloads`, is still copied.
 
 `~/.cache` holds what programs can make or download again, so it's a good
-first one. You don't need `bunny switch`: only `bunny backup` reads the list.
+first one. You don't need `bunny switch`: each backup reads the list again.
 
 > **Warning:** what you leave out is in no new backup. If the computer's drive
 > dies, it's gone. So leave out only what you can get again.
@@ -399,7 +488,7 @@ its room on the drive until you delete the backups that have it.
 > Name one folder or file for each entry, then run the backup again. Nothing was
 > copied, because bunny doesn't guess what you meant.
 
-## 5. Get files back
+## 6. Get files back
 
 Mount the drive as in step 1, also when bunny mounts it for backups: bunny
 unmounts it again each time. The backups are ordinary folders. To see them:
@@ -492,7 +581,7 @@ doas rsync -aHS "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /
 > for a new system, not for one you've been using.
 
 Your programs and settings come back another way: [step
-5](#5-get-your-system-back-on-a-new-computer).
+7](#7-get-your-system-back-on-a-new-computer).
 
 `-a` and `-H` keep owners, permissions, times and links as they were. `-S`
 keeps a virtual machine's disk from growing: a disk that says 100 GB but has
@@ -506,9 +595,9 @@ belong to. The first user on a Bunny install has the same number every time.
 If your files turn out to belong to someone else, `doas chown -R <you>:
 /home/<you>` makes them yours.
 
-## 5. Get your system back, on a new computer
+## 7. Get your system back, on a new computer
 
-*For when the computer is gone, or its disk is dead. Your files are step 4;
+*For when the computer is gone, or its disk is dead. Your files are step 6;
 this is for your programs and settings. If your config is on GitHub, you can
 [install from there](../reference/install.md#your-config) instead.*
 
@@ -549,7 +638,7 @@ It checks the config before anything is erased:
 > that's mounted, so leave the backup drive mounted until the install is
 > done.
 
-Give the same user name as before, so your files are yours again in step 4.
+Give the same user name as before, so your files are yours again in step 6.
 
 **On your new system**, after the restart: mount the drive as in step 1, and
 bring over the files that belong to your config but aren't in `bunny.toml`
@@ -584,8 +673,8 @@ bunny switch
 
 ## What it can't do
 
-- **It's not automatic yet.** You run it. Every hour, or when you plug the
-  drive in, is planned.
+- **By itself: every hour or every day,** nothing else yet. It doesn't wait for
+  a laptop to be on its charger.
 - **`bunny status` doesn't look at the drive.** It says when a backup last
   finished, not whether the drive still works. Once in a while, mount it and
   open a file from the newest backup.
