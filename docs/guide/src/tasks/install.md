@@ -388,8 +388,38 @@ Type a number and press Enter (Enter alone picks the number in brackets).
 - **3, stop:** nothing changes, and settings added earlier in this switch
   are taken back out of `bunny.toml`.
 
-Then the switch runs again on its own. If the program needs more settings
-after that (the section above), bunny asks about those next.
+Then the switch goes on by itself. After answer 2 it goes straight to the
+install list, because nothing you said yes to has changed. Answer 1 changes
+`bunny.toml`, so the plan is shown again. If the program needs settings too
+(the section above), bunny asks about those next.
+
+**When it holds back several,** you get one list and one question. emerge
+only ever names the first, so bunny looks for the rest before it asks. That
+can take a minute or two:
+
+```text
+  bunny.lock is in the way. Looking for everything it holds back…
+
+✗ bunny.lock is holding back 3 packages:
+    a newer nspr, which firefox needs (you have 4.38.2)
+    a newer nss, which firefox needs (you have 3.120)
+    a newer libaom, which firefox needs (you have 3.13.1)
+  bunny.lock keeps every package at the version you have. Anything newer
+  counts as an update, and updates wait for `bunny update`.
+
+  What would you like to do?
+    1) Let all 3 in for this switch. Only these are let through; everything
+       else stays as bunny.lock says, and the lock then records the new versions.
+    2) Stop here. Nothing is changed.
+  Choose 1 or 2 [2]:
+```
+
+When some of them can stay at the slot you have, "Keep" is the first answer
+here too. It names what stays, and bunny asks again if something else is
+still held back after that.
+
+**To check that it worked:** the switch ends with `✓ This system now matches
+/etc/bunny/bunny.toml.`, and `bunny status` shows ✓ next to Versions.
 
 The same works for any choice of version a program makes with a flag:
 `llvm_slot_*`, `python_single_target_*`, `lua_single_target_*`.
@@ -400,7 +430,8 @@ The same works for any choice of version a program makes with a flag:
 > run the command without `--yes` to choose option 2, or update everything
 > on purpose with `doas bunny update`.
 
-What this can't do yet: it doesn't pick an option for you, and with
+What this can't do yet: you can't let in some packages of a list and not the
+others, it doesn't pick an option for you, and with
 `--yes` there's no way to say "let it in" (only by running without
 `--yes`). To check whether your lock is holding something back right now,
 run the switch without `--yes`: the question above is the check.

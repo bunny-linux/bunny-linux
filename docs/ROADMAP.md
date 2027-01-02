@@ -668,7 +668,7 @@ after 28 and 29.
     Already right, and the example to follow: a single USE flag, testing
     version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
     developer mode (`commands/report.rs`).
-54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+54. [~] **When bunny.lock holds back several packages, ask once** (the G16,
     December 29: the newest Firefox needed newer nspr, nss and libaom).
     emerge names only the first package that's held back, so bunny asked
     about each in a round of its own: the whole plan again, "Apply these
@@ -681,6 +681,9 @@ after 28 and 29.
     answer changed. bunny.lock still never lets anything through without
     asking. VM test: three held packages, one question; a no changes
     nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+    (`daily/lock-ask-once`. Found on the way, and fixed there: when a program
+    needed a testing version as well, emerge words the lock's hold another
+    way, and bunny didn't recognise it and stopped.)
 55. [~] **The daytime undo cycles are still red after fixes 46 and 47**
     (issue "Daytime tests", December 29, twice: the same 12 checks). The
     undo itself works: the VM starts again and `tree` is gone. Now that
