@@ -1774,6 +1774,8 @@ go into 0.2:
        a folder.
      - [~] How far along the first backup is, as a percentage
        (`daily/backup-percent`).
+     - [~] Folders left out of it, `[backup] leave_out`
+       (`daily/backup-leave-out`).
      - [~] Two computers with the same name each keep a folder of their own
        (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [ ] A drive in Windows' format (exFAT, NTFS).

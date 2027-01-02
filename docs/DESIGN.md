@@ -589,6 +589,14 @@ and never touches `@home`; bringing back a file never touches the system.
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
   and `bunny status` read the setting; `plan`, `diff` and `switch` have
   nothing to do for it.
+- `[backup] leave_out` names folders and files that aren't copied
+  (`backup::leave_out`): `~/<path>` in everybody's home folder, since a backup
+  runs as root and has no one person's `~`, or a full path in `/home`. Exact
+  paths, no patterns: a pattern that matches too much is only noticed when a file
+  is missing. bunny looks the paths up itself, because du's patterns and
+  rsync's don't mean the same. What's left out is said at every backup; an entry
+  that isn't there is a warning (a config can be shared by several
+  computers), a mistake stops the backup.
 - `bunny status`: `Backup`, from `/var/log/bunny/last-backup` (the newest
   finished backup's name), because the drive is usually unplugged. In
   `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
@@ -596,8 +604,8 @@ and never touches `@home`; bringing back a file never touches the system.
   named; a backup made by hand once shouldn't warn forever.
 - Next steps (roadmap item 19, in order): backups
   run by themselves; other formats,
-  a blank drive, a NAS, the space limit; the schedule and leave-out list
-  from the maintainer's choices come with them.
+  a blank drive, a NAS, the space limit; the other schedules and "only the
+  folders I pick" from the maintainer's choices come with them.
 
 ### Seeing your drives (current behaviour, the first step of `bunny disk`)
 

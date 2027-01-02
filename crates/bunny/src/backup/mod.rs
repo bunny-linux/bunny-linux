@@ -13,12 +13,14 @@
 //! - [`whose`]: which folder on the drive is this computer's.
 //! - [`drive`]: whether a folder is on a drive that can hold them.
 //! - [`named`]: finding and mounting the drive that's named in the config.
+//! - [`leave_out`]: what the config says not to copy.
 //! - [`copy`]: making one.
 //! - [`last`]: when the last one was made, for `bunny status`.
 
 pub mod copy;
 pub mod drive;
 pub mod last;
+pub mod leave_out;
 pub mod named;
 pub mod whose;
 
