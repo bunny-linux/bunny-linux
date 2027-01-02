@@ -16,7 +16,8 @@ At the end of this page you'll have:
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
 - the same command to run again whenever you like: plug the drive in, run
-  `bunny backup`, unplug it.
+  `bunny backup`, unplug it;
+- a line in `bunny status` that says how long ago that was.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
 > it, unless the drive itself is encrypted.
@@ -106,6 +107,22 @@ hold several computers' backups. The last folder is when the backup was made:
 year, month, day, then the time, in UTC (the world's common time, so the
 folders stay in order when the clocks change).
 
+**Two computers with the same name** don't share a folder: the second one
+gets `desktop 2`. bunny tells them apart by the UUID of the file system
+`/home` is on (the number it got when it was formatted), which it writes in
+`which-home.txt` in each computer's folder. Leave that file there.
+
+So a computer you give a new name goes on in the folder it had. A computer
+you **installed again** has a new `/home`, so it starts a new folder with a
+full first backup, and the old backups stay as they are until you delete
+them. The question before that first backup then ends with:
+
+```text
+  This drive already has backups for a computer called "desktop": another
+  one, or this one before you reinstalled it. They stay as they are.
+  The new ones go in "desktop 2".
+```
+
 **Why each backup is complete but takes little room:** bunny uses `rsync`.
 A file that's the same as in the backup before isn't copied again: both
 folders point at the one copy on the drive (a **hard link**). The file is
@@ -119,6 +136,11 @@ only gone when every backup that has it is.
 >
 > Usually the drive isn't mounted, so `/mnt/backup` is only an empty folder
 > on your own disk. Do step 1 again. Nothing was changed.
+>
+> If the drive is mounted there, part of your own files are on it too:
+> another partition of it belongs to your system, or btrfs joined it with your
+> system's drive. To see which drives btrfs joined: `doas btrfs filesystem
+> show`. Back up to another drive.
 
 > **If you see this:**
 >
@@ -186,7 +208,7 @@ doas nano /etc/bunny/bunny.toml
 
 (If you already have a `[backup]` section, the message shows only the `drive`
 line, and it goes right under `[backup]`.) You don't need `bunny switch`:
-only `bunny backup` reads it.
+only `bunny backup` and `bunny status` read it.
 
 **What a UUID is:** a number the drive got when it was formatted. Names like
 `sdb1` can change each time you plug something in; this one stays. If the
@@ -233,6 +255,30 @@ where: close it there before you unplug the drive.
 >
 > bunny was stopped from outside before it could unmount the drive, and a
 > program still has a file on it open. Restarting the computer clears that.
+
+**How old is the last one?** On your computer, as your user, with or without
+the drive:
+
+```sh
+bunny status
+```
+
+You should see this line among the others:
+
+```text
+✓ Backup        backed up 20 minutes ago
+```
+
+When the last one is more than 7 days old, the line warns you instead:
+
+```text
+⚠ Backup        last backed up 9 days ago
+                Plug the drive in, then run:
+                  bunny backup
+```
+
+It only warns when your config names a drive. Without one, the line starts
+with `·` and only says how old the last backup is.
 
 ## 4. Leave folders out
 
@@ -342,8 +388,11 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 ## What it can't do
 
 - **It's not automatic yet.** You run it. Every hour, or when you plug the
-  drive in, is planned, and so is a line in `bunny status` that says how old
-  the last backup is.
+  drive in, is planned.
+- **`bunny status` doesn't look at the drive.** It says when a backup last
+  finished, not whether the drive still works. Once in a while, mount it and
+  open a file from the newest backup.
+- **The 7 days before it warns can't be changed yet.**
 - **bunny doesn't unlock an encrypted drive.** Unlock it first, then run
   `bunny backup`.
 - **One drive in the config,** and only in `bunny.toml`, not in a computer's
@@ -357,6 +406,9 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **Only the first backup shows a percentage.** How much a later one will copy
   isn't known until bunny has looked at every file. That includes the one
   after a first backup that was cut short.
+- **A copied disk looks like the same computer.** If you copied one
+  computer's whole disk to another (with `dd` or Clonezilla), both have the
+  same UUID, so bunny can't tell them apart. Use a different drive for each.
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
 - **No patterns in `leave_out`,** like `*.iso`, and no "only these folders".
@@ -370,8 +422,5 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   they just would.
 - **Extra file details** (access lists and extended attributes) aren't
   copied. Ordinary files in `/home` don't use them.
-- **If your files are on several drives joined with btrfs,** bunny checks
-  only the first of them when it makes sure the backup goes to another
-  drive.
 
 *Last checked with bunny 0.3.0 (and this branch, before its release).*

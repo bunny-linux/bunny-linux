@@ -77,8 +77,10 @@ Sizes are written like `512M`, `2G` or `1.5G`.
    stops, before touching any disk.
 2. **The disk.** bunny lists the disks with their size and model. A disk
    is left out, with the reason, if it's in use: anything on it mounted (the
-   USB drive you started from always is), used as swap, or unlocked. Disks
-   under 20 GB and read-only ones are left out too.
+   USB drive you started from always is), used as swap, unlocked, or
+   joined by btrfs with another drive that's mounted (`it's in use (one btrfs
+   is on it and on sda1)`: unmount that one first). Disks under 20 GB and
+   read-only ones are left out too.
 3. **The recommended setup, or your own.** "Use the recommended setup?
    [Y/n]": Enter takes it: the disk encrypted, and swap compressed in
    memory (zram, as big as the computer's memory up to 8 GB, like Fedora),

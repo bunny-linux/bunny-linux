@@ -168,10 +168,16 @@ pub struct Changes {
     pub add_to_wheel: Vec<String>,
     /// Reasons the switch must not go ahead (it could lock everyone out).
     pub problems: Vec<String>,
+    /// Nobody would be an admin (also in `problems`): the plan then shows the
+    /// line that adds you.
+    pub nobody: bool,
     /// The file couldn't be read (only root can), so whether it changes
     /// wasn't checked: the path, to say so.
     pub not_checked: Option<PathBuf>,
 }
+
+/// Where your own name goes in lines to copy.
+pub const YOUR_NAME: &str = "<your user name>";
 
 impl Changes {
     pub fn is_empty(&self) -> bool {
@@ -213,9 +219,9 @@ pub fn changes(sec: &Security, root: &Path) -> Changes {
     // Only wheel gets admin rights, so an empty wheel means nobody could
     // ever use sudo/doas again. Only root logins would be left.
     if wheel.is_empty() && out.add_to_wheel.is_empty() && out.problems.is_empty() {
+        out.nobody = true;
         out.problems.push(format!(
-            "Nobody is in the wheel group, so after this nobody could use {}. \
-             Add yourself to [security] admins, for example: admins = [\"you\"]",
+            "Nobody is in the wheel group, so after this nobody could use {}.",
             sec.privilege.command()
         ));
     }

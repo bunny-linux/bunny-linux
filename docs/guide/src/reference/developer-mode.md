@@ -108,9 +108,10 @@ new since the start before". The log, `/var/log/bunny/boot-check.log`, says
 on each start's last line what developer mode did ("kept for a report",
 "sending a report to …", "sent the report: <link>").
 
-> **If you see this:** "Developer mode: not kept for a report: no user to
-> keep it for." No account with a user ID from 1000 exists, or the one in
-> `admins` doesn't. Add yourself to `admins` under `[security]`.
+> **If you see this:** "Developer mode: not kept for a report: this system has
+> no user account besides root's, so there's nobody to keep it for." A
+> recording belongs to a person's account (a user ID from 1000), and there
+> isn't one yet. What went wrong is still in the log.
 
 > **If you see this:** "Developer mode: couldn't send the report (… isn't
 > signed in to GitHub …)." Run `gh auth login` once as yourself, then

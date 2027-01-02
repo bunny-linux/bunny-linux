@@ -15,6 +15,7 @@ use crate::install::layout::{self, Choices};
 use crate::install::questions;
 use crate::install::system::Account;
 use crate::interrupt;
+use crate::joined_drives;
 
 /// What was given on the command line.
 #[derive(Default)]
@@ -375,8 +376,7 @@ fn erase_disk_flow(
     args: &Args,
     source: &first_config::Source,
 ) -> anyhow::Result<Option<(Choices, String)>> {
-    let json = disks_json(args)?;
-    let all = disks::parse(&json)?;
+    let all = all_disks(args)?;
 
     let disk = match &args.disk {
         Some(given) => match find(&all, given) {
@@ -630,7 +630,7 @@ fn password_from_stdin() -> anyhow::Result<String> {
 /// The disks as JSON, for the graphical installer: each one's name, path,
 /// a description, and why it can't be used (or null).
 fn list_disks_json(args: &Args) -> anyhow::Result<String> {
-    let all = disks::parse(&disks_json(args)?)?;
+    let all = all_disks(args)?;
     let list: Vec<serde_json::Value> = all
         .iter()
         .map(|d| {
@@ -647,13 +647,16 @@ fn list_disks_json(args: &Args) -> anyhow::Result<String> {
     Ok(serde_json::to_string_pretty(&list)?)
 }
 
-/// lsblk's answer, or `--lsblk`'s file.
-fn disks_json(args: &Args) -> anyhow::Result<String> {
-    disks::ask_lsblk(
-        disks::LSBLK,
-        args.lsblk.as_deref(),
-        &mut apply::SystemRunner,
-    )
+/// This computer's disks, or the made-up ones in `--lsblk`'s file.
+fn all_disks(args: &Args) -> anyhow::Result<Vec<Disk>> {
+    let file = args.lsblk.as_deref();
+    let json = disks::ask_lsblk(disks::LSBLK, file, &mut apply::SystemRunner)?;
+    let mut all = disks::parse(&json)?;
+    if file.is_none() {
+        let joined = joined_drives::mounted(std::path::Path::new("/"));
+        disks::note_joined(&mut all, &joined);
+    }
+    Ok(all)
 }
 
 /// Whether a config (or its host file for `host`) says `loader` under

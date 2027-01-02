@@ -867,7 +867,7 @@ fn a_newer_slot_held_back_by_the_lock_is_a_choice_and_nothing_changes() {
     };
     let err = switch(&config, root.path(), &plan, &mut runner, &quiet(true, true)).unwrap_err();
     assert!(crate::apply::changed_nothing(&err));
-    let Ok(super::HeldByLock(holds)) = err.downcast::<super::HeldByLock>() else {
+    let Ok(super::HeldByLock { holds, .. }) = err.downcast::<super::HeldByLock>() else {
         panic!("expected the lock's hold to be offered as a choice");
     };
     assert_eq!(holds.len(), 1);

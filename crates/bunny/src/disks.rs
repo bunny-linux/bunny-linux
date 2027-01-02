@@ -4,8 +4,8 @@
 //!
 //! `bunny install` offers a disk only if nothing on it is in use: nothing mounted
 //! (that includes the USB drive the installer runs from), no active swap,
-//! and nothing opened on top of it (an unlocked encrypted partition, LVM,
-//! RAID). Everything on it is listed, so the preview can say exactly what
+//! nothing opened on top of it (an unlocked encrypted partition, LVM,
+//! RAID), and no part of a btrfs that's mounted from another disk. Everything on it is listed, so the preview can say exactly what
 //! will be erased.
 
 use std::path::Path;
@@ -116,6 +116,21 @@ fn unescape(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Notes which disks are in use through another one: a btrfs over several
+/// disks is mounted, and lsblk shows that on only one of them. `joined` is
+/// what [`crate::joined_drives::mounted`] found.
+pub fn note_joined(disks: &mut [Disk], joined: &[Vec<String>]) {
+    for disk in disks {
+        let names = disk.kernel_names();
+        for devices in joined {
+            if devices.iter().any(|d| names.contains(d)) {
+                let others = devices.iter().filter(|d| !names.contains(d));
+                disk.joined_with.extend(others.cloned());
+            }
+        }
+    }
+}
+
 /// Where dracut mounts the USB drive the live system started from.
 pub const LIVE_MOUNT: &str = "/run/initramfs/live";
 
@@ -162,9 +177,19 @@ pub struct Disk {
     pub uuid: Option<String>,
     pub used: Option<u64>,
     pub free: Option<u64>,
+    /// The other devices of a mounted btrfs that's partly on this disk
+    /// (`sdb1`), from [`note_joined`].
+    pub joined_with: Vec<String>,
 }
 
 impl Disk {
+    /// The kernel's names for the disk and its partitions: `sda`, `sda1`.
+    fn kernel_names(&self) -> Vec<String> {
+        let parts = self.parts.iter().filter(|p| p.kind == "part");
+        let names = parts.map(|p| p.path.trim_start_matches("/dev/").to_string());
+        names.chain([self.name.clone()]).collect()
+    }
+
     /// Why this disk can't be used, or `None` if it can.
     pub fn unusable(&self) -> Option<String> {
         if self.is_live_usb() {
@@ -197,6 +222,12 @@ impl Disk {
             .find(|p| p.kind != "part" && p.kind != "disk")
         {
             return Some(format!("it's in use ({} is open on it)", p.path));
+        }
+        if !self.joined_with.is_empty() {
+            return Some(format!(
+                "it's in use (one btrfs is on it and on {})",
+                self.joined_with.join(", ")
+            ));
         }
         None
     }
@@ -393,6 +424,7 @@ pub fn parse(json: &str) -> Result<Vec<Disk>> {
             uuid: text(d, "uuid"),
             used: maybe_number(d, "fsused"),
             free: maybe_number(d, "fsavail"),
+            joined_with: Vec::new(),
         });
     }
     Ok(disks)
@@ -473,6 +505,24 @@ mod tests {
         assert_eq!(
             opened.unusable().unwrap(),
             "it's in use (/dev/mapper/root is open on it)"
+        );
+    }
+
+    #[test]
+    fn a_disk_in_use_through_another_one_is_refused() {
+        let mut disks = parse(LSBLK_JSON).unwrap();
+        // What lsblk says: both are free.
+        assert_eq!(disks[0].unusable(), None);
+        assert_eq!(disks[2].unusable(), None);
+        let joined = ["nvme0n1p3", "sda"].map(str::to_string).to_vec();
+        note_joined(&mut disks, &[joined]);
+        assert_eq!(
+            disks[0].unusable().unwrap(),
+            "it's in use (one btrfs is on it and on nvme0n1p3)"
+        );
+        assert_eq!(
+            disks[2].unusable().unwrap(),
+            "it's in use (one btrfs is on it and on sda)"
         );
     }
 
