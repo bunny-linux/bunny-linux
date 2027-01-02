@@ -416,6 +416,11 @@ minutes apart), and when the mirror never settles the test prints a
 failing checks it never got to. Only that refusal is tried again; any
 other failure still fails.
 
+`tests/vm/helpers/ask-firefox.py` starts Firefox with no window and asks
+Firefox itself which policies and settings it uses. It gives Firefox 5
+minutes for each answer, because several VMs share the test machine. No
+answer by then is a failure, said in one line.
+
 Rules:
 
 - Start the test with `# shellcheck disable=SC2154` if it reads `$out` or

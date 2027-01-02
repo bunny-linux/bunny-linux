@@ -3,6 +3,7 @@
 # in place by bunny, and really used by Firefox (asked through its own
 # remote control, with no window). Uses the ready-made package, so nothing
 # big is compiled.
+# needs: file tests/vm/helpers/ask-firefox.py
 # shellcheck disable=SC2154 # $out and $code come from lib.sh
 . "$HOME/lib.sh"
 
@@ -10,88 +11,12 @@ here=/etc/firefox/policies/policies.json
 yes_to_all() { printf 'y\ny\ny\ny\ny\ny\ny\ny\n'; }
 
 # What Firefox itself says: "active", "inactive" or "failed", the policies it
-# uses, and three settings they change.
+# uses, and three settings they change. Or, after 5 minutes, that it didn't
+# answer.
 ask_firefox() {
-    out=$(timeout 240 python3 "$HOME/ask-firefox.py" 2>&1)
+    out=$(timeout 900 python3 "$HOME/ask-firefox.py" 2>&1)
     printf '%s\n' "$out" | sed 's/^/      | /'
 }
-cat > "$HOME/ask-firefox.py" <<'PY'
-import json, os, shutil, socket, subprocess, tempfile, time
-
-profile = tempfile.mkdtemp()
-env = dict(os.environ, HOME=profile, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
-firefox = subprocess.Popen(
-    ["firefox-bin", "--headless", "--marionette", "--profile", profile],
-    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-try:
-    for _ in range(120):
-        try:
-            conn = socket.create_connection(("127.0.0.1", 2828), 2)
-            break
-        except OSError:
-            time.sleep(1)
-    else:
-        raise SystemExit("Firefox didn't start")
-    conn.settimeout(60)
-
-    def read():
-        size = b""
-        while (c := conn.recv(1)) != b":":
-            size += c
-        data = b""
-        while len(data) < int(size):
-            data += conn.recv(int(size) - len(data))
-        return json.loads(data)
-
-    def tell(name, args, number=[0]):
-        number[0] += 1
-        text = json.dumps([0, number[0], name, args])
-        conn.sendall(f"{len(text)}:{text}".encode())
-        answer = read()
-        if answer[2]:
-            raise SystemExit(answer[2]["message"])
-        return answer[3]
-
-    read()
-    tell("WebDriver:NewSession", {})
-    tell("Marionette:SetContext", {"value": "chrome"})
-    ask = {"sandbox": "system", "args": [], "script": """
-        const p = Services.policies, s = Services.prefs;
-        const state = {[p.INACTIVE]: "inactive", [p.ACTIVE]: "active", [p.FAILED]: "failed"};
-        const is = name => s.getPrefType(name) ? s.getBoolPref(name) : "not set";
-        return "policies " + state[p.status] + "\\n"
-          + "using: " + Object.keys(p.getActivePolicies() || {}).join(" ") + "\\n"
-          + "telemetry kept: " + is("toolkit.telemetry.archive.enabled") + "\\n"
-          + "sponsored stories: " + is("browser.newtabpage.activity-stream.showSponsored") + "\\n"
-          + "chatbot: " + is("browser.ml.chat.enabled");
-    """}
-    # Firefox sets the sponsored stories only once its new tab page has started,
-    # after the window: ask again until it's there, for a minute at most.
-    for _ in range(20):
-        time.sleep(3)
-        said = tell("WebDriver:ExecuteScript", ask)["value"]
-        if "not set" not in said:
-            break
-    print(said)
-    # Still not there: the new tab page is what sets the sponsored stories, so
-    # say whether it started, and what Firefox itself complained about.
-    if "not set" in said:
-        ask["script"] = """
-            const { AboutNewTab } = ChromeUtils.importESModule(
-              "resource:///modules/AboutNewTab.sys.mjs");
-            const errors = Services.console.getMessageArray()
-              .map(message => String(message.message))
-              .filter(text => /error|exception/i.test(text));
-            return "why not: new tab page started: "
-              + Boolean(AboutNewTab.activityStream?.initialized) + "\\n"
-              + errors.slice(-10).map(text => "why not: " + text.slice(0, 300)).join("\\n");
-        """
-        print(tell("WebDriver:ExecuteScript", ask)["value"])
-finally:
-    firefox.terminate()
-    firefox.wait()
-    shutil.rmtree(profile, ignore_errors=True)
-PY
 
 # The file exactly as the Guide has it, up to the closing brace.
 policies() {

@@ -30,7 +30,13 @@ expect "it names tmux" "app-misc/tmux"
 expect "it points to the build log" "build.log"
 command -v screen >/dev/null 2>&1 && pass "screen got installed anyway" || fail "screen got installed anyway"
 command -v tmux >/dev/null 2>&1 && fail "tmux isn't installed" "it is" || pass "tmux isn't installed"
-[ "$(grep -c 'app-misc/screen' bunny.lock 2>/dev/null)" = 1 ] && pass "screen is in the lock" || fail "screen is in the lock"
+# Under [packages], which has the versions: [use] names screen too, with the
+# flags it was built with.
+if sed -n '/^\[packages\]$/,/^\[/p' bunny.lock | grep -q '^"app-misc/screen" = "'; then
+    pass "screen is in the lock"
+else
+    fail "screen is in the lock" "$(grep -n 'app-misc/screen' bunny.lock 2>&1)"
+fi
 log=$(printf '%s' "$out" | grep -o '/var/tmp/portage/app-misc/tmux-[^ ]*/temp/build.log' | head -1)
 # The broken flag stops tmux's configure script, which only says "C compiler
 # cannot create executables" in build.log; the flag itself is in config.log,

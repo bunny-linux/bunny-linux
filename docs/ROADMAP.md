@@ -918,6 +918,13 @@ the fix is in `daily/keep-glibc`):
     `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
     still there.
 
+67. [~] **Two tests failed on main, and bunny was right** (the night of
+    January 2; `daily/fix-two-main-tests`). `update-keep-going` wanted
+    screen on exactly one line of `bunny.lock`; since #638 the lock also
+    notes the USE flags, so there are two. It now looks for screen's version.
+    `quieter-firefox` gave Firefox 60 seconds to answer, which is too short
+    when the VMs are busy: 5 minutes now, and no answer still fails.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
