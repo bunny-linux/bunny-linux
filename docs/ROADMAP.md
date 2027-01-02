@@ -1768,7 +1768,8 @@ go into 0.2:
      - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
        it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
        and old backups thinned out like the earlier versions. The first part,
-       naming the drive, is in `daily/backup-named-drive` [~]. Before
+       naming the drive, is in `daily/backup-named-drive` [~]; the `bunny
+       status` line is in `daily/backup-status` [~]. Before
        anything is thinned: two computers with the same name must not share
        a folder.
      - [~] How far along the first backup is, as a percentage

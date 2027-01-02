@@ -579,9 +579,15 @@ and never touches `@home`; bringing back a file never touches the system.
   unmounts what it didn't mount. It's checked before it's mounted, so the
   system's own drive or a wrong format never gets that far. A UUID, not a
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
-  reads the setting; `plan`, `diff` and `switch` have nothing to do for it.
+  and `bunny status` read the setting; `plan`, `diff` and `switch` have
+  nothing to do for it.
+- `bunny status`: `Backup`, from `/var/log/bunny/last-backup` (the newest
+  finished backup's name), because the drive is usually unplugged. In
+  `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
+  older answer. ⚠ after 7 days or when there's none, but only when a drive is
+  named; a backup made by hand once shouldn't warn forever.
 - Next steps (roadmap item 19, in order): backups
-  run by themselves, with a `bunny status` line; other formats,
+  run by themselves; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
   from the maintainer's choices come with them.
 

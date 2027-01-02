@@ -114,6 +114,9 @@ pub struct Status {
     pub start_check: Option<crate::boot_check::Coverage>,
     /// Earlier versions of your files, where their service is set up.
     pub file_versions: Option<crate::earlier::Shown>,
+    /// The last backup to another drive, where there was one or the config
+    /// names a drive for them.
+    pub backup: Option<crate::backup::last::Shown>,
     /// Now (seconds since 1970), passed in so tests are repeatable.
     pub now: i64,
 }
@@ -167,6 +170,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
     // The config says which boot menu it is: Limine's own file is in /boot,
     // which only root can read. Without a config, that file is all there is.
     let mut limine = crate::boot::limine::in_use(root);
+    let mut backup_drive = false;
     let config_state = if !config.exists() {
         ConfigState::Missing
     } else {
@@ -177,6 +181,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
                 outside_flatpaks = crate::flatpak::outside(&cfg.flatpak, root);
                 flatpak_source = cfg.flatpak.source();
                 limine = cfg.boot.loader == crate::boot::Loader::Limine;
+                backup_drive = cfg.backup.drive.is_some();
                 let problems = cfg.problems().len();
                 if problems > 0 {
                     ConfigState::Problems(problems)
@@ -311,6 +316,7 @@ pub fn gather(config: &Path, root: &Path, now: i64) -> Status {
         unfinished_running: root == Path::new("/") && crate::unfinished::running_now(),
         start_check: crate::boot_check::coverage(root),
         file_versions: crate::earlier::shown(root),
+        backup: crate::backup::last::shown(root, backup_drive),
         now,
     }
 }
@@ -423,6 +429,7 @@ impl Status {
             )
             && !self.tree_stale()
             && !self.file_versions_late()
+            && !self.backup.as_ref().is_some_and(|b| b.late(self.now))
             && self.kernels_without_drivers.is_empty()
             && self.not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
@@ -488,6 +495,31 @@ impl Status {
                     crate::earlier::LOG
                 )));
             }
+        }
+    }
+
+    /// "Backup": how old the last backup to another drive is, and what to
+    /// run when it's time for a new one.
+    fn render_backup(&self, out: &mut String) {
+        let Some(backup) = &self.backup else {
+            return;
+        };
+        let late = backup.late(self.now);
+        let mark = match (late, backup.drive_named) {
+            (true, _) => "⚠",
+            (false, true) => "✓",
+            // By hand: whether that's often enough is yours to say.
+            (false, false) => "·",
+        };
+        let when = match backup.made {
+            Some(made) if late => format!("last backed up {}", ago(self.now - made)),
+            Some(made) => format!("backed up {}", ago(self.now - made)),
+            None => "not backed up yet".to_string(),
+        };
+        let _ = writeln!(out, "{}{when}", row_start(mark, "Backup"));
+        if late {
+            let _ = writeln!(out, "{:<TEXT_COLUMN$}Plug the drive in, then run:", "");
+            out.push_str(&command_lines("bunny backup"));
         }
     }
 
@@ -923,6 +955,7 @@ impl Status {
             }
         }
         self.render_file_versions(&mut out);
+        self.render_backup(&mut out);
 
         // Kernel (only shown after an undo from the boot menu, or when
         // something's wrong)
@@ -1709,6 +1742,7 @@ mod tests {
             unfinished_running: false,
             start_check: None,
             file_versions: None,
+            backup: None,
             now: NOW,
         }
     }
@@ -1758,6 +1792,46 @@ mod tests {
         });
         assert!(s.render().contains("no earlier versions of your files yet"));
         assert!(!s.all_good());
+    }
+
+    /// The last backup: how old it is, and a warning with what to run when
+    /// the config names a drive and it's been over a week.
+    #[test]
+    fn backup_says_how_old_the_last_one_is() {
+        let mut s = good();
+        assert!(!s.render().contains("Backup"));
+        for (age, drive_named, row) in [
+            (
+                Some(20 * 60),
+                true,
+                "✓ Backup        backed up 20 minutes ago\n",
+            ),
+            (
+                Some(9 * 86_400),
+                false,
+                "· Backup        backed up 9 days ago\n",
+            ),
+            (
+                Some(9 * 86_400),
+                true,
+                "⚠ Backup        last backed up 9 days ago\n                \
+                 Plug the drive in, then run:\n                  bunny backup\n",
+            ),
+            (
+                None,
+                true,
+                "⚠ Backup        not backed up yet\n                Plug the drive in",
+            ),
+        ] {
+            s.backup = Some(crate::backup::last::Shown {
+                made: age.map(|age| NOW - age),
+                drive_named,
+            });
+            let text = s.render();
+            lines_up(&text);
+            assert!(text.contains(row), "{text}");
+            assert_eq!(s.all_good(), !row.starts_with('⚠'), "{text}");
+        }
     }
 
     /// The Guide's "Check that everything is in order" shows a healthy
@@ -3031,6 +3105,7 @@ mod tests {
         "bunny",
         "Secure Boot",
         "File versions",
+        "Backup",
     ];
 
     /// Every row of `text` (a line starting with a mark: ✓ ⚠ ✗ ·) has a

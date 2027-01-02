@@ -134,6 +134,29 @@ status` and `doas tail /var/log/bunny/earlier-versions.log`. A nearly full
 drive is one reason (none is taken below 2 GB or 5% free). See [Get back
 an earlier version of a file](../tasks/earlier-versions.md).
 
+### Backup
+
+*Only shown once you've made a backup with [`bunny
+backup`](../tasks/backup-to-a-drive.md), or when your config names a drive
+for them ([`[backup] drive`](config.md#backup)). After bunny 0.3.0.*
+
+**✓** "backed up 20 minutes ago": the last backup that finished, on any
+drive, counted from when it started.
+
+**·** "backed up 9 days ago": the same, when your config names no drive.
+Then bunny never warns, however old it is.
+
+**⚠** "last backed up 9 days ago" (more than 7 days) or "not backed up yet",
+when your config names a drive. Plug the drive in and run `bunny backup`.
+To stop the warning, take `drive` out of `[backup]`. The 7 days can't be
+changed yet.
+
+bunny doesn't look at the drive for this, because it's usually unplugged. It
+writes the time down in `/var/log/bunny/last-backup` after each backup. So
+backups you deleted from the drive, or a drive that broke, don't show here;
+and on a system you installed again it says "not backed up yet" until the
+next one.
+
 ### Kernel
 
 *Only shown after an undo from the boot menu, or when there's a problem.*
