@@ -809,7 +809,8 @@ the fix is in `daily/keep-glibc`):
     - **Serious findings aren't written in public before they're fixed:** no
       issue, pull request, commit message or roadmap line. The maintainer
       hears first, and they go through GitHub's private reports.
-    - At the end: what was looked at, what wasn't, and by whom, in
+    - At the end: what was looked at (with bunny's version and the commit),
+      what was found and fixed, what wasn't looked at, and by whom, in
       `SECURITY.md`. It's a review, not proof, and it doesn't replace someone
       from outside.
 
@@ -952,6 +953,25 @@ the fix is in `daily/keep-glibc`):
     - VM test: "Yes" on the newest change undoes it, and "Yes" on an older one
       undoes the newer ones too. Failure case: opening the list and a change
       and then picking "No" starts the current system, and nothing was undone.
+69. [ ] **Each release shows its own test results, and its tag is signed** (an
+    outside review, January 2: documentation alone doesn't prove that a
+    release does what it says; the maintainer said yes the same day). For the
+    small release around January 9. bunny itself doesn't change.
+    - **A test report with the release:** the full test of `main` runs on
+      exactly the commit that's released, and its result is attached as a
+      file: bunny's version, the commit, the date, every test with its result,
+      and what wasn't tested (real hardware, what the tests skip). A test that
+      failed is in there too, with why the release went out anyway. Today the
+      results are public but only in a long issue (#495).
+    - **A signed tag:** the maintainer signs it with their own key
+      (`git tag -s`, with an SSH key GitHub knows as a signing key).
+      `v0.3.0`'s tag isn't signed. The private key never leaves the
+      maintainer's computer, and isn't in a workflow.
+    - `docs/RELEASING.md` gets both steps, and the Guide's page about checking
+      a download says how to check the tag and where the report is. "Can I
+      trust it?" on the website (item 24 of the 0.3 list) links to them later.
+    - Test: the report is made from a real result. Failure cases: a result
+      from another commit is refused, and so is one that was cut short.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
