@@ -455,7 +455,11 @@ What changes:
   kernel install through a small hook, `/etc/kernel/postinst.d/91-bunny-limine.install`
   (Gentoo's kernel installer runs the scripts there). The newest kernel is
   "Bunny Linux"; older ones are under "Other kernels". If you ever need to
-  rewrite it by hand: `doas bunny boot-menu`.
+  rewrite it by hand: `doas bunny boot-menu`. It prints `✓ Limine's boot menu
+  lists the kernels in /boot.` (A second line, `✓ The menu is locked into
+  Limine, signed with your Secure Boot key.`, comes only with `secure_boot =
+  true` and your own keys. `bunny switch` [refuses that with Limine for
+  now](../tasks/secure-boot.md), so you won't normally see it.)
 - **Kernel options** (`[boot] kernel_options`) go in Limine's menu instead of
   `/etc/default/grub`.
 - **Limine is in Gentoo's testing branch** (`~amd64`), so the computer's host

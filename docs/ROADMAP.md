@@ -4054,14 +4054,22 @@ instead of assuming. btrfs stays required for undo.
         - [~] The hashes (`daily/limine-hashes`, `boot/limine_hashes.rs`):
               with `secure_boot = true`, `bunny boot-menu`, the kernel hook
               and an undo write them. A switch still refuses the setting.
-        - [ ] Then `limine enroll-config`, and the switch stops refusing.
-              To solve first: the menu and Limine's two copies are three
-              files, and a power cut between them leaves a Limine that
-              refuses its menu. Limine reads a `limine.conf` next to its own
-              program first, so each copy can have its own menu and be
-              replaced one after the other. Every rewrite of the menu (hook,
-              undo, clean) must then lock and sign again, and `bunny switch`
-              must not sign kernels after the hashes are made.
+        - [~] Then `limine enroll-config` (`daily/limine-lock-menu`,
+              `boot/limine_lock.rs`): `bunny boot-menu`, the kernel hook and
+              an undo lock the menu into both copies and sign them. A switch
+              still refuses the setting.
+        - [ ] Then the switch stops refusing. Before that:
+              - An undo to a version from before you had keys: `/var/lib/sbctl`
+                is in the snapshot, so the keys and sbctl are gone there, and
+                the menu can't be locked again, while the kernels in `/boot`
+                did change. Keep the keys through an undo, or undo without
+                touching what the locked menu starts.
+              - An update of Limine (`apply/limine_code.rs`) has to build the
+                locked copies anew, not put a signed one without a lock there.
+              - `bunny switch` must not sign kernels after the hashes are made.
+              - `bunny status` and `bunny secure-boot enroll` know a locked
+                menu, and the Guide's page says what it protects.
+              - VM test: a changed menu and a swapped kernel must not start.
         - [~] First, the by-hand way for a computer that has both Bunny's
           start and the Fortnite one (the maintainer, December 28: switching
           Secure Boot on and off each time is the annoying part): only sign

@@ -26,6 +26,7 @@ use serde::Deserialize;
 
 pub mod limine;
 mod limine_hashes;
+pub mod limine_lock;
 pub mod options;
 pub mod other_starts;
 pub mod tidy;
