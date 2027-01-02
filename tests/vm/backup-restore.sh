@@ -220,19 +220,27 @@ no_folder "there's no new folder" 'No room*'
 truncate -s 0 "$HOME/restore-fill"
 sync -f "$HOME"
 
-# Starts restoring the big film and waits until it's being copied.
+# Starts restoring the big film, and freezes rsync while it's being copied.
+# On a fast computer the whole film takes a second, so whatever stops the copy
+# would often come too late. `carry_on` lets rsync go on after that.
 start_restoring() {
     doas sh -c 'sync; echo 3 >/proc/sys/vm/drop_caches'
     timeout 300 "$BUNNY" backup "$drive" --restore --yes --name "$1" >"$HOME/stopped.txt" 2>&1 </dev/null &
     running=$!
-    until doas find "$HOME/$1 (not complete)" -name '.film.*' 2>/dev/null | grep -q film; do
-        if ! kill -0 "$running" 2>/dev/null; then
-            fail "the copying was seen" "it ended before this could look"
-            break
-        fi
-        sleep 0.1
-    done
+    # One shell that only looks, without a pause or a new program each time.
+    # shellcheck disable=SC2016 # the inner shell reads these
+    if ! doas sh -c '
+        while kill -0 "$2" 2>/dev/null; do
+            for film in "$1"/you/.film.*; do
+                [ -e "$film" ] && exec pkill -STOP -x rsync
+            done
+        done
+        exit 1' look "$HOME/$1 (not complete)" "$running"; then
+        fail "the copying was seen" "it ended before this could look"
+    fi
 }
+carry_on() { doas pkill -CONT -x rsync; }
+
 says_it_stopped() {
     wait "$running"
     # shellcheck disable=SC2034 # failed_with_error reads it
@@ -253,6 +261,7 @@ start_restoring "Stopped"
 # In a terminal, both get it at once.
 doas pkill -INT -f "backup $drive --restore"
 doas pkill -INT -x rsync
+carry_on
 says_it_stopped "Stopped"
 expect "it says you stopped it" "you stopped it (Ctrl+C)"
 
@@ -264,6 +273,7 @@ if ! doas python3 -c 'import fcntl, os, struct, sys
 fcntl.ioctl(os.open(sys.argv[1], os.O_RDONLY), 0x8004587D, struct.pack("I", 2))' "$drive"; then
     fail "the drive can be cut off" "ext4 refused"
 fi
+carry_on
 says_it_stopped "Pulled"
 look "what it said: $out"
 mine_untouched "the files you have are as they were"
