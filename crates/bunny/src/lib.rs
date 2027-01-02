@@ -24,6 +24,7 @@ mod dark;
 mod desktop;
 mod dev;
 mod diff;
+mod disk_use;
 mod disk_view;
 mod disks;
 mod earlier;
@@ -211,11 +212,21 @@ enum Command {
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
-    /// Show the drives in this computer: what's on each and how full it is (changes nothing)
+    /// Show the drives in this computer: what's on each and how full it is (only --use changes anything)
     Disk {
         /// Also show each part's device name (/dev/sda1), format and folders
         #[arg(long)]
         devices: bool,
+        /// Open a drive that has files on it already, in a folder of its own. Erases nothing.
+        /// DRIVE is its name or device name; without one, bunny asks
+        #[arg(long = "use", value_name = "DRIVE", num_args = 0..=1, conflicts_with = "devices")]
+        open: Option<Option<String>>,
+        /// With --use: open it without asking
+        #[arg(long, requires = "open")]
+        yes: bool,
+        /// With --use: the system to work on (for testing; commands are printed, not run)
+        #[arg(long, default_value = "/", requires = "open")]
+        root: PathBuf,
         /// Read the list of drives from this file instead of lsblk (for testing)
         #[arg(long, hide = true)]
         lsblk: Option<PathBuf>,
@@ -699,7 +710,19 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Command::Diff { config, root } => diff_cmd(&config, &root),
         Command::Hardware { root } => commands::hardware_cmd(&root),
-        Command::Disk { devices, lsblk } => disk_view::command(devices, lsblk.as_deref()),
+        Command::Disk {
+            open: Some(drive),
+            yes,
+            root,
+            lsblk,
+            ..
+        } => disk_use::command(&disk_use::Options {
+            drive: drive.as_deref(),
+            yes,
+            root: &root,
+            lsblk: lsblk.as_deref(),
+        }),
+        Command::Disk { devices, lsblk, .. } => disk_view::command(devices, lsblk.as_deref()),
         Command::BootCheck {
             quiet,
             after_sleep,

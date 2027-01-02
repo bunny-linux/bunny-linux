@@ -2,8 +2,8 @@
 
 *For anyone who wants to know which drives are in the computer, what's on
 them and how much room is left. Before this: [Check that everything is in
-order](status.md). After this: [Free up space](free-space.md), if one is
-full.*
+order](status.md). After this: [Open a drive that already has files on
+it](open-a-drive.md), or [Free up space](free-space.md), if one is full.*
 
 > **New after bunny 0.3.0:** this comes in the next release. With bunny
 > 0.3.0, `bunny disk` isn't there yet.
@@ -19,7 +19,7 @@ On your computer, as your user:
 bunny disk
 ```
 
-This only looks: it never changes anything, and it doesn't ask for your
+On its own it only looks: it never changes anything, and it doesn't ask for your
 password. You should see each drive, the one your system runs from first:
 
 ```text
@@ -70,7 +70,7 @@ count in 1024s and show a smaller number for the same drive.
 | It says | What it means |
 |---|---|
 | "In use: its files are at …" | It's **mounted**: its files show up in that folder. |
-| "Not mounted (opened) now, so bunny can't see how full it is." | There's something on it, but it isn't opened. A desktop's file manager usually opens it when you click it. |
+| "Not mounted (opened) now, so bunny can't see how full it is." | There's something on it, but it isn't opened. A desktop's file manager usually opens it when you click it. So does `bunny disk --use`: [Open a drive that already has files on it](open-a-drive.md). When there's such a drive, the last lines say so. |
 | "Nothing on it that Linux recognises. It may be new." | Linux found no files or partitions. That's what a new drive looks like, but it isn't proof that it's empty. |
 | "Locked: it opens with its password." | It's encrypted (LUKS, Linux's own way). |
 | "bunny can't tell what's on it. It isn't empty: …" | It may be one of a set of drives that work together (RAID, LVM, ZFS), or in a format Linux doesn't know. Don't format it because it looks odd. |
@@ -142,8 +142,10 @@ its cable, or try another USB port.
 
 ## What it can't do
 
-- **It doesn't change anything yet.** Setting up a drive, erasing one or
-  splitting its space are planned, as jobs in this same command.
+- **It doesn't erase or format anything yet.** Erasing a drive, setting one up
+  for backups and splitting its space are planned, as jobs in this same
+  command. Opening one is there: [Open a drive that already has files on
+  it](open-a-drive.md).
 - **How full a drive is, if it isn't mounted:** Linux only knows that once
   it's opened.
 - **How much of the space is your files and how much is the system:** they

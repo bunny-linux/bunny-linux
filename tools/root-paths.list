@@ -20,6 +20,9 @@ code crates/bunny/src/install/mounted.rs      # --mounted's "is it empty"
 code crates/bunny/src/commands/install.rs     # the preview and typing the disk's name
 code crates/bunny-installer/src/*             # the graphical installer (uses --yes)
 
+# Opening a drive, and the line for fstab it shows
+code crates/bunny/src/disk_use.rs             # bunny disk --use
+
 # [files]: paths that come from a config
 code crates/bunny/src/files.rs                # [files] target checks
 

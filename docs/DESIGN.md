@@ -659,6 +659,29 @@ one is a bar with plain names, and device names only with `--devices`.
   it that Linux recognises. It may be new." The step that formats a drive
   must look at the drive itself first, not trust lsblk's blank.
 
+**Using a drive as it is** (`bunny disk --use`, `disk_use.rs`), the first of
+its jobs. `bunny disk` alone still only looks. With one job there's nothing to
+ask but "which drive?"; "what would you like to do?" comes with the second.
+
+- Every part of every drive is a candidate with, if it can't be opened, the
+  reason in plain words. The list and the refusals come from the same place.
+  Never: the drive the system runs from (also when Windows is on it), anything
+  in use, locked or in a set, start-up files.
+- The folder is `/mnt/<the drive's name>`. The name comes from the drive, so
+  only letters, digits and dashes of it are used. A folder with something in
+  it, a link, or one fstab gives to another drive is never taken.
+- It's mounted by UUID, as fstab will do, not by `/dev/sdb1`. Two drives with
+  the same number (a copy, a btrfs over two drives) are refused: Linux could
+  open either.
+- `nosuid,nodev` always. exFAT, FAT and NTFS have no owners: the person who
+  ran bunny gets the files. Linux formats keep theirs, and when the top folder
+  isn't yours bunny shows the `chown` line instead of running it.
+- **bunny shows the fstab line, it doesn't write it.** A wrong fstab can keep
+  a computer from starting, and the place for this is `bunny.toml`
+  (`[mounts]`, 0.3). The line has `nofail` and no check at the start (`0 0`),
+  because OpenRC stops the start when a check finds damage it can't repair: an
+  extra drive must never do that.
+
 ### Explaining and fixing errors
 
 - bunny recognises the common emerge failures (slot conflicts, blockers, masked
@@ -838,7 +861,7 @@ makes either one work.
 | `bunny serve` | Share this machine's builds |
 | `bunny boot list/preview` | Inspect boot entries; preview the theme in a VM |
 | `bunny reboot windows` | Reboot into another OS once |
-| `bunny disk` | Show the drives: what's on each, how full (changes nothing). Setting up and erasing them come later (roadmap, after-alpha item 20) |
+| `bunny disk` | Show the drives: what's on each, how full (changes nothing). `--use` opens one. Setting up and erasing them come later (roadmap, after-alpha item 20) |
 | `bunny disk backup-header` | Back up the LUKS header |
 
 Read-only commands never need root. (`bunny plan` as yourself can't read a
