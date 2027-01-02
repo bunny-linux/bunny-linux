@@ -918,6 +918,25 @@ the fix is in `daily/keep-glibc`):
     `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
     still there.
 
+67. [ ] **One stray tap in Limine's menu starts an undo** (the maintainer, on
+    the G16, January 2: "very sensitive to the point that I accidentally
+    clicked undo"). Limine follows the mouse and the trackpad, and a tap on
+    "Undo the last change" starts it right away. Nothing asks first. For the
+    fixes week from January 4.
+    - "Undo the last change" becomes a folder, as "Earlier versions" is. It
+      opens on one line that says what it undoes: "Yes, undo it: + firefox,
+      Jan 1, 8:10 PM". A tap too many closes the folder again. So every way
+      back takes two choices, with the mouse and with the keyboard.
+    - The mouse stays on: the maintainer likes it. Limine has a setting to turn
+      it off (`mouse: no`), so that can be a line in `bunny.toml` later.
+    - The Guide's "Undo a change" page shows the new step, and everything that
+      names the entry follows (`boot/limine.rs`, its tests, the VM tests that
+      start it). GRUB's menu has no mouse; look at whether its entry should
+      work the same way.
+    - VM test: the entry inside the folder undoes the change. Failure case:
+      opening the folder and letting the menu be starts the current system,
+      and nothing was undone.
+
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
 PR's own test on that PR's branch, so once six PRs are merged in a morning
