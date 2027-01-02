@@ -593,6 +593,11 @@ one is a bar with plain names, and device names only with `--devices`.
 - `disks.rs` reads `lsblk` for both `bunny disk` and `bunny install`, so
   there's one place that knows what a drive holds and whether it's in use.
   The installer asks lsblk for exactly what it did before.
+- One btrfs can be on several drives, and `lsblk` and `findmnt` show it as
+  mounted on only one. So `joined_drives.rs` reads the kernel's own list
+  (`/sys/fs/btrfs/<uuid>/devices/`, which needs no root): the installer
+  leaves all of those drives out, and `bunny backup` refuses a drive that
+  holds any part of your files or the system.
 - `disk_view.rs` turns that into words. A partition and what's opened on it
   (encryption, LVM, RAID) are one piece.
 - A drive's name: "This computer" for the one the system runs from, else
@@ -2025,8 +2030,9 @@ by hand. Following principles 8 and 9:
   applies the config and lock in one command. Same recipe, not bit-for-bit
   (see "Lockfile").
 - **Current behaviour (part 1, guided):** `bunny install` lists whole disks
-  from `lsblk --json` and leaves out any in use (anything mounted, swap, or
-  something opened on it like LUKS or LVM), read-only or under 20 GB. After
+  from `lsblk --json` and leaves out any in use (anything mounted, swap,
+  something opened on it like LUKS or LVM, or part of a mounted btrfs over
+  several drives), read-only or under 20 GB. After
   the disk, "Use the recommended setup? [Y/n]" (`install::questions`):
   Enter takes it (encrypted, zram swap); `n` asks encrypt ([Y/n]) and swap
   (Enter zram; a size for zram plus a swap file; `hibernate`; `none`). An

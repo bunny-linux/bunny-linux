@@ -1848,7 +1848,9 @@ go into 0.2:
        **a btrfs over two drives** shows as mounted on only one of them, so
        `Disk::unusable` would offer the other one for erasing (the
        installer too, when it's run on a system that's in use; on the live
-       USB nothing is mounted, and the preview still lists it).
+       USB nothing is mounted, and the preview still lists it). [~] The
+       second is in `daily/joined-drives`, for the installer and `bunny
+       backup` too.
    - **Terminal first, then Binky on top** (decided): everything works as a
      bunny command, with no desktop, over SSH and on the live USB. Binky
      shows the same thing and bunny does the work.

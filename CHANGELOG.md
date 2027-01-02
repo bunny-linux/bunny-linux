@@ -112,6 +112,11 @@ a minor version can change how things work).
 - The graphical installer opens at the right size for the screen: twice as
   big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
   and as before on ordinary monitors and in VMs.
+- **A drive that btrfs joined with another one is never taken for free.** Linux
+  shows such a pair as mounted on only one of the two. `bunny install` could
+  offer the other one for erasing when run on a computer in use, and `bunny
+  backup` could write a backup to a drive that holds part of your own files.
+  Both now refuse it.
 - `bunny secure-boot enroll` now also puts in keys you added to sbctl
   yourself, and names them before it asks. It used to leave them out, so a
   start signed with one of them, like the Fortnite one, would have stopped
