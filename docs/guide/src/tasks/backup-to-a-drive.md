@@ -249,6 +249,72 @@ ls "/mnt/backup/Bunny backups/<your computer>"
 cp "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/<you>/<your file>" ~/
 ```
 
+**Everything, on a computer you're using:** for a laptop that died, or to
+look through an old backup. bunny copies all of it into **one new folder** in
+your home folder, so nothing you have now is written over. On that computer,
+as your user:
+
+```sh
+bunny backup /mnt/backup --restore
+```
+
+(If your config names the drive, `bunny backup --restore` is enough, and bunny
+mounts it for you.) It asks whose files, when the drive has more than one
+computer's, then which backup, and what to call the new folder. Enter takes
+the newest backup, and the computer's name with the backup's date. Before it
+copies anything it shows:
+
+```text
+Everything in this backup is copied to a new folder:
+  from  laptop, Dec 28 2026, 5:02 PM (48.2 GB)
+  to    /home/you/laptop 2026-12-28 (412.0 GB free)
+  The files you have now stay as they are, and so does the backup.
+Restore now? [Y/n]
+```
+
+**It worked** when it says:
+
+```text
+✓ Restored your files to a new folder:
+  /home/you/laptop 2026-12-28
+  Move what you need to where you want it. The backup is still on the drive.
+```
+
+In the new folder there's one folder for each user the old computer had. Your
+programs' settings are in there too, hidden (their names start with a dot),
+and nothing uses them there. Once you've moved what you need, delete the
+folder in your file manager.
+
+- **It needs as much free room as the backup is big,** and 1 GB more for the
+  system. bunny checks that first.
+- **A name that's taken gets a number** (`laptop 2026-12-28 2`). Two backups
+  are never mixed in one folder.
+- **The permission to run as another user** (setuid) is taken off programs
+  in it, and device files are left out. Ordinary files have neither, and a
+  drive from someone else could use them to take over your computer.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not everything was restored: 2 files or folders couldn't be read from the drive:
+> ```
+>
+> The drive was unplugged, or parts of it can't be read any more. What did
+> arrive is kept, in a folder whose name ends in `(not complete)`. Plug the
+> drive in again and run the same command: it starts over in a folder of its
+> own. If the same files fail again, the drive is probably failing: an older
+> backup on it may still have them.
+
+> **If you see this:**
+>
+> ```text
+> ⚠ You may not be able to open them: they belong to user number 1001,
+>   and here you're number 1000. If they're your files, this fixes it:
+> ```
+>
+> Linux keeps the owner of a file as a number, and you had another one on the
+> old computer. Run the command it shows under those lines.
+
 **Everything, on a new install:** once you've logged in as your user, with
 the same user name as before:
 

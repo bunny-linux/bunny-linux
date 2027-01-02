@@ -13,10 +13,12 @@
 //! - [`drive`]: whether a folder is on a drive that can hold them.
 //! - [`named`]: finding and mounting the drive that's named in the config.
 //! - [`copy`]: making one.
+//! - [`restore`]: bringing everything in one back, in a new folder.
 
 pub mod copy;
 pub mod drive;
 pub mod named;
+pub mod restore;
 
 use std::path::{Path, PathBuf};
 

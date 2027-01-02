@@ -69,6 +69,12 @@ a minor version can change how things work).
   how much is free. It says so when a drive is locked or it can't tell
   what's on it. Device names only with `--devices`. It only looks; setting
   up and erasing drives come later.
+- **Get everything back from a backup: `bunny backup --restore`.** For a
+  laptop that died, or to look through an old backup. All of it goes into one
+  new folder in your home folder, like `laptop 2026-12-28`, and the files you
+  have now stay as they are. You pick the computer, the backup and the
+  folder's name. If something couldn't be read, it says so, and the folder's
+  name says it isn't complete.
 - The Guide has a page to **choose your Firefox**: the newest (recommended)
   or the long-term one, what each does differently, and how to move from one
   to the other.

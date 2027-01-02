@@ -312,9 +312,15 @@ enum Command {
         /// Path to the config
         #[arg(long, default_value = "/etc/bunny/bunny.toml")]
         config: PathBuf,
-        /// Don't ask before the first backup to a drive
+        /// Don't ask before the first backup to a drive, or before restoring
         #[arg(short, long)]
         yes: bool,
+        /// The other way round: copy everything in a backup to a new folder in your home folder. Your own files stay as they are
+        #[arg(long)]
+        restore: bool,
+        /// With --restore: the new folder's name (usually the computer's name and the backup's date)
+        #[arg(long, value_name = "NAME", requires = "restore")]
+        name: Option<String>,
         /// System root (for testing on a fake system; commands are only printed)
         #[arg(long, default_value = "/")]
         root: PathBuf,
@@ -720,8 +726,20 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             folder,
             config,
             yes,
+            restore,
+            name,
             root,
-        } => commands::backup_cmd(folder.as_deref(), &config, yes, &root),
+        } => {
+            if restore {
+                let wanted = commands::Wanted {
+                    name: name.as_deref(),
+                    yes,
+                };
+                commands::restore_cmd(folder.as_deref(), &wanted, &config, &root)
+            } else {
+                commands::backup_cmd(folder.as_deref(), &config, yes, &root)
+            }
+        }
         Command::Rewind {
             path,
             restore,
