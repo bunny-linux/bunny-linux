@@ -612,6 +612,26 @@ and never touches `@home`; bringing back a file never touches the system.
   a blank drive, a NAS, the space limit; the other schedules and "only the
   folders I pick" from the maintainer's choices come with them.
 
+**Bringing a whole backup back** (`bunny backup --restore`, modules
+`backup/restore.rs` and `commands/restore.rs`), for a computer that's in use:
+
+- Everything goes into one new folder in the home folder of whoever runs it,
+  never over or into one that's there. Its name is `<computer> <YYYY-MM-DD>`,
+  year first so that it can't be misread and sorts by date; you can type
+  another, and a taken one gets a number.
+- It asks whose files without an answer for Enter, and `--yes` refuses to
+  guess: the computer you want is often not the one you're sitting at.
+- `<name> (not complete)` until rsync ends without any error and `syncfs`
+  worked. What a failing drive did give is kept, because it may not be
+  readable a second time. Only a full disk makes bunny remove it, or the
+  system would be short of room too. It never goes on in such a folder: the
+  next try starts over.
+- The drive may be someone else's. So no device files, no setuid or setgid on
+  files, no `home` that's a link, and no computer's name with anything but
+  letters, digits, spaces and dashes in it.
+- Not yet: putting the files back where they were, on a new install with
+  nothing in `/home` (the Guide's `rsync` line does that by hand).
+
 ### Seeing your drives (current behaviour, the first step of `bunny disk`)
 
 `bunny disk` only looks. It starts from the drive, not the partition: each

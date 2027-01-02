@@ -189,6 +189,15 @@ way on the drive.
 | **Safety net** | Refused before anything is written: a folder on the same disk as `/` or `/home` (also when the drive isn't mounted), a network folder, any format but ext4 and btrfs, and a link where bunny's folders go. The first backup to a drive asks. A second one at the same time is kept out (`flock`). Only folders named `<time>.unfinished` in this computer's own folder are ever removed. Which folder is its own: `backup/whose.rs`, by the UUID of `/home`'s file system in the folder's `which-home.txt`, never by the computer's name alone. The named drive is checked the same way **before** it's mounted, and a UUID is only hex digits and dashes (it becomes part of a path). An entry in `leave_out` is one exact path in `/home`, never a pattern; a wrong one stops the backup before it writes. |
 | **Look at first** | `drive.rs` `problem` (a mistake here fills the system's drive), and `copy.rs` `how_it_ended`: it decides whether a backup counts as finished. `joined_drives.rs`: which drives one btrfs is spread over, so a drive that holds part of your files counts as theirs. `named.rs` `mount` and `end`: a bunny killed from outside (not Ctrl+C) leaves the drive mounted until the next backup or a restart. |
 
+**`bunny backup [<folder>] --restore`** copies one backup to a new folder.
+
+| | |
+|---|---|
+| **Modules** | `commands/restore.rs` (the questions, the order of things), `backup/restore.rs` (what's on the drive, the folder's name, rsync) |
+| **What it runs and writes** | `rsync` from `<backup>/home` into `/home/<you>/<name> (not complete)`, made new for this; then `chown` and `chmod 700` of that folder only, `syncfs`, and a rename to `<name>`. The named drive is mounted and unmounted as above. Nothing is written to the drive. |
+| **Safety net** | The folder is made with `create_dir`, which fails when anything is there, a link included. Room for the files and 1 GB more is checked first. The drive isn't trusted: `--no-D`, `--chmod=Fug-s`, mounted `nosuid,nodev`, a `home` that's a link is refused, names with odd characters are left out. Only on a full disk is the new folder removed again. |
+| **Look at first** | `restore.rs` `bring_back`: it decides whether it counts as whole (only when rsync ended with 0), and `bad_name`: what's typed there becomes part of a path that root writes to. |
+
 ## Small writes worth knowing
 
 - `/var/lib/bunny/applied/` (`applied.rs`), `/var/lib/bunny/news-seen`

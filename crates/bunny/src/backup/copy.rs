@@ -210,7 +210,7 @@ fn other_drives(said: &str) -> Vec<&str> {
 /// Waits until everything written to the drive is really on it. `on_drive`
 /// has to be opened before the copying starts: Linux tells it about every
 /// write that failed since then, and one opened later can miss some.
-fn write_out(on_drive: &std::fs::File) -> std::io::Result<()> {
+pub(super) fn write_out(on_drive: &std::fs::File) -> std::io::Result<()> {
     use std::os::unix::io::AsRawFd;
     // SAFETY: syncfs on a file descriptor we own.
     if unsafe { libc::syncfs(on_drive.as_raw_fd()) } != 0 {

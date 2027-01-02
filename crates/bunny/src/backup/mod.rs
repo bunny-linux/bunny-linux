@@ -18,6 +18,8 @@
 //! - [`copy`]: making one.
 //! - [`last`]: when the last one was made, for `bunny status`.
 
+pub mod restore;
+
 pub mod copy;
 pub mod drive;
 pub mod last;

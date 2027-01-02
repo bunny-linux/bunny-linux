@@ -1890,6 +1890,13 @@ go into 0.2:
        it stops looking after a second or two, and it never picks one for
        you.
      - The VM test: the same name in two folders, asked for from a third.
+   - [~] **Everything back from a backup, in a new folder**
+     (`daily/backup-restore`): `bunny backup --restore` copies one backup
+     into a new folder in your home folder, `laptop 2026-12-28`, never over
+     what's there. For a computer that's in use.
+     - [ ] On a new install with nothing in `/home` yet: put the files back
+       where they were. Today that's the Guide's `rsync` line. It needs a
+       sure way to tell that `/home` is still as the install left it.
    - **Always:** going back never mixes the two. Undoing an update leaves
      your files alone, and bringing back a file leaves the system alone.
    - **Order: first after 0.2, ahead of Binky** (the maintainer, December

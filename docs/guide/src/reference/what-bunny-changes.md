@@ -48,6 +48,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
 | `Bunny backups/<computer>/which-home.txt` on another drive | With the first `bunny backup`: the UUID of the file system `/home` is on, so a second computer with the same name gets a folder of its own (`<computer> 2`). |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
+| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#5-get-files-back): a new folder with all the files one backup has from `/home`, never one that was there already. |
 
 ## The package.use takeover
 
@@ -88,6 +89,7 @@ config, nothing is lost:
 | Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/` |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |
+| Bring a whole backup back (only when you run `bunny backup --restore`) | `du` to measure it, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse --no-D --chmod=Fug-s <the backup>/home/ <the new folder>/` |
 | See what's unused | bunny's Portage helper (`bunny-portage.py depclean`); `emerge --depclean --pretend` if it can't answer |
 | Remove unused | `emerge --depclean =<each package shown>` (after bunny asks, always); plain `emerge --depclean` when the list came from emerge's text |
 | New repositories | `wget -qO- https://api.gentoo.org/overlays/repositories.xml` (Gentoo's list), then `emaint sync --repo <name>`, right after the snapshot |
