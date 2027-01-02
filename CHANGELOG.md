@@ -28,7 +28,8 @@ a minor version can change how things work).
 - **Back up your files to another drive** with one command: `doas bunny
   backup <the drive's folder>`. Each backup is a plain folder with all of
   `/home`, next to what's already on the drive, and a file that didn't
-  change takes no room twice. A drive pulled out halfway never leaves
+  change takes no room twice. Two computers can share a drive, also when they
+  have the same name. A drive pulled out halfway never leaves
   something that looks like a finished backup. ext4 and btrfs drives, run by
   hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the

@@ -107,6 +107,22 @@ hold several computers' backups. The last folder is when the backup was made:
 year, month, day, then the time, in UTC (the world's common time, so the
 folders stay in order when the clocks change).
 
+**Two computers with the same name** don't share a folder: the second one
+gets `desktop 2`. bunny tells them apart by the UUID of the file system
+`/home` is on (the number it got when it was formatted), which it writes in
+`which-home.txt` in each computer's folder. Leave that file there.
+
+So a computer you give a new name goes on in the folder it had. A computer
+you **installed again** has a new `/home`, so it starts a new folder with a
+full first backup, and the old backups stay as they are until you delete
+them. The question before that first backup then ends with:
+
+```text
+  This drive already has backups for a computer called "desktop": another
+  one, or this one before you reinstalled it. They stay as they are.
+  The new ones go in "desktop 2".
+```
+
 **Why each backup is complete but takes little room:** bunny uses `rsync`.
 A file that's the same as in the backup before isn't copied again: both
 folders point at the one copy on the drive (a **hard link**). The file is
@@ -322,6 +338,9 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **Only the first backup shows a percentage.** How much a later one will copy
   isn't known until bunny has looked at every file. That includes the one
   after a first backup that was cut short.
+- **A copied disk looks like the same computer.** If you copied one
+  computer's whole disk to another (with `dd` or Clonezilla), both have the
+  same UUID, so bunny can't tell them apart. Use a different drive for each.
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
 - **All of `/home`, or nothing:** leaving folders out is planned.

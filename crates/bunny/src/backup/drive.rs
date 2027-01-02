@@ -125,7 +125,8 @@ fn what_is_under(path: &Path, system: &Path, runner: &mut dyn Runner) -> Result<
         runner,
         &["findmnt", "-nvro", "SOURCE,FSTYPE", "--target", &path],
     )?;
-    let mut words = found.split_whitespace();
+    // With two drives mounted there, the last one is the one you see.
+    let mut words = found.lines().last().unwrap_or_default().split_whitespace();
     let (Some(source), Some(format)) = (words.next(), words.next()) else {
         bail!("Not backed up: couldn't tell which drive {path} is on. Nothing was changed.");
     };
@@ -230,6 +231,7 @@ mod tests {
             let said = match about {
                 "/" | "/home" | "/mnt/not-mounted" => "/dev/mapper/root btrfs\n",
                 "/mnt/usb" => "/dev/sda1 ext4\n",
+                "/mnt/two-at-once" => "/dev/sda1 ext4\n/dev/mapper/root btrfs\n",
                 "/mnt/windows" => "/dev/sdb1 exfat\n",
                 "/mnt/nas" => "nas:/files nfs4\n",
                 "/dev/mapper/root" | "/dev/dm-0" => "root crypt\nnvme0n1p2 part\nnvme0n1 disk\n",
@@ -288,6 +290,12 @@ mod tests {
         assert!(why.contains("/mnt/not-mounted is on the same drive as your system"));
         assert!(why.contains("mount /dev/<your drive's partition> /mnt/not-mounted"));
         assert!(why.ends_with("Nothing was changed."), "{why}");
+    }
+
+    #[test]
+    fn with_two_mounted_in_one_folder_the_one_you_see_counts() {
+        let why = answer("/mnt/two-at-once").unwrap_err();
+        assert!(why.contains("is on the same drive as your system"), "{why}");
     }
 
     #[test]
