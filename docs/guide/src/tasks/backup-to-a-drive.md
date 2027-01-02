@@ -68,7 +68,7 @@ The first backup to this drive:
   from  /home (48.2 GB)
   to    /mnt/backup/Bunny backups/desktop (412.0 GB free)
   What's already on the drive stays as it is.
-  Old backups go: after a day one a day is kept, after a month one a week.
+  Old backups are removed: bunny keeps one a day for a month, then one a week.
   Anyone who has the drive can read the backup, unless the drive is encrypted.
 Back up now? [Y/n]
 ```
@@ -141,7 +141,7 @@ new one is done. It keeps:
 When some went, the backup says so:
 
 ```text
-  Removed 3 old backups: after a day bunny keeps one a day, after a month one a week.
+  Removed 3 old backups. bunny keeps one a day for a month, then one a week.
 ```
 
 What that means for you: a file you made and deleted again between two backups

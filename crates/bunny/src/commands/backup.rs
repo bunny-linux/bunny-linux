@@ -198,7 +198,7 @@ fn first_one(
          from  /{HOME} ({})\n  \
          to    {shown} ({} free)\n  \
          What's already on the drive stays as it is.\n  \
-         Old backups go: after a day one a day is kept, after a month one a week.\n  \
+         Old backups are removed: bunny keeps one a day for a month, then one a week.\n  \
          Anyone who has the drive can read the backup, unless the drive is encrypted.{}",
         size(room.needed),
         size(room.free),

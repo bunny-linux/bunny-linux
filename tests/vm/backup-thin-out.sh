@@ -57,7 +57,7 @@ mkdir -p "$mine"
 echo "the same in every backup" >"$mine/note.txt"
 ANSWERS='y' backup
 status_is "the first backup works" 0
-expect "the question says that old ones go" "after a day one a day is kept, after a month one a week"
+expect "the question says that old ones go" "Old backups are removed: bunny keeps one a day for a month, then one a week."
 refuse "none went" "Removed"
 whole=$(doas find "$drive/Bunny backups" -mindepth 2 -maxdepth 2 -type d)
 if [ -z "$whole" ]; then
@@ -103,7 +103,7 @@ backup
 status_is "the new backup works" 0
 expect "it says so" "✓ Backed up your files to:"
 expect "it says that one couldn't be removed" "Couldn't remove every old backup (bunny tries again next time): $folder/$morning.removing"
-expect "and that the other one went" "Removed 1 old backup: after a day bunny keeps one a day, after a month one a week."
+expect "and that the other one went" "Removed 1 old backup. bunny keeps one a day for a month, then one a week."
 look "how it reads: $out"
 gone "what's left doesn't look like a whole backup" "$morning"
 there "it says that it's going" "$morning.removing"

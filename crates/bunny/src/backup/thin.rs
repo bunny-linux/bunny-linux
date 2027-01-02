@@ -115,7 +115,7 @@ impl Thinned {
     pub fn say(&self, out: &mut String) {
         if self.removed > 0 {
             out.push_str(&format!(
-                "\n  Removed {}: after a day bunny keeps one a day, after a month one a week.",
+                "\n  Removed {}. bunny keeps one a day for a month, then one a week.",
                 crate::words::count(self.removed, "old backup", "old backups")
             ));
         }
@@ -219,7 +219,7 @@ mod tests {
             ]
         );
         assert!(
-            said.contains("5 backups on it.\n  Removed 3 old backups: "),
+            said.contains("5 backups on it.\n  Removed 3 old backups. "),
             "{said}"
         );
     }
