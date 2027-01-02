@@ -364,9 +364,9 @@ cp "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/<you>/<your file
 ```
 
 **Everything, on a computer you're using:** for a laptop that died, or to
-look through an old backup. bunny copies all of it into **one new folder** in
-your home folder, so nothing you have now is written over. On that computer,
-as your user:
+look through an old backup. bunny copies all the files it has from `/home`
+into **one new folder** in your home folder, so nothing you have now is
+written over. On that computer, as your user:
 
 ```sh
 bunny backup /mnt/backup --restore
@@ -379,7 +379,7 @@ the newest backup, and the computer's name with the backup's date. Before it
 copies anything it shows:
 
 ```text
-Everything in this backup is copied to a new folder:
+All the files this backup has from /home are copied to a new folder:
   from  laptop, Dec 28 2026, 5:02 PM (48.2 GB)
   to    /home/you/laptop 2026-12-28 (412.0 GB free)
   The files you have now stay as they are, and so does the backup.
@@ -397,7 +397,8 @@ Restore now? [Y/n]
 In the new folder there's one folder for each user the old computer had. Your
 programs' settings are in there too, hidden (their names start with a dot),
 and nothing uses them there. Once you've moved what you need, delete the
-folder in your file manager.
+folder in your file manager, before your next `bunny backup`: the folder is in
+`/home` too, so that backup would copy all of it to the drive again.
 
 - **It needs as much free room as the backup is big,** and 1 GB more for the
   system. bunny checks that first.

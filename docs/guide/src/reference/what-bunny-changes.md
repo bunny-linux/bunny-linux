@@ -48,7 +48,7 @@ Everything bunny writes, so nothing is a mystery.
 | `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
 | `Bunny backups/<computer>/which-home.txt` on another drive | With the first `bunny backup`: the UUID of the file system `/home` is on, so a second computer with the same name gets a folder of its own (`<computer> 2`). |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
-| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#4-get-files-back): a new folder with everything from one backup, never one that was there already. |
+| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#5-get-files-back): a new folder with all the files one backup has from `/home`, never one that was there already. |
 
 ## The package.use takeover
 

@@ -316,7 +316,7 @@ enum Command {
         /// Don't ask before the first backup to a drive, or before restoring
         #[arg(short, long)]
         yes: bool,
-        /// The other way round: copy everything in a backup to a new folder in your home folder. Your own files stay as they are
+        /// The other way round: copy all the files a backup has from /home to a new folder in your home folder. Your own files stay as they are
         #[arg(long)]
         restore: bool,
         /// With --restore: the new folder's name (usually the computer's name and the backup's date)

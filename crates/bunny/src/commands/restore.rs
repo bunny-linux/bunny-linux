@@ -88,7 +88,9 @@ fn named_drive(config: &Path) -> Result<String> {
 /// Finding and mounting the drive is shared with making a backup, which says
 /// "Not backed up" when it fails.
 fn not_restored(err: anyhow::Error) -> anyhow::Error {
-    anyhow!(format!("{err:#}").replacen("Not backed up: ", "Not restored: ", 1))
+    let said = format!("{err:#}");
+    let why = said.strip_prefix("Not backed up: ").unwrap_or(&said);
+    anyhow!("Not restored: {why}")
 }
 
 /// Restores from the drive mounted at `drive`. Returns what to say.
@@ -150,7 +152,7 @@ fn from_drive(
     }
     let size = |bytes: Option<u64>| bytes.map_or("unknown".to_string(), crate::space::size);
     println!(
-        "\nEverything in this backup is copied to a new folder:\n  \
+        "\nAll the files this backup has from /home are copied to a new folder:\n  \
          from  {}, {} ({})\n  \
          to    {} ({} free)\n  \
          The files you have now stay as they are, and so does the backup.",
@@ -314,6 +316,11 @@ mod tests {
         let err = anyhow!("Not backed up: the drive named in your config isn't there.");
         let said = not_restored(err).to_string();
         assert!(said.starts_with("Not restored: the drive"), "{said}");
+        // A backup that's running doesn't say "Not backed up".
+        let folder = tempfile::tempdir().unwrap();
+        let _running = copy::lock(folder.path()).unwrap();
+        let said = not_restored(copy::lock(folder.path()).unwrap_err()).to_string();
+        assert!(said.starts_with("Not restored: Another backup"), "{said}");
     }
 
     #[test]
