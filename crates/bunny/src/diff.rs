@@ -1380,6 +1380,7 @@ mod tests {
             file: Some(("/etc/sudoers.d/bunny".into(), String::new())),
             add_to_wheel: vec!["you".into()],
             problems: vec![],
+            nobody: false,
             not_checked: None,
         };
         let d = Diff {

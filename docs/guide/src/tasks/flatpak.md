@@ -177,7 +177,10 @@ plan warns first:
 ⚠ Flatpak itself (sys-apps/flatpak) leaves with the last app in [flatpak]
   apps, but these Flatpak apps you installed yourself still need it:
   com.example.App
-  To keep them working, add "sys-apps/flatpak" to `packages`.
+  To keep them working, add this line to /etc/bunny/bunny.toml, right after the
+  `[` of `packages`:
+
+    "sys-apps/flatpak",
 ```
 
 ## Apps you installed yourself

@@ -655,15 +655,20 @@ after 28 and 29.
       repository by itself.
     - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
       only described in a sentence below it (goes with fix 49).
-    - **Named, but not shown, and mostly without the file:** Wi-Fi with no
-      iwd (`commands/wifi.rs`), Secure Boot (`secureboot.rs`,
-      `commands/secure_boot.rs`), `undo_entry` (`apply/boot_menu.rs`),
-      `getbinpkg` (`make_conf.rs`), `admins` (`boot_check.rs`,
-      `security.rs`), Flatpak itself (`flatpak.rs`).
+    - [~] **Named, but not shown, and mostly without the file:** Wi-Fi with no
+      iwd (`commands/wifi.rs`), `getbinpkg` (`make_conf.rs`), `admins`
+      (`security.rs`), Flatpak itself (`flatpak.rs`)
+      (`daily/lines-for-settings`). The start check's advice to add yourself to
+      `admins` was wrong: it only shows when there's no user at all.
+    - **The same for the boot code's messages** (hotspot files, so a pull
+      request of their own, after #653): Secure Boot (`secureboot.rs`,
+      `commands/secure_boot.rs`) and `undo_entry` (`apply/boot_menu.rs`).
+      `Lists::add_to_section` is for lists; these two are `true` or `false`,
+      and `secure_boot` goes in this computer's own file.
     Already right, and the example to follow: a single USE flag, testing
     version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
     developer mode (`commands/report.rs`).
-54. [ ] **When bunny.lock holds back several packages, ask once** (the G16,
+54. [~] **When bunny.lock holds back several packages, ask once** (the G16,
     December 29: the newest Firefox needed newer nspr, nss and libaom).
     emerge names only the first package that's held back, so bunny asked
     about each in a round of its own: the whole plan again, "Apply these
@@ -676,6 +681,9 @@ after 28 and 29.
     answer changed. bunny.lock still never lets anything through without
     asking. VM test: three held packages, one question; a no changes
     nothing (`tests/vm/lock-slot-choice.sh` has the stand-in packages).
+    (`daily/lock-ask-once`. Found on the way, and fixed there: when a program
+    needed a testing version as well, emerge words the lock's hold another
+    way, and bunny didn't recognise it and stopped.)
 55. [~] **The daytime undo cycles are still red after fixes 46 and 47**
     (issue "Daytime tests", December 29, twice: the same 12 checks). The
     undo itself works: the VM starts again and `tree` is gone. Now that
@@ -1760,11 +1768,16 @@ go into 0.2:
      - [ ] `[backup]` names the drive (by its UUID, so bunny finds and mounts
        it), hourly by itself, "Backed up 20 minutes ago" in `bunny status`,
        and old backups thinned out like the earlier versions. The first part,
-       naming the drive, is in `daily/backup-named-drive` [~]. Before
+       naming the drive, is in `daily/backup-named-drive` [~]; the `bunny
+       status` line is in `daily/backup-status` [~]. Before
        anything is thinned: two computers with the same name must not share
        a folder.
      - [~] How far along the first backup is, as a percentage
        (`daily/backup-percent`).
+     - [~] Folders left out of it, `[backup] leave_out`
+       (`daily/backup-leave-out`).
+     - [~] Two computers with the same name each keep a folder of their own
+       (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
@@ -1844,7 +1857,9 @@ go into 0.2:
        **a btrfs over two drives** shows as mounted on only one of them, so
        `Disk::unusable` would offer the other one for erasing (the
        installer too, when it's run on a system that's in use; on the live
-       USB nothing is mounted, and the preview still lists it).
+       USB nothing is mounted, and the preview still lists it). [~] The
+       second is in `daily/joined-drives`, for the installer and `bunny
+       backup` too.
    - **Terminal first, then Binky on top** (decided): everything works as a
      bunny command, with no desktop, over SSH and on the live USB. Binky
      shows the same thing and bunny does the work.
@@ -4043,14 +4058,22 @@ instead of assuming. btrfs stays required for undo.
         - [~] The hashes (`daily/limine-hashes`, `boot/limine_hashes.rs`):
               with `secure_boot = true`, `bunny boot-menu`, the kernel hook
               and an undo write them. A switch still refuses the setting.
-        - [ ] Then `limine enroll-config`, and the switch stops refusing.
-              To solve first: the menu and Limine's two copies are three
-              files, and a power cut between them leaves a Limine that
-              refuses its menu. Limine reads a `limine.conf` next to its own
-              program first, so each copy can have its own menu and be
-              replaced one after the other. Every rewrite of the menu (hook,
-              undo, clean) must then lock and sign again, and `bunny switch`
-              must not sign kernels after the hashes are made.
+        - [~] Then `limine enroll-config` (`daily/limine-lock-menu`,
+              `boot/limine_lock.rs`): `bunny boot-menu`, the kernel hook and
+              an undo lock the menu into both copies and sign them. A switch
+              still refuses the setting.
+        - [ ] Then the switch stops refusing. Before that:
+              - An undo to a version from before you had keys: `/var/lib/sbctl`
+                is in the snapshot, so the keys and sbctl are gone there, and
+                the menu can't be locked again, while the kernels in `/boot`
+                did change. Keep the keys through an undo, or undo without
+                touching what the locked menu starts.
+              - An update of Limine (`apply/limine_code.rs`) has to build the
+                locked copies anew, not put a signed one without a lock there.
+              - `bunny switch` must not sign kernels after the hashes are made.
+              - `bunny status` and `bunny secure-boot enroll` know a locked
+                menu, and the Guide's page says what it protects.
+              - VM test: a changed menu and a swapped kernel must not start.
         - [~] First, the by-hand way for a computer that has both Bunny's
           start and the Fortnite one (the maintainer, December 28: switching
           Secure Boot on and off each time is the annoying part): only sign

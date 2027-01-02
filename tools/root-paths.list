@@ -14,6 +14,7 @@
 
 # Disk selection and confirmation
 code crates/bunny/src/disks.rs                # which disks can be used
+code crates/bunny/src/joined_drives.rs        # which drives one btrfs is spread over
 code crates/bunny/src/install/layout.rs       # partitions, LUKS, btrfs
 code crates/bunny/src/install/mounted.rs      # --mounted's "is it empty"
 code crates/bunny/src/commands/install.rs     # the preview and typing the disk's name

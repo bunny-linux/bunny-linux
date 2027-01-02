@@ -28,11 +28,15 @@ a minor version can change how things work).
 - **Back up your files to another drive** with one command: `doas bunny
   backup <the drive's folder>`. Each backup is a plain folder with all of
   `/home`, next to what's already on the drive, and a file that didn't
-  change takes no room twice. A drive pulled out halfway never leaves
+  change takes no room twice. Two computers can share a drive, also when they
+  have the same name. A drive pulled out halfway never leaves
   something that looks like a finished backup. ext4 and btrfs drives, run by
   hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the
-  drive, backs up and unmounts it again.
+  drive, backs up and unmounts it again. Folders you don't need a copy of stay
+  out with `leave_out = ["~/Downloads"]` under `[backup]`. `bunny status` says how long
+  ago the last backup was, and warns after 7 days when the config names a
+  drive.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's
@@ -49,6 +53,10 @@ a minor version can change how things work).
   `bunny.toml`, `bunny plan` and `bunny status` now **show the lines that add
   it**, the file they go in and where to paste them, instead of only "Add them
   to `services`". `bunny diff` says how to keep a repository too.
+- **More messages show the line to write**, with the file and the place, where
+  they only named a setting: prebuilt packages that would stop, a switch that
+  would leave nobody an admin, Flatpak leaving while an app still needs it, and
+  `bunny wifi` without a Wi-Fi program.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your
@@ -113,6 +121,11 @@ a minor version can change how things work).
 - The graphical installer opens at the right size for the screen: twice as
   big on a sharp laptop screen like a 16" 2560×1600 one, where it was tiny,
   and as before on ordinary monitors and in VMs.
+- **A drive that btrfs joined with another one is never taken for free.** Linux
+  shows such a pair as mounted on only one of the two. `bunny install` could
+  offer the other one for erasing when run on a computer in use, and `bunny
+  backup` could write a backup to a drive that holds part of your own files.
+  Both now refuse it.
 - `bunny secure-boot enroll` now also puts in keys you added to sbctl
   yourself, and names them before it asks. It used to leave them out, so a
   start signed with one of them, like the Fortnite one, would have stopped
@@ -178,6 +191,12 @@ a minor version can change how things work).
   bunny said it was done and left the others out, and a changed USE flag could
   be written down without its package being rebuilt. `bunny update` caught up
   on both.
+- **When `bunny.lock` holds back several packages, bunny asks once.** A newer
+  Firefox can need newer versions of three or four others. bunny used to ask
+  about each in a round of its own, show the whole plan again every time, and
+  give up after the fourth. Now it finds all of them first, shows one list, and
+  after your yes goes straight on to the install. A program that also needed a
+  testing version stopped there without offering the choice; now it does.
 
 ## [0.3.0] - 2026-12-28
 

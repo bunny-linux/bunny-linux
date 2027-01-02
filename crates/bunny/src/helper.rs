@@ -283,6 +283,16 @@ impl Resolution {
         words.join(" ")
     }
 
+    /// emerge's last message: the whole one from its log when that can be
+    /// read, otherwise the part that was kept.
+    pub fn message(&self, root: &std::path::Path) -> String {
+        self.log
+            .as_deref()
+            .and_then(|log| std::fs::read_to_string(root.join(log.trim_start_matches('/'))).ok())
+            .or_else(|| self.stuck.clone())
+            .unwrap_or_default()
+    }
+
     /// Whether there's anything to change.
     pub fn is_empty(&self) -> bool {
         self.use_flags.is_empty()

@@ -20,6 +20,7 @@ mod admin;
 mod boot_code;
 mod boot_menu;
 mod cycle;
+mod held;
 pub use cycle::compiled_in_cycle as cycle_names;
 mod install;
 mod keep_glibc;
@@ -88,11 +89,24 @@ impl std::error::Error for NeedsChanges {}
 /// slot of a package you have, usually). Nothing was changed; the switch
 /// asks what to do ([`crate::lock_hold`]).
 #[derive(Debug)]
-pub struct HeldByLock(pub Vec<crate::lock_hold::Hold>);
+pub struct HeldByLock {
+    pub holds: Vec<crate::lock_hold::Hold>,
+    /// The settings that are needed too, once all of `holds` are let in.
+    pub settings: Option<crate::helper::Resolution>,
+}
+
+impl HeldByLock {
+    fn new(holds: Vec<crate::lock_hold::Hold>) -> Self {
+        Self {
+            holds,
+            settings: None,
+        }
+    }
+}
 
 impl std::fmt::Display for HeldByLock {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let names: Vec<&str> = self.0.iter().map(|h| h.package.as_str()).collect();
+        let names: Vec<&str> = self.holds.iter().map(|h| h.package.as_str()).collect();
         write!(
             f,
             "bunny.lock holds back {}, which this switch needs. Nothing was changed.",

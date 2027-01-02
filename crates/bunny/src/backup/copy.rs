@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
+use super::leave_out::LeftOut;
 use super::{list, Have, UNFINISHED};
 use crate::apply::Runner;
 use crate::earlier::HOME;
@@ -36,10 +37,15 @@ pub struct Room {
     pub free: Option<u64>,
 }
 
-/// Measures your files and the drive: for the first backup, which copies
+/// Measures your files (without what's left out) and the drive: for the first backup, which copies
 /// everything. Files with several names (hard links) count once, and a virtual
 /// machine's disk counts what it takes, as in the copy.
-pub fn room(root: &Path, drive: &Path, runner: &mut dyn Runner) -> Result<Room> {
+pub fn room(
+    root: &Path,
+    left_out: &LeftOut,
+    drive: &Path,
+    runner: &mut dyn Runner,
+) -> Result<Room> {
     let measure = [
         "du",
         "--summarize",
@@ -48,7 +54,11 @@ pub fn room(root: &Path, drive: &Path, runner: &mut dyn Runner) -> Result<Room> 
         "--exclude=.earlier-versions",
     ];
     let mut cmd: Vec<String> = measure.iter().map(|s| s.to_string()).collect();
-    cmd.push(root.join(HOME).display().to_string());
+    let home = root.join(HOME);
+    for path in &left_out.paths {
+        cmd.push(format!("--exclude={}", home.join(path).display()));
+    }
+    cmd.push(home.display().to_string());
     let needed = runner
         .output(&cmd)?
         .and_then(|said| said.split_whitespace().next()?.parse().ok());
@@ -65,7 +75,8 @@ pub fn wont_fit(room: &Room) -> Option<String> {
     (needed >= free).then(|| {
         format!(
             "Not backed up: your files need {} and the drive has {} free.\n  \
-             Nothing was changed. Use a bigger drive, or make room on this one.",
+             Nothing was changed. Use a bigger drive, make room on this one, or leave folders out\n  \
+             (`leave_out` under [backup] in bunny.toml).",
             crate::space::size(needed),
             crate::space::size(free)
         )
@@ -109,7 +120,7 @@ pub fn lock(folder: &Path) -> Result<std::fs::File> {
     Ok(file)
 }
 
-fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
+fn rsync(from: &Path, left_out: &LeftOut, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
     let mut cmd: Vec<String> = [
         // In English, whatever the system's language: how_it_ended reads it.
         "env",
@@ -130,6 +141,10 @@ fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
     .iter()
     .map(|s| s.to_string())
     .collect();
+    // The slash in front: only this one, not one with the same name deeper in.
+    for path in &left_out.paths {
+        cmd.push(format!("--exclude=/{path}"));
+    }
     // A pulled drive or a power cut can leave a file with the right size and
     // date in an unfinished one, but not its contents. So then everything is
     // read and compared: slower, and only the next time.
@@ -172,7 +187,7 @@ fn how_it_ended(ok: bool, said: &str) -> End {
 
 /// Folders inside /home that rsync left out because another drive or
 /// subvolume is mounted there: `[sender] skipping mount-point dir games`.
-fn left_out(said: &str) -> Vec<&str> {
+fn other_drives(said: &str) -> Vec<&str> {
     said.lines()
         .filter_map(|l| l.strip_prefix("[sender] skipping mount-point dir "))
         .collect()
@@ -191,12 +206,25 @@ fn write_out(on_drive: &std::fs::File) -> std::io::Result<()> {
 }
 
 /// Makes one backup, called `stamp`, in `folder` (this computer's, on the
-/// drive). Returns what to say; an error says it's not backed up and why.
-pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) -> Result<String> {
+/// drive), without what's `left_out`. Returns what to say; an error says it's
+/// not backed up and why.
+pub fn make(
+    root: &Path,
+    left_out: &LeftOut,
+    folder: &Path,
+    stamp: &str,
+    runner: &mut dyn Runner,
+) -> Result<String> {
     let have = list(folder);
     let working = folder.join(format!("{stamp}{UNFINISHED}"));
     let finished = folder.join(stamp);
-    let cmd = rsync(&root.join(HOME), &working.join(HOME), folder, &have);
+    let cmd = rsync(
+        &root.join(HOME),
+        left_out,
+        &working.join(HOME),
+        folder,
+        &have,
+    );
     if runner.dry() {
         runner.run(&cmd)?;
         return Ok("Only a test: nothing was copied.".to_string());
@@ -219,7 +247,9 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
     // The first one copies everything, so it can say how far along it is. How
     // much a later one will copy isn't known before it has looked at every file.
     if have.is_empty() {
-        let needed = room(root, folder, runner).ok().and_then(|r| r.needed);
+        let needed = room(root, left_out, folder, runner)
+            .ok()
+            .and_then(|r| r.needed);
         if crate::interrupt::happened() {
             bail!("Not backed up: you stopped it (Ctrl+C). Nothing was copied.");
         }
@@ -253,7 +283,7 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
             "Not backed up: the drive stopped answering at the very end.\n  \
              Check that it's plugged in and mounted, then run the same command again",
         )?;
-    // The new one has everything these had.
+    // The new one has everything these had, except what's left out since.
     let old: Vec<PathBuf> = have.unfinished.iter().map(|n| folder.join(n)).collect();
     let not_removed: Vec<&PathBuf> = old
         .iter()
@@ -269,10 +299,12 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
             crate::words::count(have.finished.len() + 1, "backup", "backups")
         ));
     }
+    // Said every time: a folder left out long ago is easy to forget.
+    out.push_str(&left_out.lines());
     warn(
         &mut out,
         "Not in the backup, because another drive (or btrfs subvolume) is there",
-        &left_out(&said)
+        &other_drives(&said)
             .iter()
             .map(|dir| format!("/{HOME}/{dir}"))
             // The backup drive itself may be mounted inside /home.
@@ -295,7 +327,7 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
 }
 
 /// A ⚠ line and the first few of `what`; nothing when there are none.
-fn warn(out: &mut String, about: &str, what: &[String]) {
+pub(super) fn warn(out: &mut String, about: &str, what: &[String]) {
     const SHOW: usize = 5;
     if what.is_empty() {
         return;
@@ -394,6 +426,14 @@ mod tests {
 
     /// Runs one backup into a folder that already has `before`.
     fn backup(before: &[&str], said: &'static str) -> (tempfile::TempDir, Vec<String>, String) {
+        backup_without(&LeftOut::default(), before, said)
+    }
+
+    fn backup_without(
+        left_out: &LeftOut,
+        before: &[&str],
+        said: &'static str,
+    ) -> (tempfile::TempDir, Vec<String>, String) {
         let folder = tempfile::tempdir().unwrap();
         for name in before {
             std::fs::create_dir(folder.path().join(name)).unwrap();
@@ -402,7 +442,7 @@ mod tests {
             said,
             ran: Vec::new(),
         };
-        let said = match make(Path::new("/"), folder.path(), STAMP, &mut runner) {
+        let said = match make(Path::new("/"), left_out, folder.path(), STAMP, &mut runner) {
             Ok(text) => text,
             Err(err) => format!("{err:#}"),
         };
@@ -442,7 +482,13 @@ mod tests {
                 .map(|n| format!("20261230-1200{n}{UNFINISHED}"))
                 .collect(),
         };
-        let cmd = rsync(Path::new("/home"), Path::new("/to"), Path::new("/b"), &have);
+        let cmd = rsync(
+            Path::new("/home"),
+            &LeftOut::default(),
+            Path::new("/to"),
+            Path::new("/b"),
+            &have,
+        );
         let links = cmd.iter().filter(|a| a.contains("link-dest")).count();
         assert_eq!(links, 1 + MOST_LINKS);
         assert!(
@@ -456,6 +502,27 @@ mod tests {
         let compares = |before: &[&str]| backup(before, "").1.contains(&"--checksum".to_string());
         assert!(compares(&["20261229-120000", "20261230-120000.unfinished"]));
         assert!(!compares(&["20261229-120000"]), "slow, and not needed");
+    }
+
+    #[test]
+    fn whats_left_out_isnt_copied_and_is_said_every_time() {
+        let left_out = LeftOut {
+            paths: vec!["ada/Downloads".into(), "you/Downloads".into()],
+            there: vec!["~/Downloads".into()],
+            not_there: vec!["~/Gmaes".into()],
+        };
+        let (_folder, ran, said) = backup_without(&left_out, &["20261229-120000"], "");
+        for path in &left_out.paths {
+            assert!(ran.contains(&format!("--exclude=/{path}")), "{ran:?}");
+        }
+        assert!(
+            said.contains("\n  Left out, as your config says: ~/Downloads\n"),
+            "{said}"
+        );
+        assert!(
+            said.contains("(check the spelling):\n    ~/Gmaes"),
+            "{said}"
+        );
     }
 
     #[test]
