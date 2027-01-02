@@ -655,11 +655,16 @@ after 28 and 29.
       repository by itself.
     - **`bunny hardware`:** its block can be pasted, but the NVIDIA driver is
       only described in a sentence below it (goes with fix 49).
-    - **Named, but not shown, and mostly without the file:** Wi-Fi with no
-      iwd (`commands/wifi.rs`), Secure Boot (`secureboot.rs`,
-      `commands/secure_boot.rs`), `undo_entry` (`apply/boot_menu.rs`),
-      `getbinpkg` (`make_conf.rs`), `admins` (`boot_check.rs`,
-      `security.rs`), Flatpak itself (`flatpak.rs`).
+    - [~] **Named, but not shown, and mostly without the file:** Wi-Fi with no
+      iwd (`commands/wifi.rs`), `getbinpkg` (`make_conf.rs`), `admins`
+      (`security.rs`), Flatpak itself (`flatpak.rs`)
+      (`daily/lines-for-settings`). The start check's advice to add yourself to
+      `admins` was wrong: it only shows when there's no user at all.
+    - **The same for the boot code's messages** (hotspot files, so a pull
+      request of their own, after #653): Secure Boot (`secureboot.rs`,
+      `commands/secure_boot.rs`) and `undo_entry` (`apply/boot_menu.rs`).
+      `Lists::add_to_section` is for lists; these two are `true` or `false`,
+      and `secure_boot` goes in this computer's own file.
     Already right, and the example to follow: a single USE flag, testing
     version or licence (`explain.rs`), the lock (`lock_hold.rs`) and
     developer mode (`commands/report.rs`).

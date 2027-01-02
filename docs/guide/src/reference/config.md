@@ -545,8 +545,11 @@ FEATURES="getbinpkg binpkg-request-signature parallel-fetch"
       Portage features count from this switch on; nothing is rebuilt for them.
       Prebuilt packages: OFF. The new list doesn't have "getbinpkg", and it
       replaces make.conf's, so from this switch on every package compiles on
-      this computer instead of downloading (hours for big ones). To keep
-      downloading them, add "getbinpkg" to features in [build].
+      this computer instead of downloading (hours for big ones).
+      To keep downloading them, add this line to /etc/bunny/bunny.toml, right
+      after the `[` of `features` under [build]:
+
+          "getbinpkg",
   ```
 
   Writing `"-getbinpkg"` turns them off on purpose, and the plan says it

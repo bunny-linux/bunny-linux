@@ -23,6 +23,7 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::config::Problem;
+use crate::lines_to_write::{indented, Lists};
 use crate::place::Key;
 
 pub const MAKE_CONF: &str = "etc/portage/make.conf";
@@ -884,7 +885,7 @@ pub fn stops_prebuilt(change: &Change) -> bool {
 /// rebuilt, and, loudly, whether prebuilt packages stop or start (bunny's
 /// line comes last in make.conf, so a list without `getbinpkg` turns them
 /// off) or stop being checked for Gentoo's signature.
-pub fn features_note(change: &Change) -> String {
+pub fn features_note(change: &Change, lists: &Lists) -> String {
     if change.setting != Setting::Features {
         return String::new();
     }
@@ -892,6 +893,12 @@ pub fn features_note(change: &Change) -> String {
         "    Portage features count from this switch on; nothing is rebuilt for them.\n",
     );
     let (was, will) = (&change.from, &change.to);
+    // Wrapped here: the plan leaves lines this far in as they are.
+    let add = |why: &str, feature: &str| {
+        let (place, line) = lists.add_to_section("build", "features", feature);
+        let sentence = crate::progress::wrap(&format!("{why}, {place}"), "    ", "    ", 78);
+        format!("{sentence}\n\n{}\n", indented(&line, 8))
+    };
     let said_off =
         matches!(will, Some(Value::Is(v)) if use_states(v).get("getbinpkg") == Some(&false));
     if stops_prebuilt(change) {
@@ -904,9 +911,9 @@ pub fn features_note(change: &Change) -> String {
             out.push_str(
                 "    Prebuilt packages: OFF. The new list doesn't have \"getbinpkg\", and it\n    \
                  replaces make.conf's, so from this switch on every package compiles on\n    \
-                 this computer instead of downloading (hours for big ones). To keep\n    \
-                 downloading them, add \"getbinpkg\" to features in [build].\n",
+                 this computer instead of downloading (hours for big ones).\n",
             );
+            out.push_str(&add("To keep downloading them", "getbinpkg"));
         }
     } else if !feature_on(was, "getbinpkg") && feature_on(will, "getbinpkg") {
         out.push_str(
@@ -918,10 +925,8 @@ pub fn features_note(change: &Change) -> String {
         && feature_on(was, "binpkg-request-signature")
         && !feature_on(will, "binpkg-request-signature")
     {
-        out.push_str(
-            "    Prebuilt packages will no longer be checked for Gentoo's signature. Add\n    \
-             \"binpkg-request-signature\" to features to keep checking them.\n",
-        );
+        out.push_str("    Prebuilt packages will no longer be checked for Gentoo's signature.\n");
+        out.push_str(&add("To keep checking them", "binpkg-request-signature"));
     }
     out
 }
@@ -1621,9 +1626,11 @@ mod features {
     fn a_list_without_getbinpkg_says_prebuilt_packages_stop() {
         let c = change("getbinpkg binpkg-request-signature", "parallel-fetch");
         assert!(stops_prebuilt(&c));
-        let note = features_note(&c);
+        let note = features_note(&c, &Lists::default());
         assert!(note.contains("Prebuilt packages: OFF."), "{note}");
-        assert!(note.contains("add \"getbinpkg\" to features"), "{note}");
+        assert!(note.contains("To keep downloading them, add"), "{note}");
+        assert!(note.contains("\"getbinpkg\""), "{note}");
+        assert!(note.lines().all(|l| l.chars().count() <= 78), "{note}");
         // Not "no longer checked": nothing is downloaded at all.
         assert!(!note.contains("signature"), "{note}");
     }
@@ -1632,7 +1639,7 @@ mod features {
     fn turning_getbinpkg_off_on_purpose_says_so_quietly() {
         let c = change("getbinpkg", "-getbinpkg");
         assert!(stops_prebuilt(&c));
-        let note = features_note(&c);
+        let note = features_note(&c, &Lists::default());
         assert!(
             note.contains("Prebuilt packages: off (\"-getbinpkg\")"),
             "{note}"
@@ -1642,11 +1649,20 @@ mod features {
 
     #[test]
     fn says_when_prebuilt_packages_start_or_lose_the_signature_check() {
-        let on = features_note(&change("", "getbinpkg binpkg-request-signature"));
+        let on = features_note(
+            &change("", "getbinpkg binpkg-request-signature"),
+            &Lists::default(),
+        );
         assert!(on.contains("Prebuilt packages: on."), "{on}");
-        let unsigned = features_note(&change("getbinpkg binpkg-request-signature", "getbinpkg"));
+        let unsigned = features_note(
+            &change("getbinpkg binpkg-request-signature", "getbinpkg"),
+            &Lists::default(),
+        );
         assert!(unsigned.contains("no longer be checked"), "{unsigned}");
-        let quiet = features_note(&change("getbinpkg", "getbinpkg parallel-fetch"));
+        let quiet = features_note(
+            &change("getbinpkg", "getbinpkg parallel-fetch"),
+            &Lists::default(),
+        );
         assert_eq!(
             quiet,
             "    Portage features count from this switch on; nothing is rebuilt for them.\n"
@@ -1655,7 +1671,7 @@ mod features {
             setting: Setting::Makeopts,
             ..change("", "")
         };
-        assert!(features_note(&other).is_empty());
+        assert!(features_note(&other, &Lists::default()).is_empty());
         assert!(!stops_prebuilt(&other));
     }
 

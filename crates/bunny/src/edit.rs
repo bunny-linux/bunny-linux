@@ -166,6 +166,14 @@ pub fn has_section(text: &str, name: &str) -> bool {
     parse(text).is_ok_and(|doc| doc.contains_key(name))
 }
 
+/// Whether the config's `[section]` has a list called `key`.
+pub fn has_list(text: &str, section: &str, key: &str) -> bool {
+    parse(text).is_ok_and(|doc| {
+        let list = doc.get(section).and_then(|section| section.get(key));
+        list.is_some_and(Item::is_array)
+    })
+}
+
 /// Each `[pkg]` section of the config as text, comments left out, by
 /// package: for showing how a section is written.
 pub fn pkg_sections(text: &str) -> Result<std::collections::BTreeMap<String, String>> {
