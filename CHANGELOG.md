@@ -49,6 +49,10 @@ a minor version can change how things work).
   `bunny.toml`, `bunny plan` and `bunny status` now **show the lines that add
   it**, the file they go in and where to paste them, instead of only "Add them
   to `services`". `bunny diff` says how to keep a repository too.
+- **More messages show the line to write**, with the file and the place, where
+  they only named a setting: prebuilt packages that would stop, a switch that
+  would leave nobody an admin, Flatpak leaving while an app still needs it, and
+  `bunny wifi` without a Wi-Fi program.
 - With Limine as the boot menu, **an update of Limine now reaches the
   start.** Until now bunny copied Limine to the EFI partition only when you
   installed, so a newer one never got there. If you signed Limine with your

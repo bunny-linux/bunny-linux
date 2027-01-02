@@ -490,8 +490,8 @@ pub fn block(
              `bunny report` sends it later)."
         )),
         Kept::NoOne => Some(
-            "not kept for a report: no user to keep it for. Add yourself to `admins` \
-             under [security] in bunny.toml."
+            "not kept for a report: this system has no user account besides root's, so \
+             there's nobody to keep it for."
                 .to_string(),
         ),
         Kept::Failed(why) => Some(format!("couldn't keep it for a report ({why}).")),
@@ -1077,7 +1077,7 @@ mod tests {
         fail(r, "consolefont");
         let checked = check(&cfg, r, STAMP, false).unwrap().unwrap();
         assert!(
-            checked.block.contains("no user to keep it for"),
+            checked.block.contains("no user account besides root's"),
             "{}",
             checked.block
         );
