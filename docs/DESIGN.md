@@ -572,6 +572,14 @@ and never touches `@home`; bringing back a file never touches the system.
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
   FAT and exFAT). It never deletes a finished backup.
+- Whose a `<computer>` folder is: `which-home.txt` in it holds the UUID of
+  the file system `/home` is on. The folder with yours is used whatever it's
+  called; otherwise it's the computer's name, or `<computer> 2` when another
+  `/home` has that one. Two computers with one name would otherwise mix
+  their files, and each would remove what the other left unfinished. Not
+  `/etc/machine-id`: that's on `@`, and the files are what the backups are
+  of. A reinstall makes a new `/home`, so it starts a new folder and the old
+  backups stay whole. A folder without the file is taken over.
 - `[backup] drive = "<UUID>"` names the drive, and `bunny backup` without a
   folder uses it. bunny mounts it for the length of one backup in a folder of
   its own (`/run/bunny-backup/drive`, root only), also when a file manager has
@@ -581,6 +589,14 @@ and never touches `@home`; bringing back a file never touches the system.
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
   and `bunny status` read the setting; `plan`, `diff` and `switch` have
   nothing to do for it.
+- `[backup] leave_out` names folders and files that aren't copied
+  (`backup::leave_out`): `~/<path>` in everybody's home folder, since a backup
+  runs as root and has no one person's `~`, or a full path in `/home`. Exact
+  paths, no patterns: a pattern that matches too much is only noticed when a file
+  is missing. bunny looks the paths up itself, because du's patterns and
+  rsync's don't mean the same. What's left out is said at every backup; an entry
+  that isn't there is a warning (a config can be shared by several
+  computers), a mistake stops the backup.
 - `bunny status`: `Backup`, from `/var/log/bunny/last-backup` (the newest
   finished backup's name), because the drive is usually unplugged. In
   `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
@@ -588,8 +604,8 @@ and never touches `@home`; bringing back a file never touches the system.
   named; a backup made by hand once shouldn't warn forever.
 - Next steps (roadmap item 19, in order): backups
   run by themselves; other formats,
-  a blank drive, a NAS, the space limit; the schedule and leave-out list
-  from the maintainer's choices come with them.
+  a blank drive, a NAS, the space limit; the other schedules and "only the
+  folders I pick" from the maintainer's choices come with them.
 
 ### Seeing your drives (current behaviour, the first step of `bunny disk`)
 

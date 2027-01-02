@@ -918,7 +918,13 @@ the fix is in `daily/keep-glibc`):
     `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
     still there.
 
-67. [ ] **One stray tap in Limine's menu starts an undo** (the maintainer, on
+67. [x] **Two tests failed on main, and bunny was right** (the night of
+    January 2; `daily/fix-two-main-tests`). `update-keep-going` wanted
+    screen on exactly one line of `bunny.lock`; since #638 the lock also
+    notes the USE flags, so there are two. It now looks for screen's version.
+    `quieter-firefox` gave Firefox 60 seconds to answer, which is too short
+    when the VMs are busy: 5 minutes now, and no answer still fails.
+68. [ ] **One stray tap in Limine's menu starts an undo** (the maintainer, on
     the G16, January 2: "very sensitive to the point that I accidentally
     clicked undo"). Limine follows the mouse and the trackpad, and a tap on
     "Undo the last change" starts it right away. Nothing asks first. For the
@@ -1793,6 +1799,10 @@ go into 0.2:
        a folder.
      - [~] How far along the first backup is, as a percentage
        (`daily/backup-percent`).
+     - [~] Folders left out of it, `[backup] leave_out`
+       (`daily/backup-leave-out`).
+     - [~] Two computers with the same name each keep a folder of their own
+       (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you

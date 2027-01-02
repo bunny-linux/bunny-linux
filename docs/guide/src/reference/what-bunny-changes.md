@@ -43,9 +43,10 @@ Everything bunny writes, so nothing is a mystery.
 | `/boot/initramfs-<version>.img` (the processor's microcode) | When Intel's microcode (`sys-firmware/intel-microcode`, which bunny installs on an Intel computer) is newer than a kernel's startup image, a switch rebuilds the image with dracut so the microcode is in it (shown in the plan as "Startup image, rebuilt so the processor's newest microcode loads at start"). The old image goes to the backup folder; if dracut fails, it stays as it was. See [Your processor's updates](../tasks/hardware.md#your-processors-updates-microcode). |
 | `/var/log/bunny/<time>-services.log` | What OpenRC printed (`rc-update`, `rc-service`) when a switch enabled and started services or set up the console font. |
 | `/var/log/bunny/<time>-download-<name>.log` | `emaint sync`'s full output when a new repository is downloaded. |
-| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home`. bunny removes only ones that were cut short, never a finished one. |
+| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home` except what's in `[backup] leave_out`. bunny removes only ones that were cut short, never a finished one. |
 | `/var/log/bunny/last-backup` | When the last `bunny backup` that finished was started, for the **Backup** line of `bunny status`. |
 | `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
+| `Bunny backups/<computer>/which-home.txt` on another drive | With the first `bunny backup`: the UUID of the file system `/home` is on, so a second computer with the same name gets a folder of its own (`<computer> 2`). |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
 
 ## The package.use takeover

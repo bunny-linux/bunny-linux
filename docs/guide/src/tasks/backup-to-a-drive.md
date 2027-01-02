@@ -107,6 +107,22 @@ hold several computers' backups. The last folder is when the backup was made:
 year, month, day, then the time, in UTC (the world's common time, so the
 folders stay in order when the clocks change).
 
+**Two computers with the same name** don't share a folder: the second one
+gets `desktop 2`. bunny tells them apart by the UUID of the file system
+`/home` is on (the number it got when it was formatted), which it writes in
+`which-home.txt` in each computer's folder. Leave that file there.
+
+So a computer you give a new name goes on in the folder it had. A computer
+you **installed again** has a new `/home`, so it starts a new folder with a
+full first backup, and the old backups stay as they are until you delete
+them. The question before that first backup then ends with:
+
+```text
+  This drive already has backups for a computer called "desktop": another
+  one, or this one before you reinstalled it. They stay as they are.
+  The new ones go in "desktop 2".
+```
+
 **Why each backup is complete but takes little room:** bunny uses `rsync`.
 A file that's the same as in the backup before isn't copied again: both
 folders point at the one copy on the drive (a **hard link**). The file is
@@ -264,7 +280,75 @@ When the last one is more than 7 days old, the line warns you instead:
 It only warns when your config names a drive. Without one, the line starts
 with `·` and only says how old the last backup is.
 
-## 4. Get files back
+## 4. Leave folders out
+
+*Optional. Without it, everything in `/home` is copied, also downloads and
+games you could get again, so the drive fills up sooner.*
+
+Name the folders in your config. On your computer, as your user:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add a `leave_out` line under `[backup]` (add the `[backup]` line too, at the end
+of the file, if it isn't there yet):
+
+```toml
+[backup]
+leave_out = ["~/Downloads", "~/.cache"]
+```
+
+- **`~/Downloads`** is the `Downloads` folder in **everybody's** home folder on
+  this computer, not only yours: a backup copies all of `/home`.
+- **`/home/<you>/Downloads`**, with your user name where it says `<you>`, is only
+  that one.
+- A file works too: `"~/big-film.mkv"`.
+- Only that folder is left out, with everything in it. A folder with the same
+  name somewhere else, like `~/work/Downloads`, is still copied.
+
+`~/.cache` holds what programs can make or download again, so it's a good
+first one. You don't need `bunny switch`: only `bunny backup` reads the list.
+
+> **Warning:** what you leave out is in no new backup. If the computer's drive
+> dies, it's gone. So leave out only what you can get again.
+
+**Check it worked:** the next backup says so, each time:
+
+```text
+✓ Backed up your files to:
+  Bunny backups/desktop/20270103-090500
+  361.0 GB free on the drive, 3 backups on it.
+  Left out, as your config says: ~/Downloads, ~/.cache
+You can unplug the drive now.
+```
+
+**Older backups keep what they have.** So leaving a folder out doesn't free
+its room on the drive until you delete the backups that have it.
+
+> **If you see this:**
+>
+> ```text
+> ⚠ In your config's leave_out, but not on this computer (check the spelling):
+>     ~/Downlods
+> ```
+>
+> There's nothing with that name, so nothing was left out for it: the backup has
+> everything else. Correct the name in the config. If the folder is only on
+> another computer that uses the same config, that's fine.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: `leave_out` in [backup] has "~/*.iso", and patterns (*, ?, [ or \) don't work there.
+>     Where: /etc/bunny/bunny.toml, line 42
+>     Fix: Write the name of one folder or file, like "~/Downloads".
+> ```
+>
+> Name one folder or file for each entry, then run the backup again. Nothing was
+> copied, because bunny doesn't guess what you meant.
+
+## 5. Get files back
 
 Mount the drive as in step 1, also when bunny mounts it for backups: bunny
 unmounts it again each time. The backups are ordinary folders. To see them:
@@ -322,9 +406,16 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **Only the first backup shows a percentage.** How much a later one will copy
   isn't known until bunny has looked at every file. That includes the one
   after a first backup that was cut short.
+- **A copied disk looks like the same computer.** If you copied one
+  computer's whole disk to another (with `dd` or Clonezilla), both have the
+  same UUID, so bunny can't tell them apart. Use a different drive for each.
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
-- **All of `/home`, or nothing:** leaving folders out is planned.
+- **No patterns in `leave_out`,** like `*.iso`, and no "only these folders".
+  A folder with `*`, `?`, `[` or `\` in its name can't be in the list: leave out
+  the folder it's in, or rename it.
+- **`leave_out` is only for this backup.** [Earlier versions of your
+  files](earlier-versions.md) still keep those folders.
 - **A drive mounted with compression** (btrfs can do that) may have room for
   more than bunny counts on. The first backup compares your files' size
   without compression to the free space, so it can say they don't fit when
