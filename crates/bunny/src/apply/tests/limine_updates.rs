@@ -223,7 +223,8 @@ fn a_locked_limine_stays_locked_to_the_same_menu() {
 
 #[test]
 fn when_the_new_limine_cant_be_locked_the_old_one_stays() {
-    let old = locked_limine("1", &menu_hash());
+    let hash = menu_hash();
+    let old = locked_limine("1", &hash);
     let root = installed_with_limine(&old);
     let r = root.path();
     your_keys(r);
@@ -241,8 +242,11 @@ fn when_the_new_limine_cant_be_locked_the_old_one_stays() {
         notes.contains("locking its menu into it didn't work"),
         "{notes}"
     );
-    // By hand, the lock comes before the signature too.
-    let lock = notes.find("limine enroll-config /boot/EFI/limine/new.efi $(");
+    // By hand, the lock comes before the signature too, and it's the old
+    // Limine's: the menu that's there now could be one somebody changed.
+    let lock = notes.find(&format!(
+        "limine enroll-config /boot/EFI/limine/new.efi {hash}\n"
+    ));
     let sign = notes.find("sbctl sign /boot/EFI/limine/new.efi");
     assert!(lock.is_some() && lock < sign, "{notes}");
     no_leftovers(r);

@@ -279,15 +279,16 @@ fn failed_note(root: &Path, copy: &str, why: &Error) -> String {
     );
     text.push_str("\nTo update it once that's fixed:\n");
     let old = on_efi(root, copy);
-    let locked = std::fs::read(&old).is_ok_and(|bytes| locked_hash(&bytes).is_some());
-    text.push_str(&by_hand(copy, secureboot::is_signed(&old), locked));
+    let program = std::fs::read(&old).unwrap_or_default();
+    let lock = locked_hash(&program);
+    text.push_str(&by_hand(copy, secureboot::is_signed(&old), lock));
     text
 }
 
 /// The commands for a note. Beside the old one first, as bunny does it: a
 /// copy straight over it that stops halfway would leave a computer that
 /// doesn't start.
-fn by_hand(copy: &str, signed: bool, locked: bool) -> String {
+fn by_hand(copy: &str, signed: bool, lock: Option<&str>) -> String {
     let admin = crate::security::admin();
     let target = format!("{EFI}/{copy}");
     let beside = format!("{EFI}/{}", copy.replace("BOOTX64.EFI", "new.efi"));
@@ -296,12 +297,10 @@ fn by_hand(copy: &str, signed: bool, locked: bool) -> String {
     } else {
         String::new()
     };
-    let lock = if locked {
-        let menu = target.replace("BOOTX64.EFI", "limine.conf");
-        format!("    {admin} limine enroll-config {beside} $({admin} b2sum {menu} | cut -c1-128)\n")
-    } else {
-        String::new()
-    };
+    // The old Limine's own hash, for the same reason as in `lock_to`.
+    let lock = lock.map_or(String::new(), |hash| {
+        format!("    {admin} limine enroll-config {beside} {hash}\n")
+    });
     format!("    {admin} cp /{SOURCE} {beside}\n{lock}    {sign}{admin} mv {beside} {target}")
 }
 
@@ -318,6 +317,6 @@ fn not_mounted_note(root: &Path) -> Option<String> {
          it had before. To update it:\n    {} mount {EFI}\n{}",
         crate::security::admin(),
         // With your own keys here, sign it: a signed one starts either way.
-        by_hand(COPIES[0], secureboot::has_keys(root), false)
+        by_hand(COPIES[0], secureboot::has_keys(root), None)
     ))
 }
