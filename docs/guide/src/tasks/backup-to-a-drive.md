@@ -22,7 +22,8 @@ At the end of this page you'll have:
 - a line in `bunny status` that says how long ago that was.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
-> it, unless the drive itself is encrypted.
+> it, unless the drive itself is encrypted. That includes your config, and a
+> password you keep in one of its files (a `[files]` source, for example).
 
 ## 1. Mount the drive
 
