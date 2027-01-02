@@ -1740,8 +1740,19 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   be read keeps the old menu; a lost undo copy only goes without its hash.
   With them comes `hash_mismatch_panic: no`: Limine then asks before starting
   a file that changed, until the menu's own hash is locked into it, when it
-  refuses whatever that line says. A switch still refuses the setting with
-  Limine until bunny does that part (`limine enroll-config`, then sbctl).
+  refuses whatever that line says. Once there are keys, the same write locks
+  the menu into Limine (`boot/limine_lock.rs`): for each of its two copies a
+  fresh program from the package, `limine enroll-config` with the menu's
+  hash, then sbctl's signature, checked before anything moves. Each copy has
+  its own `limine.conf` in its own folder, which Limine reads before
+  `/limine/limine.conf`. Program and menu are two files and FAT can't swap
+  both at once, so the old program is moved away first: a copy is whole or
+  not there, and a firmware goes past one that isn't there, but not past a
+  Limine that refuses its menu. The fallback copy is done first, and the
+  next write puts a missing one back. A signed Limine without a lock is never
+  on the partition in between, since it could be copied and would start any
+  menu. A switch still refuses the setting with Limine (the roadmap's "Limine
+  with Secure Boot" says what's missing).
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*
