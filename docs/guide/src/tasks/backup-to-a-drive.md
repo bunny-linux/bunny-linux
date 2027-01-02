@@ -68,6 +68,7 @@ The first backup to this drive:
   from  /home (48.2 GB)
   to    /mnt/backup/Bunny backups/desktop (412.0 GB free)
   What's already on the drive stays as it is.
+  Old backups go: after a day one a day is kept, after a month one a week.
   Anyone who has the drive can read the backup, unless the drive is encrypted.
 Back up now? [Y/n]
 ```
@@ -128,6 +129,52 @@ A file that's the same as in the backup before isn't copied again: both
 folders point at the one copy on the drive (a **hard link**). The file is
 only gone when every backup that has it is.
 
+### Old backups go by themselves
+
+So the drive doesn't fill up with them, bunny removes old backups each time a
+new one is done. It keeps:
+
+- every backup from the last day;
+- for a month, the last one of each day;
+- after that, the last one of each week.
+
+When some went, the backup says so:
+
+```text
+  Removed 3 old backups: after a day bunny keeps one a day, after a month one a week.
+```
+
+What that means for you: a file you made and deleted again between two backups
+that stay can't be brought back once the ones in between are gone. The newest
+backup always stays, and when a backup fails, no old one goes.
+
+**To keep one for good,** give its folder another name. Put that backup's name
+where it says `<the backup>`:
+
+```sh
+doas mv "/mnt/backup/Bunny backups/<your computer>/<the backup>" "/mnt/backup/Bunny backups/<your computer>/<the backup> keep"
+```
+
+It prints nothing when it worked. bunny only removes folders with the names it
+gives them, in this computer's own folder, so this one stays until you delete it.
+
+**Check it worked:** run the backup again, then list them. The one you renamed is
+still there:
+
+```sh
+ls "/mnt/backup/Bunny backups/<your computer>"
+```
+
+> **If you see this:**
+>
+> ```text
+> ⚠ Couldn't remove every old backup (bunny tries again next time):
+> ```
+>
+> Your new backup is fine. Part of an old one is still on the drive, in a folder
+> ending in `.removing`, and the next backup goes on with it. If you see this
+> every time, the drive may be damaged: look at it with `doas dmesg | tail`.
+
 > **If you see this:**
 >
 > ```text
@@ -161,8 +208,8 @@ only gone when every backup that has it is.
 > ✗ Not backed up: the drive is full. What was copied this time was removed again.
 > ```
 >
-> bunny never deletes a backup by itself. It names the oldest one; if you
-> don't need it any more, delete it, with its folder's name where it says
+> On a full drive bunny deletes none of your backups to make room. It names the
+> oldest one; if you don't need it any more, delete it, with its folder's name where it says
 > `<the oldest backup>` (check the name twice: this can't be undone):
 >
 > ```sh
@@ -395,6 +442,9 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
 - **The 7 days before it warns can't be changed yet.**
 - **bunny doesn't unlock an encrypted drive.** Unlock it first, then run
   `bunny backup`.
+- **How many old backups stay can't be changed yet.**
+- **The computer's clock has to be right.** Which backups are old depends on it.
+  With a clock that's years ahead, all but one a week go.
 - **One drive in the config,** and only in `bunny.toml`, not in a computer's
   own file in `hosts/`. Computers that share a config can share the drive:
   each has its own folder on it. For a second drive, give its folder, as in

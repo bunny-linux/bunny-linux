@@ -34,7 +34,9 @@ a minor version can change how things work).
   hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the
   drive, backs up and unmounts it again. Folders you don't need a copy of stay
-  out with `leave_out = ["~/Downloads"]` under `[backup]`. `bunny status` says how long
+  out with `leave_out = ["~/Downloads"]` under `[backup]`. Old backups go by
+  themselves after each new one: after a day bunny keeps one a day, after a
+  month one a week. `bunny status` says how long
   ago the last backup was, and warns after 7 days when the config names a
   drive.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.

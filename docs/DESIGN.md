@@ -571,7 +571,15 @@ and never touches `@home`; bringing back a file never touches the system.
   (`--checksum`), not size and date: a pulled drive can leave a file with
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
-  FAT and exFAT). It never deletes a finished backup.
+  FAT and exFAT).
+- Old backups are thinned out after each new one (`backup::thin`), by the
+  earlier versions' rule (`earlier::keep`). Only then: a backup that fails
+  removes nothing. Each is renamed to `<stamp>.removing` before `rm` starts, so
+  a drive pulled out halfway never leaves a part of one that looks whole, and
+  the next backup goes on with it. Only names that are bunny's, in this
+  computer's own folder: rename a backup to keep it for good. On a full drive
+  nothing extra goes: bunny names the oldest and you decide (until the space
+  limit is there).
 - Whose a `<computer>` folder is: `which-home.txt` in it holds the UUID of
   the file system `/home` is on. The folder with yours is used whatever it's
   called; otherwise it's the computer's name, or `<computer> 2` when another

@@ -1778,6 +1778,8 @@ go into 0.2:
        (`daily/backup-leave-out`).
      - [~] Two computers with the same name each keep a folder of their own
        (`daily/backup-same-name`), so old backups can be thinned out safely.
+     - [~] Old backups thinned out like the earlier versions, after each new
+       one (`daily/backup-thin-out`).
      - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you

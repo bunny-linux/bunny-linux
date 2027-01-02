@@ -289,6 +289,8 @@ pub fn make(
         .iter()
         .filter(|path| std::fs::remove_dir_all(path).is_err())
         .collect();
+    let now = crate::earlier::stamp_time(stamp).unwrap_or_default();
+    let thinned = super::thin::thin_out(folder, now, &mut progress, runner);
     progress.finish();
 
     let mut out = format!("✓ Backed up your files to:\n  {}", finished.display());
@@ -296,9 +298,10 @@ pub fn make(
         out.push_str(&format!(
             "\n  {} free on the drive, {} on it.",
             crate::space::size(free),
-            crate::words::count(have.finished.len() + 1, "backup", "backups")
+            crate::words::count(list(folder).finished.len(), "backup", "backups")
         ));
     }
+    thinned.say(&mut out);
     // Said every time: a folder left out long ago is easy to forget.
     out.push_str(&left_out.lines());
     warn(
