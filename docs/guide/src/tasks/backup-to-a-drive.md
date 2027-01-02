@@ -234,7 +234,75 @@ where: close it there before you unplug the drive.
 > bunny was stopped from outside before it could unmount the drive, and a
 > program still has a file on it open. Restarting the computer clears that.
 
-## 4. Get files back
+## 4. Leave folders out
+
+*Optional. Without it, everything in `/home` is copied, also downloads and
+games you could get again, so the drive fills up sooner.*
+
+Name the folders in your config. On your computer, as your user:
+
+```sh
+doas nano /etc/bunny/bunny.toml
+```
+
+Add a `leave_out` line under `[backup]` (add the `[backup]` line too, at the end
+of the file, if it isn't there yet):
+
+```toml
+[backup]
+leave_out = ["~/Downloads", "~/.cache"]
+```
+
+- **`~/Downloads`** is the `Downloads` folder in **everybody's** home folder on
+  this computer, not only yours: a backup copies all of `/home`.
+- **`/home/<you>/Downloads`**, with your user name where it says `<you>`, is only
+  that one.
+- A file works too: `"~/big-film.mkv"`.
+- Only that folder is left out, with everything in it. A folder with the same
+  name somewhere else, like `~/work/Downloads`, is still copied.
+
+`~/.cache` holds what programs can make or download again, so it's a good
+first one. You don't need `bunny switch`: only `bunny backup` reads the list.
+
+> **Warning:** what you leave out is in no new backup. If the computer's drive
+> dies, it's gone. So leave out only what you can get again.
+
+**Check it worked:** the next backup says so, each time:
+
+```text
+✓ Backed up your files to:
+  Bunny backups/desktop/20270103-090500
+  361.0 GB free on the drive, 3 backups on it.
+  Left out, as your config says: ~/Downloads, ~/.cache
+You can unplug the drive now.
+```
+
+**Older backups keep what they have.** So leaving a folder out doesn't free
+its room on the drive until you delete the backups that have it.
+
+> **If you see this:**
+>
+> ```text
+> ⚠ In your config's leave_out, but not on this computer (check the spelling):
+>     ~/Downlods
+> ```
+>
+> There's nothing with that name, so nothing was left out for it: the backup has
+> everything else. Correct the name in the config. If the folder is only on
+> another computer that uses the same config, that's fine.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not backed up: `leave_out` in [backup] has "~/*.iso", and patterns (*, ?, [ or \) don't work there.
+>     Where: /etc/bunny/bunny.toml, line 42
+>     Fix: Write the name of one folder or file, like "~/Downloads".
+> ```
+>
+> Name one folder or file for each entry, then run the backup again. Nothing was
+> copied, because bunny doesn't guess what you meant.
+
+## 5. Get files back
 
 Mount the drive as in step 1, also when bunny mounts it for backups: bunny
 unmounts it again each time. The backups are ordinary folders. To see them:
@@ -291,7 +359,11 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   after a first backup that was cut short.
 - **Another drive mounted inside `/home` isn't copied,** nor is a btrfs
   subvolume you made there. bunny names each one it left out.
-- **All of `/home`, or nothing:** leaving folders out is planned.
+- **No patterns in `leave_out`,** like `*.iso`, and no "only these folders".
+  A folder with `*`, `?`, `[` or `\` in its name can't be in the list: leave out
+  the folder it's in, or rename it.
+- **`leave_out` is only for this backup.** [Earlier versions of your
+  files](earlier-versions.md) still keep those folders.
 - **A drive mounted with compression** (btrfs can do that) may have room for
   more than bunny counts on. The first backup compares your files' size
   without compression to the free space, so it can say they don't fit when

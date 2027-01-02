@@ -12,10 +12,12 @@
 //!
 //! - [`drive`]: whether a folder is on a drive that can hold them.
 //! - [`named`]: finding and mounting the drive that's named in the config.
+//! - [`leave_out`]: what the config says not to copy.
 //! - [`copy`]: making one.
 
 pub mod copy;
 pub mod drive;
+pub mod leave_out;
 pub mod named;
 
 use std::path::{Path, PathBuf};

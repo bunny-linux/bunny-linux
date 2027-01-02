@@ -1764,6 +1764,8 @@ go into 0.2:
        a folder.
      - [~] How far along the first backup is, as a percentage
        (`daily/backup-percent`).
+     - [~] Folders left out of it, `[backup] leave_out`
+       (`daily/backup-leave-out`).
      - [ ] A drive in Windows' format (exFAT, NTFS).
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you

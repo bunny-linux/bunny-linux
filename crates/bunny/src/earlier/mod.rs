@@ -42,20 +42,24 @@ pub struct Backup {
     /// The drive `bunny backup` copies them to, by the UUID of what it's
     /// formatted with: unlike `sdb1`, that stays the same.
     pub drive: Option<String>,
+    /// What `bunny backup` doesn't copy: [`crate::backup::leave_out`].
+    #[serde(default)]
+    pub leave_out: Vec<String>,
 }
 
 impl Backup {
     pub fn problems(&self) -> Vec<Problem> {
-        match &self.drive {
-            Some(drive) if !is_uuid(drive) => vec![Problem {
+        let mut problems = crate::backup::leave_out::problems(&self.leave_out);
+        if let Some(drive) = self.drive.as_ref().filter(|drive| !is_uuid(drive)) {
+            problems.push(Problem {
                 what: format!("`drive` in [backup] is \"{drive}\", and that isn't a drive's UUID."),
                 fix: "Plug the drive in and copy its UUID (letters, digits and dashes) from: \
                       lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID"
                     .into(),
                 at: Key::entry(&["backup", "drive"]),
-            }],
-            _ => Vec::new(),
+            });
         }
+        problems
     }
 }
 
@@ -379,7 +383,7 @@ mod tests {
         let bare = tempfile::tempdir().unwrap();
         let on = Backup {
             earlier_versions: true,
-            drive: None,
+            ..Backup::default()
         };
         assert_eq!(change(&on, bare.path()), None);
     }

@@ -567,10 +567,18 @@ and never touches `@home`; bringing back a file never touches the system.
   system's own drive or a wrong format never gets that far. A UUID, not a
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
   reads the setting; `plan`, `diff` and `switch` have nothing to do for it.
+- `[backup] leave_out` names folders and files that aren't copied
+  (`backup::leave_out`): `~/<path>` in everybody's home folder, since a backup
+  runs as root and has no one person's `~`, or a full path in `/home`. Exact
+  paths, no patterns: a pattern that matches too much is only noticed when a file
+  is missing. bunny looks the paths up itself, because du's patterns and
+  rsync's don't mean the same. What's left out is said at every backup; an entry
+  that isn't there is a warning (a config can be shared by several
+  computers), a mistake stops the backup.
 - Next steps (roadmap item 19, in order): backups
   run by themselves, with a `bunny status` line; other formats,
-  a blank drive, a NAS, the space limit; the schedule and leave-out list
-  from the maintainer's choices come with them.
+  a blank drive, a NAS, the space limit; the other schedules and "only the
+  folders I pick" from the maintainer's choices come with them.
 
 ### Seeing your drives (current behaviour, the first step of `bunny disk`)
 

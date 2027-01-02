@@ -32,7 +32,8 @@ a minor version can change how things work).
   something that looks like a finished backup. ext4 and btrfs drives, run by
   hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the
-  drive, backs up and unmounts it again.
+  drive, backs up and unmounts it again. Folders you don't need a copy of stay
+  out with `leave_out = ["~/Downloads"]` under `[backup]`.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
   `bunny completions bash` (or `zsh`, `fish`) prints the script; one line
   in your shell's start-up file turns it on (the Guide's "Finish bunny's
