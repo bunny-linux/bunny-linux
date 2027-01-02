@@ -559,7 +559,12 @@ and never touches `@home`; bringing back a file never touches the system.
   and ten minutes old or there's none.
 - **On another drive** (`bunny backup <folder>`, module `backup`; by
   hand for now): `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
-  next to what's on the drive. rsync with `--link-dest`, not `btrbk` or
+  next to what's on the drive. Your bunny config goes along, at
+  `<stamp>/etc/bunny` (host files, `[files]` sources, lock, git history), so
+  the drive alone brings back your files and your system (`bunny install
+  --config <that>/bunny.toml`). Always `/etc/bunny`, not the folder of
+  `--config`, which could be any folder; the rest of `/etc` comes back from
+  the config. rsync with `--link-dest`, not `btrbk` or
   btrfs send: it works on ext4 as well as btrfs, each backup is a plain
   folder any computer opens, one cut short can be gone on from, and it needs
   no config of its own. The first one shows a percentage: how much fuller the
@@ -571,7 +576,15 @@ and never touches `@home`; bringing back a file never touches the system.
   (`--checksum`), not size and date: a pulled drive can leave a file with
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
-  FAT and exFAT). It never deletes a finished backup.
+  FAT and exFAT).
+- Old backups are thinned out after each new one (`backup::thin`), by the
+  earlier versions' rule (`earlier::keep`). Only then: a backup that fails
+  removes nothing. Each is renamed to `<stamp>.removing` before `rm` starts, so
+  a drive pulled out halfway never leaves a part of one that looks whole, and
+  the next backup goes on with it. Only names that are bunny's, in this
+  computer's own folder: rename a backup to keep it for good. On a full drive
+  nothing extra goes: bunny names the oldest and you decide (until the space
+  limit is there).
 - Whose a `<computer>` folder is: `which-home.txt` in it holds the UUID of
   the file system `/home` is on. The folder with yours is used whatever it's
   called; otherwise it's the computer's name, or `<computer> 2` when another
@@ -607,6 +620,26 @@ and never touches `@home`; bringing back a file never touches the system.
   a blank drive, a NAS, the space limit; the other schedules and "only the
   folders I pick" from the maintainer's choices come with them.
 
+**Bringing a whole backup back** (`bunny backup --restore`, modules
+`backup/restore.rs` and `commands/restore.rs`), for a computer that's in use:
+
+- Everything goes into one new folder in the home folder of whoever runs it,
+  never over or into one that's there. Its name is `<computer> <YYYY-MM-DD>`,
+  year first so that it can't be misread and sorts by date; you can type
+  another, and a taken one gets a number.
+- It asks whose files without an answer for Enter, and `--yes` refuses to
+  guess: the computer you want is often not the one you're sitting at.
+- `<name> (not complete)` until rsync ends without any error and `syncfs`
+  worked. What a failing drive did give is kept, because it may not be
+  readable a second time. Only a full disk makes bunny remove it, or the
+  system would be short of room too. It never goes on in such a folder: the
+  next try starts over.
+- The drive may be someone else's. So no device files, no setuid or setgid on
+  files, no `home` that's a link, and no computer's name with anything but
+  letters, digits, spaces and dashes in it.
+- Not yet: putting the files back where they were, on a new install with
+  nothing in `/home` (the Guide's `rsync` line does that by hand).
+
 ### Seeing your drives (current behaviour, the first step of `bunny disk`)
 
 `bunny disk` only looks. It starts from the drive, not the partition: each
@@ -633,6 +666,29 @@ one is a bar with plain names, and device names only with `--devices`.
 - It never says a drive is empty. lsblk showing nothing means "Nothing on
   it that Linux recognises. It may be new." The step that formats a drive
   must look at the drive itself first, not trust lsblk's blank.
+
+**Using a drive as it is** (`bunny disk --use`, `disk_use.rs`), the first of
+its jobs. `bunny disk` alone still only looks. With one job there's nothing to
+ask but "which drive?"; "what would you like to do?" comes with the second.
+
+- Every part of every drive is a candidate with, if it can't be opened, the
+  reason in plain words. The list and the refusals come from the same place.
+  Never: the drive the system runs from (also when Windows is on it), anything
+  in use, locked or in a set, start-up files.
+- The folder is `/mnt/<the drive's name>`. The name comes from the drive, so
+  only letters, digits and dashes of it are used. A folder with something in
+  it, a link, or one fstab gives to another drive is never taken.
+- It's mounted by UUID, as fstab will do, not by `/dev/sdb1`. Two drives with
+  the same number (a copy, a btrfs over two drives) are refused: Linux could
+  open either.
+- `nosuid,nodev` always. exFAT, FAT and NTFS have no owners: the person who
+  ran bunny gets the files. Linux formats keep theirs, and when the top folder
+  isn't yours bunny shows the `chown` line instead of running it.
+- **bunny shows the fstab line, it doesn't write it.** A wrong fstab can keep
+  a computer from starting, and the place for this is `bunny.toml`
+  (`[mounts]`, 0.3). The line has `nofail` and no check at the start (`0 0`),
+  because OpenRC stops the start when a check finds damage it can't repair: an
+  extra drive must never do that.
 
 ### Explaining and fixing errors
 
@@ -813,7 +869,7 @@ makes either one work.
 | `bunny serve` | Share this machine's builds |
 | `bunny boot list/preview` | Inspect boot entries; preview the theme in a VM |
 | `bunny reboot windows` | Reboot into another OS once |
-| `bunny disk` | Show the drives: what's on each, how full (changes nothing). Setting up and erasing them come later (roadmap, after-alpha item 20) |
+| `bunny disk` | Show the drives: what's on each, how full (changes nothing). `--use` opens one. Setting up and erasing them come later (roadmap, after-alpha item 20) |
 | `bunny disk backup-header` | Back up the LUKS header |
 
 Read-only commands never need root. (`bunny plan` as yourself can't read a

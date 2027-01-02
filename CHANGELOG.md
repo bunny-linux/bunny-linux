@@ -34,7 +34,9 @@ a minor version can change how things work).
   hand for now. Name the drive in `bunny.toml` (`drive` under `[backup]`; the
   first backup shows the lines) and `bunny backup` is enough: it mounts the
   drive, backs up and unmounts it again. Folders you don't need a copy of stay
-  out with `leave_out = ["~/Downloads"]` under `[backup]`. `bunny status` says how long
+  out with `leave_out = ["~/Downloads"]` under `[backup]`. Old backups go by
+  themselves after each new one: bunny keeps one a day for a month, then one a
+  week. `bunny status` says how long
   ago the last backup was, and warns after 7 days when the config names a
   drive.
 - **Tab finishes bunny's commands and options** in bash, zsh and fish.
@@ -44,6 +46,9 @@ a minor version can change how things work).
   fire` offers `firefox` and `firejail`, `bunny remove` offers what's in your
   config, and `bunny rollback` shows the saved generations with what each was
   saved before.
+- **`bunny backup` takes your bunny config along** (`/etc/bunny`), so the
+  drive alone can bring back a dead computer: your files, and a new install
+  with the same programs and settings. The Guide has the steps.
 - When an install needs other settings first, **bunny shows the lines to
   write in `bunny.toml`**, not only which packages need something. Enter lets
   bunny write them; `n` shows every line again with the file they go in, so
@@ -77,9 +82,20 @@ a minor version can change how things work).
   how much is free. It says so when a drive is locked or it can't tell
   what's on it. Device names only with `--devices`. It only looks; setting
   up and erasing drives come later.
+- **Get everything back from a backup: `bunny backup --restore`.** For a
+  laptop that died, or to look through an old backup. All of it goes into one
+  new folder in your home folder, like `laptop 2026-12-28`, and the files you
+  have now stay as they are. You pick the computer, the backup and the
+  folder's name. If something couldn't be read, it says so, and the folder's
+  name says it isn't complete.
 - The Guide has a page to **choose your Firefox**: the newest (recommended)
   or the long-term one, what each does differently, and how to move from one
   to the other.
+- **Open a drive that already has files on it: `bunny disk --use`.** It lists
+  the drives you can open, puts the one you pick in a folder named after it,
+  like `/mnt/my-games`, and shows the line that opens it at every start.
+  Nothing is erased. For Linux, Windows and USB drives (ext4, btrfs, XFS, NTFS,
+  exFAT and FAT). When one can't be opened, it says why.
 - `bunny hardware` says when an **older NVIDIA card** (GTX 10 series and
   before) needs an older driver, because Gentoo's newest one no longer works
   with it. The Guide's "Set up your graphics card" has the steps. Neither

@@ -175,16 +175,40 @@ runs as root all the time; `doas bunny rewind --now` does one turn by hand.
 | **Safety net** | Only names shaped `YYYYMMDD-HHMMSS` inside `/home/.earlier-versions` are ever deleted, and the newest always stays. A `/home` that isn't its own btrfs subvolume is refused before anything changes. Bringing back never writes over a file. Not part of a generation: a rollback doesn't touch them. |
 | **Look at first** | `take.rs` `steps` and `keep.rs` `to_remove`: they decide what is deleted. `stamp_time` in `mod.rs`: the only names they can see. |
 
-## Backups to another drive
+## Opening a drive
 
-**`bunny backup [<folder>]`**, only when someone runs it.
+**`bunny disk --use`**, only when someone runs it. (`bunny disk` alone writes
+nothing and needs no root.)
 
 | | |
 |---|---|
-| **Modules** | `commands/backup.rs` (the order of things, the question), `backup/drive.rs` (whether the folder, or the drive named in the config, can be used), `backup/named.rs` (mounting and unmounting the named drive), `backup/copy.rs` (rsync, and what's removed), `backup/leave_out.rs` (what isn't copied), `backup/last.rs` (writes `/var/log/bunny/last-backup`, for `bunny status`) |
-| **What it runs and writes** | `rsync` from `/home` into `<folder>/Bunny backups/<computer>/<time>.unfinished/home`, renamed to `<time>` once it's all on the drive (`syncfs`). Nothing is formatted. Without a folder: `mount --rw -t <its format> -o nosuid,nodev` of the drive in `[backup] drive` at `/run/bunny-backup/drive`, and `umount` of that folder, never of another. |
-| **Safety net** | Refused before anything is written: a folder on the same disk as `/` or `/home` (also when the drive isn't mounted), a network folder, any format but ext4 and btrfs, and a link where bunny's folders go. The first backup to a drive asks. A second one at the same time is kept out (`flock`). Only folders named `<time>.unfinished` in this computer's own folder are ever removed. Which folder is its own: `backup/whose.rs`, by the UUID of `/home`'s file system in the folder's `which-home.txt`, never by the computer's name alone. The named drive is checked the same way **before** it's mounted, and a UUID is only hex digits and dashes (it becomes part of a path). An entry in `leave_out` is one exact path in `/home`, never a pattern; a wrong one stops the backup before it writes. |
-| **Look at first** | `drive.rs` `problem` (a mistake here fills the system's drive), and `copy.rs` `how_it_ended`: it decides whether a backup counts as finished. `joined_drives.rs`: which drives one btrfs is spread over, so a drive that holds part of your files counts as theirs. `named.rs` `mount` and `end`: a bunny killed from outside (not Ctrl+C) leaves the drive mounted until the next backup or a restart. |
+| **Modules** | `disk_use.rs`, with the drives from `disks.rs` |
+| **What it runs and writes** | One new folder in `/mnt`, then `mount -t <format> -o nosuid,nodev… UUID=<number> /mnt/<name>`, or `mount <folder>` for a drive `/etc/fstab` has already. Nothing is formatted, and fstab isn't written: the line is shown. |
+| **Safety net** | Refused: the drive the system runs from, anything mounted, swap, unlocked or part of a set, start-up files, a format it doesn't know, and two drives with the same number. It shows the drive and the folder, and asks. A drive's name is cut down to letters, digits and dashes before it becomes a path, and its UUID is only hex digits and dashes. If mounting fails, the folder it made is removed (`remove_dir`: only ever an empty one). |
+| **Look at first** | `problem` (what may be opened), `free_folder` and `is_free` (where: never over a folder with something in it), and `fstab_line` (`nofail` and `0 0`: without them a missing or damaged drive can stop the start). |
+
+## Backups to another drive
+
+**`bunny backup [<folder>]`**, only when someone runs it. Each backup also
+gets `/etc/bunny` (your bunny config), by the same `rsync`, in `etc/bunny`
+next to `home`. It's only read here, and files only root can read stay that
+way on the drive.
+
+| | |
+|---|---|
+| **Modules** | `commands/backup.rs` (the order of things, the question), `backup/drive.rs` (whether the folder, or the drive named in the config, can be used), `backup/named.rs` (mounting and unmounting the named drive), `backup/copy.rs` (rsync, and removing what was cut short), `backup/thin.rs` (removing old backups), `backup/leave_out.rs` (what isn't copied), `backup/last.rs` (writes `/var/log/bunny/last-backup`, for `bunny status`) |
+| **What it runs and writes** | `rsync` from `/home` into `<folder>/Bunny backups/<computer>/<time>.unfinished/home`, renamed to `<time>` once it's all on the drive (`syncfs`). Nothing is formatted. Without a folder: `mount --rw -t <its format> -o nosuid,nodev` of the drive in `[backup] drive` at `/run/bunny-backup/drive`, and `umount` of that folder, never of another. After a new backup is whole: `rm -rf --one-file-system` of each old one that's too many, renamed to `<time>.removing` first. |
+| **Safety net** | Refused before anything is written: a folder on the same disk as `/` or `/home` (also when the drive isn't mounted), a network folder, any format but ext4 and btrfs, and a link where bunny's folders go. The first backup to a drive asks. A second one at the same time is kept out (`flock`). Only folders named `<time>`, `<time>.unfinished` or `<time>.removing` in this computer's own folder are ever removed, old whole ones only after the new one is on the drive, and never the newest. Which folder is its own: `backup/whose.rs`, by the UUID of `/home`'s file system in the folder's `which-home.txt`, never by the computer's name alone. The named drive is checked the same way **before** it's mounted, and a UUID is only hex digits and dashes (it becomes part of a path). An entry in `leave_out` is one exact path in `/home`, never a pattern; a wrong one stops the backup before it writes. |
+| **Look at first** | `drive.rs` `problem` (a mistake here fills the system's drive), `earlier/keep.rs` `to_remove` with `thin.rs` `too_many` and `half_gone` (they decide which backups are deleted), and `copy.rs` `how_it_ended`: it decides whether a backup counts as finished. `joined_drives.rs`: which drives one btrfs is spread over, so a drive that holds part of your files counts as theirs. `named.rs` `mount` and `end`: a bunny killed from outside (not Ctrl+C) leaves the drive mounted until the next backup or a restart. |
+
+**`bunny backup [<folder>] --restore`** copies one backup to a new folder.
+
+| | |
+|---|---|
+| **Modules** | `commands/restore.rs` (the questions, the order of things), `backup/restore.rs` (what's on the drive, the folder's name, rsync) |
+| **What it runs and writes** | `rsync` from `<backup>/home` into `/home/<you>/<name> (not complete)`, made new for this; then `chown` and `chmod 700` of that folder only, `syncfs`, and a rename to `<name>`. The named drive is mounted and unmounted as above. Nothing is written to the drive. |
+| **Safety net** | The folder is made with `create_dir`, which fails when anything is there, a link included. Room for the files and 1 GB more is checked first. The drive isn't trusted: `--no-D`, `--chmod=Fug-s`, mounted `nosuid,nodev`, a `home` that's a link is refused, names with odd characters are left out. Only on a full disk is the new folder removed again. |
+| **Look at first** | `restore.rs` `bring_back`: it decides whether it counts as whole (only when rsync ended with 0), and `bad_name`: what's typed there becomes part of a path that root writes to. |
 
 ## Small writes worth knowing
 
@@ -209,6 +233,7 @@ nobody would notice until it's too late. These are the **hotspots**:
 | Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`, `commands/secure_boot.rs` (keys into the firmware); the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh`; the USB startup image's run-from-memory progress line `tools/iso/ram-progress.sh` and its dracut module `tools/iso/dracut-ram-progress/` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts; a broken startup-image module stops the USB from starting |
 | Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
 | Release workflows | `.github/workflows/release.yml`, `.github/workflows/iso.yml`, `tools/release-notes.sh` | What everyone downloads |
+| Opening a drive | `disk_use.rs` | The line it shows for fstab can stop a start; the next jobs (erasing) build on its choice of drive |
 | This gate itself | `tools/root-paths.list`, `tools/root-path-check.sh`, `.github/workflows/root-path.yml` | Weakening it would be quiet |
 
 The exact list is [`tools/root-paths.list`](../tools/root-paths.list)
