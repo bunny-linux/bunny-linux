@@ -12,10 +12,11 @@
 //! are never touched, and never signed.
 //!
 //! A copy signed with your own Secure Boot key gets a signed one in its
-//! place. The new file is written beside the old one, signed there, and only
-//! then renamed over it, so there's never half a Limine, or an unsigned one,
-//! where the firmware looks. When anything fails, the old one stays, and the
-//! computer starts as before.
+//! place, and one with its menu locked into it (`boot/limine_lock.rs`) gets
+//! one locked to the same menu. The new file is written beside the old one,
+//! locked and signed there, and only then renamed over it, so there's never
+//! half a Limine, or an unsigned or unlocked one, where the firmware looks.
+//! When anything fails, the old one stays, and the computer starts as before.
 
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use anyhow::Result;
 
 use super::boot_code::{efi_in_fstab, efi_mounts};
 use super::{cmd, Outcome, Runner};
+use crate::boot::limine_lock::locked_hash;
 use crate::secureboot;
 
 /// The package whose update this is about.
@@ -85,7 +87,7 @@ pub(super) fn refresh(root: &Path, runner: &mut dyn Runner, outcome: &mut Outcom
     for copy in copies {
         match replace(root, copy, &new, runner, &outcome.backup_dir) {
             Ok(Done::Same) => {}
-            Ok(Done::Replaced { signed }) => done.push((copy, signed)),
+            Ok(Done::Replaced { signed, locked }) => done.push((copy, signed, locked)),
             Err(why) => outcome.notes.push(failed_note(root, copy, &why)),
         }
     }
@@ -101,10 +103,12 @@ enum Done {
     Same,
     Replaced {
         signed: bool,
+        locked: bool,
     },
 }
 
-/// Puts `new` in one place, signed if the Limine there is.
+/// Puts `new` in one place: signed if the Limine there is, and locked to the
+/// same menu if that one is.
 fn replace(
     root: &Path,
     copy: &str,
@@ -113,9 +117,11 @@ fn replace(
     backup: &Path,
 ) -> std::io::Result<Done> {
     let target = on_efi(root, copy);
-    if std::fs::read(&target)? == new {
+    let old = std::fs::read(&target)?;
+    if old == new {
         return Ok(Done::Same);
     }
+    let lock = locked_hash(&old);
     let signed = secureboot::is_signed(&target);
     if signed && !can_sign_like(root, &target) {
         return Err(Error::other(
@@ -126,13 +132,48 @@ fn replace(
     super::package_use::copy_tree(&target, &backup.join(BACKUP).join(copy))
         .map_err(|e| Error::other(format!("the old one couldn't be backed up first ({e:#})")))?;
     crate::atomic::write_then(&target, new, |staged| {
-        // The package may have signed it itself.
-        if signed && !secureboot::signed_by_you(root, staged) {
+        if let Some(hash) = lock {
+            lock_to(staged, hash, runner)?;
+        }
+        // The package may have signed it itself. The lock breaks that
+        // signature, so then it's signed anyway.
+        if signed && (lock.is_some() || !secureboot::signed_by_you(root, staged)) {
             return sign(root, staged, runner);
         }
         Ok(())
     })?;
-    Ok(Done::Replaced { signed })
+    Ok(Done::Replaced {
+        signed,
+        locked: lock.is_some(),
+    })
+}
+
+/// Locks the new file to the menu with this hash, before it's signed. It's
+/// the old Limine's hash, not one worked out from the menu on the EFI
+/// partition: a menu that somebody changed there must not get a Limine that
+/// accepts it.
+fn lock_to(staged: &Path, hash: &str, runner: &mut dyn Runner) -> std::io::Result<()> {
+    let path = staged.display().to_string();
+    let (ok, said) = runner
+        .run_quiet(&cmd(&["limine", "enroll-config", &path, hash]), &mut |_| {})
+        .map_err(|e| Error::other(format!("{e:#}")))?;
+    if ok && locked_hash(&std::fs::read(staged)?) == Some(hash) {
+        return Ok(());
+    }
+    Err(tool_failed(
+        "locking its menu into it didn't work",
+        "limine",
+        &said,
+    ))
+}
+
+/// An error with the end of what the tool said, if it said anything.
+fn tool_failed(what: &str, tool: &str, said: &str) -> Error {
+    let said = crate::emerge::tail(said, 3);
+    Error::other(match said.trim() {
+        "" => what.to_string(),
+        said => format!("{what} ({tool} said: {said})"),
+    })
 }
 
 /// Whether bunny can sign the way `target` is: with your own key, which is
@@ -154,11 +195,11 @@ fn sign(root: &Path, staged: &Path, runner: &mut dyn Runner) -> std::io::Result<
     if ok && secureboot::signed_by_you(root, staged) {
         return Ok(());
     }
-    let said = crate::emerge::tail(&said, 3);
-    Err(Error::other(match said.trim() {
-        "" => "signing it with your Secure Boot keys didn't work".to_string(),
-        said => format!("signing it with your Secure Boot keys didn't work (sbctl said: {said})"),
-    }))
+    Err(tool_failed(
+        "signing it with your Secure Boot keys didn't work",
+        "sbctl",
+        &said,
+    ))
 }
 
 /// The copies this computer has: the files `bunny install` made, as long as
@@ -207,16 +248,21 @@ pub(crate) fn is_limine(bytes: &[u8]) -> bool {
     bytes.starts_with(b"MZ") && bytes.windows(MARK.len()).any(|w| w == MARK)
 }
 
-fn done_note(done: &[(&str, bool)], backup: &Path) -> String {
-    let places: Vec<&str> = done.iter().map(|(copy, _)| *copy).collect();
-    let signed = if done.iter().any(|(_, signed)| *signed) {
+fn done_note(done: &[(&str, bool, bool)], backup: &Path) -> String {
+    let places: Vec<&str> = done.iter().map(|(copy, ..)| *copy).collect();
+    let signed = if done.iter().any(|(_, signed, _)| *signed) {
         " It's signed with your Secure Boot keys (sbctl), like the one before."
+    } else {
+        ""
+    };
+    let locked = if done.iter().any(|(.., locked)| *locked) {
+        " Its menu is locked into it, as before."
     } else {
         ""
     };
     format!(
         "Limine itself was updated, so bunny put the new one on the EFI partition ({EFI}): \
-         {}.{signed} The old one is in {}.",
+         {}.{signed}{locked} The old one is in {}.",
         places.join(" and "),
         backup.join(BACKUP).display()
     )
@@ -232,15 +278,16 @@ fn failed_note(root: &Path, copy: &str, why: &Error) -> String {
          The old one is still there, and the computer still starts with it."
     );
     text.push_str("\nTo update it once that's fixed:\n");
-    let signed = secureboot::is_signed(&on_efi(root, copy));
-    text.push_str(&by_hand(copy, signed));
+    let old = on_efi(root, copy);
+    let locked = std::fs::read(&old).is_ok_and(|bytes| locked_hash(&bytes).is_some());
+    text.push_str(&by_hand(copy, secureboot::is_signed(&old), locked));
     text
 }
 
 /// The commands for a note. Beside the old one first, as bunny does it: a
 /// copy straight over it that stops halfway would leave a computer that
 /// doesn't start.
-fn by_hand(copy: &str, signed: bool) -> String {
+fn by_hand(copy: &str, signed: bool, locked: bool) -> String {
     let admin = crate::security::admin();
     let target = format!("{EFI}/{copy}");
     let beside = format!("{EFI}/{}", copy.replace("BOOTX64.EFI", "new.efi"));
@@ -249,7 +296,13 @@ fn by_hand(copy: &str, signed: bool) -> String {
     } else {
         String::new()
     };
-    format!("    {admin} cp /{SOURCE} {beside}\n    {sign}{admin} mv {beside} {target}")
+    let lock = if locked {
+        let menu = target.replace("BOOTX64.EFI", "limine.conf");
+        format!("    {admin} limine enroll-config {beside} $({admin} b2sum {menu} | cut -c1-128)\n")
+    } else {
+        String::new()
+    };
+    format!("    {admin} cp /{SOURCE} {beside}\n{lock}    {sign}{admin} mv {beside} {target}")
 }
 
 /// `/boot` isn't mounted, so bunny can't even see whether Limine starts this
@@ -265,6 +318,6 @@ fn not_mounted_note(root: &Path) -> Option<String> {
          it had before. To update it:\n    {} mount {EFI}\n{}",
         crate::security::admin(),
         // With your own keys here, sign it: a signed one starts either way.
-        by_hand(COPIES[0], secureboot::has_keys(root))
+        by_hand(COPIES[0], secureboot::has_keys(root), false)
     ))
 }

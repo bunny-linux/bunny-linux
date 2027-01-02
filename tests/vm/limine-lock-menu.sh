@@ -127,7 +127,7 @@ printf '#!/bin/sh\necho "no key for you"\nexit 1\n' | doas tee "$m/root/broken/s
 doas chmod 755 "$m/root/broken/sbctl"
 said=$(inside env PATH="/root/broken:/usr/sbin:/usr/bin:/sbin:/bin" bunny boot-menu); code=$?
 if [ "$code" != 0 ]; then pass "bunny boot-menu says it failed"; else fail "bunny boot-menu says it failed" "exit 0"; fi
-case "$said" in *"still has the one from before"*"no key for you"*"bunny boot-menu"*) pass "it says why, and what to run" ;;
+case "$said" in *"couldn't be locked"*"no key for you"*"still has the menu from before"*"bunny boot-menu"*) pass "it says why, and what to run" ;;
     *) fail "it says why, and what to run" "$said" ;; esac
 look "how it reads: $(printf '%s' "$said" | tr '\n' ' ')"
 if [ "$(everything)" = "$before" ]; then pass "both copies are as they were, with nothing left behind"

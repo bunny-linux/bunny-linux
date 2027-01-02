@@ -1767,7 +1767,11 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   Limine that refuses its menu. The fallback copy is done first, and the
   next write puts a missing one back. A signed Limine without a lock is never
   on the partition in between, since it could be copied and would start any
-  menu. A switch still refuses the setting with Limine (the roadmap's "Limine
+  menu. An update of Limine (`apply/limine_code.rs`) keeps the lock: the menu
+  doesn't change, so only the program is replaced, by one rename, with the
+  hash taken from the old program (128 hex digits in it, zeros when nothing
+  is locked in) and not worked out again from the menu on the partition,
+  which anybody with the drive can change. A switch still refuses the setting with Limine (the roadmap's "Limine
   with Secure Boot" says what's missing).
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
