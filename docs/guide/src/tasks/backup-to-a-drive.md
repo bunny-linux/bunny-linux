@@ -119,6 +119,11 @@ only gone when every backup that has it is.
 >
 > Usually the drive isn't mounted, so `/mnt/backup` is only an empty folder
 > on your own disk. Do step 1 again. Nothing was changed.
+>
+> If the drive is mounted there, part of your own files are on it too:
+> another partition of it belongs to your system, or btrfs joined it with your
+> system's drive. To see which drives btrfs joined: `doas btrfs filesystem
+> show`. Back up to another drive.
 
 > **If you see this:**
 >
@@ -298,8 +303,5 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   they just would.
 - **Extra file details** (access lists and extended attributes) aren't
   copied. Ordinary files in `/home` don't use them.
-- **If your files are on several drives joined with btrfs,** bunny checks
-  only the first of them when it makes sure the backup goes to another
-  drive.
 
 *Last checked with bunny 0.3.0 (and this branch, before its release).*

@@ -173,6 +173,11 @@ a minor version can change how things work).
   bunny said it was done and left the others out, and a changed USE flag could
   be written down without its package being rebuilt. `bunny update` caught up
   on both.
+- **A drive that btrfs joined with another one is never taken for free.** Linux
+  shows such a pair as mounted on only one of the two. `bunny install` could
+  offer the other one for erasing when run on a computer in use, and `bunny
+  backup` could write a backup to a drive that holds part of your own files.
+  Both now refuse it.
 
 ## [0.3.0] - 2026-12-28
 
