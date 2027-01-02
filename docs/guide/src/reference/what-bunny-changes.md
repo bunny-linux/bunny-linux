@@ -41,13 +41,15 @@ Everything bunny writes, so nothing is a mystery.
 | `/var/log/bunny/<time>-emerge.log` | emerge's full output from each switch or update. |
 | bunny itself, on a preview install (`app-admin/bunny-9999`) | `bunny update` asks the repository which commit is newest (`git ls-remote`, read only) and, when yours is older, runs `emerge --oneshot =app-admin/bunny-9999` after everything else, inside the update's snapshot. If the build doesn't say which commit it is, bunny notes it in `/var/lib/bunny/preview-commit`. A failed rebuild leaves the bunny you have. See [Update bunny itself](../start/getting-bunny.md#update-bunny-itself). |
 | `/boot/initramfs-<version>.img` (the processor's microcode) | When Intel's microcode (`sys-firmware/intel-microcode`, which bunny installs on an Intel computer) is newer than a kernel's startup image, a switch rebuilds the image with dracut so the microcode is in it (shown in the plan as "Startup image, rebuilt so the processor's newest microcode loads at start"). The old image goes to the backup folder; if dracut fails, it stays as it was. See [Your processor's updates](../tasks/hardware.md#your-processors-updates-microcode). |
+| `/mnt/<a drive's name>` | Only when you run [`bunny disk --use`](../tasks/open-a-drive.md): an empty folder, and the drive mounted there. If mounting fails, the folder is removed again. bunny shows the line for `/etc/fstab` and doesn't write it. |
 | `/var/log/bunny/<time>-services.log` | What OpenRC printed (`rc-update`, `rc-service`) when a switch enabled and started services or set up the console font. |
 | `/var/log/bunny/<time>-download-<name>.log` | `emaint sync`'s full output when a new repository is downloaded. |
-| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home` except what's in `[backup] leave_out`. After each new one, bunny removes ones that were cut short and [old ones](../tasks/backup-to-a-drive.md#old-backups-go-by-themselves): after a day it keeps one a day, after a month one a week. |
+| `Bunny backups/<computer>/` on another drive | Only when you run [`bunny backup`](../tasks/backup-to-a-drive.md): one folder per backup, with all of `/home` except what's in `[backup] leave_out`. After each new one, bunny removes ones that were cut short and [old ones](../tasks/backup-to-a-drive.md#old-backups-go-by-themselves): it keeps one a day for a month, then one a week. |
 | `/var/log/bunny/last-backup` | When the last `bunny backup` that finished was started, for the **Backup** line of `bunny status`. |
 | `/run/bunny-backup/` | Only while `bunny backup` uses the drive named in your config: the drive is mounted there, and unmounted again at the end. `/run` is empty after each restart. |
 | `Bunny backups/<computer>/which-home.txt` on another drive | With the first `bunny backup`: the UUID of the file system `/home` is on, so a second computer with the same name gets a folder of its own (`<computer> 2`). |
 | `/var/lib/bunny/backups/<time>/` | Copies of the files above, from before each switch. |
+| `/home/<you>/<computer> <date>/` | Only when you run [`bunny backup --restore`](../tasks/backup-to-a-drive.md#5-get-files-back): a new folder with all the files one backup has from `/home`, never one that was there already. |
 
 ## The package.use takeover
 
@@ -76,6 +78,9 @@ config, nothing is lost:
 **From then on, change USE flags in `bunny.toml`**, not in
 `/etc/portage/package.use`.
 
+`bunny backup` copies your bunny config too, next to your files: the same
+`rsync` as in the table below, once more for `/etc/bunny/`.
+
 ## What bunny runs
 
 | Step | Command |
@@ -83,8 +88,10 @@ config, nothing is lost:
 | Snapshot | `btrfs subvolume snapshot -r / /.snapshots/bunny-<time>` |
 | Earlier versions of your files, if turned on (every hour, by the service) | `btrfs subvolume create /home/.earlier-versions` (the first time), `btrfs subvolume snapshot -r /home /home/.earlier-versions/<time>`, `btrfs subvolume delete /home/.earlier-versions/<time>` for the ones that go |
 | Back up your files to another drive (only when you run `bunny backup`) | `findmnt` and `lsblk` to see which drive the folder is on, `du` to measure `/home` the first time, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse -xx --link-dest=<the backup before> /home/ <the new one>/`, and `rm -rf --one-file-system` for each old backup that goes |
+| Open a drive (only when you run `bunny disk --use`) | `lsblk` and `blkid -p` to see what's on each drive, then `mount -t <its format> -o nosuid,nodev UUID=<its number> /mnt/<its name>` (`mount <folder>` if `/etc/fstab` has it already) |
 | See what would be installed | bunny's Portage helper (`bunny-portage.py plan`, Portage's own library); `emerge --pretend --update --deep --newuse --verbose @world` if it can't answer |
 | Install / update | `emerge --update --deep --newuse --quiet-build=y @world` |
+| Bring a whole backup back (only when you run `bunny backup --restore`) | `du` to measure it, `mount` and `umount` when the drive is named in your config, then `rsync --archive --hard-links --numeric-ids --sparse --no-D --chmod=Fug-s <the backup>/home/ <the new folder>/` |
 | See what's unused | bunny's Portage helper (`bunny-portage.py depclean`); `emerge --depclean --pretend` if it can't answer |
 | Remove unused | `emerge --depclean =<each package shown>` (after bunny asks, always); plain `emerge --depclean` when the list came from emerge's text |
 | New repositories | `wget -qO- https://api.gentoo.org/overlays/repositories.xml` (Gentoo's list), then `emaint sync --repo <name>`, right after the snapshot |

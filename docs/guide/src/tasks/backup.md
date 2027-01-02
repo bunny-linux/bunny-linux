@@ -110,10 +110,10 @@ the drive itself.)
 
 ## 3. Copy your files and config to the drive
 
-> **After bunny 0.3.0** one command copies your files and keeps a history:
-> [Back up your files to another drive, with one
-> command](backup-to-a-drive.md). Then you only need the `etc-bunny` line
-> from this step. With bunny 0.3.0, go on here.
+> **After bunny 0.3.0** one command copies your files and your config, and
+> keeps a history: [Back up your files to another drive, with one
+> command](backup-to-a-drive.md). It does all of this step. With bunny
+> 0.3.0, go on here.
 
 Close big programs first (the browser, mail): a file that changes while
 it's copied can be copied half-written. Then, on your computer, as your

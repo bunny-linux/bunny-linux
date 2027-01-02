@@ -200,7 +200,7 @@ fn local(epoch: i64, now: i64) -> String {
 
 /// `2026-12-28 17.02` in this computer's time zone (year first, so copies
 /// sort by date; a dot, since some systems don't allow `:` in names).
-fn local_date(epoch: i64) -> Option<String> {
+pub(crate) fn local_date(epoch: i64) -> Option<String> {
     let epoch = libc::time_t::try_from(epoch).ok()?;
     // SAFETY: tm is plain data; localtime_r only reads and writes the
     // structs passed in.

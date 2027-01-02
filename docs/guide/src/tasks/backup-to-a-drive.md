@@ -2,8 +2,8 @@
 
 *For anyone with Bunny Linux and a USB drive (or a second drive) who wants
 copies of their files that a dead computer can't take. Before this: [Back up
-your files and your config](backup.md), which covers your config and does
-the same by hand. After this: [Set up the same system on another
+your files and your config](backup.md), which puts your config on GitHub and
+does the same by hand. After this: [Set up the same system on another
 computer](another-computer.md).*
 
 > **New after bunny 0.3.0:** this comes in the next release. With bunny
@@ -13,6 +13,8 @@ computer](another-computer.md).*
 At the end of this page you'll have:
 
 - everything in `/home` on another drive, next to what's already on it;
+- **your bunny config** (`/etc/bunny`) with it, so a new computer can get the
+  same programs and settings;
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
 - the same command to run again whenever you like: plug the drive in, run
@@ -20,7 +22,8 @@ At the end of this page you'll have:
 - a line in `bunny status` that says how long ago that was.
 
 > **Warning:** the backup isn't encrypted. Anyone who has the drive can read
-> it, unless the drive itself is encrypted.
+> it, unless the drive itself is encrypted. That includes your config, and a
+> password you keep in one of its files (a `[files]` source, for example).
 
 ## 1. Mount the drive
 
@@ -66,6 +69,7 @@ The first time, it measures your files, says where they go and asks:
 ```text
 The first backup to this drive:
   from  /home (48.2 GB)
+        and /etc/bunny, your bunny config
   to    /mnt/backup/Bunny backups/desktop (412.0 GB free)
   What's already on the drive stays as it is.
   Old backups are removed: bunny keeps one a day for a month, then one a week.
@@ -410,6 +414,73 @@ ls "/mnt/backup/Bunny backups/<your computer>"
 cp "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/<you>/<your file>" ~/
 ```
 
+**Everything, on a computer you're using:** for a laptop that died, or to
+look through an old backup. bunny copies all the files it has from `/home`
+into **one new folder** in your home folder, so nothing you have now is
+written over. On that computer, as your user:
+
+```sh
+bunny backup /mnt/backup --restore
+```
+
+(If your config names the drive, `bunny backup --restore` is enough, and bunny
+mounts it for you.) It asks whose files, when the drive has more than one
+computer's, then which backup, and what to call the new folder. Enter takes
+the newest backup, and the computer's name with the backup's date. Before it
+copies anything it shows:
+
+```text
+All the files this backup has from /home are copied to a new folder:
+  from  laptop, Dec 28 2026, 5:02 PM (48.2 GB)
+  to    /home/you/laptop 2026-12-28 (412.0 GB free)
+  The files you have now stay as they are, and so does the backup.
+Restore now? [Y/n]
+```
+
+**It worked** when it says:
+
+```text
+✓ Restored your files to a new folder:
+  /home/you/laptop 2026-12-28
+  Move what you need to where you want it. The backup is still on the drive.
+```
+
+In the new folder there's one folder for each user the old computer had. Your
+programs' settings are in there too, hidden (their names start with a dot),
+and nothing uses them there. Once you've moved what you need, delete the
+folder in your file manager, before your next `bunny backup`: the folder is in
+`/home` too, so that backup would copy all of it to the drive again.
+
+- **It needs as much free room as the backup is big,** and 1 GB more for the
+  system. bunny checks that first.
+- **A name that's taken gets a number** (`laptop 2026-12-28 2`). Two backups
+  are never mixed in one folder.
+- **The permission to run as another user** (setuid) is taken off programs
+  in it, and device files are left out. Ordinary files have neither, and a
+  drive from someone else could use them to take over your computer.
+
+> **If you see this:**
+>
+> ```text
+> ✗ Not everything was restored: 2 files or folders couldn't be read from the drive:
+> ```
+>
+> The drive was unplugged, or parts of it can't be read any more. What did
+> arrive is kept, in a folder whose name ends in `(not complete)`. Plug the
+> drive in again and run the same command: it starts over in a folder of its
+> own. If the same files fail again, the drive is probably failing: an older
+> backup on it may still have them.
+
+> **If you see this:**
+>
+> ```text
+> ⚠ You may not be able to open them: they belong to user number 1001,
+>   and here you're number 1000. If they're your files, this fixes it:
+> ```
+>
+> Linux keeps the owner of a file as a number, and you had another one on the
+> old computer. Run the command it shows under those lines.
+
 **Everything, on a new install:** once you've logged in as your user, with
 the same user name as before:
 
@@ -419,6 +490,9 @@ doas rsync -aHS "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /
 
 > **Warning:** this one writes over files with the same name in `/home`. It's
 > for a new system, not for one you've been using.
+
+Your programs and settings come back another way: [step
+5](#5-get-your-system-back-on-a-new-computer).
 
 `-a` and `-H` keep owners, permissions, times and links as they were. `-S`
 keeps a virtual machine's disk from growing: a disk that says 100 GB but has
@@ -431,6 +505,82 @@ programs pick up their settings.
 belong to. The first user on a Bunny install has the same number every time.
 If your files turn out to belong to someone else, `doas chown -R <you>:
 /home/<you>` makes them yours.
+
+## 5. Get your system back, on a new computer
+
+*For when the computer is gone, or its disk is dead. Your files are step 4;
+this is for your programs and settings. If your config is on GitHub, you can
+[install from there](../reference/install.md#your-config) instead.*
+
+Each backup has your config as it was that day, in `etc/bunny` next to
+`home`. An install can start from it.
+
+**On the live USB**, plug the backup drive in, find it with `lsblk -o
+NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS`, and mount it:
+
+```sh
+mkdir -p /mnt/backup
+mount /dev/<your drive's partition> /mnt/backup
+```
+
+See which computers and which backups are on it (under each computer's name,
+the last one is the newest):
+
+```sh
+ls "/mnt/backup/Bunny backups/"*
+```
+
+Then install from that config, with the old computer's name and the backup's
+where it says `<your computer>` and `<the backup>`. The quotes are needed,
+because there's a space in the path:
+
+```sh
+bunny install --config "/mnt/backup/Bunny backups/<your computer>/<the backup>/etc/bunny/bunny.toml"
+```
+
+It checks the config before anything is erased:
+
+```text
+✓ Your config (/mnt/backup/Bunny backups/…/etc/bunny/bunny.toml) looks good.
+```
+
+> **Warning:** the install erases the disk you pick. Check that it's the new
+> computer's own disk and not your backup drive. bunny doesn't offer a drive
+> that's mounted, so leave the backup drive mounted until the install is
+> done.
+
+Give the same user name as before, so your files are yours again in step 4.
+
+**On your new system**, after the restart: mount the drive as in step 1, and
+bring over the files that belong to your config but aren't in `bunny.toml`
+itself (the ones `[files]` uses, and your other computers' host files):
+
+```sh
+doas rsync -a --ignore-existing --exclude=.git --exclude=bunny.lock "/mnt/backup/Bunny backups/<your computer>/<the backup>/etc/bunny/" /etc/bunny/
+bunny switch
+```
+
+- **`--ignore-existing`** never writes over what the install made. That
+  matters for `hosts/<computer name>.toml`: the new one knows the new disk.
+  Did you have your own lines in the old one (a graphics card, say)? It's
+  still on the drive: copy over the lines that fit this computer.
+- **`--exclude=bunny.lock`**: the old lock names the versions you had, and
+  Gentoo may not have all of them any more. Without it you get today's
+  versions.
+
+**Check it worked:** `bunny status` shows ✓ for your config.
+
+> **If you see this** near the end of the install:
+>
+> ```text
+> ⚠ The first bunny switch didn't finish (the message is above). The system is
+>   installed and will start. After restarting, run: sudo bunny switch
+> ```
+>
+> and the message above it says `The source for "…" in [files], …, isn't
+> there`: your config uses `[files]`, and those files are still on the drive.
+> Restart, then do the "On your new system" part: it brings them over and
+> runs the switch.
 
 ## What it can't do
 
@@ -451,8 +601,12 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   step 2.
 - **Only `ext4` and `btrfs` drives.** Drives in Windows' formats, a NAS and
   another computer are planned.
-- **Your config isn't in it.** `/etc/bunny` belongs on GitHub or copied by
-  hand: [Back up your files and your config](backup.md).
+- **Only `/etc/bunny` of the system.** The programs themselves aren't in the
+  backup (your config brings them back), and neither is anything else you
+  changed in `/etc` by hand: [Keep your own system files in the
+  config](files.md) brings those along. If `/etc/bunny/bunny.toml` is a
+  link, the link is copied: a file it points to in `/home` is in the backup
+  under `home`, one anywhere else isn't in it.
 - **Only the first backup shows a percentage.** How much a later one will copy
   isn't known until bunny has looked at every file. That includes the one
   after a first backup that was cut short.
