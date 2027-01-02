@@ -118,8 +118,9 @@ full first backup, and the old backups stay as they are until you delete
 them. The question before that first backup then ends with:
 
 ```text
-  The folder "desktop" there is from another computer with that name, or from
-  this one before it was installed again. This computer gets its own.
+  This drive already has backups for a computer called "desktop": another
+  one, or this one before you reinstalled it. They stay as they are.
+  The new ones go in "desktop 2".
 ```
 
 **Why each backup is complete but takes little room:** bunny uses `rsync`.

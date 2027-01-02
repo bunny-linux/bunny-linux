@@ -181,12 +181,19 @@ fn first_one(
         size(room.free)
     );
     if let Some(name) = &place.name_taken {
-        println!(
-            "  The folder \"{name}\" there is from another computer with that name, or from\n  \
-             this one before it was installed again. This computer gets its own."
-        );
+        let own = place.folder.file_name().unwrap_or_default();
+        println!("{}", name_taken(name, &own.to_string_lossy()));
     }
     Ok(yes || confirm("Back up now?", Default::Yes)?)
+}
+
+/// Why this computer's folder, `own`, isn't simply called `name`.
+fn name_taken(name: &str, own: &str) -> String {
+    format!(
+        "\n  This drive already has backups for a computer called \"{name}\": another\n  \
+         one, or this one before you reinstalled it. They stay as they are.\n  \
+         The new ones go in \"{own}\"."
+    )
 }
 
 /// After the first backup to a folder: the lines that name its drive in the
@@ -228,6 +235,16 @@ mod tests {
     use super::*;
 
     const UUID: &str = "0f3a1c52-8d1e-4f0b-9a55-1c2d3e4f5a6b";
+
+    #[test]
+    fn a_taken_name_says_where_the_new_backups_go() {
+        assert_eq!(
+            name_taken("desktop", "desktop 2"),
+            "\n  This drive already has backups for a computer called \"desktop\": another\n  \
+             one, or this one before you reinstalled it. They stay as they are.\n  \
+             The new ones go in \"desktop 2\"."
+        );
+    }
 
     /// Pastes the lines where the message says, as you would.
     fn pasted(text: &str) -> String {

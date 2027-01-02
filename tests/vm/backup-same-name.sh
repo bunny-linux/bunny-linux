@@ -95,13 +95,14 @@ section "The first computer"
 here
 status_is "the backup works" 0
 folders_are "its folder has the computer's name" "$name,"
-refuse "nothing about another computer" "another computer"
+refuse "nothing about another computer" "already has backups"
 # As if its next backup was cut short.
 doas mkdir -p "$all/$name/20260101-000000.unfinished/home"
 
 section "A second one with the same name"
 ANSWERS=n there "$second" "$name"
-expect "it says the name is there already" "The folder \"$name\" there is from another computer with that name"
+expect "it says the name is there already" "This drive already has backups for a computer called \"$name\""
+expect "and which folder the new ones go in" "The new ones go in \"$name 2\"."
 expect "and where its own goes" "$all/$name 2"
 look "how it reads: $out"
 folders_are "\"no\" makes no folder" "$name,"
