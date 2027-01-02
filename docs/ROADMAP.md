@@ -918,12 +918,40 @@ the fix is in `daily/keep-glibc`):
     `/var/db/pkg`. `power-cuts-random` should print what bunny said when Go is
     still there.
 
-67. [~] **Two tests failed on main, and bunny was right** (the night of
+67. [x] **Two tests failed on main, and bunny was right** (the night of
     January 2; `daily/fix-two-main-tests`). `update-keep-going` wanted
     screen on exactly one line of `bunny.lock`; since #638 the lock also
     notes the USE flags, so there are two. It now looks for screen's version.
     `quieter-firefox` gave Firefox 60 seconds to answer, which is too short
     when the VMs are busy: 5 minutes now, and no answer still fails.
+68. [ ] **One stray tap in Limine's menu starts an undo** (the maintainer, on
+    the G16, January 2: "very sensitive to the point that I accidentally
+    clicked undo"). Limine follows the mouse and the trackpad, and a tap on
+    "Undo the last change" starts it right away. Nothing asks first. For the
+    fixes week from January 4. The maintainer's design, the same day: a list
+    of what you can undo, and each one asks before it starts.
+    - One folder, "Undo a change", in place of "Undo the last change" and
+      "Earlier versions". In it, the last five changes, newest first: the
+      date, and what it was ("Jan 2, 9:12 AM   + blender").
+    - Each change is a folder too, with two lines: "Yes, undo it" and "No,
+      start Bunny Linux as it is". So no single tap starts an undo.
+    - Going back to an older change undoes the newer ones as well, because the
+      whole system goes back. Its line says so: "Yes, undo this and the 2
+      newer ones above it".
+    - The mouse stays on: the maintainer likes it. Limine has a setting to turn
+      it off (`mouse: no`), so that can be a line in `bunny.toml` later.
+    - Limine 12.9.3 shows folders in folders well (tried in a VM), at most 11
+      lines with everything open.
+    - To settle while building: versions older than the five stay reachable
+      with `bunny rollback list`, and the menu or the Guide says so; where the
+      system from before an undo goes in the list; whether GRUB's menu, which
+      has no mouse, works the same way.
+    - The Guide's "Undo a change" page shows the new steps, and everything that
+      names the old entries follows (`boot/limine.rs`, its tests, the VM tests
+      that start them).
+    - VM test: "Yes" on the newest change undoes it, and "Yes" on an older one
+      undoes the newer ones too. Failure case: opening the list and a change
+      and then picking "No" starts the current system, and nothing was undone.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
