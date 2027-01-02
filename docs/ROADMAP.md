@@ -957,9 +957,10 @@ the fix is in `daily/keep-glibc`):
     outside review, January 2: documentation alone doesn't prove that a
     release does what it says; the maintainer said yes the same day). For the
     small release around January 9. bunny itself doesn't change.
-    - **A test report with the release:** the full test of `main` runs on
-      exactly the commit that's released, and its result is attached as a
-      file: bunny's version, the commit, the date, every test with its result,
+    - **A test report with the release:** every VM test runs on exactly the
+      commit that's released (a small release comes from its own branch, so
+      last night's test of `main` doesn't count), and the result is attached
+      as a file: bunny's version, the commit, the date, every test with its result,
       and what wasn't tested (real hardware, what the tests skip). A test that
       failed is in there too, with why the release went out anyway. Today the
       results are public but only in a long issue (#495).
