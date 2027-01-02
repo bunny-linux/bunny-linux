@@ -809,7 +809,8 @@ the fix is in `daily/keep-glibc`):
     - **Serious findings aren't written in public before they're fixed:** no
       issue, pull request, commit message or roadmap line. The maintainer
       hears first, and they go through GitHub's private reports.
-    - At the end: what was looked at, what wasn't, and by whom, in
+    - At the end: what was looked at (with bunny's version and the commit),
+      what was found and fixed, what wasn't looked at, and by whom, in
       `SECURITY.md`. It's a review, not proof, and it doesn't replace someone
       from outside.
 
@@ -938,20 +939,47 @@ the fix is in `daily/keep-glibc`):
     - Going back to an older change undoes the newer ones as well, because the
       whole system goes back. Its line says so: "Yes, undo this and the 2
       newer ones above it".
+    - The line at the bottom of the screen says it before anything is opened:
+      "Goes back to before this. Newer changes go too. Asks first". Three AIs
+      got the same menu without an explanation (January 2): one expected only
+      that one change to go. All three understood the "Yes" line.
+    - It also says that an undo can be undone. bunny keeps the system from
+      before it, but nothing in the menu said so, and none of the three was
+      sure. So "Yes" gets "Your own files stay, and you can come back from
+      this too", and the system from before an undo is first in the list.
     - The mouse stays on: the maintainer likes it. Limine has a setting to turn
       it off (`mouse: no`), so that can be a line in `bunny.toml` later.
     - Limine 12.9.3 shows folders in folders well (tried in a VM), at most 11
       lines with everything open.
     - To settle while building: versions older than the five stay reachable
-      with `bunny rollback list`, and the menu or the Guide says so; where the
-      system from before an undo goes in the list; whether GRUB's menu, which
-      has no mouse, works the same way.
+      with `bunny rollback list`, and the menu or the Guide says so; whether
+      GRUB's menu, which has no mouse, works the same way.
     - The Guide's "Undo a change" page shows the new steps, and everything that
       names the old entries follows (`boot/limine.rs`, its tests, the VM tests
       that start them).
     - VM test: "Yes" on the newest change undoes it, and "Yes" on an older one
       undoes the newer ones too. Failure case: opening the list and a change
       and then picking "No" starts the current system, and nothing was undone.
+69. [ ] **Each release shows its own test results, and its tag is signed** (an
+    outside review, January 2: documentation alone doesn't prove that a
+    release does what it says; the maintainer said yes the same day). For the
+    small release around January 9. bunny itself doesn't change.
+    - **A test report with the release:** every VM test runs on exactly the
+      commit that's released (a small release comes from its own branch, so
+      last night's test of `main` doesn't count), and the result is attached
+      as a file: bunny's version, the commit, the date, every test with its result,
+      and what wasn't tested (real hardware, what the tests skip). A test that
+      failed is in there too, with why the release went out anyway. Today the
+      results are public but only in a long issue (#495).
+    - **A signed tag:** the maintainer signs it with their own key
+      (`git tag -s`, with an SSH key GitHub knows as a signing key).
+      `v0.3.0`'s tag isn't signed. The private key never leaves the
+      maintainer's computer, and isn't in a workflow.
+    - `docs/RELEASING.md` gets both steps, and the Guide's page about checking
+      a download says how to check the tag and where the report is. "Can I
+      trust it?" on the website (item 24 of the 0.3 list) links to them later.
+    - Test: the report is made from a real result. Failure cases: a result
+      from another commit is refused, and so is one that was cut short.
 
 **First job of the fixes-only week:** the runner
 can test `main`. Today `tools/test-prs.sh` and `pr-tests.yml` only run a
