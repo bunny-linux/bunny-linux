@@ -281,10 +281,11 @@ aside the moment the computer is in use.
     the two systems: packages, USE flags, what bunny writes, services,
     users.
   - `undo-cycles` adds a small package, undoes it and restarts, again and
-    again for 50 minutes. It starts from a `bunny.lock` (`bunny lock`, as
-    an installed system always has one) and puts that lock back with the
-    config after each undo, so `bunny diff` afterwards also checks the exact
-    versions came back.
+    again for 50 minutes. First it makes the VM a system set up by bunny:
+    `bunny lock`, then `bunny switch`, after which `bunny diff` must find
+    nothing, or the round stops there. The lock goes back with the config
+    after each undo, so `bunny diff` then also checks the exact versions came
+    back.
   - `power-cuts-random` cuts the power at a random second of `bunny apply`,
     three times in a row (see "A test that cuts the power" below); after
     each cut the system must start with no btrfs errors and `bunny status`

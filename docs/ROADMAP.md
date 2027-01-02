@@ -679,7 +679,7 @@ after 28 and 29.
     (`daily/lock-ask-once`. Found on the way, and fixed there: when a program
     needed a testing version as well, emerge words the lock's hold another
     way, and bunny didn't recognise it and stopped.)
-55. [ ] **The daytime undo cycles are still red after fixes 46 and 47**
+55. [~] **The daytime undo cycles are still red after fixes 46 and 47**
     (issue "Daytime tests", December 29, twice: the same 12 checks). The
     undo itself works: the VM starts again and `tree` is gone. Now that
     `bunny diff` lists everything, it shows what's left: the start check and
@@ -690,6 +690,7 @@ after 28 and 29.
     back to a system that bunny hasn't set up. Fix: run one `bunny switch`
     first and check that `bunny diff` finds nothing, then start the cycles
     from there. Keep the check after each undo as strict as it is.
+    (`daily/undo-cycles-switch-first`)
 56. [x] **No test started its installed system any more, and still said ✓**
     (from the night of December 30: 0 of 19 on `main`; `daily/own-run`,
     #613). `bunny install` shared `/run` with the system it runs on. A new
