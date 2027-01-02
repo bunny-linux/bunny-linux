@@ -205,6 +205,19 @@ newer" across every slot otherwise: pinning per slot would let `--deep`
 pull new slots (Rust, LLVM) into an ordinary switch. With `--yes` it stops
 and prints the `[pkg]` lines.
 
+**All of them, then one question** (January 1, 2027, fix 54; the G16's
+Firefox needed nspr, nss and libaom, and got a round for each). emerge names
+only the first package it can't have, so `apply/held.rs` lifts the pins of
+what's found so far, asks again with `--pretend`, and puts the pins back
+before the question. It edits the real pin file for that moment, because
+emerge reads it from there; Ctrl+C is held until it's back, and after a power
+cut the next switch writes the pins from the lock anyway. The resolver's
+message lists everything at once ("The following mask changes are
+necessary"), so `lock_hold::find` reads that too. A yes to letting them in
+goes on without showing the plan again, only while the plan is word for word
+the one you agreed to. Letting in doesn't count towards the limit on tries:
+each round lets in something new, so it ends.
+
 **`bunny update` keeps going** (decided December 13, 2026; NixOS users'
 top complaint is one broken package stopping an update). Only `bunny
 update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`
@@ -574,9 +587,15 @@ and never touches `@home`; bringing back a file never touches the system.
   unmounts what it didn't mount. It's checked before it's mounted, so the
   system's own drive or a wrong format never gets that far. A UUID, not a
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
-  reads the setting; `plan`, `diff` and `switch` have nothing to do for it.
+  and `bunny status` read the setting; `plan`, `diff` and `switch` have
+  nothing to do for it.
+- `bunny status`: `Backup`, from `/var/log/bunny/last-backup` (the newest
+  finished backup's name), because the drive is usually unplugged. In
+  `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
+  older answer. ⚠ after 7 days or when there's none, but only when a drive is
+  named; a backup made by hand once shouldn't warn forever.
 - Next steps (roadmap item 19, in order): backups
-  run by themselves, with a `bunny status` line; other formats,
+  run by themselves; other formats,
   a blank drive, a NAS, the space limit; the schedule and leave-out list
   from the maintainer's choices come with them.
 
@@ -588,6 +607,11 @@ one is a bar with plain names, and device names only with `--devices`.
 - `disks.rs` reads `lsblk` for both `bunny disk` and `bunny install`, so
   there's one place that knows what a drive holds and whether it's in use.
   The installer asks lsblk for exactly what it did before.
+- One btrfs can be on several drives, and `lsblk` and `findmnt` show it as
+  mounted on only one. So `joined_drives.rs` reads the kernel's own list
+  (`/sys/fs/btrfs/<uuid>/devices/`, which needs no root): the installer
+  leaves all of those drives out, and `bunny backup` refuses a drive that
+  holds any part of your files or the system.
 - `disk_view.rs` turns that into words. A partition and what's opened on it
   (encryption, LVM, RAID) are one piece.
 - A drive's name: "This computer" for the one the system runs from, else
@@ -2020,8 +2044,9 @@ by hand. Following principles 8 and 9:
   applies the config and lock in one command. Same recipe, not bit-for-bit
   (see "Lockfile").
 - **Current behaviour (part 1, guided):** `bunny install` lists whole disks
-  from `lsblk --json` and leaves out any in use (anything mounted, swap, or
-  something opened on it like LUKS or LVM), read-only or under 20 GB. After
+  from `lsblk --json` and leaves out any in use (anything mounted, swap,
+  something opened on it like LUKS or LVM, or part of a mounted btrfs over
+  several drives), read-only or under 20 GB. After
   the disk, "Use the recommended setup? [Y/n]" (`install::questions`):
   Enter takes it (encrypted, zram swap); `n` asks encrypt ([Y/n]) and swap
   (Enter zram; a size for zram plus a swap file; `hibernate`; `none`). An

@@ -39,17 +39,18 @@ pub(super) fn install_quietly(
         ));
     }
     let update: Vec<&str> = update.iter().map(String::as_str).collect();
-    let (list, dry_run_log) = ask_portage(root, plan, runner, opts, outcome, &update, false)?;
-    let left_out = left_out(root, plan, &list);
-    if !left_out.is_empty() {
-        // Usually only a testing version, or a USE flag it needs: the
-        // resolver can say exactly what, by asking for them by name.
-        if let Some(resolution) = resolve_settings(runner, plan, &left_out) {
+    println!("\nAsking Portage what it needs to do…");
+    let answer = super::held::ask(root, runner.dry(), &mut |again| {
+        work_out(root, plan, runner, opts, &update, again)
+    });
+    let (list, dry_run_log) = match answer {
+        // Nothing was installed yet, so a refusal puts the files back.
+        Err(e) if super::changed_nothing(&e) => {
             discard(root, runner, outcome)?;
-            return Err(NeedsChanges(resolution).into());
+            return Err(e);
         }
-        return explain_left_out(root, plan, &left_out, runner, opts, outcome);
-    }
+        answer => answer?,
+    };
     if list.is_empty() {
         println!("emerge has nothing to install.");
         return Ok(());
@@ -67,20 +68,42 @@ pub(super) fn install_quietly(
     )
 }
 
+/// What emerge would install, with every package you added in it, and the
+/// text kept for the log. An error says why there's no such list. Nothing is
+/// installed, except when a circle of packages has to be broken first
+/// (`again`: this was asked before, so that isn't offered any more).
+fn work_out(
+    root: &Path,
+    plan: &Plan,
+    runner: &mut dyn Runner,
+    opts: &Options,
+    update: &[&str],
+    again: bool,
+) -> Result<(Vec<Merge>, String)> {
+    let (list, log) = ask_portage(root, plan, runner, opts, update, again)?;
+    let left_out = left_out(root, plan, &list);
+    if left_out.is_empty() {
+        return Ok((list, log));
+    }
+    // Usually only a testing version, or a USE flag it needs: the resolver
+    // can say exactly what, by asking for them by name.
+    if let Some(resolution) = resolve_settings(root, runner, plan, &left_out) {
+        return Err(NeedsChanges(resolution).into());
+    }
+    Err(explain_left_out(root, plan, &left_out, runner, opts)?)
+}
+
 /// What emerge would install, from bunny's Portage helper or, when that
-/// isn't available, from `emerge --pretend`. If emerge refuses, the files
-/// are put back and the refusal is explained. Also returns the text kept
-/// for the log.
+/// isn't available, from `emerge --pretend`. If emerge refuses, the error
+/// explains it. Also returns the text kept for the log.
 fn ask_portage(
     root: &Path,
     plan: &Plan,
     runner: &mut dyn Runner,
     opts: &Options,
-    outcome: &mut Outcome,
     update: &[&str],
     retried: bool,
 ) -> Result<(Vec<Merge>, String)> {
-    println!("\nAsking Portage what it needs to do…");
     let mut pretend = cmd(update);
     pretend.insert(1, "--pretend".into());
     // --verbose shows each package's USE flags, with the changed ones
@@ -108,6 +131,10 @@ fn ask_portage(
     let raw = output;
     let output = explain::strip_ansi(&raw);
     if !ok {
+        // Only while looking past the lock: otherwise Ctrl+C stops bunny.
+        if crate::interrupt::happened() {
+            return Err(Cancelled.into());
+        }
         let log = save_log(
             root,
             &opts.stamp,
@@ -119,12 +146,10 @@ fn ask_portage(
         // resolver spends minutes on something it can't change.
         let holds = crate::lock_hold::find(&output);
         if !holds.is_empty() && !runner.dry() {
-            discard(root, runner, outcome)?;
-            return Err(HeldByLock(holds).into());
+            return Err(HeldByLock::new(holds).into());
         }
         // The resolver would only turn `systemd` on for more packages.
         if explain::needs_systemd(&output) {
-            discard(root, runner, outcome)?;
             return Err(Refused(refusal_message(&output, &problems, log)).into());
         }
         // A circle of packages that need each other to be built: the
@@ -136,15 +161,15 @@ fn ask_portage(
             && !runner.dry()
             && super::cycle::break_cycle(&circle, runner, opts)?
         {
-            return ask_portage(root, plan, runner, opts, outcome, update, true);
+            println!("\nAsking Portage what it needs to do…");
+            return ask_portage(root, plan, runner, opts, update, true);
         }
         // Before giving up: work out what a Gentoo user would change by
         // hand (USE flags, testing versions, which prebuilt copies fit),
         // all at once, on a copy of the settings. The files bunny just
         // wrote are what it starts from, so this happens before they're
         // put back.
-        if let Some(resolution) = resolve_settings(runner, plan, &[]) {
-            discard(root, runner, outcome)?;
+        if let Some(resolution) = resolve_settings(root, runner, plan, &[]) {
             return Err(NeedsChanges(resolution).into());
         }
         // The helper found nothing more, but emerge itself still lists USE
@@ -152,11 +177,9 @@ fn ask_portage(
         // (December 5: `bunny add www-client/firefox-bin`).
         if !runner.dry() {
             if let Some(resolution) = crate::helper::use_resolution_from(&output) {
-                discard(root, runner, outcome)?;
                 return Err(NeedsChanges(resolution).into());
             }
         }
-        discard(root, runner, outcome)?;
         let text = refusal_message(&output, &problems, log);
         return Err(Refused(text).into());
     }
@@ -165,9 +188,11 @@ fn ask_portage(
 }
 
 /// Asks bunny's resolver what would let emerge work out a plan. Only an
-/// answer with changes in it counts: no python3, an old helper, or "nothing
-/// I can change" all mean "explain emerge's message as before".
+/// answer with changes in it counts, or one that names what bunny.lock holds
+/// back (all of it at once): no python3, an old helper, or "nothing I can
+/// change" all mean "explain emerge's message as before".
 fn resolve_settings(
+    root: &Path,
     runner: &mut dyn Runner,
     plan: &Plan,
     names: &[String],
@@ -176,7 +201,8 @@ fn resolve_settings(
         return None;
     }
     println!("A few settings have to change first. Finding them (a minute or two)…");
-    crate::helper::resolve(runner, &plan.compile_from_source, names).filter(|r| !r.is_empty())
+    crate::helper::resolve(runner, &plan.compile_from_source, names)
+        .filter(|r| !r.is_empty() || !crate::lock_hold::find(&r.message(root)).is_empty())
 }
 
 /// Packages you added that emerge's plan doesn't install. Updating
@@ -201,15 +227,14 @@ fn left_out(root: &Path, plan: &Plan, list: &[Merge]) -> Vec<String> {
 }
 
 /// Asks emerge about the left-out packages by name, which fails with the
-/// reason instead of skipping them, and explains it. Nothing is changed.
+/// reason instead of skipping them. Returns that reason, as an error.
 fn explain_left_out(
     root: &Path,
     plan: &Plan,
     left_out: &[String],
     runner: &mut dyn Runner,
     opts: &Options,
-    outcome: &mut Outcome,
-) -> Result<()> {
+) -> Result<anyhow::Error> {
     let mut pretend = cmd(&["emerge", "--pretend", "--verbose", "--color=n", "--ask=n"]);
     if !plan.compile_from_source.is_empty() {
         pretend.push(format!(
@@ -220,10 +245,9 @@ fn explain_left_out(
     pretend.extend(left_out.iter().cloned());
     let (_ok, raw) = runner.run_quiet(&pretend, &mut |_| {})?;
     let output = explain::strip_ansi(&raw);
-    discard(root, runner, outcome)?;
     let holds = crate::lock_hold::find(&output);
     if !holds.is_empty() && !runner.dry() {
-        return Err(HeldByLock(holds).into());
+        return Ok(HeldByLock::new(holds).into());
     }
     let log = save_log(
         root,
@@ -240,7 +264,7 @@ fn explain_left_out(
             if left_out.len() == 1 { "it" } else { "them" },
         );
     }
-    Err(Refused(text).into())
+    Ok(Refused(text).into())
 }
 
 /// Explains why emerge refused before installing anything: from the Portage

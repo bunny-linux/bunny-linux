@@ -2,11 +2,12 @@
 //! change, it shows the lines themselves and the file they go in, ready to
 //! copy, so nobody has to work out how they're written.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::Result;
 
 use crate::config::Config;
+use crate::place::Source;
 
 /// How many packages' lines are shown above a question. A no shows them all.
 const SHOWN: usize = 5;
@@ -89,30 +90,27 @@ impl Lines {
     }
 }
 
-/// The lists at the top of the config (`packages`, `services`,
-/// `repositories`): which file they're in, and which it has already. A
-/// second list with the same name is a mistake in TOML.
+/// The config's files, for saying which one a line goes in and where. A
+/// second list or section with the same name is a mistake in TOML, so that
+/// depends on what's there already.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Lists {
-    file: PathBuf,
-    has: Vec<String>,
+    /// The main file, then the one for this computer if there is one. Empty
+    /// when the config wasn't read from a file.
+    files: Vec<Source>,
 }
 
 impl Lists {
     pub fn of(config: &Config) -> Self {
-        // The main file comes first, before the one for this computer.
-        let Some(main) = config.sources.first() else {
-            return Self::default();
-        };
         Self {
-            file: main.path.clone(),
-            has: crate::edit::top_level_lists(&main.text),
+            files: config.sources.clone(),
         }
     }
 
-    /// Where the lines for `names` go in the list `key`, as the end of a
+    /// Where the lines for `names` go in `key`, a list at the top of the
+    /// config (`packages`, `services`, `repositories`), as the end of a
     /// sentence ("To keep them, …"), and the lines themselves, to be shown
-    /// with [`indented`]. They work pasted as they are, however the list is
+    /// with [`shown`]. They work pasted as they are, however the list is
     /// written: right after its `[`, or as a new list at the top.
     pub fn add_to(&self, key: &str, names: &[String]) -> (String, String) {
         let items: String = names
@@ -125,11 +123,13 @@ impl Lists {
         } else {
             "these lines"
         };
-        let file = match self.file.as_os_str().is_empty() {
-            true => "bunny.toml".into(), // not read from a file
-            false => self.file.display().to_string(),
-        };
-        if self.has.iter().any(|k| k == key) {
+        let main = self.files.first();
+        let file = name(main);
+        if main.is_some_and(|f| {
+            crate::edit::top_level_lists(&f.text)
+                .iter()
+                .any(|k| k == key)
+        }) {
             (
                 format!("add {these} to {file}, right after the `[` of `{key}`:"),
                 items,
@@ -141,6 +141,50 @@ impl Lists {
             )
         }
     }
+
+    /// Like [`Lists::add_to`], for one `item` in the list `key` of a
+    /// `[section]`. This computer's file goes before the main one when both
+    /// have the list, because its list is the one that counts.
+    pub fn add_to_section(&self, section: &str, key: &str, item: &str) -> (String, String) {
+        let has_list = |f: &&Source| crate::edit::has_list(&f.text, section, key);
+        if let Some(file) = self.files.iter().rev().find(has_list) {
+            let file = name(Some(file));
+            return (
+                format!(
+                    "add this line to {file}, right after the `[` of `{key}` under [{section}]:"
+                ),
+                format!("\"{item}\",\n"),
+            );
+        }
+        let main = self.files.first();
+        let file = name(main);
+        let list = format!("{key} = [\"{item}\"]\n");
+        if main.is_some_and(|f| crate::edit::has_section(&f.text, section)) {
+            (
+                format!("add this line to {file}, right under the line `[{section}]`:"),
+                list,
+            )
+        } else {
+            (
+                format!("add these lines at the end of {file}:"),
+                format!("[{section}]\n{list}"),
+            )
+        }
+    }
+}
+
+/// A config file's name in a message.
+fn name(file: Option<&Source>) -> String {
+    match file {
+        Some(file) => file.path.display().to_string(),
+        None => "bunny.toml".into(),
+    }
+}
+
+/// What [`Lists`] says to write, as a paragraph of a plan or an error: `why`
+/// ("To keep it") starts the sentence, and the lines are ready to copy.
+pub fn shown(why: &str, (place, lines): &(String, String)) -> String {
+    format!("  {why}, {place}\n\n{}", indented(lines, 4))
 }
 
 /// How many of `count` names [`Lists::add_to`] left out, as a line that says
@@ -302,6 +346,61 @@ mod tests {
         let pasted = Config::parse(&format!("{lines}{config}")).unwrap();
         assert_eq!(pasted.services, ["tlp"]);
         assert_eq!(pasted.packages, ["app-misc/tmux"]);
+    }
+
+    /// Files as [`Lists`] keeps them: the main one, then this computer's.
+    fn files(texts: &[&str]) -> Lists {
+        let paths = ["bunny.toml", "hosts/laptop.toml"];
+        let files = paths.iter().zip(texts).map(|(path, text)| Source {
+            path: path.into(),
+            text: text.to_string(),
+        });
+        Lists {
+            files: files.collect(),
+        }
+    }
+
+    #[test]
+    fn a_line_in_a_section_works_pasted_where_it_says() {
+        let admins = |text: &str| Config::parse(text).unwrap().security.unwrap().admins;
+        // No section yet, and a top-level list that isn't the one.
+        let config = "services = [\"sshd\"]\n[boot]\n";
+        let (place, lines) = files(&[config]).add_to_section("security", "admins", "you");
+        assert_eq!(place, "add these lines at the end of bunny.toml:");
+        assert_eq!(admins(&format!("{config}{lines}")), ["you"]);
+        // The section, without the list.
+        let config = "[security]\nprivilege = \"doas\"\n[boot]\n";
+        let (place, lines) = files(&[config]).add_to_section("security", "admins", "you");
+        assert_eq!(
+            place,
+            "add this line to bunny.toml, right under the line `[security]`:"
+        );
+        let pasted = config.replace("[security]\n", &format!("[security]\n{lines}"));
+        assert_eq!(admins(&pasted), ["you"]);
+        // The list, empty or not.
+        for config in [
+            "[security]\nadmins = []\n",
+            "[security]\nadmins = [ # us\n  \"alex\" ]\n",
+        ] {
+            let (place, lines) = files(&[config]).add_to_section("security", "admins", "you");
+            assert_eq!(
+                place,
+                "add this line to bunny.toml, right after the `[` of `admins` under [security]:"
+            );
+            let pasted = config.replace("admins = [", &format!("admins = [\n{lines}"));
+            assert_eq!(admins(&pasted)[0], "you", "{pasted}");
+        }
+    }
+
+    #[test]
+    fn the_list_that_counts_is_this_computers() {
+        let main = "[build]\nfeatures = [\"news\"]\n";
+        let place = |host: &str| {
+            let lists = files(&[main, host]);
+            lists.add_to_section("build", "features", "getbinpkg").0
+        };
+        assert!(place(main).contains("to hosts/laptop.toml, right after"));
+        assert!(place("[build]\nmakeopts = \"-j8\"\n").contains("to bunny.toml, right after"));
     }
 
     #[test]

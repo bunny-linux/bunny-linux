@@ -12,8 +12,13 @@ use anyhow::bail;
 
 use super::{confirm, elevate, read_config_text, Default};
 use crate::apply::Runner;
+use crate::config::Config;
+use crate::lines_to_write::{shown, Lists};
 use crate::wifi::{self, Manager};
 use crate::wifi_online;
+
+/// The package of iwd, which joins Wi-Fi networks.
+const IWD: &str = "net-wireless/iwd";
 
 pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
     let real_system = root == Path::new("/");
@@ -34,11 +39,7 @@ pub(crate) fn wifi_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::FAILURE);
     };
     let Some(manager) = wifi::manager(root) else {
-        bail!(
-            "Neither iwd nor NetworkManager is installed, so bunny can't join Wi-Fi.\n  \
-             Add net-wireless/iwd to `packages` and \"iwd\" to `services` in your config, \
-             then run `bunny switch` (with a network cable)."
-        );
+        bail!(no_manager(config));
     };
     let mut runner = crate::apply::SystemRunner;
     if manager == Manager::Iwd && !iwd_running(&mut runner) {
@@ -305,6 +306,27 @@ fn nm_connect(device: &str, name: &str, shown: bool) -> Vec<String> {
     cmd
 }
 
+/// What to do when nothing on this system can join Wi-Fi: the lines that add
+/// iwd, unless they're in the config already and it only needs a switch.
+fn no_manager(config: &Path) -> String {
+    let config = Config::load(config).unwrap_or_default();
+    let lists = Lists::of(&config);
+    let mut said =
+        "Neither iwd nor NetworkManager is installed, so bunny can't join Wi-Fi.\n".to_string();
+    if !config.packages.iter().any(|p| p == IWD) {
+        let add = lists.add_to("packages", &[IWD.to_string()]);
+        said.push_str(&shown("To install iwd", &add));
+        said.push('\n');
+    }
+    if !config.services.iter().any(|s| s == "iwd") {
+        let add = lists.add_to("services", &["iwd".to_string()]);
+        said.push_str(&shown("To start it at boot", &add));
+        said.push('\n');
+    }
+    said.push_str("  Then plug in a network cable and run `bunny switch`.");
+    said
+}
+
 /// On an installed system whose config doesn't start iwd at boot, offers
 /// to add it, so Wi-Fi comes back after a restart. Not on the live USB.
 /// Returns the switch's exit code (success when nothing was offered or the
@@ -333,8 +355,8 @@ fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let mut new = crate::edit::add_services(&text, &["iwd".to_string()])?.text;
-    if !parsed.packages.iter().any(|p| p == "net-wireless/iwd") {
-        new = crate::edit::add_packages(&new, &["net-wireless/iwd".to_string()])?.text;
+    if !parsed.packages.iter().any(|p| p == IWD) {
+        new = crate::edit::add_packages(&new, &[IWD.to_string()])?.text;
     }
     super::packages::edit_then_switch(config, &text, &new, false, root, false)
 }
@@ -342,6 +364,25 @@ fn offer_iwd_at_boot(config: &Path, root: &Path) -> anyhow::Result<ExitCode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn without_iwd_it_shows_the_lines_that_are_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("bunny.toml");
+        std::fs::write(&file, "packages = [\n]\n").unwrap();
+        let said = no_manager(&file);
+        assert!(said.contains("right after the `[` of `packages`:\n\n    \"net-wireless/iwd\",\n"));
+        assert!(said.contains("bunny.toml:\n\n    services = [\n        \"iwd\",\n    ]\n"));
+        // In the config, but not installed yet: nothing to write.
+        std::fs::write(
+            &file,
+            "packages = [\"net-wireless/iwd\"]\nservices = [\"iwd\"]\n",
+        )
+        .unwrap();
+        let said = no_manager(&file);
+        assert!(!said.contains("add "), "{said}");
+        assert!(said.ends_with("run `bunny switch`."), "{said}");
+    }
 
     #[test]
     fn networkmanager_shows_the_password_only_when_asked() {

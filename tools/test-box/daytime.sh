@@ -35,6 +35,23 @@ say() { printf '%s\n' "$*"; }
 
 # ---- the round itself, run in its own process group (see the end) --------
 
+# PASS or FAIL for the check named $1: bunny diff finds no difference between
+# the VM and its config.
+matches_config() {
+    # shellcheck disable=SC2088 # ~ is the VM's home, expanded there
+    said=$("$vm" exec '~/bunny diff ~/bunny.toml 2>&1; echo "exit $?"' 2>&1)
+    if printf '%s\n' "$said" | tail -n 1 | grep -qx 'exit 0'; then
+        echo "PASS  $1"
+        return 0
+    fi
+    echo "FAIL  $1"
+    # The start of what differs, not its end: the end is the same
+    # "To make the system match" advice every time.
+    printf '%s\n' "$said" | head -n 20 | sed 's/^/      | /'
+    printf '%s\n' "$said" | tail -n 1 | sed 's/^/      | /'
+    return 1
+}
+
 undo_cycles() {
     bin="${BUNNY_BUILDS:?}/bunny-main/bunny"
     [ -f "$bin" ] || { echo "FAIL  bunny was built"; echo "      no $bin"; return; }
@@ -51,9 +68,25 @@ undo_cycles() {
     # not installed" (issue #499, December 19 to 25). An installed Bunny
     # system always has a lock, so the round starts from one too: the check
     # after each undo then also proves the exact versions came back.
-    "$vm" exec '~/bunny lock ~/bunny.toml >/dev/null 2>&1 && cp ~/bunny.lock ~/bunny.lock.before' ||
+    # shellcheck disable=SC2088 # ~ is the VM's home, expanded there
+    "$vm" exec '~/bunny lock ~/bunny.toml >/dev/null 2>&1' ||
         { echo "FAIL  bunny lock writes the lock the round starts from"; return; }
     echo "PASS  bunny lock writes the lock the round starts from"
+    # The VM is a plain Gentoo system. Without a switch first, each undo
+    # rightly went back to one without the console font and the start check,
+    # and `bunny diff` rightly said so (issue #499, until January 1).
+    said=$("$vm" exec "printf 'y\ny\ny\n' | ~/bunny switch ~/bunny.toml 2>&1; echo \"exit \$?\"" 2>&1)
+    if printf '%s\n' "$said" | tail -n 1 | grep -qx 'exit 0'; then
+        echo "PASS  bunny switch sets the system up"
+    else
+        echo "FAIL  bunny switch sets the system up"
+        printf '%s\n' "$said" | tail -n 12 | sed 's/^/      | /'
+        return
+    fi
+    # If it doesn't match now, it won't after an undo either.
+    matches_config "before the first cycle, the system matches the config" || return
+    "$vm" exec 'cp ~/bunny.lock ~/bunny.lock.before' ||
+        { echo "FAIL  the lock is kept, to put back after each undo"; return; }
     start=$(date +%s)
     first_free=$("$vm" exec "df --output=avail -m / | tail -n 1" 2>/dev/null | tr -d ' ')
     i=0
@@ -102,17 +135,7 @@ undo_cycles() {
         "$vm" exec 'command -v tree' >/dev/null 2>&1 &&
             echo "FAIL  cycle $i: tree is gone after the undo" ||
             echo "PASS  cycle $i: tree is gone after the undo"
-        # shellcheck disable=SC2088 # ~ is the VM's home, expanded there
-        said=$("$vm" exec '~/bunny diff ~/bunny.toml 2>&1; echo "exit $?"' 2>&1)
-        if printf '%s\n' "$said" | tail -n 1 | grep -qx 'exit 0'; then
-            echo "PASS  cycle $i: the system matches the config from before"
-        else
-            echo "FAIL  cycle $i: the system matches the config from before"
-            # The start of what differs, not its end: the end is the same
-            # "To make the system match" advice every time.
-            printf '%s\n' "$said" | head -n 20 | sed 's/^/      | /'
-            printf '%s\n' "$said" | tail -n 1 | sed 's/^/      | /'
-        fi
+        matches_config "cycle $i: the system matches the config from before"
         state=$("$vm" exec "df --output=avail -m / | tail -n 1; ls /.snapshots 2>/dev/null | grep -c '^bunny-'" 2>/dev/null | tr '\n' ' ')
         echo "      (free on /: $(echo "$state" | cut -d' ' -f1) MB, saved generations: $(echo "$state" | cut -d' ' -f2))"
     done

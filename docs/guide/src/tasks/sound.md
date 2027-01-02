@@ -42,8 +42,14 @@ PulseAudio. Tell it to do the job itself, at the end of the file:
 
 ```toml
 [pkg."media-video/pipewire"]
-use = ["sound-server"]
+use = ["sound-server", "pipewire-alsa"]
 ```
+
+- **`sound-server`**: PipeWire plays the sound itself.
+- **`pipewire-alsa`**: a small bridge for programs that only know **ALSA**,
+  Linux's older way to play sound. Some games and smaller programs do. Without
+  it, Firefox and most programs have sound, but those few can stay silent.
+  Gentoo only allows it together with `sound-server`.
 
 ## 3. Install it
 
@@ -92,6 +98,14 @@ wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
 wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 ```
 
+And the bridge for ALSA programs:
+
+```sh
+ls /etc/alsa/conf.d/
+```
+
+`50-pipewire.conf` and `99-pipewire-default-hook.conf` should be in the list.
+
 ## If you see this
 
 > **`wpctl status` says `Could not connect to PipeWire`**
@@ -99,6 +113,24 @@ wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 > PipeWire isn't running for your user. Check step 4, then log out and in.
 > Running `gentoo-pipewire-launcher` by hand in a terminal shows any error
 > it hits.
+
+> **Most programs have sound, but one game or program is silent**
+>
+> It may only know ALSA. Check whether the bridge is there:
+>
+> ```sh
+> ls /etc/alsa/conf.d/
+> ```
+>
+> If that says `No such file or directory`, or doesn't list
+> `50-pipewire.conf`, add `"pipewire-alsa"` as in step 2. Then run `bunny
+> switch`, which builds PipeWire again, and log out and in. Seen and fixed
+> this way on a Zephyrus G16 (January 1, 2027).
+>
+> If the two files are there, the cause is something else: start the program,
+> play something, and look in `pavucontrol` (the package
+> `media-sound/pavucontrol`), on the **Playback** tab, whether it's muted or
+> playing to another output.
 
 > **Firefox's volume jumps back to 100%**
 >
