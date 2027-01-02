@@ -54,8 +54,9 @@ const FORMATS: [Format; 6] = [
     format("ntfs", "ntfs3", Some("iocharset=utf8")),
 ];
 
-/// What a partition table calls the start-up files' partition.
+/// What lsblk calls the partitions that never hold your files.
 const START_UP: &str = "EFI System";
+const WINDOWS_REPAIR: &str = "Windows recovery environment";
 
 /// What to do, from the command line.
 pub struct Options<'a> {
@@ -95,7 +96,7 @@ pub fn command(options: &Options) -> Result<ExitCode> {
     let mut disks = disks::parse(&json)?;
     if real {
         disks::look_closer(&mut disks, true, &mut SystemRunner);
-        find_start_up_parts(&mut disks, &mut SystemRunner);
+        find_special_parts(&mut disks, &mut SystemRunner);
     }
 
     let all = candidates(&disks);
@@ -105,7 +106,7 @@ pub fn command(options: &Options) -> Result<ExitCode> {
     };
     let user = Person::invoking(options.root).and_then(|p| User::of(&p.name, options.root));
     let fstab = std::fs::read_to_string(options.root.join("etc/fstab")).unwrap_or_default();
-    let plan = Plan::new(chosen, format, user, &fstab, options.root);
+    let plan = Plan::new(chosen, format, user, &fstab, options.root, runner.as_mut());
 
     println!("{}", say(&plan.preview()));
     if !options.yes && !confirm("Open it?", Default::Yes)? {
@@ -121,20 +122,25 @@ pub fn any_to_open(disks: &[Disk]) -> bool {
     candidates(disks).iter().any(|c| c.ready().is_ok())
 }
 
-/// Marks the FAT partitions that hold a computer's start-up files. lsblk only
-/// says so when it was built with udev, so bunny asks the drive itself.
-fn find_start_up_parts(disks: &mut [Disk], runner: &mut dyn Runner) {
+/// Marks the partitions that hold a computer's start-up files, or Windows'
+/// repair tools. lsblk only says so when it was built with udev, so bunny
+/// asks the drive itself.
+fn find_special_parts(disks: &mut [Disk], runner: &mut dyn Runner) {
     let parts = disks.iter_mut().flat_map(|d| &mut d.parts);
-    for part in parts.filter(|p| p.purpose.is_none() && p.fstype.as_deref() == Some("vfat")) {
+    for part in parts
+        .filter(|p| p.purpose.is_none() && matches!(p.fstype.as_deref(), Some("vfat" | "ntfs")))
+    {
         let ask = ["blkid", "-p", "-o", "export", &part.path].map(str::to_string);
         let said = runner.output(&ask).ok().flatten().unwrap_or_default();
         let kind = said
             .lines()
             .find_map(|line| line.strip_prefix("PART_ENTRY_TYPE="));
-        // The number for it in a GPT, and in an old-style partition table.
-        if matches!(kind, Some("c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef")) {
-            part.purpose = Some(START_UP.into());
-        }
+        // The number of each kind in a GPT, and in an old-style partition table.
+        part.purpose = match kind {
+            Some("c12a7328-f81f-11d2-ba4b-00a0c93ec93b" | "0xef") => Some(START_UP.into()),
+            Some("de94bba4-06d1-4d40-a16a-bfd50179d6ac" | "0x27") => Some(WINDOWS_REPAIR.into()),
+            _ => None,
+        };
     }
 }
 
@@ -205,6 +211,8 @@ fn problem(disk: &Disk, part: &Part, opened: bool, everything: &[&Part]) -> Opti
         .is_some_and(|p| p.starts_with("EFI"))
     {
         "it holds a computer's start-up files, not yours.".into()
+    } else if part.purpose.as_deref() == Some(WINDOWS_REPAIR) {
+        "it holds Windows' repair tools, not your files.".into()
     } else {
         match part.fstype.as_deref() {
             None => "Linux recognises nothing on it. It may be new: a new drive has to be \
@@ -392,8 +400,9 @@ impl<'a> Plan<'a> {
         user: Option<User>,
         fstab: &str,
         root: &Path,
+        runner: &mut dyn Runner,
     ) -> Plan<'a> {
-        let known = folder_in_fstab(fstab, &what.part);
+        let known = folder_in_fstab(fstab, &what.part, runner);
         Plan {
             in_fstab: known.is_some(),
             folder: known.unwrap_or_else(|| free_folder(what, fstab, root)),
@@ -579,14 +588,15 @@ fn fstab_entries(fstab: &str) -> impl Iterator<Item = (String, PathBuf)> + '_ {
     fstab.lines().filter_map(|line| {
         let mut words = line.split_whitespace();
         let drive = words.next().filter(|w| !w.starts_with('#'))?;
+        let folder = words.next()?;
         // fstab writes a space in a name as \040.
-        let folder = words.next()?.replace("\\040", " ");
-        Some((drive.replace('"', ""), PathBuf::from(folder)))
+        let name = |word: &str| word.replace("\\040", " ");
+        Some((name(drive).replace('"', ""), name(folder).into()))
     })
 }
 
 /// Where fstab already puts this drive.
-fn folder_in_fstab(fstab: &str, part: &Part) -> Option<PathBuf> {
+fn folder_in_fstab(fstab: &str, part: &Part, runner: &mut dyn Runner) -> Option<PathBuf> {
     let uuid = part.uuid.as_deref()?;
     let mut names = vec![
         format!("UUID={uuid}"),
@@ -597,8 +607,19 @@ fn folder_in_fstab(fstab: &str, part: &Part) -> Option<PathBuf> {
         names.push(format!("LABEL={label}"));
     }
     fstab_entries(fstab)
-        .find(|(drive, folder)| names.contains(drive) && folder.is_absolute())
+        .filter(|(_, folder)| folder.is_absolute())
+        .find(|(drive, _)| names.contains(drive) || is_partition(drive, part, runner))
         .map(|(_, folder)| folder)
+}
+
+/// Whether fstab names `part` by its place in the partition table
+/// (`PARTUUID=…`). `findfs` looks up which device that is now.
+fn is_partition(drive: &str, part: &Part, runner: &mut dyn Runner) -> bool {
+    if !drive.starts_with("PARTUUID=") && !drive.starts_with("PARTLABEL=") {
+        return false;
+    }
+    let found = runner.output(&["findfs".to_string(), drive.to_string()]);
+    found.ok().flatten().is_some_and(|f| f.trim() == part.path)
 }
 
 /// A folder in `/mnt` named after the drive, that nothing uses yet.

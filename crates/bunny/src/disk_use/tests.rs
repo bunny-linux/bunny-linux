@@ -35,9 +35,22 @@ fn you() -> Option<User> {
     })
 }
 
+/// Knows one partition by its number: My Games.
+struct Findfs;
+
+impl Runner for Findfs {
+    fn run(&mut self, _cmd: &[String]) -> Result<bool> {
+        unreachable!("findfs only looks")
+    }
+    fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+        assert_eq!(cmd[0], "findfs");
+        Ok((cmd[1] == "PARTUUID=1234-02").then(|| "/dev/sda2\n".to_string()))
+    }
+}
+
 fn plan_for<'a>(all: &'a [Candidate], drive: &str, fstab: &str, root: &Path) -> Plan<'a> {
     let (what, format) = named(all, drive).unwrap();
-    Plan::new(what, format, you(), fstab, root)
+    Plan::new(what, format, you(), fstab, root, &mut Findfs)
 }
 
 #[test]
@@ -161,6 +174,21 @@ fn a_drive_that_fstab_knows_opens_the_way_it_says() {
     assert_eq!(plan.folder, Path::new("/mnt/photos"));
 }
 
+#[test]
+fn fstab_can_name_a_drive_by_a_name_with_a_space_or_by_its_partition() {
+    let root = tempfile::tempdir().unwrap();
+    let all = all();
+    for (line, folder) in [
+        ("LABEL=My\\040Games! /games ext4 defaults 0 0", "/games"),
+        ("PARTUUID=1234-02 /games ext4 defaults 0 0", "/games"),
+        ("PARTUUID=1234-99 /other ext4 defaults 0 0", "/mnt/my-games"),
+        ("PARTUUID=1234-02 none swap defaults 0 0", "/mnt/my-games"),
+    ] {
+        let plan = plan_for(&all, "My Games!", line, root.path());
+        assert_eq!(plan.folder, Path::new(folder), "{line}");
+    }
+}
+
 /// Mounts nothing; says so, or fails like mount does.
 struct Mount(Option<&'static str>);
 
@@ -230,8 +258,8 @@ fn a_top_folder_that_isnt_yours_says_how_to_make_it_yours() {
 }
 
 #[test]
-fn start_up_files_are_found_without_lsblk_s_help() {
-    /// blkid for a drive whose second FAT partition holds start-up files.
+fn parts_without_your_files_are_found_without_lsblk_s_help() {
+    /// blkid for a Windows drive: files, start-up files, its repair tools.
     struct Blkid;
     impl Runner for Blkid {
         fn run(&mut self, _cmd: &[String]) -> Result<bool> {
@@ -241,6 +269,7 @@ fn start_up_files_are_found_without_lsblk_s_help() {
             let kind = match cmd.join(" ").as_str() {
                 "blkid -p -o export /dev/sdb1" => "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7",
                 "blkid -p -o export /dev/sdb2" => "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+                "blkid -p -o export /dev/sdb3" => "de94bba4-06d1-4d40-a16a-bfd50179d6ac",
                 other => panic!("asked {other}"),
             };
             Ok(Some(format!("TYPE=vfat\nPART_ENTRY_TYPE={kind}\n")))
@@ -248,10 +277,12 @@ fn start_up_files_are_found_without_lsblk_s_help() {
     }
     let json = r#"{"blockdevices": [{"name":"sdb","size":9000000000,"type":"disk","children":[
       {"name":"sdb1","size":4000000000,"type":"part","fstype":"vfat","uuid":"AAAA-1111"},
-      {"name":"sdb2","size":4000000000,"type":"part","fstype":"vfat","uuid":"BBBB-2222"}]}]}"#;
+      {"name":"sdb2","size":4000000000,"type":"part","fstype":"vfat","uuid":"BBBB-2222"},
+      {"name":"sdb3","size":600000000,"type":"part","fstype":"ntfs","uuid":"CCCCCCCC33333333"}]}]}"#;
     let mut disks = parse(json).unwrap();
-    find_start_up_parts(&mut disks, &mut Blkid);
+    find_special_parts(&mut disks, &mut Blkid);
     let all = candidates(&disks);
     assert!(all[0].ready().is_ok());
     assert!(all[1].ready().unwrap_err().contains("start-up files"));
+    assert!(all[2].ready().unwrap_err().contains("repair tools"));
 }

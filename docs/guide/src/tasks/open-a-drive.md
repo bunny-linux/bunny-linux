@@ -164,7 +164,7 @@ It prints nothing when it's done. Then you can pull the drive out.
 | "it's one of a set of drives" | RAID, LVM or ZFS: the drives only work together, and bunny can't open those. |
 | "bunny can't tell it apart from another drive" | It's an exact copy of one, or one btrfs spans both. Unplug the copy. |
 | "it's on the drive your system runs from" | bunny leaves that drive alone, also when Windows is on it. |
-| "it holds a computer's start-up files" | Nothing of yours is on that part of the drive. |
+| "it holds a computer's start-up files", or "it holds Windows' repair tools" | Nothing of yours is on that part of the drive. |
 
 > **If you see this:**
 >

@@ -251,6 +251,20 @@ doas umount /mnt/my-games
 use "my games" --yes
 opened "a drive that has its line opens where that says" /mnt/my-games
 expect "and bunny knows it's there already" "It has a line in /etc/fstab already"
+doas umount /mnt/my-games
+# The same drive, the other ways fstab can name it.
+doas cp /etc/fstab /etc/fstab.lines
+doas mkdir -p /mnt/other-name
+part=$(doas blkid -p -s PART_ENTRY_UUID -o value "${P}1")
+for name in 'LABEL=My\040Games' "PARTUUID=$part"; do
+    printf '%s  /mnt/other-name  ext4  nosuid,nodev,nofail  0 0\n' "$name" \
+        | doas tee /etc/fstab >/dev/null
+    use "my games" --yes
+    opened "a line with $name is recognised" /mnt/other-name
+    refuse "and no second line is shown" "add this line"
+    doas umount /mnt/other-name
+done
+doas cp /etc/fstab.lines /etc/fstab
 
 if [ -e "$HOME/.bunny-runner-cuts-power" ]; then
     sync
