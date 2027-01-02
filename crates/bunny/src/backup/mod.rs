@@ -10,30 +10,28 @@
 //! backup is called [`UNFINISHED`] until all of it is on the drive, so one
 //! that was cut short (the drive pulled out) never looks like a whole one.
 //!
+//! - [`whose`]: which folder on the drive is this computer's.
 //! - [`drive`]: whether a folder is on a drive that can hold them.
 //! - [`named`]: finding and mounting the drive that's named in the config.
+//! - [`leave_out`]: what the config says not to copy.
 //! - [`copy`]: making one.
+//! - [`last`]: when the last one was made, for `bunny status`.
 
 pub mod restore;
 
 pub mod copy;
 pub mod drive;
+pub mod last;
+pub mod leave_out;
 pub mod named;
+pub mod whose;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The folder bunny makes on the drive.
 pub const FOLDER: &str = "Bunny backups";
 /// What the name of one that isn't finished ends with.
 pub const UNFINISHED: &str = ".unfinished";
-
-/// Where this computer's backups go on the drive seen at `drive`.
-pub fn folder_for(drive: &Path, root: &Path) -> PathBuf {
-    let computer = crate::config::this_host(root)
-        .filter(|name| crate::commands::valid_hostname(name))
-        .unwrap_or_else(|| "this-computer".to_string());
-    drive.join(FOLDER).join(computer)
-}
 
 /// The backups in a computer's folder, by name, oldest first.
 #[derive(Debug, Default, PartialEq)]
@@ -80,20 +78,6 @@ pub fn list(folder: &Path) -> Have {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn each_computer_has_its_own_folder() {
-        let root = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(root.path().join("etc/conf.d")).unwrap();
-        let conf = root.path().join("etc/conf.d/hostname");
-        std::fs::write(&conf, "hostname=\"laptop\"\n").unwrap();
-        let folder = folder_for(Path::new("/mnt/backup"), root.path());
-        assert_eq!(folder, Path::new("/mnt/backup/Bunny backups/laptop"));
-        // A name that would lead somewhere else isn't used as a folder.
-        std::fs::write(&conf, "hostname=\"../../etc\"\n").unwrap();
-        let folder = folder_for(Path::new("/mnt/backup"), root.path());
-        assert_eq!(folder, Path::new("/mnt/backup/Bunny backups/this-computer"));
-    }
 
     #[test]
     fn unfinished_ones_never_count_as_backups() {

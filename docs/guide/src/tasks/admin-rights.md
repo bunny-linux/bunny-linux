@@ -64,7 +64,9 @@ Getting this wrong could lock everyone out of admin, so bunny is careful:
   them in place. If the checker says no, nothing is changed.
 - It **never removes anyone** from `wheel`.
 - If nobody would be left with admin rights, or a name in `admins` isn't a
-  real user, it stops before changing anything and tells you why.
+  real user, it stops before changing anything and tells you why. When nobody
+  would be left, `bunny plan` also shows the line that adds you, and where it
+  goes. Put your own user name where it says `<your user name>`.
 
 If you have your own doas rules (say, `nopass` for one command), they're
 kept: bunny writes its one rule first and leaves yours after it.

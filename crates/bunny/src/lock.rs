@@ -332,43 +332,46 @@ pub fn compare(locked: &Lock, now: &Lock) -> Drift {
 pub const PIN_FILE: &str = "etc/portage/package.mask/zz-bunny-lock";
 
 /// One mask line per locked package: nothing newer than the locked version.
-#[cfg(test)]
-pub fn render_pins(lock: &Lock) -> String {
-    render_pins_letting_in(lock, &[])
-}
-
-/// The pins, with the packages in `let_in` let through for one switch: a
-/// package with a slot to keep is pinned in that slot only (so a newer slot
-/// can come in beside it); one without is left out.
 ///
 /// No comment or blank line is added between the pins: emerge shows a mask's
 /// file name only with its comment, and the comment at the top covers every
 /// line until a blank one. That file name is how bunny knows a mask is its
 /// own ([`crate::lock_hold`]).
-pub fn render_pins_letting_in(lock: &Lock, let_in: &[crate::lock_hold::LetIn]) -> String {
+pub fn render_pins(lock: &Lock) -> String {
     let mut out = String::from(
         "# Managed by bunny: keeps packages at the versions in bunny.lock.\n\
          # Run `bunny update` to move to newer versions on purpose.\n",
     );
     for (key, version) in &lock.packages {
-        let (name, slot) = match key.split_once(':') {
-            Some((name, slot)) => (name, Some(slot)),
-            None => (key.as_str(), None),
+        out.push_str(&match key.split_once(':') {
+            Some((name, slot)) => format!(">{name}-{version}:{slot}\n"),
+            None => format!(">{key}-{version}\n"),
+        });
+    }
+    out
+}
+
+/// `pins` with the packages in `let_in` let through for one switch: a
+/// package with a slot to keep is pinned in that slot only (so a newer slot
+/// can come in beside it); one without loses its pin.
+pub fn lift(pins: &str, let_in: &[crate::lock_hold::LetIn]) -> String {
+    let mut out = String::new();
+    for line in pins.lines() {
+        let (atom, slot) = match line.split_once(':') {
+            Some((atom, slot)) if line.starts_with('>') => (atom, Some(slot)),
+            _ => (line, None),
         };
-        let line = match (let_in.iter().find(|l| l.package == name), slot) {
-            // Pinned per slot already: a new slot isn't held back by it.
-            (Some(l), Some(slot)) if l.keep_slot.is_some() => {
-                format!(">{name}-{version}:{slot}")
-            }
-            (Some(l), None) if l.keep_slot.is_some() => {
-                let keep = l.keep_slot.as_deref().unwrap_or_default();
-                format!(">{name}-{version}:{keep}")
-            }
-            (Some(_), _) => continue,
-            (None, Some(slot)) => format!(">{name}-{version}:{slot}"),
-            (None, None) => format!(">{key}-{version}"),
-        };
-        out.push_str(&line);
+        let name = atom
+            .strip_prefix('>')
+            .and_then(crate::import::strip_version);
+        let lifted = let_in.iter().find(|l| Some(l.package.as_str()) == name);
+        match lifted.map(|l| (&l.keep_slot, slot)) {
+            Some((None, _)) => continue,
+            Some((Some(keep), None)) => out.push_str(&format!("{line}:{keep}")),
+            // Not let in, or pinned per slot already: a new slot isn't held
+            // back by that.
+            None | Some((Some(_), Some(_))) => out.push_str(line),
+        }
         out.push('\n');
     }
     out
@@ -379,7 +382,7 @@ pub fn write_pins(root: &Path, lock: &Lock) -> Result<()> {
 }
 
 /// [`write_pins`], with some packages let through for one switch
-/// ([`render_pins_letting_in`]).
+/// ([`lift`]).
 pub fn write_pins_letting_in(
     root: &Path,
     lock: &Lock,
@@ -395,7 +398,7 @@ pub fn write_pins_letting_in(
         );
     }
     std::fs::create_dir_all(dir)?;
-    std::fs::write(&path, render_pins_letting_in(lock, let_in))
+    std::fs::write(&path, lift(&render_pins(lock), let_in))
         .context("Couldn't write the version pins")
 }
 
@@ -437,7 +440,16 @@ pub fn switch(
     } else {
         None
     };
-    let outcome = apply::switch(config, root, plan, runner, opts)?;
+    let outcome = match apply::switch(config, root, plan, runner, opts) {
+        // You said no after letting something in: pinned again right away.
+        Err(err) if !let_in.is_empty() && apply::changed_nothing(&err) => {
+            if let Some(old) = &old {
+                write_pins(root, old)?;
+            }
+            return Err(err);
+        }
+        outcome => outcome?,
+    };
     let change = relock(root, lock_path, old)?;
     Ok((outcome, change))
 }
@@ -885,7 +897,7 @@ mod tests {
                 keep_slot: None,
             },
         ];
-        let pins = render_pins_letting_in(&lock, &let_in);
+        let pins = lift(&render_pins(&lock), &let_in);
         // lld 22 stays where it is; lld 23 can come in beside it.
         assert!(pins.contains("\n>llvm-core/lld-22.1.3:22\n"), "{pins}");
         // The same slot's newer version: no pin for this switch.
@@ -895,7 +907,7 @@ mod tests {
         assert!(pins.contains("\n>llvm-core/clang-23.1.2:23\n"), "{pins}");
         // No blank line: the comment at the top must cover every pin.
         assert!(!pins.contains("\n\n"), "{pins}");
-        assert_eq!(render_pins_letting_in(&lock, &[]), render_pins(&lock));
+        assert_eq!(lift(&render_pins(&lock), &[]), render_pins(&lock));
     }
 
     #[test]
@@ -949,6 +961,56 @@ mod tests {
         // Afterwards the lock pins it as usual.
         let pins = std::fs::read_to_string(root.path().join(PIN_FILE)).unwrap();
         assert!(pins.contains(">app-misc/tmux-3.6a\n"), "{pins}");
+    }
+
+    #[test]
+    fn a_no_after_letting_something_in_pins_it_again() {
+        struct Asks;
+        impl Runner for Asks {
+            fn run(&mut self, _cmd: &[String]) -> Result<bool> {
+                Ok(true)
+            }
+            fn run_quiet(
+                &mut self,
+                cmd: &[String],
+                _on_line: &mut dyn FnMut(&str),
+            ) -> Result<(bool, String)> {
+                let list = "[ebuild  N     ] app-misc/screen-5.0::gentoo  0 KiB\n\
+                            [ebuild     U  ] app-misc/tmux-3.7::gentoo [3.6a::gentoo] 0 KiB\n";
+                let asked = cmd.iter().any(|c| c == "--pretend");
+                Ok((true, if asked { list.into() } else { String::new() }))
+            }
+        }
+        let root = fake_system();
+        write(root.path(), "var/lib/portage/world", "app-misc/tmux\n");
+        let config = Config::parse("packages = [\"app-misc/tmux\", \"app-misc/screen\"]").unwrap();
+        let plan = crate::plan::make(&config, root.path()).unwrap();
+        let lock_path = root.path().join("bunny.lock");
+        let lock = from_system(root.path()).unwrap();
+        std::fs::write(&lock_path, render(&lock).unwrap()).unwrap();
+        let let_in = [crate::lock_hold::LetIn {
+            package: "app-misc/tmux".into(),
+            keep_slot: None,
+        }];
+        let no = Options {
+            yes: false,
+            verbose: false,
+            confirm: |_, _| Ok(false),
+            ..opts()
+        };
+        let err = switch(
+            &config,
+            root.path(),
+            &plan,
+            &lock_path,
+            &let_in,
+            &mut Asks,
+            &no,
+        )
+        .unwrap_err();
+        assert!(err.is::<apply::Cancelled>(), "{err:#}");
+        let pins = std::fs::read_to_string(root.path().join(PIN_FILE)).unwrap();
+        assert_eq!(pins, render_pins(&lock));
     }
 
     #[derive(Default)]

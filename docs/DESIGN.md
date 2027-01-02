@@ -205,6 +205,19 @@ newer" across every slot otherwise: pinning per slot would let `--deep`
 pull new slots (Rust, LLVM) into an ordinary switch. With `--yes` it stops
 and prints the `[pkg]` lines.
 
+**All of them, then one question** (January 1, 2027, fix 54; the G16's
+Firefox needed nspr, nss and libaom, and got a round for each). emerge names
+only the first package it can't have, so `apply/held.rs` lifts the pins of
+what's found so far, asks again with `--pretend`, and puts the pins back
+before the question. It edits the real pin file for that moment, because
+emerge reads it from there; Ctrl+C is held until it's back, and after a power
+cut the next switch writes the pins from the lock anyway. The resolver's
+message lists everything at once ("The following mask changes are
+necessary"), so `lock_hold::find` reads that too. A yes to letting them in
+goes on without showing the plan again, only while the plan is word for word
+the one you agreed to. Letting in doesn't count towards the limit on tries:
+each round lets in something new, so it ends.
+
 **`bunny update` keeps going** (decided December 13, 2026; NixOS users'
 top complaint is one broken package stopping an update). Only `bunny
 update` passes `--keep-going=y` to emerge; `switch`, `add` and `remove`
@@ -559,6 +572,14 @@ and never touches `@home`; bringing back a file never touches the system.
   the right size and date and nothing in it. Refused: the disk `/` or
   `/home` is on, network folders, other formats (no owners or hard links on
   FAT and exFAT). It never deletes a finished backup.
+- Whose a `<computer>` folder is: `which-home.txt` in it holds the UUID of
+  the file system `/home` is on. The folder with yours is used whatever it's
+  called; otherwise it's the computer's name, or `<computer> 2` when another
+  `/home` has that one. Two computers with one name would otherwise mix
+  their files, and each would remove what the other left unfinished. Not
+  `/etc/machine-id`: that's on `@`, and the files are what the backups are
+  of. A reinstall makes a new `/home`, so it starts a new folder and the old
+  backups stay whole. A folder without the file is taken over.
 - `[backup] drive = "<UUID>"` names the drive, and `bunny backup` without a
   folder uses it. bunny mounts it for the length of one backup in a folder of
   its own (`/run/bunny-backup/drive`, root only), also when a file manager has
@@ -566,11 +587,25 @@ and never touches `@home`; bringing back a file never touches the system.
   unmounts what it didn't mount. It's checked before it's mounted, so the
   system's own drive or a wrong format never gets that far. A UUID, not a
   label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
-  reads the setting; `plan`, `diff` and `switch` have nothing to do for it.
+  and `bunny status` read the setting; `plan`, `diff` and `switch` have
+  nothing to do for it.
+- `[backup] leave_out` names folders and files that aren't copied
+  (`backup::leave_out`): `~/<path>` in everybody's home folder, since a backup
+  runs as root and has no one person's `~`, or a full path in `/home`. Exact
+  paths, no patterns: a pattern that matches too much is only noticed when a file
+  is missing. bunny looks the paths up itself, because du's patterns and
+  rsync's don't mean the same. What's left out is said at every backup; an entry
+  that isn't there is a warning (a config can be shared by several
+  computers), a mistake stops the backup.
+- `bunny status`: `Backup`, from `/var/log/bunny/last-backup` (the newest
+  finished backup's name), because the drive is usually unplugged. In
+  `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
+  older answer. ⚠ after 7 days or when there's none, but only when a drive is
+  named; a backup made by hand once shouldn't warn forever.
 - Next steps (roadmap item 19, in order): backups
-  run by themselves, with a `bunny status` line; other formats,
-  a blank drive, a NAS, the space limit; the schedule and leave-out list
-  from the maintainer's choices come with them.
+  run by themselves; other formats,
+  a blank drive, a NAS, the space limit; the other schedules and "only the
+  folders I pick" from the maintainer's choices come with them.
 
 **Bringing a whole backup back** (`bunny backup --restore`, modules
 `backup/restore.rs` and `commands/restore.rs`), for a computer that's in use:
@@ -600,6 +635,11 @@ one is a bar with plain names, and device names only with `--devices`.
 - `disks.rs` reads `lsblk` for both `bunny disk` and `bunny install`, so
   there's one place that knows what a drive holds and whether it's in use.
   The installer asks lsblk for exactly what it did before.
+- One btrfs can be on several drives, and `lsblk` and `findmnt` show it as
+  mounted on only one. So `joined_drives.rs` reads the kernel's own list
+  (`/sys/fs/btrfs/<uuid>/devices/`, which needs no root): the installer
+  leaves all of those drives out, and `bunny backup` refuses a drive that
+  holds any part of your files or the system.
 - `disk_view.rs` turns that into words. A partition and what's opened on it
   (encryption, LVM, RAID) are one piece.
 - A drive's name: "This computer" for the one the system runs from, else
@@ -1736,8 +1776,19 @@ power on → hidden GRUB (hold Esc for the Bunny Linux-themed menu)
   be read keeps the old menu; a lost undo copy only goes without its hash.
   With them comes `hash_mismatch_panic: no`: Limine then asks before starting
   a file that changed, until the menu's own hash is locked into it, when it
-  refuses whatever that line says. A switch still refuses the setting with
-  Limine until bunny does that part (`limine enroll-config`, then sbctl).
+  refuses whatever that line says. Once there are keys, the same write locks
+  the menu into Limine (`boot/limine_lock.rs`): for each of its two copies a
+  fresh program from the package, `limine enroll-config` with the menu's
+  hash, then sbctl's signature, checked before anything moves. Each copy has
+  its own `limine.conf` in its own folder, which Limine reads before
+  `/limine/limine.conf`. Program and menu are two files and FAT can't swap
+  both at once, so the old program is moved away first: a copy is whole or
+  not there, and a firmware goes past one that isn't there, but not past a
+  Limine that refuses its menu. The fallback copy is done first, and the
+  next write puts a missing one back. A signed Limine without a lock is never
+  on the partition in between, since it could be copied and would start any
+  menu. A switch still refuses the setting with Limine (the roadmap's "Limine
+  with Secure Boot" says what's missing).
 - **The menu is grouped:** *Start* (Bunny Linux, Bunny Linux Gaming, other systems
   found), *Go back to* (recent generations named by what changed, e.g.
   "Before you added mpv · today 09:15", then "Earlier versions"), *Other*
@@ -2032,8 +2083,9 @@ by hand. Following principles 8 and 9:
   applies the config and lock in one command. Same recipe, not bit-for-bit
   (see "Lockfile").
 - **Current behaviour (part 1, guided):** `bunny install` lists whole disks
-  from `lsblk --json` and leaves out any in use (anything mounted, swap, or
-  something opened on it like LUKS or LVM), read-only or under 20 GB. After
+  from `lsblk --json` and leaves out any in use (anything mounted, swap,
+  something opened on it like LUKS or LVM, or part of a mounted btrfs over
+  several drives), read-only or under 20 GB. After
   the disk, "Use the recommended setup? [Y/n]" (`install::questions`):
   Enter takes it (encrypted, zram swap); `n` asks encrypt ([Y/n]) and swap
   (Enter zram; a size for zram plus a swap file; `hibernate`; `none`). An

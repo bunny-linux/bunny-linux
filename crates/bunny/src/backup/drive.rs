@@ -10,6 +10,7 @@ use std::path::Path;
 use anyhow::{bail, Result};
 
 use crate::apply::Runner;
+use crate::joined_drives;
 
 /// The formats that keep owners, permissions and links, and that the VM
 /// test `backup-to-a-drive` copies to.
@@ -28,7 +29,7 @@ struct On {
 /// Stops with why, in plain words, when `folder` can't hold backups of the
 /// files in `home`. Changes nothing.
 pub fn check(folder: &Path, home: &Path, system: &Path, runner: &mut dyn Runner) -> Result<()> {
-    let to = what_is_under(folder, runner)?;
+    let to = what_is_under(folder, system, runner)?;
     let in_use = disks_in_use(home, system, runner)?;
     match problem(folder, &to, &in_use) {
         Some(why) => bail!("Not backed up: {why}\n  Nothing was changed."),
@@ -48,7 +49,7 @@ pub fn check_device(
     let format = ask(runner, &["lsblk", "-ndro", "FSTYPE", &shown])?
         .trim()
         .to_string();
-    let disks = disks_under(&shown, runner)?;
+    let disks = disks_under(&shown, system, runner)?;
     let in_use = disks_in_use(home, system, runner)?;
     // Without the system's own disks there's nothing to compare with.
     if disks.is_empty() || in_use.is_empty() {
@@ -75,8 +76,8 @@ pub fn check_device(
 
 /// The disks that hold your files and the system.
 fn disks_in_use(home: &Path, system: &Path, runner: &mut dyn Runner) -> Result<Vec<String>> {
-    let mut disks = what_is_under(home, runner)?.disks;
-    disks.extend(what_is_under(system, runner)?.disks);
+    let mut disks = what_is_under(home, system, runner)?.disks;
+    disks.extend(what_is_under(system, system, runner)?.disks);
     Ok(disks)
 }
 
@@ -92,7 +93,7 @@ fn problem(folder: &Path, to: &On, in_use: &[String]) -> Option<String> {
         return Some(format!(
             "{shown} is on the same drive as your system or your files, so a dead drive \
              would take the backup too.\n  \
-             If you meant another drive, it isn't mounted there yet. To see your drives:\n    \
+             If you meant another drive, it may not be mounted there. To see your drives:\n    \
              lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS\n  \
              Then:\n    {} mount /dev/<your drive's partition> {shown}",
             crate::security::admin()
@@ -117,19 +118,20 @@ fn wrong_format(drive: &str, format: &str) -> String {
     )
 }
 
-fn what_is_under(path: &Path, runner: &mut dyn Runner) -> Result<On> {
+fn what_is_under(path: &Path, system: &Path, runner: &mut dyn Runner) -> Result<On> {
     let path = path.display().to_string();
     // -v leaves the subvolume off: "/dev/sda1", not "/dev/sda1[/@home]".
     let found = ask(
         runner,
         &["findmnt", "-nvro", "SOURCE,FSTYPE", "--target", &path],
     )?;
-    let mut words = found.split_whitespace();
+    // With two drives mounted there, the last one is the one you see.
+    let mut words = found.lines().last().unwrap_or_default().split_whitespace();
     let (Some(source), Some(format)) = (words.next(), words.next()) else {
         bail!("Not backed up: couldn't tell which drive {path} is on. Nothing was changed.");
     };
     let disks = if source.starts_with("/dev/") {
-        disks_under(source, runner)?
+        disks_under(source, system, runner)?
     } else {
         Vec::new()
     };
@@ -139,13 +141,32 @@ fn what_is_under(path: &Path, runner: &mut dyn Runner) -> Result<On> {
     })
 }
 
-/// The whole disks a partition is on.
-fn disks_under(device: &str, runner: &mut dyn Runner) -> Result<Vec<String>> {
-    // -s goes from the partition down to the disk it's on.
-    Ok(whole_disks(&ask(
-        runner,
-        &["lsblk", "-nslo", "NAME,TYPE", device],
-    )?))
+/// The whole disks a partition is on. When it's part of a mounted btrfs over
+/// several drives, the disks of the other parts count too: its files can be
+/// on any of them.
+fn disks_under(device: &str, system: &Path, runner: &mut dyn Runner) -> Result<Vec<String>> {
+    let mut parts = vec![device.to_string()];
+    let joined = joined_drives::mounted(system);
+    if !joined.is_empty() {
+        // /dev/mapper/root is dm-0 to the kernel.
+        let name = ask(runner, &["lsblk", "-ndo", "KNAME", device])?;
+        let same_btrfs = joined
+            .iter()
+            .find(|all| all.iter().any(|d| d == name.trim()));
+        parts.extend(
+            same_btrfs
+                .into_iter()
+                .flatten()
+                .map(|d| format!("/dev/{d}")),
+        );
+    }
+    let mut disks = Vec::new();
+    for part in &parts {
+        // -s goes from the partition down to the disk it's on.
+        let under = ask(runner, &["lsblk", "-nslo", "NAME,TYPE", part])?;
+        disks.extend(whole_disks(&under));
+    }
+    Ok(disks)
 }
 
 /// What a command that only reads printed (nothing when it failed).
@@ -169,8 +190,15 @@ mod tests {
     use super::*;
 
     /// Answers findmnt and lsblk for a computer whose encrypted system is
-    /// on nvme0n1, with other drives mounted in /mnt.
-    struct Computer;
+    /// on nvme0n1, with other drives mounted in /mnt. Its `/` is a folder of
+    /// the test, so what this computer has joined plays no part.
+    struct Computer(tempfile::TempDir);
+
+    impl Computer {
+        fn new() -> Computer {
+            Computer(tempfile::tempdir().unwrap())
+        }
+    }
 
     impl Runner for Computer {
         fn run(&mut self, cmd: &[String]) -> Result<bool> {
@@ -178,8 +206,21 @@ mod tests {
         }
 
         fn output(&mut self, cmd: &[String]) -> Result<Option<String>> {
+            let about = cmd.last().unwrap();
+            let about = match about.strip_prefix(&self.0.path().display().to_string()) {
+                Some("") => "/",
+                Some(inside) => inside,
+                None => about,
+            };
+            if cmd.contains(&"KNAME".to_string()) {
+                let name = match about {
+                    "/dev/mapper/root" => "dm-0",
+                    other => other.trim_start_matches("/dev/"),
+                };
+                return Ok(Some(format!("{name}\n")));
+            }
             if cmd.contains(&"FSTYPE".to_string()) {
-                let format = match cmd.last().unwrap().as_str() {
+                let format = match about {
                     "/dev/sda1" => "ext4\n",
                     "/dev/sdb1" => "exfat\n",
                     "/dev/nvme0n1p3" => "btrfs\n",
@@ -187,13 +228,15 @@ mod tests {
                 };
                 return Ok(Some(format.to_string()));
             }
-            let said = match cmd.last().unwrap().as_str() {
+            let said = match about {
                 "/" | "/home" | "/mnt/not-mounted" => "/dev/mapper/root btrfs\n",
                 "/mnt/usb" => "/dev/sda1 ext4\n",
+                "/mnt/two-at-once" => "/dev/sda1 ext4\n/dev/mapper/root btrfs\n",
                 "/mnt/windows" => "/dev/sdb1 exfat\n",
                 "/mnt/nas" => "nas:/files nfs4\n",
-                "/dev/mapper/root" => "root crypt\nnvme0n1p2 part\nnvme0n1 disk\n",
+                "/dev/mapper/root" | "/dev/dm-0" => "root crypt\nnvme0n1p2 part\nnvme0n1 disk\n",
                 "/dev/sda1" => "sda1 part\nsda  disk\n",
+                "/dev/sda2" => "sda2 part\nsda  disk\n",
                 "/dev/sdb1" => "sdb1 part\nsdb  disk\n",
                 "/dev/nvme0n1p3" => "nvme0n1p3 part\nnvme0n1 disk\n",
                 "/dev/sdc1" => "sdc1 part\nsdc disk\n",
@@ -205,13 +248,19 @@ mod tests {
     }
 
     fn answer(folder: &str) -> Result<(), String> {
-        check(
-            Path::new(folder),
-            Path::new("/home"),
-            Path::new("/"),
-            &mut Computer,
-        )
-        .map_err(|err| err.to_string())
+        answer_on(&mut Computer::new(), folder)
+    }
+
+    fn answer_on(computer: &mut Computer, folder: &str) -> Result<(), String> {
+        let system = computer.0.path().to_path_buf();
+        check(Path::new(folder), &system.join("home"), &system, computer)
+            .map_err(|err| err.to_string())
+    }
+
+    fn answer_device(computer: &mut Computer, device: &str) -> Result<String, String> {
+        let system = computer.0.path().to_path_buf();
+        check_device(Path::new(device), &system.join("home"), &system, computer)
+            .map_err(|err| err.to_string())
     }
 
     #[test]
@@ -220,11 +269,33 @@ mod tests {
     }
 
     #[test]
+    fn a_drive_that_also_holds_part_of_the_system_is_refused() {
+        // The system's btrfs is on nvme0n1 (encrypted) and on sda2; the
+        // backups would go to sda1.
+        let mut computer = Computer::new();
+        joined_drives::pretend(computer.0.path(), &["dm-0", "sda2"]);
+        let why = answer_on(&mut computer, "/mnt/usb").unwrap_err();
+        assert!(why.contains("is on the same drive as your system"), "{why}");
+        let why = answer_device(&mut computer, "/dev/sda1").unwrap_err();
+        assert!(why.contains("is the one your system or your files are on"));
+        // Another btrfs over two other drives is no reason to refuse.
+        let mut computer = Computer::new();
+        joined_drives::pretend(computer.0.path(), &["sda1", "sdc1"]);
+        assert_eq!(answer_on(&mut computer, "/mnt/usb"), Ok(()));
+    }
+
+    #[test]
     fn a_drive_that_isnt_mounted_never_fills_the_system_s() {
         let why = answer("/mnt/not-mounted").unwrap_err();
         assert!(why.contains("/mnt/not-mounted is on the same drive as your system"));
         assert!(why.contains("mount /dev/<your drive's partition> /mnt/not-mounted"));
         assert!(why.ends_with("Nothing was changed."), "{why}");
+    }
+
+    #[test]
+    fn with_two_mounted_in_one_folder_the_one_you_see_counts() {
+        let why = answer("/mnt/two-at-once").unwrap_err();
+        assert!(why.contains("is on the same drive as your system"), "{why}");
     }
 
     #[test]
@@ -237,15 +308,7 @@ mod tests {
 
     #[test]
     fn a_named_drive_is_checked_before_its_mounted() {
-        let answer = |device: &str| {
-            check_device(
-                Path::new(device),
-                Path::new("/home"),
-                Path::new("/"),
-                &mut Computer,
-            )
-            .map_err(|err| err.to_string())
-        };
+        let answer = |device: &str| answer_device(&mut Computer::new(), device);
         assert_eq!(answer("/dev/sda1"), Ok("ext4".to_string()));
         // Another partition on the disk the system runs from.
         let why = answer("/dev/nvme0n1p3").unwrap_err();
