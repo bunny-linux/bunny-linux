@@ -20,6 +20,7 @@ use serde::Deserialize;
 
 use crate::apply::Runner;
 use crate::config::Problem;
+use crate::lines_to_write::{shown, Lists};
 use crate::place::Key;
 
 /// The package a non-empty `apps` adds.
@@ -619,7 +620,7 @@ fn write_record(root: &Path, apps: &BTreeSet<String>) -> Result<()> {
 }
 
 /// The plan's lines for these changes (empty when there's nothing to say).
-pub fn render(changes: &Changes) -> String {
+pub fn render(changes: &Changes, lists: &Lists) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
     if !changes.add_remotes.is_empty() {
@@ -659,9 +660,12 @@ pub fn render(changes: &Changes) -> String {
         let _ = writeln!(
             out,
             "⚠ Flatpak itself ({PACKAGE}) leaves with the last app in [flatpak]\n  \
-             apps, but these Flatpak apps you installed yourself still need it:\n  {}\n  \
-             To keep them working, add \"{PACKAGE}\" to `packages`.\n",
-            changes.stranded.join(", ")
+             apps, but these Flatpak apps you installed yourself still need it:\n  {}\n{}",
+            changes.stranded.join(", "),
+            shown(
+                "To keep them working",
+                &lists.add_to("packages", &[PACKAGE.to_string()])
+            )
         );
     }
     if !changes.left_alone.is_empty() && changes.stranded.is_empty() {
@@ -784,7 +788,7 @@ mod tests {
             vec![(FLATHUB.to_string(), FLATHUB_URL.to_string())]
         );
         assert!(c.remove.is_empty());
-        let text = render(&c);
+        let text = render(&c, &Lists::default());
         assert!(
             text.contains("Flatpak apps to install ([flatpak] apps, from flathub, for every user):\n  + com.valvesoftware.Steam"),
             "{text}"
@@ -812,7 +816,7 @@ mod tests {
         assert_eq!(c.remove, vec!["org.videolan.VLC"]);
         assert_eq!(c.left_alone, vec!["com.yours.Handmade"]);
         assert!(c.add_remotes.is_empty(), "no apps, no remote needed");
-        let text = render(&c);
+        let text = render(&c, &Lists::default());
         assert!(
             text.contains(
                 "Flatpak apps to remove (no longer in [flatpak] apps):\n  - org.videolan.VLC\n  \
@@ -828,14 +832,14 @@ mod tests {
         // Flatpak itself is leaving: say the hand-installed app needs it.
         let c = changes(&Flatpak::default(), root, true);
         assert_eq!(c.stranded, vec!["com.yours.Handmade"]);
-        let text = render(&c);
+        let text = render(&c, &Lists::default());
         assert!(
             text.contains("⚠ Flatpak itself (sys-apps/flatpak)"),
             "{text}"
         );
         assert!(text.lines().all(|l| l.chars().count() <= 76), "{text}");
         assert!(
-            text.contains("add \"sys-apps/flatpak\" to `packages`"),
+            text.contains("\n    packages = [\n        \"sys-apps/flatpak\",\n    ]\n"),
             "{text}"
         );
     }
@@ -852,7 +856,7 @@ mod tests {
         );
         let c = changes(&parse(r#"apps = ["org.videolan.VLC"]"#), root, false);
         assert!(c.is_empty(), "{c:#?}");
-        assert_eq!(render(&c), "");
+        assert_eq!(render(&c, &Lists::default()), "");
     }
 
     /// Records commands; fails the ones containing `fail`.

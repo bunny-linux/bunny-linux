@@ -112,6 +112,15 @@ file (`/etc/portage/package.mask/zz-bunny-lock:`). bunny recognises that
    installed and every package is pinned again as usual.
 3. **Stop.** Nothing changes.
 
+**Several at once are one question.** emerge stops at the first package it
+can't have. So bunny writes the pins again without the ones found so far,
+asks emerge what it would do then (`--pretend`, which installs nothing), and
+repeats that until nothing more is held back. Then it puts the pins back as
+they were and asks you about the whole list. Ctrl+C while it's looking puts
+them back too. Letting them in doesn't show the plan or ask "Apply these
+changes?" a second time, unless the plan is no longer the one you said yes
+to. If you then say no to the install list, the pins go back as well.
+
 Enter picks 1 when it's offered, otherwise 3: nothing new comes in unless
 you say so. With `--yes`, bunny doesn't ask: it stops, changes nothing, and
 prints the `[pkg]` lines for option 1. If the package was already let in

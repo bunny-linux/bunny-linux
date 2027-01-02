@@ -507,6 +507,9 @@ pub(crate) fn boot_menu_cmd(config: &Path, root: &Path) -> anyhow::Result<ExitCo
     };
     if notes.is_empty() {
         println!("✓ Limine's boot menu lists the kernels in /boot.");
+        if crate::boot::limine_lock::is_locked(root) {
+            println!("✓ The menu is locked into Limine, signed with your Secure Boot key.");
+        }
         Ok(ExitCode::SUCCESS)
     } else {
         for note in notes {

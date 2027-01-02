@@ -509,10 +509,9 @@ impl Plan {
     /// go. `why` is how the sentence starts, with `{}` for "it" or "them".
     fn lines_to_add(&self, why: &str, key: &str, names: &[String]) -> String {
         let why = why.replace("{}", if names.len() == 1 { "it" } else { "them" });
-        let (place, lines) = self.lists.add_to(key, names);
-        let lines = crate::lines_to_write::indented(&lines, 4);
         let left_out = crate::lines_to_write::left_out(names.len());
-        let mut out = format!("  {why}, {place}\n\n{lines}\n");
+        let mut out = crate::lines_to_write::shown(&why, &self.lists.add_to(key, names));
+        out.push('\n');
         if !left_out.is_empty() {
             let _ = writeln!(out, "  {left_out}\n");
         }
@@ -764,7 +763,7 @@ impl Plan {
                 }
             }
             for change in &self.build_changes {
-                out.push_str(&crate::make_conf::features_note(change));
+                out.push_str(&crate::make_conf::features_note(change, &self.lists));
             }
             if self.build_changes.iter().any(|c| c.setting.rebuilds()) {
                 out.push_str(&rebuild_note(&self.build_rebuilds));
@@ -894,6 +893,12 @@ impl Plan {
             out.push_str("✗ [security] would lock you out, so bunny won't apply it:\n");
             for problem in &self.security.problems {
                 let _ = writeln!(out, "  • {problem}");
+            }
+            if self.security.nobody {
+                let add =
+                    self.lists
+                        .add_to_section("security", "admins", crate::security::YOUR_NAME);
+                out.push_str(&crate::lines_to_write::shown("To stay an admin", &add));
             }
             out.push('\n');
         }
@@ -1107,7 +1112,7 @@ impl Plan {
             }
             None => {}
         }
-        out.push_str(&crate::flatpak::render(&self.flatpak));
+        out.push_str(&crate::flatpak::render(&self.flatpak, &self.lists));
         if self.boot.remove_entry {
             out.push_str("Boot menu:\n  - remove bunny's entries (Undo the last change, Earlier versions)\n\n");
         }
@@ -1365,8 +1370,8 @@ pub fn make(config: &Config, root: &Path) -> Result<Plan> {
         anyhow::bail!(
             "[boot] secure_boot works with GRUB for now, and this computer starts with Limine.\n  \
              With Secure Boot, Limine's menu has to be locked into Limine itself, which \
-             bunny doesn't do yet.\n  Fix: take `secure_boot = true` out of [boot] until \
-             then; nothing was changed."
+             bunny can't keep right through updates and undo yet.\n  Fix: take \
+             `secure_boot = true` out of [boot] until then; nothing was changed."
         );
     }
     let current_world = portage::read_world(root).context("Couldn't read the world set")?;
