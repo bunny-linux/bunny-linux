@@ -306,7 +306,7 @@ enum Command {
         #[arg(long, default_value = "/")]
         root: PathBuf,
     },
-    /// Back up the files in /home to another drive, next to what's already on it (nothing is formatted)
+    /// Back up the files in /home and your bunny config to another drive, next to what's already on it (nothing is formatted)
     Backup {
         /// The folder where the drive is mounted, like /mnt/backup. Without it: the drive named in the config (`drive` under [backup]), which bunny finds and mounts by itself
         folder: Option<PathBuf>,

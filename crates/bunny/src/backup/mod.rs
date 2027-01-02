@@ -3,7 +3,8 @@
 //! Each backup is a plain folder that holds all of `/home` as it was, so
 //! any computer can open it without bunny:
 //! `<drive>/Bunny backups/<computer>/<YYYYMMDD-HHMMSS>/home` (UTC, like
-//! bunny's other names). rsync makes them: a file that didn't change is a
+//! bunny's other names), with your bunny config next to it, in
+//! `<time>/etc/bunny`. rsync makes them: a file that didn't change is a
 //! hard link to the one in the backup before, so it takes no room twice.
 //!
 //! Nothing already on the drive is touched, and nothing is formatted. A

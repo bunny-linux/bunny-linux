@@ -44,6 +44,9 @@ a minor version can change how things work).
   fire` offers `firefox` and `firejail`, `bunny remove` offers what's in your
   config, and `bunny rollback` shows the saved generations with what each was
   saved before.
+- **`bunny backup` takes your bunny config along** (`/etc/bunny`), so the
+  drive alone can bring back a dead computer: your files, and a new install
+  with the same programs and settings. The Guide has the steps.
 - When an install needs other settings first, **bunny shows the lines to
   write in `bunny.toml`**, not only which packages need something. Enter lets
   bunny write them; `n` shows every line again with the file they go in, so

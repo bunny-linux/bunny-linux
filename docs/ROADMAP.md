@@ -1842,6 +1842,13 @@ go into 0.2:
      - [~] Two computers with the same name each keep a folder of their own
        (`daily/backup-same-name`), so old backups can be thinned out safely.
      - [ ] A drive in Windows' format (exFAT, NTFS).
+     - [~] Your bunny config (`/etc/bunny`) goes along in each backup, and
+       the Guide says how to install a new computer from it
+       (`daily/backup-config`).
+       - [ ] `bunny install --config <folder>` takes the whole folder (host
+         files, `[files]` sources, the lock), like a git repository. Today
+         it takes only the `bunny.toml` from a drive, and the rest is a
+         second command after the restart.
    - **Part 2, on another drive or a NAS.** The same snapshots copied to a
      second drive in the computer, a USB drive (it carries on when you
      plug it in) or another computer over SSH. Compare `btrbk` with doing
