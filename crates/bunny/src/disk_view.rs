@@ -22,7 +22,7 @@ const BAR: usize = 60;
 
 /// Partitions smaller than this aren't shown (an old-style "extended"
 /// partition is 1 KB, and holds nothing itself).
-const TOO_SMALL: u64 = 1_000_000;
+pub(crate) const TOO_SMALL: u64 = 1_000_000;
 
 /// Space outside every partition is only shown from this size: a little is
 /// always left over.
@@ -87,7 +87,7 @@ pub fn system_name(os_release: &str) -> String {
 
 /// Names come from the drives themselves, and anyone can name a USB stick:
 /// no control characters (they could redraw the terminal), and not too long.
-fn clean(name: &str) -> String {
+pub(crate) fn clean(name: &str) -> String {
     let name: String = name.chars().filter(|c| !c.is_control()).collect();
     if name.chars().count() <= 40 {
         return name;
@@ -128,6 +128,10 @@ impl View {
                 "To let bunny look closer at what it can't tell: {} bunny disk\n",
                 security::admin()
             ));
+        }
+        let all: Vec<Disk> = disks.into_iter().cloned().collect();
+        if crate::disk_use::any_to_open(&all) {
+            out.push_str("To open a drive that has files on it already: bunny disk --use\n");
         }
         if !self.devices {
             out.push_str("To see device names too: bunny disk --devices\n");
@@ -328,7 +332,7 @@ fn widths(sizes: &[u64]) -> Vec<usize> {
 }
 
 /// The drive itself as a [`Part`], for one with no partitions.
-fn whole_drive(disk: &Disk) -> Part {
+pub(crate) fn whole_drive(disk: &Disk) -> Part {
     Part {
         path: disk.path.clone(),
         size: disk.size,
@@ -513,19 +517,19 @@ impl Part {
 
 /// Whether a format means "one drive of several", so the files can't be
 /// read from this one alone.
-fn part_of_a_set(format: &str) -> bool {
+pub(crate) fn part_of_a_set(format: &str) -> bool {
     format.ends_with("_member") || format == "bcache"
 }
 
 /// Whether the running system is on this disk.
-fn holds_the_system(disk: &Disk) -> bool {
+pub(crate) fn holds_the_system(disk: &Disk) -> bool {
     disk.mounted
         .iter()
         .chain(disk.parts.iter().flat_map(|p| &p.mounted))
         .any(|m| m == "/")
 }
 
-fn kind(disk: &Disk) -> &'static str {
+pub(crate) fn kind(disk: &Disk) -> &'static str {
     match disk.transport.as_deref() {
         Some("usb") => "USB drive",
         _ if disk.name.starts_with("vd") => "virtual disk",

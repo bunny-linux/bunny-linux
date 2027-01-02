@@ -42,6 +42,7 @@
 - [Keeping it healthy]()
   - [Check that everything is in order](tasks/status.md)
   - [See your drives and how full they are](tasks/drives.md)
+  - [Open a drive that already has files on it](tasks/open-a-drive.md)
   - [Update your system](tasks/update.md)
   - [Pick faster download servers (mirrors)](tasks/mirrors.md)
   - [Undo a change](tasks/undo.md)

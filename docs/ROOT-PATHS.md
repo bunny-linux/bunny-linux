@@ -174,6 +174,18 @@ runs as root all the time; `doas bunny rewind --now` does one turn by hand.
 | **Safety net** | Only names shaped `YYYYMMDD-HHMMSS` inside `/home/.earlier-versions` are ever deleted, and the newest always stays. A `/home` that isn't its own btrfs subvolume is refused before anything changes. Bringing back never writes over a file. Not part of a generation: a rollback doesn't touch them. |
 | **Look at first** | `take.rs` `steps` and `keep.rs` `to_remove`: they decide what is deleted. `stamp_time` in `mod.rs`: the only names they can see. |
 
+## Opening a drive
+
+**`bunny disk --use`**, only when someone runs it. (`bunny disk` alone writes
+nothing and needs no root.)
+
+| | |
+|---|---|
+| **Modules** | `disk_use.rs`, with the drives from `disks.rs` |
+| **What it runs and writes** | One new folder in `/mnt`, then `mount -t <format> -o nosuid,nodev… UUID=<number> /mnt/<name>`, or `mount <folder>` for a drive `/etc/fstab` has already. Nothing is formatted, and fstab isn't written: the line is shown. |
+| **Safety net** | Refused: the drive the system runs from, anything mounted, swap, unlocked or part of a set, start-up files, a format it doesn't know, and two drives with the same number. It shows the drive and the folder, and asks. A drive's name is cut down to letters, digits and dashes before it becomes a path, and its UUID is only hex digits and dashes. If mounting fails, the folder it made is removed (`remove_dir`: only ever an empty one). |
+| **Look at first** | `problem` (what may be opened), `free_folder` and `is_free` (where: never over a folder with something in it), and `fstab_line` (`nofail` and `0 0`: without them a missing or damaged drive can stop the start). |
+
 ## Backups to another drive
 
 **`bunny backup [<folder>]`**, only when someone runs it.
@@ -208,6 +220,7 @@ nobody would notice until it's too late. These are the **hotspots**:
 | Boot code and boot menus | `boot.rs`, `boot/` (GRUB and Limine), `apply/boot_code.rs`, `apply/boot_menu.rs`, `kernels.rs`, `secureboot.rs`, `commands/secure_boot.rs` (keys into the firmware); the live USB's menu `tools/iso/grub.cfg` and its check `tools/iso/menu-check.sh`; the USB startup image's run-from-memory progress line `tools/iso/ram-progress.sh` and its dracut module `tools/iso/dracut-ram-progress/` | A computer that doesn't start; not in the snapshot. A broken USB menu stops every install before it starts; a broken startup-image module stops the USB from starting |
 | Rollback | `rollback.rs`, `commands/undo.rs`, `finish_undo.rs` | The way back has to work when everything else didn't |
 | Release workflows | `.github/workflows/release.yml`, `.github/workflows/iso.yml`, `tools/release-notes.sh` | What everyone downloads |
+| Opening a drive | `disk_use.rs` | The line it shows for fstab can stop a start; the next jobs (erasing) build on its choice of drive |
 | This gate itself | `tools/root-paths.list`, `tools/root-path-check.sh`, `.github/workflows/root-path.yml` | Weakening it would be quiet |
 
 The exact list is [`tools/root-paths.list`](../tools/root-paths.list)

@@ -72,6 +72,11 @@ a minor version can change how things work).
 - The Guide has a page to **choose your Firefox**: the newest (recommended)
   or the long-term one, what each does differently, and how to move from one
   to the other.
+- **Open a drive that already has files on it: `bunny disk --use`.** It lists
+  the drives you can open, puts the one you pick in a folder named after it,
+  like `/mnt/my-games`, and shows the line that opens it at every start.
+  Nothing is erased. For Linux, Windows and USB drives (ext4, btrfs, XFS, NTFS,
+  exFAT and FAT). When one can't be opened, it says why.
 - `bunny hardware` says when an **older NVIDIA card** (GTX 10 series and
   before) needs an older driver, because Gentoo's newest one no longer works
   with it. The Guide's "Set up your graphics card" has the steps. Neither

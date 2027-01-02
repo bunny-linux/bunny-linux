@@ -1827,10 +1827,14 @@ go into 0.2:
      shows each drive as a bar with plain names and changes nothing. The
      code that reads the drives moved out of the installer, so both use it.
      Next, each its own PR:
-     - [ ] Ask "which drive?" and "what would you like to do?", with "use
+     - [~] Ask "which drive?" and "what would you like to do?", with "use
        it as it is" (mount it, and say how to keep it that way) as the
-       first job. When #620 is in, its hint to run `lsblk` can say
-       `bunny disk` too.
+       first job: `bunny disk --use` (`daily/disk-use`). The second question
+       comes with the second job.
+     - [ ] `bunny backup`'s hint to run `lsblk` can say `bunny disk --use`
+       (after the open backup PRs, which change the same lines).
+     - [ ] Unlock an encrypted drive, then open it. Later: Windows on the
+       system's own drive, and a folder of your choice.
      - [ ] Erase it and start fresh. Before that, two things the first step
        showed: **a blank from lsblk isn't proof** (`disks::look_closer` asks
        udev or the drive itself; the installer should use it too: a real
