@@ -46,6 +46,31 @@ pub fn install() {
     }
 }
 
+/// For a service of bunny's: when it's told to stop, a careful stretch gets
+/// to its end, as with Ctrl+C. What bunny is running gets the Ctrl+C too, as
+/// it would in a terminal.
+pub fn finish_when_stopped() {
+    extern "C" fn on_sigterm(_: libc::c_int) {
+        // SAFETY: kill and _exit are async-signal-safe.
+        unsafe {
+            if !CAREFUL.load(Ordering::SeqCst) {
+                libc::_exit(0);
+            }
+            // 0: everything in this process group, bunny itself included.
+            libc::kill(0, libc::SIGINT);
+        }
+    }
+    // SAFETY: as in `install`. setpgid makes bunny's own group, so nothing
+    // else gets that Ctrl+C; it only fails when bunny has one already.
+    unsafe {
+        libc::setpgid(0, 0);
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = on_sigterm as *const () as usize;
+        libc::sigemptyset(&mut action.sa_mask);
+        libc::sigaction(libc::SIGTERM, &action, std::ptr::null_mut());
+    }
+}
+
 /// While one of these is alive, Ctrl+C sets a flag instead of stopping bunny.
 pub struct Careful {
     flag: &'static AtomicBool,

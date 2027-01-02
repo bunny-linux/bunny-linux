@@ -429,7 +429,10 @@ impl Status {
             )
             && !self.tree_stale()
             && !self.file_versions_late()
-            && !self.backup.as_ref().is_some_and(|b| b.late(self.now))
+            && !self
+                .backup
+                .as_ref()
+                .is_some_and(|b| b.failed || b.late(self.now))
             && self.kernels_without_drivers.is_empty()
             && self.not_signed.is_empty()
             && self.boot_undo_waiting.is_none()
@@ -505,7 +508,7 @@ impl Status {
             return;
         };
         let late = backup.late(self.now);
-        let mark = match (late, backup.drive_named) {
+        let mark = match (late || backup.failed, backup.drive_named) {
             (true, _) => "⚠",
             (false, true) => "✓",
             // By hand: whether that's often enough is yours to say.
@@ -516,8 +519,18 @@ impl Status {
             Some(made) => format!("backed up {}", ago(self.now - made)),
             None => "not backed up yet".to_string(),
         };
-        let _ = writeln!(out, "{}{when}", row_start(mark, "Backup"));
-        if late {
+        let but = if backup.failed {
+            ", but the last try didn't work"
+        } else {
+            ""
+        };
+        let _ = writeln!(out, "{}{when}{but}", row_start(mark, "Backup"));
+        if backup.failed {
+            let _ = writeln!(out, "{:<TEXT_COLUMN$}What went wrong:", "");
+            let admin = crate::security::admin();
+            let log = crate::backup::by_itself::LOG;
+            out.push_str(&command_lines(&format!("{admin} tail /{log}")));
+        } else if late {
             let _ = writeln!(out, "{:<TEXT_COLUMN$}Plug the drive in, then run:", "");
             out.push_str(&command_lines("bunny backup"));
         }
@@ -1794,6 +1807,27 @@ mod tests {
         assert!(!s.all_good());
     }
 
+    #[test]
+    fn a_backup_that_failed_by_itself_warns_at_once() {
+        let mut s = good();
+        s.backup = Some(crate::backup::last::Shown {
+            made: Some(NOW - 5 * 3_600),
+            drive_named: true,
+            failed: true,
+        });
+        let text = s.render();
+        lines_up(&text);
+        assert!(
+            text.contains(
+                "⚠ Backup        backed up 5 hours ago, but the last try didn't work\n                \
+                 What went wrong:\n"
+            ),
+            "{text}"
+        );
+        assert!(text.contains("tail /var/log/bunny/backup.log\n"), "{text}");
+        assert!(!s.all_good());
+    }
+
     /// The last backup: how old it is, and a warning with what to run when
     /// the config names a drive and it's been over a week.
     #[test]
@@ -1826,6 +1860,7 @@ mod tests {
             s.backup = Some(crate::backup::last::Shown {
                 made: age.map(|age| NOW - age),
                 drive_named,
+                failed: false,
             });
             let text = s.render();
             lines_up(&text);

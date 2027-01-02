@@ -557,8 +557,8 @@ and never touches `@home`; bringing back a file never touches the system.
 - Turning it off stops and removes the service; the versions stay.
 - `bunny status`: `File versions`, ⚠ when the newest is over two hours
   and ten minutes old or there's none.
-- **On another drive** (`bunny backup <folder>`, module `backup`; by
-  hand for now): `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
+- **On another drive** (`bunny backup <folder>`, module `backup`):
+  `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
   next to what's on the drive. Your bunny config goes along, at
   `<stamp>/etc/bunny` (host files, `[files]` sources, lock, git history), so
   the drive alone brings back your files and your system (`bunny install
@@ -599,9 +599,24 @@ and never touches `@home`; bringing back a file never touches the system.
   it open: so the backups are always at the top of the drive, and bunny never
   unmounts what it didn't mount. It's checked before it's mounted, so the
   system's own drive or a wrong format never gets that far. A UUID, not a
-  label or `sdb1`: those can be another drive tomorrow. Only `bunny backup`
-  and `bunny status` read the setting; `plan`, `diff` and `switch` have
-  nothing to do for it.
+  label or `sdb1`: those can be another drive tomorrow. `plan`, `diff` and
+  `switch` have nothing to do for it.
+- `[backup] every = "hour"` (or `"day"`; off by default) sets up the
+  `bunny-backup` service (`backup::by_itself`; `supervise-daemon`, default
+  runlevel, nice 19), which runs `bunny backup --keep-going`
+  (`commands/backup_service.rs`). Once a minute: is the last finished backup
+  that old, and is the drive there? Then the same code as by hand. A failed try
+  waits as long again, unless the drive was unplugged in between.
+  - **Never the first backup to a drive:** that one asks, and no one is there to
+    answer. So a wrong UUID in the config can't fill somebody's drive.
+  - It reads the config at the path the last switch wrote down
+    (`applied::config_path`), each time: `drive`, `leave_out` and the hour or
+    day count without a switch, as they do by hand.
+  - Stopped (SIGTERM, a shutdown), it stops rsync as Ctrl+C would and unmounts
+    the drive. OpenRC gives it 60 seconds for that.
+  - Problems go to `/var/log/bunny/backup.log`, and `bunny status` warns from
+    the first failure (`last-backup-failed`), not after 7 days: nobody reads a
+    log by themselves. An unplugged drive isn't a failure.
 - `[backup] leave_out` names folders and files that aren't copied
   (`backup::leave_out`): `~/<path>` in everybody's home folder, since a backup
   runs as root and has no one person's `~`, or a full path in `/home`. Exact
@@ -615,8 +630,7 @@ and never touches `@home`; bringing back a file never touches the system.
   `/var/log` (`@log`), not `/var/lib/bunny`: an undo must not bring back an
   older answer. ⚠ after 7 days or when there's none, but only when a drive is
   named; a backup made by hand once shouldn't warn forever.
-- Next steps (roadmap item 19, in order): backups
-  run by themselves; other formats,
+- Next steps (roadmap item 19, in order): other formats,
   a blank drive, a NAS, the space limit; the other schedules and "only the
   folders I pick" from the maintainer's choices come with them.
 

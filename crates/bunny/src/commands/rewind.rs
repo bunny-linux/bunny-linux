@@ -5,14 +5,7 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 
-use crate::earlier::{self, find, same_name};
-
-fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
+use crate::earlier::{self, find, same_name, take::now};
 
 pub(crate) fn rewind_cmd(
     path: Option<&Path>,

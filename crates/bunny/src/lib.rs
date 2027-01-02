@@ -327,6 +327,9 @@ enum Command {
         /// Don't ask before the first backup to a drive, or before restoring
         #[arg(short, long)]
         yes: bool,
+        /// Run by the bunny-backup service: a backup whenever it's time for one and the drive is there, until it's stopped
+        #[arg(long, hide = true, conflicts_with_all = ["folder", "yes", "restore"])]
+        keep_going: bool,
         /// The other way round: copy all the files a backup has from /home to a new folder in your home folder. Your own files stay as they are
         #[arg(long)]
         restore: bool,
@@ -750,6 +753,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             folder,
             config,
             yes,
+            keep_going,
             restore,
             name,
             root,
@@ -761,7 +765,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 };
                 commands::restore_cmd(folder.as_deref(), &wanted, &config, &root)
             } else {
-                commands::backup_cmd(folder.as_deref(), &config, yes, &root)
+                commands::backup_cmd(folder.as_deref(), &config, yes, keep_going, &root)
             }
         }
         Command::Rewind {

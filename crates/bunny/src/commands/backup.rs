@@ -12,13 +12,29 @@ use crate::backup::{self, copy, drive, last, named};
 use crate::config::Config;
 use crate::earlier::{is_uuid, Backup, HOME};
 
+/// What to do before the first backup to a drive.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum First {
+    /// Say what will happen, and ask.
+    Ask,
+    /// Say it and go on (`--yes`).
+    GoOn,
+    /// Stop: no one is there to answer, and it could be the wrong drive.
+    ByHand,
+}
+
 pub(crate) fn backup_cmd(
     folder: Option<&Path>,
     config: &Path,
     yes: bool,
+    keep_going: bool,
     root: &Path,
 ) -> Result<ExitCode> {
+    if keep_going {
+        return super::backup_service::keep_going(root);
+    }
     let real_system = root == Path::new("/");
+    let first = if yes { First::GoOn } else { First::Ask };
     // Mistakes are found before the password is asked for.
     let said = match folder {
         Some(folder) => {
@@ -40,7 +56,7 @@ pub(crate) fn backup_cmd(
             }
             let mut runner = super::runner_for(real_system);
             let left_out = leave_out::look_up(&settings.leave_out, root);
-            to_folder(&on_drive, config, &left_out, yes, root, runner.as_mut())?
+            to_folder(&on_drive, config, &left_out, first, root, runner.as_mut())?
         }
         None => {
             let settings = settings(config)?;
@@ -50,7 +66,7 @@ pub(crate) fn backup_cmd(
             }
             let mut runner = super::runner_for(real_system);
             let left_out = leave_out::look_up(&settings.leave_out, root);
-            to_named_drive(device, &left_out, yes, root, runner.as_mut())?
+            to_named_drive(device, &left_out, first, root, runner.as_mut())?
         }
     };
     println!("{said}");
@@ -62,18 +78,18 @@ fn to_folder(
     on_drive: &Path,
     config: &Path,
     left_out: &LeftOut,
-    yes: bool,
+    first: First,
     root: &Path,
     runner: &mut dyn Runner,
 ) -> Result<String> {
     need_rsync(runner)?;
     let place = backup::whose::place(on_drive, root, runner)?;
     let to = &place.folder;
-    let first = backup::list(to).finished.is_empty();
+    let none_yet = backup::list(to).finished.is_empty();
     let shown = to.display().to_string();
-    let mut said = back_up(on_drive, &place, &shown, left_out, yes, root, runner)?;
+    let mut said = back_up(on_drive, &place, &shown, left_out, first, root, runner)?;
     // Once, and only after it worked.
-    if first && !backup::list(to).finished.is_empty() {
+    if none_yet && !backup::list(to).finished.is_empty() {
         said.push_str(&how_to_name_it(on_drive, config, runner)?);
     }
     Ok(said)
@@ -81,10 +97,10 @@ fn to_folder(
 
 /// A backup to the drive named in the config, which is only mounted while
 /// it runs.
-fn to_named_drive(
+pub(super) fn to_named_drive(
     device: std::path::PathBuf,
     left_out: &LeftOut,
-    yes: bool,
+    first: First,
     root: &Path,
     runner: &mut dyn Runner,
 ) -> Result<String> {
@@ -97,14 +113,14 @@ fn to_named_drive(
         let folder = &place.folder;
         let from_top = folder.strip_prefix(drive.at()).unwrap_or(folder);
         let shown = format!("{}, on {}", from_top.display(), drive.device().display());
-        back_up(drive.at(), &place, &shown, left_out, yes, root, runner)
+        back_up(drive.at(), &place, &shown, left_out, first, root, runner)
     });
     drive.end(done, runner)
 }
 
 /// `[backup]` in the config. A mistake in it stops the backup: bunny would
 /// have to guess what to leave out.
-fn settings(config: &Path) -> Result<Backup> {
+pub(super) fn settings(config: &Path) -> Result<Backup> {
     let cfg = Config::load(config).context("Not backed up")?;
     if let Some(problem) = cfg.backup.problems().first() {
         bail!("Not backed up: {}", cfg.show(problem));
@@ -144,7 +160,7 @@ fn back_up(
     place: &backup::whose::Place,
     shown: &str,
     left_out: &LeftOut,
-    yes: bool,
+    first: First,
     root: &Path,
     runner: &mut dyn Runner,
 ) -> Result<String> {
@@ -154,7 +170,7 @@ fn back_up(
     }
     drive::check(on_drive, &root.join(HOME), root, runner)?;
     if backup::list(&to).is_empty()
-        && !first_one(root, on_drive, place, shown, left_out, yes, runner)?
+        && !first_one(root, on_drive, place, shown, left_out, first, runner)?
     {
         return Ok("Nothing was changed.".to_string());
     }
@@ -181,9 +197,15 @@ fn first_one(
     place: &backup::whose::Place,
     shown: &str,
     left_out: &LeftOut,
-    yes: bool,
+    first: First,
     runner: &mut dyn Runner,
 ) -> Result<bool> {
+    if first == First::ByHand {
+        bail!(
+            "Not backed up: this computer has no backup on that drive yet, and the first one \
+             is yours to start.\n  Run: bunny backup"
+        );
+    }
     println!("Measuring your files…");
     let room = copy::room(root, left_out, on_drive, runner)?;
     if crate::interrupt::happened() {
@@ -213,7 +235,7 @@ fn first_one(
         let own = place.folder.file_name().unwrap_or_default();
         println!("{}", name_taken(name, &own.to_string_lossy()));
     }
-    Ok(yes || confirm("Back up now?", Default::Yes)?)
+    Ok(first == First::GoOn || confirm("Back up now?", Default::Yes)?)
 }
 
 /// Why this computer's folder, `own`, isn't simply called `name`.

@@ -3,6 +3,7 @@
 //! printing config problems.
 
 mod backup;
+mod backup_service;
 mod inspect;
 mod install;
 mod packages;

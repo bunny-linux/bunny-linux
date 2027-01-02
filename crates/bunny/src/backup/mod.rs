@@ -18,9 +18,11 @@
 //! - [`copy`]: making one.
 //! - [`thin`]: removing old ones, so the drive doesn't fill up.
 //! - [`last`]: when the last one was made, for `bunny status`.
+//! - [`by_itself`]: the service that makes them, every hour or day.
 
 pub mod restore;
 
+pub mod by_itself;
 pub mod copy;
 pub mod drive;
 pub mod last;

@@ -444,6 +444,13 @@ fn switch_steps(
     {
         println!("  {said}");
     }
+    // 7a-backup. [backup] every: the service that backs up by itself. It
+    //            waits until this switch has kept its copy of the config.
+    if let Some(said) =
+        crate::backup::by_itself::apply(plan.backup_service, root, runner, &mut services)?
+    {
+        println!("  {said}");
+    }
     // 7a''. [network] dns_cache: NetworkManager's setting.
     if !runner.dry() {
         crate::network::apply(plan.dns_cache, root)?;

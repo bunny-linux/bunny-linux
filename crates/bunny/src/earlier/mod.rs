@@ -42,6 +42,8 @@ pub struct Backup {
     /// The drive `bunny backup` copies them to, by the UUID of what it's
     /// formatted with: unlike `sdb1`, that stays the same.
     pub drive: Option<String>,
+    /// Back up to it by itself, this often: [`crate::backup::by_itself`].
+    pub every: Option<crate::backup::by_itself::Every>,
     /// What `bunny backup` doesn't copy: [`crate::backup::leave_out`].
     #[serde(default)]
     pub leave_out: Vec<String>,
@@ -57,6 +59,17 @@ impl Backup {
                       lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID"
                     .into(),
                 at: Key::entry(&["backup", "drive"]),
+            });
+        }
+        if self.every.is_some() && self.drive.is_none() {
+            problems.push(Problem {
+                what: "`every` in [backup] backs up by itself, but there's no `drive` to back \
+                       up to."
+                    .into(),
+                fix: "Plug the drive in and add its UUID as `drive`, from: \
+                      lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID"
+                    .into(),
+                at: Key::entry(&["backup", "every"]),
             });
         }
         problems
