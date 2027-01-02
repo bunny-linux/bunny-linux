@@ -546,7 +546,12 @@ and never touches `@home`; bringing back a file never touches the system.
   and ten minutes old or there's none.
 - **On another drive** (`bunny backup <folder>`, module `backup`; by
   hand for now): `/home` to `<folder>/Bunny backups/<computer>/<stamp>/home`,
-  next to what's on the drive. rsync with `--link-dest`, not `btrbk` or
+  next to what's on the drive. Your bunny config goes along, at
+  `<stamp>/etc/bunny` (host files, `[files]` sources, lock, git history), so
+  the drive alone brings back your files and your system (`bunny install
+  --config <that>/bunny.toml`). Always `/etc/bunny`, not the folder of
+  `--config`, which could be any folder; the rest of `/etc` comes back from
+  the config. rsync with `--link-dest`, not `btrbk` or
   btrfs send: it works on ext4 as well as btrfs, each backup is a plain
   folder any computer opens, one cut short can be gone on from, and it needs
   no config of its own. The first one shows a percentage: how much fuller the

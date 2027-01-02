@@ -176,7 +176,10 @@ runs as root all the time; `doas bunny rewind --now` does one turn by hand.
 
 ## Backups to another drive
 
-**`bunny backup [<folder>]`**, only when someone runs it.
+**`bunny backup [<folder>]`**, only when someone runs it. Each backup also
+gets `/etc/bunny` (your bunny config), by the same `rsync`, in `etc/bunny`
+next to `home`. It's only read here, and files only root can read stay that
+way on the drive.
 
 | | |
 |---|---|

@@ -1,6 +1,7 @@
 //! Making one backup.
 //!
-//! rsync copies `/home` into a folder whose name ends in `.unfinished`.
+//! rsync copies your bunny config and `/home` into a folder whose name ends
+//! in `.unfinished`.
 //! Only when everything is on the drive does it get its real name, so a
 //! drive pulled out halfway leaves the backups before it whole. What an
 //! unfinished one already has is compared the next time, and copied again
@@ -17,6 +18,10 @@ use crate::earlier::HOME;
 /// How many unfinished backups are linked from. rsync takes 20 folders in
 /// all, and stops when there are more.
 const MOST_LINKS: usize = 10;
+
+/// Your bunny config, with its host files, its lock and its history. With it
+/// a new computer gets the same programs and settings, so it goes along.
+pub const CONFIG: &str = "etc/bunny";
 
 /// How rsync's work ended.
 #[derive(Debug, PartialEq)]
@@ -109,7 +114,8 @@ pub fn lock(folder: &Path) -> Result<std::fs::File> {
     Ok(file)
 }
 
-fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
+/// Copies `what` ([`CONFIG`] or [`HOME`]) into the backup at `working`.
+fn rsync(root: &Path, what: &str, working: &Path, folder: &Path, have: &Have) -> Vec<String> {
     let mut cmd: Vec<String> = [
         // In English, whatever the system's language: how_it_ended reads it.
         "env",
@@ -139,12 +145,12 @@ fn rsync(from: &Path, to: &Path, folder: &Path, have: &Have) -> Vec<String> {
     // Files that are the same in one of these are linked, not copied.
     let newest_unfinished = have.unfinished.iter().rev().take(MOST_LINKS);
     for name in have.finished.last().into_iter().chain(newest_unfinished) {
-        let before = folder.join(name).join(HOME);
+        let before = folder.join(name).join(what);
         cmd.push(format!("--link-dest={}", before.display()));
     }
     // The slash: what's in the folder, not the folder itself.
-    cmd.push(format!("{}/", from.display()));
-    cmd.push(format!("{}/", to.display()));
+    cmd.push(format!("{}/", root.join(what).display()));
+    cmd.push(format!("{}/", working.join(what).display()));
     cmd
 }
 
@@ -196,9 +202,14 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
     let have = list(folder);
     let working = folder.join(format!("{stamp}{UNFINISHED}"));
     let finished = folder.join(stamp);
-    let cmd = rsync(&root.join(HOME), &working.join(HOME), folder, &have);
+    // The config first: it's there in a second. Someone who keeps theirs in
+    // /home has no folder of it in /etc.
+    let has_config = root.join(CONFIG).is_dir();
+    let parts: &[&str] = if has_config { &[CONFIG, HOME] } else { &[HOME] };
     if runner.dry() {
-        runner.run(&cmd)?;
+        for &what in parts {
+            runner.run(&rsync(root, what, &working, folder, &have))?;
+        }
         return Ok("Only a test: nothing was copied.".to_string());
     }
     if finished.exists() || working.exists() {
@@ -236,15 +247,26 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
     let on_drive = std::fs::File::open(folder)
         .with_context(|| format!("Not backed up: couldn't open {}", folder.display()))?;
 
-    let (ok, said) = runner.run_quiet(&cmd, &mut |_| {})?;
-    drop(careful);
-    let unread = match how_it_ended(ok, &said) {
-        End::Done { unread } => unread,
-        End::CutShort { full } => {
-            progress.finish();
-            bail!("{}", cut_short(full, &have, folder, &working));
+    let mut unread = Vec::new();
+    let mut skipped = Vec::new();
+    for &what in parts {
+        if what == CONFIG {
+            // rsync makes only the last folder of a path. When this fails, so
+            // does rsync, which says why.
+            let _ = std::fs::create_dir(working.join("etc"));
         }
-    };
+        let cmd = rsync(root, what, &working, folder, &have);
+        let (ok, said) = runner.run_quiet(&cmd, &mut |_| {})?;
+        match how_it_ended(ok, &said) {
+            End::Done { unread: more } => unread.extend(more),
+            End::CutShort { full } => {
+                progress.finish();
+                bail!("{}", cut_short(full, &have, folder, &working));
+            }
+        }
+        skipped.extend(left_out(&said).iter().map(|dir| format!("/{what}/{dir}")));
+    }
+    drop(careful);
     progress.step("Writing the last of it to the drive", None, None);
     write_out(&on_drive)
         .and_then(|()| std::fs::rename(&working, &finished))
@@ -272,9 +294,8 @@ pub fn make(root: &Path, folder: &Path, stamp: &str, runner: &mut dyn Runner) ->
     warn(
         &mut out,
         "Not in the backup, because another drive (or btrfs subvolume) is there",
-        &left_out(&said)
-            .iter()
-            .map(|dir| format!("/{HOME}/{dir}"))
+        &skipped
+            .into_iter()
             // The backup drive itself may be mounted inside /home.
             .filter(|dir| !folder.starts_with(dir))
             .collect::<Vec<_>>(),
@@ -375,7 +396,8 @@ mod tests {
     /// Stands in for rsync: "copies" one file, then says `said`.
     struct FakeRsync {
         said: &'static str,
-        ran: Vec<String>,
+        /// Every command, in order.
+        ran: Vec<Vec<String>>,
     }
 
     impl Runner for FakeRsync {
@@ -384,7 +406,7 @@ mod tests {
         }
 
         fn run_quiet(&mut self, cmd: &[String], _: &mut dyn FnMut(&str)) -> Result<(bool, String)> {
-            self.ran = cmd.to_vec();
+            self.ran.push(cmd.to_vec());
             let to = Path::new(cmd.last().unwrap());
             std::fs::create_dir_all(to).unwrap();
             std::fs::write(to.join("notes.txt"), "hello").unwrap();
@@ -392,8 +414,13 @@ mod tests {
         }
     }
 
-    /// Runs one backup into a folder that already has `before`.
-    fn backup(before: &[&str], said: &'static str) -> (tempfile::TempDir, Vec<String>, String) {
+    /// Runs one backup of the computer at `root` into a folder that already
+    /// has `before`. Returns the folder, rsync's commands and what was said.
+    fn backup_of(
+        root: &Path,
+        before: &[&str],
+        said: &'static str,
+    ) -> (tempfile::TempDir, Vec<Vec<String>>, String) {
         let folder = tempfile::tempdir().unwrap();
         for name in before {
             std::fs::create_dir(folder.path().join(name)).unwrap();
@@ -402,11 +429,18 @@ mod tests {
             said,
             ran: Vec::new(),
         };
-        let said = match make(Path::new("/"), folder.path(), STAMP, &mut runner) {
+        let said = match make(root, folder.path(), STAMP, &mut runner) {
             Ok(text) => text,
             Err(err) => format!("{err:#}"),
         };
         (folder, runner.ran, said)
+    }
+
+    /// The same for a computer without a config in /etc: only `/home`.
+    fn backup(before: &[&str], said: &'static str) -> (tempfile::TempDir, Vec<String>, String) {
+        let root = tempfile::tempdir().unwrap();
+        let (folder, ran, said) = backup_of(root.path(), before, said);
+        (folder, ran.concat(), said)
     }
 
     #[test]
@@ -435,6 +469,52 @@ mod tests {
     }
 
     #[test]
+    fn your_bunny_config_goes_along() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join(CONFIG)).unwrap();
+        let (folder, ran, said) = backup_of(root.path(), &["20261229-120000"], "");
+        let [config, home] = &ran[..] else {
+            panic!("two folders to copy: {ran:?}");
+        };
+        // Each one is compared with its own folder in the backup before.
+        for (cmd, what) in [(config, CONFIG), (home, HOME)] {
+            let links = cmd.iter().find(|a| a.contains("link-dest")).unwrap();
+            assert!(links.ends_with(&format!("20261229-120000/{what}")));
+            assert!(cmd.last().unwrap().ends_with(&format!("/{what}/")));
+            assert!(folder.path().join(STAMP).join(what).is_dir());
+        }
+        assert!(said.starts_with("✓ Backed up your files to:"), "{said}");
+    }
+
+    #[test]
+    fn a_drive_that_stops_at_the_config_isnt_a_backup() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join(CONFIG)).unwrap();
+        let (folder, ran, said) = backup_of(
+            root.path(),
+            &[],
+            "rsync: [receiver] write failed on \"/mnt/b\": No space left on device (28)\n\
+             rsync error: error in file IO (code 11) at receiver.c(381)",
+        );
+        assert_eq!(ran.len(), 1, "it doesn't go on with /home");
+        assert!(list(folder.path()).is_empty());
+        assert!(said.starts_with("Not backed up: the drive is full."));
+    }
+
+    #[test]
+    fn a_config_file_that_cant_be_read_is_named() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join(CONFIG)).unwrap();
+        let (_folder, _, said) = backup_of(
+            root.path(),
+            &[],
+            "rsync: [sender] send_files failed to open \"/etc/bunny/bunny.toml\": Input/output error (5)\n\
+             rsync error: some files/attrs were not transferred (code 23) at main.c(1338)",
+        );
+        assert!(said.contains("couldn't be read:\n    /etc/bunny/bunny.toml"));
+    }
+
+    #[test]
     fn many_unfinished_ones_arent_too_many_for_rsync() {
         let have = Have {
             finished: vec!["20261229-120000".into()],
@@ -442,7 +522,13 @@ mod tests {
                 .map(|n| format!("20261230-1200{n}{UNFINISHED}"))
                 .collect(),
         };
-        let cmd = rsync(Path::new("/home"), Path::new("/to"), Path::new("/b"), &have);
+        let cmd = rsync(
+            Path::new("/"),
+            HOME,
+            Path::new("/to"),
+            Path::new("/b"),
+            &have,
+        );
         let links = cmd.iter().filter(|a| a.contains("link-dest")).count();
         assert_eq!(links, 1 + MOST_LINKS);
         assert!(

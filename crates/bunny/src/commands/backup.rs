@@ -152,9 +152,14 @@ fn first_one(
         bail!(why);
     }
     let size = |bytes: Option<u64>| bytes.map_or("unknown".to_string(), crate::space::size);
+    let config = if root.join(copy::CONFIG).is_dir() {
+        format!("\n        and /{}, your bunny config", copy::CONFIG)
+    } else {
+        String::new()
+    };
     println!(
         "\nThe first backup to this drive:\n  \
-         from  /{HOME} ({})\n  \
+         from  /{HOME} ({}){config}\n  \
          to    {shown} ({} free)\n  \
          What's already on the drive stays as it is.\n  \
          Anyone who has the drive can read the backup, unless the drive is encrypted.",

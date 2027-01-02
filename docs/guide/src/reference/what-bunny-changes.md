@@ -73,6 +73,9 @@ config, nothing is lost:
 **From then on, change USE flags in `bunny.toml`**, not in
 `/etc/portage/package.use`.
 
+`bunny backup` copies your bunny config too, next to your files: the same
+`rsync` as in the table below, once more for `/etc/bunny/`.
+
 ## What bunny runs
 
 | Step | Command |

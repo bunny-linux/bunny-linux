@@ -2,8 +2,8 @@
 
 *For anyone with Bunny Linux and a USB drive (or a second drive) who wants
 copies of their files that a dead computer can't take. Before this: [Back up
-your files and your config](backup.md), which covers your config and does
-the same by hand. After this: [Set up the same system on another
+your files and your config](backup.md), which puts your config on GitHub and
+does the same by hand. After this: [Set up the same system on another
 computer](another-computer.md).*
 
 > **New after bunny 0.3.0:** this comes in the next release. With bunny
@@ -13,6 +13,8 @@ computer](another-computer.md).*
 At the end of this page you'll have:
 
 - everything in `/home` on another drive, next to what's already on it;
+- **your bunny config** (`/etc/bunny`) with it, so a new computer can get the
+  same programs and settings;
 - **a history:** each backup is a folder with all your files as they were
   that day, and a file that didn't change takes no room twice;
 - the same command to run again whenever you like: plug the drive in, run
@@ -65,6 +67,7 @@ The first time, it measures your files, says where they go and asks:
 ```text
 The first backup to this drive:
   from  /home (48.2 GB)
+        and /etc/bunny, your bunny config
   to    /mnt/backup/Bunny backups/desktop (412.0 GB free)
   What's already on the drive stays as it is.
   Anyone who has the drive can read the backup, unless the drive is encrypted.
@@ -259,6 +262,9 @@ doas rsync -aHS "/mnt/backup/Bunny backups/<your computer>/<the backup>/home/" /
 > **Warning:** this one writes over files with the same name in `/home`. It's
 > for a new system, not for one you've been using.
 
+Your programs and settings come back another way: [step
+5](#5-get-your-system-back-on-a-new-computer).
+
 `-a` and `-H` keep owners, permissions, times and links as they were. `-S`
 keeps a virtual machine's disk from growing: a disk that says 100 GB but has
 only 10 GB in it takes 10, in the backup and after this command.
@@ -270,6 +276,82 @@ programs pick up their settings.
 belong to. The first user on a Bunny install has the same number every time.
 If your files turn out to belong to someone else, `doas chown -R <you>:
 /home/<you>` makes them yours.
+
+## 5. Get your system back, on a new computer
+
+*For when the computer is gone, or its disk is dead. Your files are step 4;
+this is for your programs and settings. If your config is on GitHub, you can
+[install from there](../reference/install.md#your-config) instead.*
+
+Each backup has your config as it was that day, in `etc/bunny` next to
+`home`. An install can start from it.
+
+**On the live USB**, plug the backup drive in, find it with `lsblk -o
+NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS`, and mount it:
+
+```sh
+mkdir -p /mnt/backup
+mount /dev/<your drive's partition> /mnt/backup
+```
+
+See which computers and which backups are on it (under each computer's name,
+the last one is the newest):
+
+```sh
+ls "/mnt/backup/Bunny backups/"*
+```
+
+Then install from that config, with the old computer's name and the backup's
+where it says `<your computer>` and `<the backup>`. The quotes are needed,
+because there's a space in the path:
+
+```sh
+bunny install --config "/mnt/backup/Bunny backups/<your computer>/<the backup>/etc/bunny/bunny.toml"
+```
+
+It checks the config before anything is erased:
+
+```text
+✓ Your config (/mnt/backup/Bunny backups/…/etc/bunny/bunny.toml) looks good.
+```
+
+> **Warning:** the install erases the disk you pick. Check that it's the new
+> computer's own disk and not your backup drive. bunny doesn't offer a drive
+> that's mounted, so leave the backup drive mounted until the install is
+> done.
+
+Give the same user name as before, so your files are yours again in step 4.
+
+**On your new system**, after the restart: mount the drive as in step 1, and
+bring over the files that belong to your config but aren't in `bunny.toml`
+itself (the ones `[files]` uses, and your other computers' host files):
+
+```sh
+doas rsync -a --ignore-existing --exclude=.git --exclude=bunny.lock "/mnt/backup/Bunny backups/<your computer>/<the backup>/etc/bunny/" /etc/bunny/
+bunny switch
+```
+
+- **`--ignore-existing`** never writes over what the install made. That
+  matters for `hosts/<computer name>.toml`: the new one knows the new disk.
+  Did you have your own lines in the old one (a graphics card, say)? It's
+  still on the drive: copy over the lines that fit this computer.
+- **`--exclude=bunny.lock`**: the old lock names the versions you had, and
+  Gentoo may not have all of them any more. Without it you get today's
+  versions.
+
+**Check it worked:** `bunny status` shows ✓ for your config.
+
+> **If you see this** near the end of the install:
+>
+> ```text
+> ⚠ The first bunny switch didn't finish (the message is above). The system is
+>   installed and will start. After restarting, run: sudo bunny switch
+> ```
+>
+> and the message above it says `The source for "…" in [files], …, isn't
+> there`: your config uses `[files]`, and those files are still on the drive.
+> Restart, then do the "On your new system" part: it brings them over and
+> runs the switch.
 
 ## What it can't do
 
@@ -284,8 +366,12 @@ If your files turn out to belong to someone else, `doas chown -R <you>:
   step 2.
 - **Only `ext4` and `btrfs` drives.** Drives in Windows' formats, a NAS and
   another computer are planned.
-- **Your config isn't in it.** `/etc/bunny` belongs on GitHub or copied by
-  hand: [Back up your files and your config](backup.md).
+- **Only `/etc/bunny` of the system.** The programs themselves aren't in the
+  backup (your config brings them back), and neither is anything else you
+  changed in `/etc` by hand: [Keep your own system files in the
+  config](files.md) brings those along. If `/etc/bunny/bunny.toml` is a
+  link, the link is copied: a file it points to in `/home` is in the backup
+  under `home`, one anywhere else isn't in it.
 - **Only the first backup shows a percentage.** How much a later one will copy
   isn't known until bunny has looked at every file. That includes the one
   after a first backup that was cut short.
